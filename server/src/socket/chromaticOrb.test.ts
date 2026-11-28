@@ -51,7 +51,14 @@ function withEmpowered(room: ReturnType<typeof setup>['room']) {
   });
 }
 
-function cast(room: ReturnType<typeof setup>['room'], f: ReturnType<typeof setup>['f'], caster: ReturnType<typeof setup>['caster'], target: ReturnType<typeof setup>['first'], faces: number[]) {
+function cast(
+  room: ReturnType<typeof setup>['room'],
+  f: ReturnType<typeof setup>['f'],
+  caster: ReturnType<typeof setup>['caster'],
+  target: ReturnType<typeof setup>['first'],
+  faces: number[],
+  castLevel = 1
+) {
   const spell = findSpell('XPHB:Chromatic Orb')!;
   const seq = [...faces];
   const original = Math.random;
@@ -60,11 +67,11 @@ function cast(room: ReturnType<typeof setup>['room'], f: ReturnType<typeof setup
     executeAutomation(f.ctx, {
       caster,
       mapId: 'm1',
-      def: automationForSpell(spell, { castLevel: 1 }),
+      def: automationForSpell(spell, { castLevel }),
       targets: [target],
       stats,
       author: 'DM',
-      manual: { castLevel: 1 },
+      manual: { castLevel },
     });
   } finally {
     Math.random = original;
@@ -81,6 +88,57 @@ function withSeq<T>(values: number[], fn: () => T): T {
     Math.random = original;
   }
 }
+
+describe('Chromatic Orb: реальный spell:cast', () => {
+  it('открывает отскок после попадания с дублями d8', () => {
+    const caster = makeToken('t1', {
+      libraryItemId: 'lib1',
+      isPlayerToken: true,
+      faction: 'ally',
+      x: 100,
+      y: 100,
+      ac: '12',
+      hpMax: '20',
+      hpCurrent: 20,
+    });
+    const target = makeToken('t2', { faction: 'enemy', x: 150, y: 100, ac: '10', hpMax: '50', hpCurrent: 50 });
+    const second = makeToken('t3', { faction: 'enemy', x: 200, y: 100, ac: '10', hpMax: '50', hpCurrent: 50 });
+    const room = makeCombatRoom([caster, target, second], { p1: 'lib1' });
+    room.sheets.p1 = {
+      name: 'Сорк',
+      abilities: { str: 10, dex: 14, con: 14, int: 10, wis: 10, cha: 18 },
+      proficiencyBonus: '3',
+      classes: [{ className: 'sorcerer', level: 5 }],
+      choices: [],
+      spells: [{ key: 'XPHB:Chromatic Orb', className: 'sorcerer' }],
+      saves: {},
+      skills: {},
+      damageDefenses: [],
+      senses: [],
+      hpMax: '20',
+      ac: '12',
+      speed: 30,
+    } as unknown as CharacterSheet;
+    room.resources.p1 = makeResources({
+      spellSlots: [{ level: 1, current: 3, max: 3 }],
+      resources: [],
+    });
+    const f = makeConnCtx(room, { playerId: 'p1', all: true });
+    withSeq([0.5, 0.5, 0.5, 0.5], () =>
+      f.invoke('spell:cast', {
+        mapId: 'm1',
+        tokenId: 't1',
+        spellKey: 'XPHB:Chromatic Orb',
+        targetIds: ['t2'],
+        slotLevel: 1,
+      })
+    );
+    const leap = leapOffers(room.code);
+    expect(leap).toHaveLength(1);
+    expect(leap[0]!.candidates.map((c) => c.id)).toEqual(['t3']);
+    f.invoke('prompt:respond', { id: leap[0]!.id, response: { kind: 'leap', targetId: null } });
+  });
+});
 
 describe('Chromatic Orb: отскок', () => {
   it('совпадение d8 предлагает другую цель в 30 фт и бьёт её заново', () => {
@@ -104,6 +162,16 @@ describe('Chromatic Orb: отскок', () => {
     }
     expect(second.hpCurrent).toBe(35);
     expect(leapOffers(room.code)).toHaveLength(0);
+  });
+
+  it('видит совпадения на всех d8 апкаста, а не только на базовых', () => {
+    const { room, f, caster, first } = setup();
+    // 1-й круг: 5,1,3; апкаст-термы: 5,2,2 — совпадения вне первого терма.
+    cast(room, f, caster, first, [0.5, 0.5, 0.1, 0.3, 0.5, 0.2, 0.2], 4);
+    const offers = leapOffers(room.code);
+    expect(offers).toHaveLength(1);
+    expect(offers[0]!.leapsLeft).toBe(4);
+    f.invoke('prompt:respond', { id: offers[0]!.id, response: { kind: 'leap', targetId: null } });
   });
 
   it('без совпадения d8 отскока нет', () => {

@@ -16,6 +16,7 @@ import {
   isBanished,
   isSurrounded,
   knownMetamagic,
+  parseDiceExpression,
   resolveAttack,
   rollDice,
   saveNoDamage,
@@ -160,6 +161,22 @@ function applyLeavingBurst(
  * Empowered Spell: одно окно переброса за каст. Возвращает true, если окно открыто
  * (урон применит `resume` после ответа), иначе вызывает `resume` синхронно.
  */
+/** Совпадения на всех кубах урона заклинания (апкаст может быть отдельными термами). */
+function duplicateSpellDice(roll: DiceRollResult, expression: string | null, sides: number): boolean {
+  if (!expression) return false;
+  let terms = roll.dice.length;
+  try {
+    terms = Math.min(terms, parseDiceExpression(expression).dice.length);
+  } catch {
+    // Битая формула — проверяем весь бросок, чтобы не потерять отскок.
+  }
+  const values: number[] = [];
+  for (const die of roll.dice.slice(0, terms)) {
+    if (die.sides === sides && die.sign === 1) values.push(...die.values);
+  }
+  return values.length > 1 && new Set(values).size < values.length;
+}
+
 function withEmpoweredDamage(
   run: AutomationRun,
   roll: DiceRollResult | undefined,
@@ -440,12 +457,9 @@ function runWeaponAttacks(run: AutomationRun, stats: SpellStats): boolean {
         }
         applyTargetEffects(run, target, stats);
         if (def.force) applyForcedMovement(ctx, room, mapId, caster, target, def.force);
-        // Chromatic Orb: совпадение граней d8 запускает отскок (первый терм — урон заклинания).
-        if (finalRoll && leap && leap.used < leap.budget) {
-          const die = finalRoll.dice[0];
-          if (die && die.sides === leap.diceSides && die.sign === 1 && new Set(die.values).size < die.values.length) {
-            leapFrom = target;
-          }
+        // Chromatic Orb: совпадение граней d8 на всех кубах заклинания (включая апкаст).
+        if (finalRoll && leap && leap.used < leap.budget && duplicateSpellDice(finalRoll, expression, leap.diceSides)) {
+          leapFrom = target;
         }
         done(finalRoll?.total);
       };
