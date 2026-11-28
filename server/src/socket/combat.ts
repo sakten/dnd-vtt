@@ -94,7 +94,7 @@ export function registerCombatHandlers(ctx: ConnCtx) {
       if (!isDm()) {
         if (!ctx.playerId || !active?.tokenId) return;
         const token = manager.findToken(room, mapId, active.tokenId);
-        if (!token || !manager.controlsToken(room, mapId, ctx.playerId, token)) return;
+        if (!token || !manager.playerControlsToken(room, mapId, ctx.playerId, token)) return;
       }
       // Ход «только движение» (Мантия вдохновения): без тиков эффектов и смены раунда.
       if (active && combat.turns[active.id]?.movementOnly) {
@@ -132,7 +132,7 @@ export function registerCombatHandlers(ctx: ConnCtx) {
         const active = combat && combat.currentIndex >= 0 ? combat.entries[combat.currentIndex] : undefined;
         if (!active || active.tokenId !== tokenId) return;
         const token = manager.findToken(room, mapId, tokenId);
-        if (!token || !manager.controlsToken(room, mapId, ctx.playerId, token)) return;
+        if (!token || !manager.playerControlsToken(room, mapId, ctx.playerId, token)) return;
       }
       manager.setMovement(room, mapId, tokenId, used, typeof diagonals === 'number' ? diagonals : undefined);
       syncCombat(room, mapId);

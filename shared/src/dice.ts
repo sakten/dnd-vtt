@@ -184,6 +184,52 @@ export function maximizedRollTotal(roll: DiceRollResult): number {
   return total;
 }
 
+/** Ссылка на конкретный куб в результате броска (для Empowered Spell). */
+export interface DamageDieRef {
+  term: number;
+  index: number;
+}
+
+/** Переброс выбранных кубов с пересчётом total/breakdown/damageParts (Empowered Spell). */
+export function rerollDamageDice(
+  roll: DiceRollResult,
+  refs: DamageDieRef[],
+  rng: () => number = Math.random
+): DiceRollResult {
+  const dice = roll.dice.map((die) => ({ ...die, values: [...die.values], dropped: [...die.dropped] }));
+  const parts = roll.damageParts.map((part) => ({ ...part }));
+  const seen = new Set<string>();
+  for (const ref of refs) {
+    const die = dice[ref.term];
+    if (!die || !Number.isInteger(ref.index) || ref.index < 0 || ref.index >= die.values.length) continue;
+    const key = `${ref.term}:${ref.index}`;
+    if (seen.has(key)) continue;
+    seen.add(key);
+    const previous = die.values[ref.index]!;
+    const next = rollOne(die.sides, rng);
+    die.values[ref.index] = next;
+    const delta = die.sign * (next - previous);
+    if (!delta) continue;
+    const part = die.damageType
+      ? parts.find((item) => item.damageType === die.damageType)
+      : parts.find((item) => !item.damageType);
+    if (part) part.amount += delta;
+    else parts.push({ ...(die.damageType ? { damageType: die.damageType } : {}), amount: delta });
+  }
+  const total =
+    dice.reduce((sum, die) => sum + die.sign * die.values.reduce((a, b) => a + b, 0), 0) + roll.modifier;
+  let breakdown = '';
+  for (const die of dice) {
+    const inner =
+      die.values.length === 1 && die.dropped.length === 0 ? String(die.values[0]) : `[${die.values.join(', ')}]`;
+    if (!breakdown) breakdown = die.sign === -1 ? `-${inner}` : inner;
+    else breakdown += die.sign === -1 ? ` - ${inner}` : ` + ${inner}`;
+  }
+  if (roll.modifier > 0) breakdown += ` + ${roll.modifier}`;
+  else if (roll.modifier < 0) breakdown += ` - ${Math.abs(roll.modifier)}`;
+  return { ...roll, dice, total, breakdown, damageParts: parts };
+}
+
 export function rollDice(
   expression: string,
   rng: () => number = Math.random,

@@ -13,7 +13,7 @@
 `d20Check`/`d20Expr`/`fmtMod` — единые формулы проверок и бросков d20; им строятся проверки двери и «Выпутаться»); клиент `store/slices/maps.ts` (`updateGrid`/`applyMapGrid`, `activeGridOf`, `toggleDoor` c
 `flushThrottled`, `updateDoor`, `doorMenuId`)/`library.ts`, `TableTop.tsx` (двери видны игрокам, курсор-замочек и клик по двери; стены — DM; вуаль обзора), `DoorMenu`/`ObjectMenu` (мини-UI двери: открыть/закрыть, DM —
 «только для ведущего», Сл взлома, удаление), `DoorView.tsx` (деревянная створка с петлёй и ручкой, косяки-рама; длиннее клетки — двустворчатая; анимация 200 мс) + `lib/doorRender.ts` (геометрия створок/петель:
-`doorGeometry`/`doorLeaves`, чистая), `GridLayer`, `WallsPanel.tsx`, `LightPanel.tsx` («Тьма»), `VisionSettingsModal.tsx` (окно «Обзор»), `lib/gridDetect.ts`/`lib/wallDetect.ts`, `lib/los.ts`
+`doorGeometry`/`doorLeaves`, чистая), `GridLayer`, `WallsPanel.tsx`, `LightPanel.tsx` («Тьма»), `VisionSettingsModal.tsx` (окно «Обзор»), `lib/gridDetect.ts`/`lib/wallDetect.ts`; видимые клетки/зрители — `shared/src/rules/vision.ts` (`visibleCells`/`visionViewers`), хук — `client/src/lib/useVision.ts`
 
 Источники света: `lights:update` (`server/src/socket/map.ts`), `MapLight`/`MAX_MAP_LIGHTS` (`shared/src/domain/scene.ts`), клиент `LightLayer.tsx`; `LightPanel` — готовые источники (свеча/факел/фонарь/костёр) и области тьмы/мглы. Маркеры источников видны игрокам над туманом, но под вуалью обзора.
 
@@ -28,10 +28,12 @@
 
 `shared/src/domain/sense.ts` (`SENSE_TYPES`: darkvision/blindsight/devilsight/truesight — истинное зрение раскрывает скрытых, `MAX_SENSES`), `normalize/sense.ts`, `labels.ts` (`SENSE_NAMES`); лист —
 `CharacterSheet.senses`, токен — `Token.senses` (зеркалится `room/resources.ts`), редактор — `client/src/components/SensesForm.tsx`; области `LightArea` (`darkness`/`magical`/`obscured`) и вижн-зоны заклинаний
-(`flags.blocksLight` → магическая тьма, `flags.obscured: heavy` → мгла; Darkness/Fog Cloud/Cloudkill/Sleet Storm, Hunger of Hadar, Stinking Cloud) — `rules/vision.ts` (`visionRadiiCells`, `visionKindAt`, `tokenSenses` —
+(`flags.blocksLight` → магическая тьма, `flags.obscured: heavy` → мгла; Darkness/Fog Cloud/Cloudkill/Sleet Storm, Hunger of Hadar, Stinking Cloud) — `rules/vision.ts` (`canSee`/`visibleCells` — единый предикат клетки, `visionRadiiCells`, `visionKindAt`, `tokenSenses`, `visionViewers` —
 сенсы токена + эффектов, Darkvision; `sightCrossingKind` — мгла/магическая тьма блокируют обзор **сквозь** (Wall of Thorns, туман), `canSee(..., { ignoreAreas })` — вход вслепую), атаки — `socket/attackResolve.ts`
 (невидимость → adv/dis RAW, у видящего невидимого снимается — `attackSources` с флагами `attackerSeesInvisible`/`targetSeesInvisible`); скрытие невидимых — клиентское `lib/visibility.ts` (`invisibilityViewFor`: чужим
 токен скрыт, контролёр/DM видят полупрозрачным, See Invisibility раскрывает; скрытые (`hidden`) — контролируемым токеном с соседней клетки, истинным зрением или See Invisibility; `TokenLayer`/`ConditionsOverlay`, «?» в
 `InitiativeBar` у несоюзных)
 
-Опция комнаты **«Видимость в мгле»** (`OptionalRules.fogSight`, 0–10): `client/src/lib/los.ts` раскрывает в тяжёлой мгле клетки по манхэттенскому радиусу (0 — только своя, 1 — четыре соседние, далее на клетку во все стороны). Это только отображение: помеха атакам по целям в мгле остаётся серверной (`attackUnseen`), без blindsight её не снимает.
+Опция комнаты **«Видимость в мгле»** (`OptionalRules.fogSight`, 0–10): `shared/src/rules/vision.ts` (`visibleCells`) раскрывает в тяжёлой мгле клетки по манхэттенскому радиусу (0 — только своя, 1 — четыре соседние, далее на клетку во все стороны), а `canSee(..., { fogSight })` использует
+ту же опцию для чипов `ConditionsOverlay` — иначе эффекты на видимых в тумане токенах скрывались бы. Это только отображение:
+помеха атакам по целям в мгле остаётся серверной (`attackUnseen`), без blindsight её не снимает.

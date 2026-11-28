@@ -11,19 +11,20 @@ import {
   TWINNED_SPELL_KEY,
   type AutomationDef,
   type CharacterSheet,
+  type PromptOffer,
 } from 'shared';
 import { makeCombatRoom, makeResources, makeToken } from '../test/fixtures';
-import { makeConnCtx } from '../test/ctx';
+import { makeConnCtx, takeHandlerErrors } from '../test/ctx';
 import { executeAutomation } from './automation';
 import { registerSpellHandlers } from './spells';
 import { createZoneFromDef } from './zones';
+import { pendingPrompts, registerPromptHandlers } from './prompts';
 
 const known = [
   SUBTLE_SPELL_KEY,
   DISTANT_SPELL_KEY,
   TRANSMUTED_SPELL_KEY,
   QUICKENED_SPELL_KEY,
-  EMPOWERED_SPELL_KEY,
   SEEKING_SPELL_KEY,
   HEIGHTENED_SPELL_KEY,
   CAREFUL_SPELL_KEY,
@@ -60,6 +61,7 @@ function setup(spells = ['XPHB:Fire Bolt'], targetX = 150) {
   });
   const f = makeConnCtx(room, { playerId: 'p1' });
   registerSpellHandlers(f.ctx);
+  registerPromptHandlers(f.ctx);
   return { room, f, caster, target };
 }
 
@@ -75,6 +77,11 @@ function withRandom<T>(value: number, fn: () => T): T {
 
 const spLeft = (room: ReturnType<typeof setup>['room']): number =>
   room.resources.p1!.resources.find((r) => r.key === 'sorcerer:sorceryPoints')!.current;
+
+const damageOffers = (room: ReturnType<typeof setup>['room']) =>
+  pendingPrompts(room.code).filter(
+    (offer): offer is Extract<PromptOffer, { kind: 'damageReroll' }> => offer.kind === 'damageReroll'
+  );
 
 describe('метамагия при касте', () => {
   it('Subtle Spell: обходит зону молчания', () => {
@@ -177,25 +184,90 @@ describe('метамагия при касте', () => {
     expect(spLeft(room)).toBe(10);
   });
 
-  it('ручная опция тратит ОЧ и пишет в чат', () => {
-    const { room, f } = setup();
+  it('Empowered Spell выбирается по окну урона, а не до каста', () => {
+    const { room, f } = setup(['XPHB:Fire Bolt']);
+    room.sheets.p1!.choices = [...known, EMPOWERED_SPELL_KEY].map((key) => ({ kind: 'metamagic', key }));
     withRandom(0.5, () =>
       f.invoke('spell:cast', {
         mapId: 'm1',
         tokenId: 't1',
         spellKey: 'XPHB:Fire Bolt',
         targetIds: ['t2'],
-        metamagic: { key: EMPOWERED_SPELL_KEY },
       })
     );
+    const offer = damageOffers(room)[0]!;
+    expect(offer).toBeTruthy();
+    expect(spLeft(room)).toBe(10);
+    expect((f.selfEvents('chat:error')[0]?.payload as { code?: string })?.code).toBe(undefined);
+    // Закрываем окно, чтобы оффер не утёк в следующий тест (комнаты в тестах имеют один код).
+    f.invoke('prompt:respond', { id: offer.id, response: { kind: 'damageReroll', dice: null } });
+  });
+
+  it('выбор кубов Empowered Spell тратит 1 ОЧ и применяет новый бросок', () => {
+    const { room, f, target } = setup(['XPHB:Fire Bolt']);
+    room.sheets.p1!.choices = [...known, EMPOWERED_SPELL_KEY].map((key) => ({ kind: 'metamagic', key }));
+    withRandom(0.5, () =>
+      f.invoke('spell:cast', {
+        mapId: 'm1',
+        tokenId: 't1',
+        spellKey: 'XPHB:Fire Bolt',
+        targetIds: ['t2'],
+      })
+    );
+    const offer = damageOffers(room)[0]!;
+    expect(offer.points).toBe(10);
+    expect(offer.dice).toHaveLength(1);
+    expect(target.hpCurrent).toBe(100);
+    withRandom(0.99, () =>
+      f.invoke('prompt:respond', {
+        id: offer.id,
+        response: { kind: 'damageReroll', dice: [{ term: 0, index: 0 }] },
+      })
+    );
+    expect(takeHandlerErrors()).toEqual([]);
+    expect(damageOffers(room)).toHaveLength(0);
     expect(spLeft(room)).toBe(9);
-    expect(
-      f.emitted.some(
-        (e) =>
-          e.event === 'chat:message' &&
-          (e.payload as { system?: { code?: string } }).system?.code === 'metamagic.manual'
-      )
-    ).toBe(true);
+    expect(target.hpCurrent).toBeLessThan(100);
+  });
+
+  it('Empowered Spell работает и на уроне со спасброском', () => {
+    const { room, f, caster, target } = setup();
+    room.sheets.p1!.choices = [...known, EMPOWERED_SPELL_KEY].map((key) => ({ kind: 'metamagic', key }));
+    const def: AutomationDef = {
+      key: 'TEST:SaveDamage',
+      name: 'Спасательный урон',
+      resolution: 'save',
+      save: { ability: 'dex', half: true },
+      damage: { dice: '2d6', types: ['fire'] },
+    };
+    withRandom(0.5, () =>
+      executeAutomation(f.ctx, {
+        caster,
+        mapId: 'm1',
+        def,
+        targets: [target],
+        stats: { ability: 'cha', mod: 4, dc: 14, attack: 7 },
+        author: 'DM',
+        manual: { castLevel: 1 },
+      })
+    );
+    expect(target.hpCurrent).toBe(100);
+    const offer = damageOffers(room)[0]!;
+    expect(offer.dice.length).toBeGreaterThan(0);
+    f.invoke('prompt:respond', { id: offer.id, response: { kind: 'damageReroll', dice: null } });
+    expect(target.hpCurrent).toBeLessThan(100);
+  });
+
+  it('до каста Empowered Spell отклоняется', () => {
+    const { f } = setup();
+    f.invoke('spell:cast', {
+      mapId: 'm1',
+      tokenId: 't1',
+      spellKey: 'XPHB:Fire Bolt',
+      targetIds: ['t2'],
+      metamagic: { key: EMPOWERED_SPELL_KEY },
+    });
+    expect((f.selfEvents('chat:error')[0]?.payload as { code?: string })?.code).toBe('metamagicNotApplicable');
   });
 
   it('без ОЧ — отказ без траты слота', () => {

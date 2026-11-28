@@ -172,7 +172,7 @@ export function characterName(room: Room, mapId: string, playerId: string): stri
   return room.library.find((i) => i.id === libId)?.name ?? '';
 }
 
-export function controlsToken(room: Room, mapId: string, playerId: string, token: Token): boolean {
+export function playerControlsToken(room: Room, mapId: string, playerId: string, token: Token): boolean {
   const currentCharacterId = room.controllers[playerId] ?? null;
   const charName = characterName(room, mapId, playerId);
   // Прямо контролируемые токены этой карты: их цели под Dominate тоже слушаются игрока.

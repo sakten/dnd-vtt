@@ -31,6 +31,7 @@ import {
   tokenCells,
   tokensCrossingSegments,
   unseenBetween,
+  visibleCells,
   wallPushPlan,
   wallsWithZones,
   weaponHasProperty,
@@ -44,7 +45,6 @@ import { activeGridOf, activeMapOf, tokenById } from '../store/selectors';
 import { t } from '../i18n';
 import { useImage } from '../lib/useImage';
 import { thumbUrl, screenUrl } from '../lib/imageVariants';
-import { visibleCells } from '../lib/los';
 import { useVisionViewers } from '../lib/useVision';
 import { canControlWith, useIsDm } from '../lib/control';
 import { newId } from '../lib/id';

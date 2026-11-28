@@ -1,15 +1,10 @@
 import { describe, expect, it } from 'vitest';
-import {
-  canSee,
-  cellCenter,
-  visionRadiiCells,
-  type LightArea,
-  type Sense,
-  type Token,
-  type Wall,
-  type ZoneInstance,
-} from 'shared';
-import { enterableCell, visionViewers, visibleCells } from './los';
+import type { ZoneInstance } from '../domain/automation';
+import type { LightArea, Wall } from '../domain/scene';
+import type { Sense } from '../domain/sense';
+import type { Token } from '../domain/token';
+import { cellCenter } from './areas';
+import { canSee, enterableCell, visionRadiiCells, visionViewers, visibleCells } from './vision';
 
 const VISION_BASE = {
   width: 250,
@@ -45,6 +40,20 @@ describe('parity: visibleCells и canSee', () => {
     for (let cx = 0; cx < 5; cx++) {
       for (let cy = 0; cy < 3; cy++) {
         const expected = canSee({ x: 75, y: 25 }, cellCenter(cx, cy, grid), senses, ctx);
+        expect(cells.has(`${cx},${cy}`), `клетка ${cx},${cy}`).toBe(expected);
+      }
+    }
+  });
+
+  it('опция «Видимость в мгле»: ромб вуали совпадает с canSee(... { fogSight })', () => {
+    const areas = area('obscured', 0, 0, 250, 150);
+    const viewers = [viewer(125, 75)];
+    const cells = visibleCells({ ...VISION_BASE, areas, viewers, fogSight: 1 })!;
+    const ctx = { walls: [], darkness: false, cellSize: 50, offsetX: 0, offsetY: 0, areas };
+    const grid = { size: 50, offsetX: 0, offsetY: 0 };
+    for (let cx = 0; cx < 5; cx++) {
+      for (let cy = 0; cy < 3; cy++) {
+        const expected = canSee({ x: 125, y: 75 }, cellCenter(cx, cy, grid), undefined, ctx, { fogSight: 1 });
         expect(cells.has(`${cx},${cy}`), `клетка ${cx},${cy}`).toBe(expected);
       }
     }

@@ -5,7 +5,7 @@
 ## Как читать
 
 1. Статус и очередь — [ROADMAP.md](ROADMAP.md) + [TODO.md](TODO.md); детали — **один** файл `docs/backlog/<тема>.md`.
-2. Карта кода — этот файл и [docs/README.md](docs/README.md); дальше выбрать **один** документ по задаче.
+2. Карта кода — этот файл и [docs/README.md](docs/README.md); file-level поиск «симптом → файл» — [docs/architecture/files.md](docs/architecture/files.md); дальше выбрать **один** документ по задаче.
 3. `PLAN.md` — локальный архив, не читать; `AUTOMATION.md` и `REFACTOR.md` — только нужным разделом.
 4. Новую деталь конкретной абилки добавлять в `docs/features/*`, а здесь — только ссылку.
 
@@ -13,6 +13,7 @@
 
 | Тема | Точка входа | Детали |
 |---|---|---|
+| Найти файл по симптому/теме | [files.md](docs/architecture/files.md) | [docs/README.md](docs/README.md) |
 | Новое socket-событие, протокол | `shared/src/socket/contract.ts` → `server/src/socket/*` → `guards.ts` → `context.ts` | [server](docs/architecture/server.md) |
 | Каст и автоматизация заклинаний | `SpellPopover.tsx` → `socket/spells.ts` → `spellResolve.ts` → `automation/` | [magic](docs/features/magic.md), [AUTOMATION.md](AUTOMATION.md) |
 | Классы, подклассы, манёвры, фиты | `rules/classActions.ts`, `rules/featureAutomation.ts`, `rules/attackRiders.ts` | [classes](docs/features/classes.md) |

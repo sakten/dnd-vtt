@@ -1,9 +1,8 @@
 import { useCallback, useMemo, useRef } from 'react';
-import { isBanished, type Token } from 'shared';
+import { isBanished, visionViewers, type Token, type Viewer } from 'shared';
 import { useGameStore } from '../store/useGameStore';
 import { useActiveMap } from '../store/hooks';
 import { canControlTokenWith, characterNameOf, useIsDm } from './control';
-import { visionViewers, type Viewer } from './los';
 
 /** Подпись зрителя: позиция и сенсы — по ней стабилизируем identity массива. */
 function viewerSignature(v: Viewer): string {

@@ -47,7 +47,7 @@ run feats`), `rules/feats.ts` (`featChoiceEffects`), выборы заклина
 
 - Врождённое чародейство: ресурс `sorcerer:innateSorcery` (2/долгий отдых), кнопка на бонусное действие; эффект `class:sorcerer:innateSorcery` на 10 раундов — `spellDc +1` и преимущество на заклинательные атаки; ограничение «только заклинания чародея» — `server/src/socket/spellStats.ts` и `automation/execute.ts`.
 - Очки чародейства — пул `sorcerer:sorceryPoints`; метамагия — выбор 2/4/6 опций в «Талантах» (`components/MetamagicForm.tsx`, `rules/metamagic.ts`), при касте — селектор в `SpellPopover` и оплата ОЧ (`socket/spells.ts`).
-- Автоматизированы: Subtle, Distant, Quickened, Transmuted, Seeking (переброс промаха за 1 ОЧ), Heightened (помеха спасброскам первой цели), Careful (защита союзников), Extended (длительность ×2 и преимущество на концентрацию) и Twinned 2024 (эффективный уровень +1 и доп. цель). Empowered — вручную (`system.metamagic.manual`).
+- Автоматизированы: Subtle, Distant, Quickened, Transmuted, Seeking (переброс промаха за 1 ОЧ), Heightened (помеха спасброскам первой цели), Careful (защита союзников), Extended (длительность ×2 и преимущество на концентрацию), Twinned 2024 (эффективный уровень +1 и доп. цель) и Empowered (окно переброса кубов урона за 1 ОЧ, раз за каст; кубы заклинания, Chromatic Orb проверяет отскок после переброса — `socket/empowered.ts`, `DamageRerollPrompt.tsx`).
 - Проверки: `server/src/socket/innateSorcery.test.ts`, `server/src/socket/metamagic.test.ts`.
 
 ## Воин — Rune Knight (TCE)

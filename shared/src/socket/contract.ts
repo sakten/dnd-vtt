@@ -1,4 +1,5 @@
 import type { ActionCost, ReactionOffer } from '../domain/actions';
+import type { PromptOffer, PromptResponse } from '../domain/prompts';
 import type { ChatMessage, ErrorPayload, RollKind } from '../domain/chat';
 import type { SpellFxPayload } from '../domain/fx';
 import type { CombatState } from '../domain/combat';
@@ -51,6 +52,10 @@ export interface ServerToClientEvents {
   'reaction:offer': (offer: ReactionOffer) => void;
   /** Окно закрыто (ответили/таймаут/скип). */
   'reaction:close': (payload: { id: string }) => void;
+  /** Общее окно выбора по ходу резолва (отскок, переброс урона и т.п.). */
+  'prompt:offer': (offer: PromptOffer) => void;
+  /** Окно закрыто (ответили/таймаут/отмена). */
+  'prompt:close': (payload: { id: string }) => void;
   /** Показать анимацию d20 бросающему игроку (шанс задан в его настройке). */
   'roll:anim': (payload: RollAnimPayload) => void;
   /** Косметический эффект применения (заклинание/черта/способность монстра). */
@@ -205,6 +210,8 @@ export interface ClientToServerEvents {
   }) => void;
   /** Досрочно прекратить концентрацию заклинателя (снять его эффекты). */
   'spell:endConcentration': (payload: { mapId: string; tokenId: string }) => void;
+  /** Ответ на общее окно выбора; kind должен совпасть с типом окна. */
+  'prompt:respond': (payload: { id: string; response: PromptResponse }) => void;
   /** Ответ на окно реакции: optionId=null — пропустить. */
   'reaction:respond': (payload: { id: string; optionId: string | null }) => void;
   /** DM принудительно пропускает все оставшиеся окна (для монстров/зависших). */

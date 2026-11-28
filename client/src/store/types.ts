@@ -2,6 +2,8 @@ import type {
   ActionCost,
   CharacterSheet,
   ChatMessage,
+  PromptOffer,
+  PromptResponse,
   DrawStroke,
   DeploymentSettings,
   ErrorPayload,
@@ -168,6 +170,8 @@ export interface GameState {
   critHit: CritHit | null;
   /** Активные окна реакций (R1). */
   reactionOffer: ReactionOffer | null;
+  /** Общее окно выбора (отскок, Empowered Spell и подобные). */
+  promptOffer: PromptOffer | null;
   /** Анимация выпавших d20 (по личному шансу): взятые кубики подсвечены, отброшенные тускнеют. */
   rollAnim: { id: string; dice: DiceRollFace[]; startedAt: number } | null;
   /** Косметический эффект применения в очереди: не стартовать раньше `notBefore` (мс, performance.now). */
@@ -370,6 +374,9 @@ export interface GameState {
   onReactionClose: (payload: { id: string }) => void;
   respondReaction: (id: string, optionId: string | null) => void;
   forceSkipReaction: (id: string) => void;
+  onPromptOffer: (offer: PromptOffer) => void;
+  onPromptClose: (payload: { id: string }) => void;
+  respondPrompt: (id: string, response: PromptResponse) => void;
   /** Показ анимации d20 (значение уже брошено сервером). */
   onRollAnim: (payload: RollAnimPayload) => void;
   /** Личная настройка: шанс 0–100 показать анимацию d20. */

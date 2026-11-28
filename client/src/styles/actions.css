@@ -230,6 +230,16 @@
   flex: 1 1 0;
 }
 
+/* Фильтр по уровню: экран только с заклинаниями выбранного уровня. */
+.ap-panel.spells {
+  border-color: var(--indigo);
+  flex: 1 1 0;
+}
+
+.ap-panel.spells .ap-panel-title {
+  color: var(--accent);
+}
+
 .ap-panel.bonus {
   border-color: var(--ok-deep);
   flex: 0 0 92px;

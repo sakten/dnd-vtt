@@ -216,7 +216,7 @@ export function createCtx(io: AppServer, socket: AppSocket, manager: RoomManager
     canControlToken: (room, mapId, token) => {
       if (ctx.isDm()) return true;
       if (!ctx.playerId) return false;
-      return manager.controlsToken(room, mapId, ctx.playerId, token);
+      return manager.playerControlsToken(room, mapId, ctx.playerId, token);
     },
     emitTo: (room, playerId, event, ...args) => {
       const player = room.players.find((p) => p.id === playerId);
@@ -232,7 +232,7 @@ export function createCtx(io: AppServer, socket: AppSocket, manager: RoomManager
       if (isDmViewer(room, viewerId)) return view;
       if (view.showStats) return view;
       const knownMapId = mapId ?? (viewerId ? manager.locateToken(room, view.id)?.mapId : undefined);
-      if (viewerId && knownMapId && manager.controlsToken(room, knownMapId, viewerId, view)) return view;
+      if (viewerId && knownMapId && manager.playerControlsToken(room, knownMapId, viewerId, view)) return view;
       return redactToken(view);
     },
     visibleLibrary: (room, viewerId) => {

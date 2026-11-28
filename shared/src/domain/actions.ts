@@ -139,6 +139,52 @@ export interface ReactionOffer {
   expiresAt: number;
 }
 
+/** Окно отскока (Chromatic Orb): выбор следующей цели в пределах дистанции. */
+export interface LeapOffer {
+  id: string;
+  mapId: string;
+  casterId: string;
+  casterName: string;
+  spellKey: string;
+  spellName: string;
+  /** Цель, от которой считается дистанция отскока. */
+  sourceTokenId: string;
+  /** Сколько отскоков ещё доступно в этом касте. */
+  leapsLeft: number;
+  candidates: { id: string; name: string }[];
+  /** true — получатель может отвечать (контролёр кастера и DM). */
+  active: boolean;
+  expiresAt: number;
+}
+
+/** Куб урона, предлагаемый к перебросу (Empowered Spell). */
+export interface DamageRerollDie {
+  /** Индекс терма в результате броска. */
+  term: number;
+  /** Индекс значения внутри терма. */
+  index: number;
+  sides: number;
+  value: number;
+  damageType?: string;
+}
+
+/** Окно Empowered Spell: переброс кубов урона до применения. */
+export interface DamageRerollOffer {
+  id: string;
+  mapId: string;
+  casterId: string;
+  casterName: string;
+  spellName: string;
+  dice: DamageRerollDie[];
+  /** Максимум перебрасываемых кубов (мод. Харизмы, минимум 1). */
+  maxDice: number;
+  cost: number;
+  /** Текущие очки чародейства у контролёра. */
+  points: number;
+  active: boolean;
+  expiresAt: number;
+}
+
 /** Таргетинг действия — единственная точка чтения канона `action.targeting`. */
 export function actionTargeting(action: Pick<ActionDef, 'targeting'>): ActionTargeting | undefined {
   return action.targeting;

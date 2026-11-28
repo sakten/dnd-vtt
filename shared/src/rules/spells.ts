@@ -720,3 +720,20 @@ export function normalizeSpell(raw: RawSpell, classes: string[]): Spell {
     attacks,
   };
 }
+
+/** Заклинание с отскоком при совпадении граней костей урона (Chromatic Orb). */
+export interface SpellLeapSpec {
+  /** Дистанция отскока от текущей цели, футы. */
+  feet: number;
+  /** Грань костей, совпадения на которых запускают отскок. */
+  diceSides: number;
+}
+
+/** Каталог отскоков: механика данных 5e.tools, не выводится из описания автоматически. */
+export const SPELL_LEAPS: Readonly<Record<string, SpellLeapSpec>> = {
+  'XPHB:Chromatic Orb': { feet: 30, diceSides: 8 },
+};
+
+export function spellLeap(key: string): SpellLeapSpec | undefined {
+  return SPELL_LEAPS[key];
+}

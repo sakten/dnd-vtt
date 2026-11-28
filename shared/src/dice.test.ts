@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { DiceParseError, isCriticalHit, maximizedRollTotal, parseDiceExpression, rollDice } from './dice';
+import { DiceParseError, isCriticalHit, maximizedRollTotal, parseDiceExpression, rerollDamageDice, rollDice } from './dice';
 
 function seq(values: number[]) {
   let i = 0;
@@ -205,6 +205,26 @@ describe('типы урона в формуле', () => {
 
   it('неизвестный суффикс — ошибка формулы', () => {
     expect(() => parseDiceExpression('1d6firee')).toThrowError();
+  });
+});
+
+describe('rerollDamageDice (Empowered Spell)', () => {
+  it('перебрасывает выбранные кубы и пересчитывает итог/раскладку', () => {
+    const roll = rollDice('3d8', seq([0, 0.375, 0.75]));
+    expect(roll.dice[0]!.values).toEqual([1, 4, 7]);
+    expect(roll.total).toBe(12);
+    const next = rerollDamageDice(roll, [{ term: 0, index: 0 }, { term: 0, index: 1 }], seq([0.875, 0]));
+    expect(next.dice[0]!.values).toEqual([8, 1, 7]);
+    expect(next.total).toBe(16);
+    expect(next.damageParts).toEqual([{ amount: 16 }]);
+  });
+
+  it('сохраняет типы урона и модификатор', () => {
+    const roll = rollDice('2d6fire+1d4+3', seq([0, 0, 0.5]));
+    const next = rerollDamageDice(roll, [{ term: 0, index: 0 }], seq([0.99]));
+    expect(next.dice[0]!.values).toEqual([6, 1]);
+    expect(next.total).toBe(13);
+    expect(next.damageParts).toEqual([{ damageType: 'fire', amount: 7 }, { amount: 6 }]);
   });
 });
 

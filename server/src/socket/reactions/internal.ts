@@ -28,7 +28,7 @@ export interface ReactionChoice {
 /** Кто контролирует токен (игроки), иначе — все DM-зрители (в тестовом режиме все). */
 export function audienceOf(ctx: ConnCtx, room: Room, mapId: string, token: Token): string[] {
   const byControl = room.players
-    .filter((p) => ctx.manager.controlsToken(room, mapId, p.id, token))
+    .filter((p) => ctx.manager.playerControlsToken(room, mapId, p.id, token))
     .map((p) => p.id);
   if (byControl.length) return byControl;
   return room.players.filter((p) => isDmViewer(room, p.id)).map((p) => p.id);

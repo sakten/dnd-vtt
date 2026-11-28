@@ -1,6 +1,8 @@
 import { describe, expect, it } from 'vitest';
 import { ABILITIES, DAMAGE_TYPES, SKILLS } from 'shared';
+import { en } from './en';
 import { LANGS, detectLang, interpolate, nextLang, plural, setLocale, t } from './index';
+import { ru } from './ru';
 
 describe('i18n', () => {
   it('detectLang: приоритет ?lang= → localStorage → navigator', () => {
@@ -44,6 +46,10 @@ describe('i18n', () => {
     expect(plural(1, forms)).toBe('фут');
     expect(plural(2, forms)).toBe('футов');
     setLocale('ru');
+  });
+
+  it('словари ru и en совпадают по ключам', () => {
+    expect(Object.keys(en).sort()).toEqual(Object.keys(ru).sort());
   });
 
   it('доменные ключи (урон/характеристики/навыки) переведены в обоих словарях', () => {

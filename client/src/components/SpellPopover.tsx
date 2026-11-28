@@ -6,6 +6,7 @@ import {
   CAT_SPRING_KEY,
   CONDITION_KEYS,
   crValue,
+  EMPOWERED_SPELL_KEY,
   familiarFormAvailable,
   hasInvocation,
   HEIGHTENED_SPELL_KEY,
@@ -497,7 +498,7 @@ export default function SpellPopover({ spell, tokenId, onClose, abilityAction }:
             >
               <option value="">{t('ui.spellPopover.metamagicNone')}</option>
               {knownMetamagicKeys
-                .filter((key) => key !== SEEKING_SPELL_KEY)
+                .filter((key) => key !== SEEKING_SPELL_KEY && key !== EMPOWERED_SPELL_KEY)
                 .map((key) => {
                   const def = metamagicDef(key);
                   if (!def) return null;

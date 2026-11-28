@@ -1,4 +1,4 @@
-import { fireEvent, render, screen } from '@testing-library/react';
+import { fireEvent, render, screen, within } from '@testing-library/react';
 import { beforeEach, describe, expect, it } from 'vitest';
 import { emptyResources, normalizeSheet, type AttackEntry } from 'shared';
 import { fakeSocket, makeMap, makeScene, makeToken } from '../test/fixtures';
@@ -91,5 +91,45 @@ describe('бейдж атаки: меч или стрела', () => {
     expect(
       screen.getByRole('button', { name: 'Атака: Longsword' }).querySelector('.ap-attack-badge')?.classList.contains('ranged')
     ).toBe(false);
+  });
+});
+
+describe('фильтр заклинаний по уровню', () => {
+  it('показывает только заклинания выбранного уровня, без атак и черт', async () => {
+    const wizard = normalizeSheet({
+      name: 'Волшебник',
+      abilities: { str: 10, dex: 12, con: 12, int: 16, wis: 10, cha: 10 },
+      classes: [{ className: 'wizard', level: 5 }],
+      spells: [
+        { key: 'XPHB:Fire Bolt', className: 'wizard' },
+        { key: 'XPHB:Magic Missile', className: 'wizard' },
+        { key: 'XPHB:Fireball', className: 'wizard' },
+      ],
+    });
+    const sword: AttackEntry = {
+      id: 'sword',
+      name: 'Longsword',
+      hit: 'd20+5',
+      damage: '1d8+3',
+      damageType: 'slashing',
+      rangeType: 'melee',
+      rangeNormal: 5,
+      rangeLong: 0,
+      weaponKey: 'XPHB:Longsword',
+    };
+    useGameStore.setState({ sheet: { ...wizard, attacks: [sword], hands: { right: 'sword' } } });
+    render(<ActionPanel />);
+
+    const group = await screen.findByRole('group', { name: 'Уровень заклинаний' });
+    expect(screen.getByRole('button', { name: 'Атака: Longsword' })).toBeTruthy();
+
+    fireEvent.click(within(group).getByRole('button', { name: '1' }));
+    expect(await screen.findByRole('button', { name: 'Magic Missile' })).toBeTruthy();
+    expect(screen.queryByRole('button', { name: 'Fire Bolt' })).toBeNull();
+    expect(screen.queryByRole('button', { name: 'Fireball' })).toBeNull();
+    expect(screen.queryByRole('button', { name: 'Атака: Longsword' })).toBeNull();
+
+    fireEvent.click(within(group).getByRole('button', { name: 'Все' }));
+    expect(await screen.findByRole('button', { name: 'Атака: Longsword' })).toBeTruthy();
   });
 });

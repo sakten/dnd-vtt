@@ -12,6 +12,7 @@ import { createSheetSlice } from './slices/sheet';
 import { createViewSlice } from './slices/view';
 import { createDrawSlice, DEFAULT_DRAW_COLOR } from './slices/draw';
 import { createReactionSlice } from './slices/reactions';
+import { createPromptSlice } from './slices/prompts';
 import { createRollAnimSlice } from './slices/rollAnim';
 import { createRollModeSlice } from './slices/rollMode';
 import { createFxSlice } from './slices/fx';
@@ -29,6 +30,7 @@ export const useGameStore = create<GameState>()((set, get) => ({
   ...createViewSlice(set, get),
   ...createDrawSlice(set, get),
   ...createReactionSlice(set, get),
+  ...createPromptSlice(set, get),
   ...createRollAnimSlice(set, get),
   ...createRollModeSlice(set, get),
   ...createFxSlice(set, get),
@@ -80,6 +82,7 @@ export const useGameStore = create<GameState>()((set, get) => ({
     dragPath: null,
     critHit: null,
     reactionOffer: null,
+    promptOffer: null,
     rollAnim: null,
     rollMode: null,
     fxQueue: [],

@@ -29,6 +29,30 @@ export default tseslint.config(
     rules: {
       'react-hooks/rules-of-hooks': 'error',
       'react-hooks/exhaustive-deps': 'warn',
+      // Границы слоёв: клиент говорит с сервером только через socket, не импортом.
+      'no-restricted-imports': [
+        'error',
+        { patterns: [{ group: ['server', 'server/*'], message: 'client не импортирует server — только socket-контракт из shared' }] },
+      ],
+    },
+  },
+  {
+    files: ['server/src/**/*.{ts,tsx}'],
+    rules: {
+      'no-restricted-imports': [
+        'error',
+        { patterns: [{ group: ['client', 'client/*'], message: 'server не импортирует client — общий код выносится в shared' }] },
+      ],
+    },
+  },
+  {
+    files: ['shared/src/**/*.{ts,tsx}'],
+    rules: {
+      // shared — чистый слой: ни UI, ни сервера.
+      'no-restricted-imports': [
+        'error',
+        { patterns: [{ group: ['client', 'client/*', 'server', 'server/*'], message: 'shared не импортирует client/server' }] },
+      ],
     },
   },
   {

@@ -11,11 +11,6 @@ export function activeGridOf(s: GameState): GridSettings {
   return activeMapOf(s)?.grid ?? s.scene.grid;
 }
 
-/** Сетка карты по id (без карты — дефолт комнаты). */
-export function gridOfMap(s: GameState, mapId: string | null | undefined): GridSettings {
-  return s.scene.maps.find((m) => m.id === mapId)?.grid ?? s.scene.grid;
-}
-
 /** Токен по id на карте. */
 export function tokenById(map: MapInfo | null | undefined, id: string | null): Token | null {
   if (!map || !id) return null;

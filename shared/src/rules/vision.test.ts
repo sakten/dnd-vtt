@@ -160,6 +160,21 @@ describe('canSee: области', () => {
     expect(canSee(from, target, blindsight, { ...SIGHT, areas: area('obscured') })).toBe(true);
     expect(canSee(from, target, darkvision, { ...SIGHT, areas: area('obscured') })).toBe(false);
   });
+
+  it('видимость в мгле: ромб по прямой и только для мглы', () => {
+    const own = { x: 125, y: 75 };
+    const next = { x: 175, y: 75 };
+    const diag = { x: 175, y: 125 };
+    const far = { x: 225, y: 75 };
+    const ctx = { ...SIGHT, areas: area('obscured') };
+    expect(canSee(own, next, undefined, ctx)).toBe(false);
+    expect(canSee(own, next, undefined, ctx, { fogSight: 1 })).toBe(true);
+    expect(canSee(own, diag, undefined, ctx, { fogSight: 1 })).toBe(false);
+    expect(canSee(own, far, undefined, ctx, { fogSight: 1 })).toBe(false);
+    expect(canSee(own, far, undefined, ctx, { fogSight: 2 })).toBe(true);
+    // Магическая тьма опцией не пробивается.
+    expect(canSee(own, next, undefined, { ...SIGHT, areas: area('magical') }, { fogSight: 1 })).toBe(false);
+  });
 });
 
 describe('tokenSenses', () => {

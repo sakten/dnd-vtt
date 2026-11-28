@@ -131,6 +131,8 @@ export function attachSocketBridge(socket: AppSocket, get: () => GameState): () 
 
   socket.on('reaction:offer', (offer) => get().onReactionOffer(offer));
   socket.on('reaction:close', (payload) => get().onReactionClose(payload));
+  socket.on('prompt:offer', (offer) => get().onPromptOffer(offer));
+  socket.on('prompt:close', (payload) => get().onPromptClose(payload));
 
   socket.on('roll:anim', (payload) => get().onRollAnim(payload));
   socket.on('fx:play', (payload) => get().onFxPlay(payload));

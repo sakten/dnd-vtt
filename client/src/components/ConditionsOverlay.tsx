@@ -1,5 +1,5 @@
 import { useMemo } from 'react';
-import { canSee, sightContextOf, type Token } from 'shared';
+import { canSee, cellCenter, sightContextOf, tokenCells, type Token } from 'shared';
 import { useGameStore } from '../store/useGameStore';
 import { useActiveGrid, useActiveMap } from '../store/hooks';
 import { useIsDm } from '../lib/control';
@@ -24,21 +24,29 @@ export default function ConditionsOverlay() {
   const banished = useBanishView();
   const viewers = useVisionViewers();
   const deploymentPending = useGameStore(deploymentPendingOf);
+  // Опция «Видимость в мгле» — та же, что у вуали: иначе чипы на видимых в тумане
+  // токенах скрывались бы (canSee без неё видит во мгле только свою клетку).
+  const fogSight = useGameStore((s) => s.optionalRules.fogSight);
   // Свет заклинаний (Light, Daylight) — как в вуали TableTop: иначе в «Темноте»
   // игрок видит освещённый токен, а его чипы скрывались бы.
   const lightMap = useMapLight();
-  const sight = useMemo(
-    () =>
-      map
-        ? {
-            ...sightContextOf(map, { size: grid.size || 50, offsetX: grid.offsetX, offsetY: grid.offsetY }),
-            light: lightMap,
-          }
-        : null,
-    [map, grid, lightMap]
+  const gridSpec = useMemo(
+    () => ({ size: grid.size || 50, offsetX: grid.offsetX, offsetY: grid.offsetY }),
+    [grid.size, grid.offsetX, grid.offsetY]
   );
+  const sight = useMemo(
+    () => (map ? { ...sightContextOf(map, gridSpec), light: lightMap } : null),
+    [map, gridSpec, lightMap]
+  );
+  // Как в подсветке целей TableTop: достаточно любой занятой клетки токена.
   const isTokenVisible = (t: Token) =>
-    !viewers || (sight !== null && viewers.some((v) => canSee({ x: v.x, y: v.y }, t, v.senses, sight)));
+    !viewers ||
+    (sight !== null &&
+      tokenCells(t, gridSpec).some((key) => {
+        const [cx, cy] = key.split(',').map(Number);
+        const center = cellCenter(cx ?? 0, cy ?? 0, gridSpec);
+        return viewers.some((v) => canSee({ x: v.x, y: v.y }, center, v.senses, sight, { fogSight }));
+      }));
 
   const tokens = (map?.tokens ?? []).filter((t) => t.conditions.length > 0 || t.effects.some((e) => !e.hidden));
   if (deploymentPending || !tokens.length) return null;

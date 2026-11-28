@@ -327,6 +327,10 @@ export default function ActionPanel() {
   const spellsAction = sortPanelSpells(filteredSpells.filter((s) => spellSlotOf(s, { actionCast: invocationAction(s.key) }) === 'action'));
   const spellsBonus = sortPanelSpells(filteredSpells.filter((s) => spellSlotOf(s, { actionCast: invocationAction(s.key) }) === 'bonus'));
   const spellsOther = sortPanelSpells(filteredSpells.filter((s) => spellSlotOf(s, { actionCast: invocationAction(s.key) }) === 'other'));
+  /** Режим фильтра по уровню: только выбранные заклинания, без атак/черт и раскладки рук. */
+  const spellsOfLevel = sortPanelSpells(filteredSpells);
+  // Если у выбранного токена заклинаний нет, фильтр не показываем и не застреваем в пустом виде.
+  const levelFilterActive = spellLevel !== 'all' && panelSpells.length > 0;
 
   // Атака второй рукой (Light): бьёт оружие из левой руки; триггер — прошлая атака другим лёгким.
   // Оружие с Nick и доступом к мастерствам — в «Свободных и прочих» (не тратит бонусное действие).
@@ -1034,6 +1038,22 @@ export default function ActionPanel() {
         </div>
       )}
       <div className="ap-body" ref={bodyRef}>
+        {levelFilterActive ? (
+          <section className="ap-panel spells">
+            <div className="ap-panel-head">
+              <span className="ap-panel-title">{t('ui.action.spells')}</span>
+              <span className="ap-count">{spellsOfLevel.length}</span>
+            </div>
+            <div className="ap-icons">
+              {spellsOfLevel.length > 0 ? (
+                spellsOfLevel.map(spellButton)
+              ) : (
+                <span className="ap-empty">{t('ui.action.none')}</span>
+              )}
+            </div>
+          </section>
+        ) : (
+          <>
         {isCharacter && sheet && (
           <LoadoutPanel
             token={token}
@@ -1127,6 +1147,8 @@ export default function ActionPanel() {
             </div>
             <div className="ap-icons">{legendaryAbilities.map(abilityButton)}</div>
           </section>
+        )}
+          </>
         )}
           </>
         )}

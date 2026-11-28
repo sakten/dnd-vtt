@@ -5,6 +5,7 @@ import {
   CAREFUL_SPELL_KEY,
   characterLevel,
   DISTANT_SPELL_KEY,
+  EMPOWERED_SPELL_KEY,
   EXTENDED_SPELL_KEY,
   extendedSpellEligible,
   featSpellGrants,
@@ -105,6 +106,11 @@ export function registerSpellHandlers(ctx: ConnCtx) {
     if (metamagic) {
       const known = isCharacter && sheet ? knownMetamagic(sheet.choices) : [];
       const key = metamagic.key;
+      // Empowered Spell выбирается по факту броска урона, а не до каста.
+      if (key === EMPOWERED_SPELL_KEY) {
+        fail(ctx, 'metamagicNotApplicable');
+        return;
+      }
       primaryMetamagic = key === SEEKING_SPELL_KEY ? undefined : metamagicDef(key);
       const seeking = metamagic.seeking === true || key === SEEKING_SPELL_KEY;
       const unknownPrimary = key !== SEEKING_SPELL_KEY && !primaryMetamagic;

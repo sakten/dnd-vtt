@@ -5,6 +5,7 @@ import { hpBarHeight, hpBarLayout } from '../lib/hpBars';
 import {
   canSee,
   cellCenter,
+  enterableCell,
   hasCondition,
   ignoresDifficultTerrain,
   isBanished,
@@ -20,7 +21,6 @@ import {
 } from 'shared';
 import { useGameStore } from '../store/useGameStore';
 import { activeGridOf, activeMapOf } from '../store/selectors';
-import { enterableCell } from '../lib/los';
 import { tokenImageUrl } from '../lib/imageVariants';
 import { useVisionViewers } from '../lib/useVision';
 import { tokenSeenByConditions } from '../lib/visibility';

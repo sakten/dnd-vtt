@@ -70,12 +70,12 @@ describe('Dominate Beast/Person', () => {
     expect(target.faction).toBe('ally');
     expect(target.effects[0]?.dominates).toBe(true);
     expect(target.effects[0]?.prevFaction).toBe('enemy');
-    expect(f.ctx.manager.controlsToken(room, 'm1', 'p1', target)).toBe(true);
-    expect(f.ctx.manager.controlsToken(room, 'm1', 'p2', target)).toBe(false);
+    expect(f.ctx.manager.playerControlsToken(room, 'm1', 'p1', target)).toBe(true);
+    expect(f.ctx.manager.playerControlsToken(room, 'm1', 'p2', target)).toBe(false);
 
     f.ctx.manager.removeEffect(room, target, target.effects[0]!.id);
     expect(target.faction).toBe('enemy');
-    expect(f.ctx.manager.controlsToken(room, 'm1', 'p1', target)).toBe(false);
+    expect(f.ctx.manager.playerControlsToken(room, 'm1', 'p1', target)).toBe(false);
   });
 
   it('реакция цели тратит реакцию кастера', () => {

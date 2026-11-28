@@ -173,8 +173,8 @@ export class RoomManager {
     return Tokens.characterName(room, mapId, playerId);
   }
 
-  controlsToken(room: Room, mapId: string, playerId: string, token: Token): boolean {
-    return Tokens.controlsToken(room, mapId, playerId, token);
+  playerControlsToken(room: Room, mapId: string, playerId: string, token: Token): boolean {
+    return Tokens.playerControlsToken(room, mapId, playerId, token);
   }
 
   clearControllersForItem(room: Room, libraryItemId: string): string[] {

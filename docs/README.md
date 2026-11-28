@@ -11,11 +11,13 @@
 - [architecture/server.md](architecture/server.md) — сервер, комнаты, socket-события.
 - [architecture/client.md](architecture/client.md) — клиент, стор, стол, панели.
 - [architecture/scripts.md](architecture/scripts.md) — сборщики, smoke/e2e, тест-киты.
+- [architecture/files.md](architecture/files.md) — file-level карта: что где искать.
 - [../ROADMAP.md](../ROADMAP.md) — текущее направление и фокус.
 - [../TODO.md](../TODO.md) — ближайшая очередь, максимум 10 пунктов.
 - [backlog/spells.md](backlog/spells.md) — длинный хвост по заклинаниям.
 - [backlog/classes.md](backlog/classes.md) — очередь классов.
 - [backlog/docs.md](backlog/docs.md) — работы по документации.
+- [backlog/architecture.md](backlog/architecture.md) — аудит архитектуры и инварианты.
 - [decisions.md](decisions.md) — журнал принятых решений.
 - [../AUTOMATION.md](../AUTOMATION.md) — индекс AutomationSpec, детали в `architecture/automation/`.
 - [../REFACTOR.md](../REFACTOR.md) — индекс открытых карточек, детали в `refactor/`.
@@ -30,7 +32,7 @@
 ## Правило чтения
 
 1. Статус и очередь — `ROADMAP.md` + `TODO.md`; детали — **один** файл `docs/backlog/<тема>.md`.
-2. Карта кода — `ARCHITECTURE.md`; дальше **один** раздел `docs/architecture/*` или `docs/features/*`.
+2. Карта кода — `ARCHITECTURE.md`, file-level — [architecture/files.md](architecture/files.md); дальше **один** раздел `docs/architecture/*` или `docs/features/*`.
 3. `PLAN.md` — локальный архив, не читать; `AUTOMATION.md`/`REFACTOR.md` — только через `grep` и нужный раздел.
 4. Не читать целиком сгенерированные данные (`shared/src/data/*.json`, `text.ru/*`), `spellIcons.tsx`, `handlers.test.ts` и логи.
 5. Новую деталь абилки добавлять в feature-документ, а в корень — только ссылку.

@@ -11,9 +11,11 @@ import {
   gridOfMap,
   hasCondition,
   hostileTokens,
+  EMPOWERED_SPELL_KEY,
   INNATE_SORCERY_ID,
   isBanished,
   isSurrounded,
+  knownMetamagic,
   resolveAttack,
   rollDice,
   saveNoDamage,
@@ -21,6 +23,7 @@ import {
   seesHidden,
   sideMatches,
   sourcesCounts,
+  spellLeap,
   takenDamageParts,
   tokensNearFeet,
   withRollParts,
@@ -60,6 +63,8 @@ import { maybeRollAnim } from '../rollAnim';
 import { runSummon, familiarCannotAttack } from '../summons';
 import { applyPolymorphForm } from '../forms';
 import { applyWallPush, createZoneFromDef } from '../zones';
+import { offerLeap } from '../leaps';
+import { offerEmpoweredDamage } from '../empowered';
 import {
   anchorConcentration,
   applyEffectLight,
@@ -151,6 +156,36 @@ function applyLeavingBurst(
   executeAutomation(ctx, { ...input, def, targets });
 }
 
+/**
+ * Empowered Spell: одно окно переброса за каст. Возвращает true, если окно открыто
+ * (урон применит `resume` после ответа), иначе вызывает `resume` синхронно.
+ */
+function withEmpoweredDamage(
+  run: AutomationRun,
+  roll: DiceRollResult | undefined,
+  expression: string | null,
+  resume: (roll: DiceRollResult | undefined) => void
+): boolean {
+  const state = run.empowered;
+  if (!state || state.offered || state.used || run.healing || !roll || !expression) return false;
+  const opened = offerEmpoweredDamage(run.ctx, {
+    room: run.room,
+    mapId: run.mapId,
+    caster: run.caster,
+    spellName: run.def.name,
+    roll,
+    spellExpression: expression,
+    abilities: run.abilities,
+    resume: (next, used) => {
+      state.offered = true;
+      if (used) state.used = true;
+      resume(next);
+    },
+  });
+  if (opened) state.offered = true;
+  return opened;
+}
+
 /** Атака заклинанием (лучи/снаряды): попадание, урон, эффекты на попадании. `true` — бросок атаки состоялся. */
 function runWeaponAttacks(run: AutomationRun, stats: SpellStats): boolean {
   const { ctx, room, def, caster, mapId, targets, author, abilities, expression, subject, damageType, adv, count } = run;
@@ -158,6 +193,9 @@ function runWeaponAttacks(run: AutomationRun, stats: SpellStats): boolean {
   const { rangeType, advantageInZone } = def.attack;
   const castMap = ctx.manager.findMap(room, mapId);
   const gridSize = castMap ? gridSizeOfMap(castMap) : 50;
+  const leap = run.leap;
+  /** Цель, на уроне которой выпали совпавшие d8 (Chromatic Orb), — ждёт отскок. */
+  let leapFrom: Token | null = null;
   const penalty = exhaustionRollPenalty(caster.conditions);
   // Число атак: у целевых заклинаний (Steel Wind Strike, `def.targets`) — одна атака
   // на выбранную цель; у снарядов (Eldritch Blast) — `count`, как раньше.
@@ -175,7 +213,39 @@ function runWeaponAttacks(run: AutomationRun, stats: SpellStats): boolean {
   const finishSequence = () => {
     if (finished) return;
     finished = true;
-    if (run.teleportTo) executeTeleport(ctx, room, mapId, caster, run.teleportTo);
+    const after = () => {
+      if (run.teleportTo) executeTeleport(ctx, room, mapId, caster, run.teleportTo);
+    };
+    // Отскок Chromatic Orb: спрашиваем цель после урона, только пока есть бюджет.
+    const from = leapFrom;
+    if (from && leap && leap.used < leap.budget) {
+      leapFrom = null;
+      const opened = offerLeap(ctx, {
+        room,
+        mapId,
+        caster,
+        from,
+        spellKey: def.key,
+        spellName: def.name,
+        leapsLeft: leap.budget - leap.used,
+        feet: leap.feet,
+        hitIds: leap.hitIds,
+        resume: (target) => {
+          if (!target) {
+            after();
+            return;
+          }
+          leap.used += 1;
+          leap.hitIds.add(target.id);
+          runWeaponAttacks(
+            { ...run, targets: [target], count: 1, subject: `${run.subject} · отскок` },
+            stats
+          );
+        },
+      });
+      if (opened) return;
+    }
+    after();
   };
 
   /**
@@ -187,6 +257,8 @@ function runWeaponAttacks(run: AutomationRun, stats: SpellStats): boolean {
     if (i >= rays) return finishSequence();
     const target = targets[i] ?? targets[targets.length - 1] ?? targets[0];
     if (!target) return resolveRay(i + 1);
+    // Цель считается выбранной этой раздачей даже при промахе: повторный отскок на неё нельзя.
+    if (leap) leap.hitIds.add(target.id);
     const label = rays > 1 ? `${subject} (${i + 1}/${rays})` : subject;
     const effectCtx = {
       rangeType,
@@ -320,7 +392,7 @@ function runWeaponAttacks(run: AutomationRun, stats: SpellStats): boolean {
       afterRay(false);
     };
 
-    /** Урон и эффекты луча; выполняется после окон (промах мог стать попаданием). */
+    /** Урон и эффекты луча; выполняется после окон и возможного Empowered Spell. */
     const applyRayHit = (mods: WeaponDamageMods, done: (primaryDamage?: number) => void) => {
       // Mirror Image: попадание может принять образ вместо цели.
       if (misdirectCheck(ctx, room, mapId, target, caster)) return done();
@@ -333,41 +405,53 @@ function runWeaponAttacks(run: AutomationRun, stats: SpellStats): boolean {
         ]);
         damageRoll = attackDamageRoll(expression, damageParts, hit.crit);
       }
-      const applied = damageRoll
-        ? applyResult(run, target, damageRoll, { subject: label, crit: hit.crit, mods })
-        : undefined;
-      // Отражение атак: удар полностью погашен — окно перенаправления.
-      if (damageRoll && mods.redirect && damageRoll.total <= (mods.flatReduction ?? 0)) {
-        openRedirectWindow(
-          ctx,
-          room,
-          mapId,
-          { attacker: caster, attack: { rangeType, damageType } },
-          mods.redirect,
-          { onDone: done }
-        );
-        return;
-      }
-      if (applied?.applied) {
-        offerDamageReactions(ctx, room, mapId, target, caster, { amount: applied.amount, damageType });
-      }
-      if (def.save && def.effects?.length) {
-        const save = rollTargetSaveFor(
-          ctx,
-          room,
-          def,
-          author,
-          target,
-          stats,
-          def.save.ability,
-          undefined,
-          run.heightened === true && target.id === targets[0]?.id
-        );
-        if (save.success) return done();
-      }
-      applyTargetEffects(run, target, stats);
-      if (def.force) applyForcedMovement(ctx, room, mapId, caster, target, def.force);
-      done(damageRoll?.total);
+      const finishHit = (finalRoll: DiceRollResult | undefined) => {
+        const applied = finalRoll
+          ? applyResult(run, target, finalRoll, { subject: label, crit: hit.crit, mods })
+          : undefined;
+        // Отражение атак: удар полностью погашен — окно перенаправления.
+        if (finalRoll && mods.redirect && finalRoll.total <= (mods.flatReduction ?? 0)) {
+          openRedirectWindow(
+            ctx,
+            room,
+            mapId,
+            { attacker: caster, attack: { rangeType, damageType } },
+            mods.redirect,
+            { onDone: done }
+          );
+          return;
+        }
+        if (applied?.applied) {
+          offerDamageReactions(ctx, room, mapId, target, caster, { amount: applied.amount, damageType });
+        }
+        if (def.save && def.effects?.length) {
+          const save = rollTargetSaveFor(
+            ctx,
+            room,
+            def,
+            author,
+            target,
+            stats,
+            def.save.ability,
+            undefined,
+            run.heightened === true && target.id === targets[0]?.id
+          );
+          if (save.success) return done();
+        }
+        applyTargetEffects(run, target, stats);
+        if (def.force) applyForcedMovement(ctx, room, mapId, caster, target, def.force);
+        // Chromatic Orb: совпадение граней d8 запускает отскок (первый терм — урон заклинания).
+        if (finalRoll && leap && leap.used < leap.budget) {
+          const die = finalRoll.dice[0];
+          if (die && die.sides === leap.diceSides && die.sign === 1 && new Set(die.values).size < die.values.length) {
+            leapFrom = target;
+          }
+        }
+        done(finalRoll?.total);
+      };
+      // Empowered Spell: переброс кубов заклинания до применения урона и проверки отскока.
+      if (withEmpoweredDamage(run, damageRoll, expression, finishHit)) return;
+      finishHit(damageRoll);
     };
 
     /**
@@ -439,10 +523,19 @@ function runWeaponAttacks(run: AutomationRun, stats: SpellStats): boolean {
 /** Способность без атаки и сейва: урон и эффекты срабатывают сразу. */
 function runAutoAbility(run: AutomationRun, stats: SpellStats | null): void {
   const { targets, expression } = run;
-  for (const target of targets) {
-    if (expression) applyResult(run, target, rollDice(expression));
-    applyTargetEffects(run, target, stats);
-  }
+  const jobs = targets.map((target) => ({ target, roll: expression ? rollDice(expression) : undefined }));
+  const applyAll = () => {
+    for (const job of jobs) {
+      if (job.roll) applyResult(run, job.target, job.roll);
+      applyTargetEffects(run, job.target, stats);
+    }
+  };
+  const first = jobs.find((job) => job.roll);
+  if (first && withEmpoweredDamage(run, first.roll, expression, (next) => {
+    if (next) first.roll = next;
+    applyAll();
+  })) return;
+  applyAll();
 }
 
 /** Божественная искра: союзник лечится, враждебная цель — спасбросок и урон (половина при успехе). */
@@ -514,12 +607,6 @@ function runSave(run: AutomationRun, stats: SpellStats): void {
   // Пустая область (некого бить) — урон не бросаем и карточку не сыпем.
   if (expression && !successExpr && targets.length > 0) {
     damageRoll = rollDice(withRollParts(expression, rollParts));
-    pushRollMessage(ctx, room, {
-      author: run.author,
-      roll: damageRoll,
-      kind: run.healing ? 'heal' : 'damage',
-      params: { subject: run.subject, damageType: run.damageType },
-    });
   }
   // Negative Energy Flood: нежить спас не бросает — вместо урона получает половину броска врем. хитами.
   const undeadIds = def.undeadTempHp
@@ -627,29 +714,67 @@ function runSave(run: AutomationRun, stats: SpellStats): void {
     // Форма — не эффект: якорь концентрации на кастере нужен для проверки уроном и снятия.
     if (run.def.concentration && shaped) anchorConcentration(run.ctx, run.room, run.caster, run.mapId, run.def);
   };
-  if (openSaveInspiration(ctx, room, run.mapId, stats.dc, def.name, saves, applyAll)) return;
-  applyAll();
+  const applyWithReroll = () => {
+    if (damageRoll && withEmpoweredDamage(run, damageRoll, expression, (next) => {
+      if (next) damageRoll = next;
+      if (damageRoll) {
+        pushRollMessage(ctx, room, {
+          author: run.author,
+          roll: damageRoll,
+          kind: run.healing ? 'heal' : 'damage',
+          params: { subject: run.subject, damageType: run.damageType },
+        });
+      }
+      applyAll();
+    })) return;
+    if (damageRoll) {
+      pushRollMessage(ctx, room, {
+        author: run.author,
+        roll: damageRoll,
+        kind: run.healing ? 'heal' : 'damage',
+        params: { subject: run.subject, damageType: run.damageType },
+      });
+    }
+    applyAll();
+  };
+  if (openSaveInspiration(ctx, room, run.mapId, stats.dc, def.name, saves, applyWithReroll)) return;
+  applyWithReroll();
 }
 
 /** Массовая цель без области (Mass Healing Word): каждая выбранная цель — один раз. */
 function runMultiTarget(run: AutomationRun): void {
   const { def, targets, expression } = run;
   if (!def.targets || !expression) return;
-  for (const target of targets.slice(0, Math.max(1, def.targets))) {
-    applyResult(run, target, rollDice(expression));
-  }
+  const jobs = targets.slice(0, Math.max(1, def.targets)).map((target) => ({ target, roll: rollDice(expression) }));
+  const applyAll = () => {
+    for (const job of jobs) applyResult(run, job.target, job.roll);
+  };
+  if (jobs[0] && withEmpoweredDamage(run, jobs[0].roll, expression, (next) => {
+    if (next) jobs[0]!.roll = next;
+    applyAll();
+  })) return;
+  applyAll();
 }
 
 /** Одиночная цель (или повтор той же): по броску урона/лечения на цель. */
 function runSingleTargets(run: AutomationRun): void {
   const { targets, subject, expression, count } = run;
   if (!expression) return;
+  const jobs: { target: Token; label: string; roll: DiceRollResult }[] = [];
   for (let i = 0; i < count; i++) {
     const target = targets[i] ?? targets[targets.length - 1] ?? targets[0];
     if (!target) continue;
     const label = count > 1 ? `${subject} (${i + 1}/${count})` : subject;
-    applyResult(run, target, rollDice(expression), { subject: label });
+    jobs.push({ target, label, roll: rollDice(expression) });
   }
+  const applyAll = () => {
+    for (const job of jobs) applyResult(run, job.target, job.roll, { subject: job.label });
+  };
+  if (jobs[0] && withEmpoweredDamage(run, jobs[0].roll, expression, (next) => {
+    if (next) jobs[0]!.roll = next;
+    applyAll();
+  })) return;
+  applyAll();
 }
 
 export function executeAutomation(ctx: ConnCtx, input: AutomationInput): { attackRolled?: boolean } | undefined {
@@ -788,6 +913,12 @@ export function executeAutomation(ctx: ConnCtx, input: AutomationInput): { attac
     anchorConcentration(ctx, room, caster, mapId, def);
   }
 
+  const leapSpec = def.attack ? spellLeap(def.key) : undefined;
+  const casterSheet = sheetOfToken(room, caster).sheet;
+  const empowered =
+    input.manual?.castLevel !== undefined &&
+    !!casterSheet &&
+    knownMetamagic(casterSheet.choices).includes(EMPOWERED_SPELL_KEY);
   const run: AutomationRun = {
     ctx,
     room,
@@ -813,6 +944,18 @@ export function executeAutomation(ctx: ConnCtx, input: AutomationInput): { attac
     ...(input.heightened ? { heightened: true } : {}),
     ...(input.zoneId ? { zoneId: input.zoneId } : {}),
     ...(def.teleportAfter && input.origin ? { teleportTo: input.origin } : {}),
+    ...(leapSpec
+      ? {
+          leap: {
+            budget: Math.max(1, input.manual?.castLevel ?? 1),
+            used: 0,
+            hitIds: new Set(targets.map((t) => t.id)),
+            feet: leapSpec.feet,
+            diceSides: leapSpec.diceSides,
+          },
+        }
+      : {}),
+    ...(empowered ? { empowered: { offered: false, used: false } } : {}),
   };
 
   if (kind === 'lifeTransfer') {

@@ -202,6 +202,10 @@ export interface AutomationRun {
   teleportTo?: { x: number; y: number };
   /** Зона-источник действия: цель внутри неё → преимущество (Storm Sphere). */
   zoneId?: string;
+  /** Отскок заклинания (Chromatic Orb): бюджет отскоков и уже выбранные цели. */
+  leap?: { budget: number; used: number; hitIds: Set<string>; feet: number; diceSides: number };
+  /** Empowered Spell: одно окно переброса урона на каст. */
+  empowered?: { offered: boolean; used: boolean };
 }
 
 /** Лечение с бонусом Ученика жизни. */

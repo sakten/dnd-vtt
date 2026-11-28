@@ -62,8 +62,8 @@ export const METAMAGIC_OPTIONS: MetamagicDef[] = [
     name: 'Усиленное заклинание',
     nameEn: 'Empowered Spell',
     cost: 1,
-    automated: false,
-    description: 'Перебросить до мод. Харизмы (минимум одну) костей урона заклинания, новые значения обязательны.',
+    automated: true,
+    description: 'При броске урона: перебросить до мод. Харизмы (минимум одну) костей заклинания за 1 ОЧ; новые значения обязательны.',
   },
   {
     key: EXTENDED_SPELL_KEY,

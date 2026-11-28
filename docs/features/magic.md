@@ -10,6 +10,8 @@
 
 Быстрый каст на себя: Ctrl/Cmd+клик по иконке заклинания в `ActionPanel` — `lib/actionRules.ts` (`selfCastPlan`: self, касание/дальность по существу; без области, мультицели и телепорта) сразу шлёт `spell:cast`; иначе открывается обычный `SpellPopover`.
 
+Отскок **Chromatic Orb**: `SPELL_LEAPS` (`shared/src/rules/spells.ts`) → после урона `automation/execute.ts` сверяет грани d8 и открывает `spell:leapOffer` (`server/src/socket/leaps.ts`); клиент — `LeapPrompt.tsx`, повторная атака/урон до бюджета круга, цель не повторяется.
+
 ## Автоматизация (что делает спелл/фит)
 
 схема `shared/src/domain/automation.ts`; каталог manual/chip `shared/src/rules/automation/specs/catalog.ts`, спеки `shared/src/rules/automation/specs/*` (компилятор `compile.ts`, структурная JSON-Schema записей `schema.ts` +
@@ -51,7 +53,7 @@ negative-прогон) — `AGENTS.md`, «FX-эффекты»
 `BestiaryEntry.summon` в запись; спавн `bestiaryTokenFields(entry, {slotLevel, spellAttackBonus, profile})` — профиль записи, фолбэк бестиарий), особые формы Pact of the Chain — флаг `BestiaryEntry.pactOfChain` в данных
 (`familiarFormAvailable(entry, pactChain)` вместо списка в коде); сервер `socket/summons.ts` (`runSummon` — свободные клетки, владелец-контролёр, `Token.summon`, сенсы формы, `addTokenToCombatAfter`; `removeSummonsOf` —
 сброс концентрации/смерть/удаление кастера; `checkSummonDeath` из `socket/damage.ts`; `toggleFamiliarSenses` — бонусное действие «смотреть глазами фамильяра» до начала своего хода: эффект `viewFrom` на кастере, до 100
-фт, своё зрение сохраняется, обзор объединяется в `client/src/lib/los.ts`); каст — `spell:cast` с `origin` (валидация `spellResolve.validateSpellCast`), клиент — `SpellPopover` (выбор формы, точка через `startAim`),
+фт, своё зрение сохраняется, обзор объединяется в `visionViewers` из `shared/src/rules/vision.ts`); каст — `spell:cast` с `origin` (валидация `spellResolve.validateSpellCast`), клиент — `SpellPopover` (выбор формы, точка через `startAim`),
 `domain/interaction.ts` (`summonKey`), кнопка в `ActionPanel`/`useActionContext` (`familiar:senses`); `Animate Objects` — manual (ложный авто-урон выключен)
 
 ## Формы (Wild Shape/Polymorph)

@@ -149,6 +149,40 @@ export interface SightContext {
   light?: Map<string, LightLevel>;
 }
 
+/** Опции точечной проверки обзора; `fogSight` — только отображение (чипы/вуаль). */
+export interface SeeOptions {
+  ignoreAreas?: boolean;
+  fogSight?: number;
+}
+
+/** Зритель обзора: позиция и сенсы токена. */
+export interface Viewer {
+  x: number;
+  y: number;
+  senses: Token['senses'];
+}
+
+/** Входные данные для расчёта видимых клеток (вуаль, подсветка целей). */
+export interface VisionInput extends SightContext {
+  width: number;
+  height: number;
+  /** Границы расчёта в клетках (вьюпорт ∩ карта); без значения — вся карта. */
+  bounds?: { cx0: number; cy0: number; cx1: number; cy1: number } | null;
+  /** Опциональное правило: клеток видно в тяжёлой мгле по прямой (0 — только своя). */
+  fogSight?: number;
+  viewers: Viewer[];
+}
+
+/** Кэш на зрителя для массового расчёта: вид в его клетке и радиусы по итоговому виду. */
+interface PointVisibilityCache {
+  viewerKind?: LightAreaKind | null;
+  radiiFor?: (kind: LightAreaKind | null) => (number | null)[];
+  targetCell?: { cx: number; cy: number };
+  lit?: LightLevel;
+  cellKind?: LightAreaKind | null;
+  skipWalls?: boolean;
+}
+
 /** Вижн-вид зоны по флагам: `blocksLight` — магическая тьма, `obscured: heavy` — мгла, `blocksLineOfSight` — светящаяся непрозрачная стена (Wall of Light). */
 export function zoneVisionKind(zone: ZoneInstance): LightAreaKind | null {
   if (!zone.flags) return null;
@@ -421,21 +455,23 @@ export function sightCrossingKind(from: Point, target: Point, ctx: SightContext,
  * тьма (глобальная «Темнота» или область у зрителя/цели) — ограничивает радиусом,
  * мгла и магическая тьма блокируют и обзор сквозь (луч не проходит их клетки).
  * `ignoreAreas` — проверка «входимости»: области/зоны тьмы не мешают (идём вслепую).
+ * `fogSight` — опция комнаты «Видимость в мгле» (только отображение, как в `visibleCells`):
+ * в тяжёлой мгле открывает клетки по манхэттенскому радиусу; правила атак её не передают.
  */
-export function canSee(
+function pointVisible(
   from: Point,
   target: Point,
   senses: Sense[] | undefined,
   ctx: SightContext,
-  opts: { ignoreAreas?: boolean } = {}
+  grid: AreaGrid,
+  opts: SeeOptions & PointVisibilityCache = {}
 ): boolean {
-  if (crossesWalls(from, target, ctx.walls, 'sight')) return false;
-  const grid: AreaGrid = { size: ctx.cellSize || 50, offsetX: ctx.offsetX, offsetY: ctx.offsetY };
+  if (!opts.skipWalls && crossesWalls(from, target, ctx.walls, 'sight')) return false;
   const sight: SightContext = opts.ignoreAreas ? { ...ctx, areas: [], zones: [], zoneCells: undefined } : ctx;
-  const targetCell = pointCell(target, grid);
-  const lit = sight.light?.get(areaCellKey(targetCell.cx, targetCell.cy));
-  const fromKind = visionKindAt(sight, from);
-  const toKind = visionKindAt(sight, target);
+  const targetCell = opts.targetCell ?? pointCell(target, grid);
+  const lit = 'lit' in opts ? opts.lit : sight.light?.get(areaCellKey(targetCell.cx, targetCell.cy));
+  const fromKind = 'viewerKind' in opts ? opts.viewerKind ?? null : visionKindAt(sight, from);
+  const toKind = 'cellKind' in opts ? opts.cellKind ?? null : visionKindAt(sight, target);
   const rayKind = opts.ignoreAreas ? null : sightCrossingKind(from, target, sight, grid);
   // Светящаяся непрозрачная стена (Wall of Light) видна сама: цель/наблюдатель на её клетках —
   // видимы (луч идёт вдоль стены), а взгляд «сквозь» режется ниже.
@@ -447,8 +483,30 @@ export function canSee(
   const kind = lit && !blocked ? null : strongestKind(strongestKind(fromKind, toKind), rayKind);
   if (!kind && (!ctx.darkness || lit)) return true;
   const fromCell = pointCell(from, grid);
+  // Опция «Видимость в мгле»: ромб по прямой от зрителя (манхэттенское расстояние),
+  // как fog-bubble в `visibleCells`; на серверные проверки атак не влияет.
+  const fogSight = Math.max(0, Math.round(opts.fogSight ?? 0));
+  if (kind === 'obscured' && fogSight > 0) {
+    const manhattan = Math.abs(targetCell.cx - fromCell.cx) + Math.abs(targetCell.cy - fromCell.cy);
+    if (manhattan <= fogSight) return true;
+  }
   const distance = cellChebyshev(fromCell, targetCell);
-  return visionRadiiCells(ctx.darkness, senses, kind).some((r) => r === null || distance <= r);
+  const radii = opts.radiiFor ? opts.radiiFor(kind) : visionRadiiCells(ctx.darkness, senses, kind);
+  return radii.some((r) => r === null || distance <= r);
+}
+
+export function canSee(
+  from: Point,
+  target: Point,
+  senses: Sense[] | undefined,
+  ctx: SightContext,
+  opts: SeeOptions = {}
+): boolean {
+  return pointVisible(from, target, senses, ctx, {
+    size: ctx.cellSize || 50,
+    offsetX: ctx.offsetX,
+    offsetY: ctx.offsetY,
+  }, opts);
 }
 
 /**
@@ -467,4 +525,91 @@ export function unseenBetween(
     unseenTarget: !canSee(attacker, target, attackerSenses, sight),
     unseenAttacker: !canSee(target, attacker, targetSenses, sight),
   };
+}
+
+/**
+ * Можно ли войти в клетку (по её центру): видна любому зрителю **или** лежит во
+ * тьме/мгле — туда заходят вслепую (ты внутри области видишь только свою клетку).
+ * Обзор сквозь мглу не мешает входу: за стену шипов заходят вслепую.
+ */
+export function enterableCell(sight: SightContext, viewers: Viewer[], center: Point): boolean {
+  if (visionKindAt(sight, center) !== null) return true;
+  return viewers.some((v) => canSee({ x: v.x, y: v.y }, center, v.senses, sight, { ignoreAreas: true }));
+}
+
+/** Зрители обзора: объединение всех токенов игроков либо только свои (флаг «Объединять обзор игроков»). */
+export function visionViewers(tokens: Token[], merge: boolean, isOwn: (token: Token) => boolean): Viewer[] {
+  const party = tokens.filter((t) => t.isPlayerToken);
+  const own = party.filter(isOwn);
+  const use = merge || own.length === 0 ? party : own;
+  const viewers = use.map((t) => ({ x: t.x, y: t.y, senses: tokenSenses(t) }));
+  // Find Familiar: обзор через фамильяра добавляется к своему (XPHB 2024 — своё зрение не теряется).
+  for (const viewer of use) {
+    for (const effect of viewer.effects ?? []) {
+      if (!effect.viewFrom) continue;
+      const source = tokens.find((t) => t.id === effect.viewFrom);
+      if (!source || use.includes(source)) continue;
+      viewers.push({ x: source.x, y: source.y, senses: tokenSenses(source) });
+    }
+  }
+  return viewers;
+}
+
+/**
+ * Видимые клетки (ключи `cx,cy`, как у тумана) объединением по всем зрителям.
+ * Единый расчёт с `canSee`: стены и закрытые двери блокируют; тьма (глобальная
+ * «Темнота» или области) ограничивает дальность по восприятию (Чёбышёв по клеткам);
+ * мгла/магическая тьма режут луч; `fogSight` раскрывает ромб в тяжёлой мгле.
+ * Нет зрителей — null.
+ */
+export function visibleCells(input: VisionInput): Set<string> | null {
+  const { width, height, cellSize, offsetX, offsetY, walls, darkness, bounds, viewers, light } = input;
+  const fogSight = Math.max(0, Math.round(input.fogSight ?? 0));
+  const areas = input.areas ?? [];
+  const zones = input.zones ?? [];
+  if (viewers.length === 0) return null;
+  const cols = Math.max(0, Math.ceil(width / cellSize));
+  const rows = Math.max(0, Math.ceil(height / cellSize));
+  const cx0 = Math.max(0, bounds?.cx0 ?? 0);
+  const cy0 = Math.max(0, bounds?.cy0 ?? 0);
+  const cx1 = Math.min(cols - 1, bounds?.cx1 ?? cols - 1);
+  const cy1 = Math.min(rows - 1, bounds?.cy1 ?? rows - 1);
+  const grid = { size: cellSize, offsetX, offsetY };
+  const zoneCells = zoneVisionCells(zones, grid, walls);
+  const sight = { areas, zones, zoneCells, cellSize, offsetX, offsetY, walls, darkness, light };
+  const visible = new Set<string>();
+  for (const viewer of viewers) {
+    const viewerKind = visionKindAt(sight, { x: viewer.x, y: viewer.y });
+    const radiiByKind = new Map<LightAreaKind | null, (number | null)[]>();
+    const radiiFor = (kind: LightAreaKind | null): (number | null)[] => {
+      let radii = radiiByKind.get(kind);
+      if (!radii) {
+        radii = visionRadiiCells(darkness, viewer.senses, kind);
+        radiiByKind.set(kind, radii);
+      }
+      return radii;
+    };
+    for (let cx = cx0; cx <= cx1; cx++) {
+      for (let cy = cy0; cy <= cy1; cy++) {
+        const key = areaCellKey(cx, cy);
+        if (visible.has(key)) continue;
+        const center = cellCenter(cx, cy, grid);
+        // Стены проверяем заранее: точка уже проверена, предикату остаётся обзор.
+        if (crossesWalls({ x: viewer.x, y: viewer.y }, center, walls, 'sight')) continue;
+        const lit = light?.get(key);
+        const cellKind = visionKindAt(sight, center);
+        const seen = pointVisible({ x: viewer.x, y: viewer.y }, center, viewer.senses, sight, grid, {
+          fogSight,
+          viewerKind,
+          cellKind,
+          targetCell: { cx, cy },
+          lit,
+          radiiFor,
+          skipWalls: true,
+        });
+        if (seen) visible.add(key);
+      }
+    }
+  }
+  return visible;
 }
