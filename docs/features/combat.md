@@ -42,7 +42,7 @@ Invisibility), `ward` (Primordial Ward: реакция на урон типа и
 
 `shared/src/rules/reactions.ts`, `server/src/socket/reactions/*` (`queue.ts` — окна строго **по одному офферу, в порядке инициативы** (вне боя — порядок карты): `apply(choice)` применяется сразу при ответе и может
 прервать цепочку, `done` — после последнего; окна образуют **стек**: реакция, порождённая броском (Guided Strike/Shield на промахе OA), отыгрывает до продолжения родительского окна, `stop` — предикат досрочного
-завершения (двигатель повержен); окно рассылается **всем** с `active: true` только реактору и DM, таймаут оффера 30 с; `windows.ts` — общие окна `attackMiss`/`attackHit` для оружия и заклинательных атак (если
+завершения (двигатель повержен); окно рассылается **всем** с `active: true` только реактору и DM, таймаут оффера 30 с; `windows.ts` — общие окна `attackMiss`/`attackHit` для оружия и заклинательных атак, `featureKinds.ts` — реестр черт по `kind` (окна/модификаторы) (если
 Shield/Режущие слова превратили попадание в промах, открывается дочернее окно `attackMiss` — Направленный удар и другие), OA и ответные атаки черт (Riposte/Retaliation) идут полным `resolveWeaponAttackWithReactions`,
 подключено и в `automation.runWeaponAttacks`; `internal.ts` — `reactionOfferAllowed` (офферы реакций «по существу, которое видишь»: дистанция `withinFeet` + стены/тьма/сенсы + невидимость и `seesInvisible`); оффер
 `kind:'effect'` — Primordial Ward (`ward`-эффект + `applyWardReaction`, возврат спровоцировавшего урона)), клиент `ReactionPrompt.tsx` (зрителям — «{name} реагирует…» без кнопок), `store/slices/reactions.ts`
