@@ -20,6 +20,7 @@ import { runAbilityTriggers } from './abilityTriggers';
 import { removeBrokenEffects } from './effectsApply';
 import { pushRollMessage, pushSaveMessage } from './messages';
 import { applyTriggerDamage, type ApplyDamageFn } from './triggerDamage';
+import { markUsedThisTurn, usedThisTurn } from './turnMarks';
 
 /**
  * Диспетчеры триггеров (R14, `AUTOMATION.md` §3.2): единые точки событий
@@ -111,26 +112,21 @@ function damageReductionFor(
   return undefined;
 }
 
-/** Ключ текущего хода карты (round:entryId) для «раз за ход»; вне боя — null. */
-export function currentTurnKey(ctx: ConnCtx, room: Room, mapId: string | null): string | null {
-  const map = mapId ? ctx.manager.findMap(room, mapId) : undefined;
-  const combat = map?.combat;
-  if (!combat?.active || combat.currentIndex < 0) return null;
-  const entry = combat.entries[combat.currentIndex];
-  return entry ? `${combat.round}:${entry.id}` : null;
-}
-
 /** Elemental Bane: эффект с триггером «раз в ход», чей тип есть в уроне и не срабатывал в текущем ходу. */
 function elementalBaneFor(
+  room: Room,
+  mapId: string,
   target: Token,
-  damageTypes: string[],
-  turn: string | null
-): { effect: EffectInstance; trigger: TriggerInstance } | undefined {
+  damageTypes: string[]
+): { effect: EffectInstance; trigger: TriggerInstance; mark: string } | undefined {
   for (const effect of target.effects) {
     for (const trigger of effect.triggers ?? []) {
       const extra = trigger.extraDamage;
       if (trigger.on !== 'damaged' || !extra?.oncePerTurn) continue;
-      if (trigger.usedTurn !== turn && damageTypes.includes(extra.damageType)) return { effect, trigger };
+      const mark = `bane:${effect.id}`;
+      if (!usedThisTurn(room, mapId, mark) && damageTypes.includes(extra.damageType)) {
+        return { effect, trigger, mark };
+      }
     }
   }
   return undefined;
@@ -179,8 +175,7 @@ function reduceMessageStep(ctx: ConnCtx, room: Room, e: DamageEvent): void {
 
 /** Elemental Bane: первый урон выбранного типа за ход — доп. кости того же типа. */
 function baneStep(ctx: ConnCtx, room: Room, e: DamageEvent): void {
-  const turn = currentTurnKey(ctx, room, e.mapId);
-  const bane = e.amount > 0 ? elementalBaneFor(e.target, e.groupTypes, turn) : undefined;
+  const bane = e.amount > 0 ? elementalBaneFor(room, e.mapId, e.target, e.groupTypes) : undefined;
   if (!bane) return;
   const extra = bane.trigger.extraDamage!;
   const baneRoll = rollDice(extra.dice);
@@ -188,7 +183,7 @@ function baneStep(ctx: ConnCtx, room: Room, e: DamageEvent): void {
     ? { amount: baneRoll.total }
     : applyDamageDefenses(baneRoll.total, extra.damageType, e.defenses);
   e.amount += defense.amount;
-  bane.trigger.usedTurn = turn;
+  markUsedThisTurn(ctx, room, e.mapId, bane.mark);
   const source = bane.effect.sourceId ? ctx.manager.locateToken(room, bane.effect.sourceId)?.token : undefined;
   pushRollMessage(ctx, room, {
     author: source?.name ?? bane.effect.name,
@@ -227,14 +222,13 @@ function breakOwnDamageDealtStep(ctx: ConnCtx, room: Room, e: DamageEvent): void
 /** Ответный урон источнику (`damage.to:'source'`) — Armor of Agathys, Fire Shield, Shadowmoor Hexer. */
 function retaliateStep(ctx: ConnCtx, room: Room, e: DamageEvent, apply?: ApplyDamageFn): void {
   if (!apply || !e.attacker || e.attacker.id === e.target.id) return;
-  const turnKey = currentTurnKey(ctx, room, e.mapId);
   for (const effect of e.target.effects) {
-    for (const trigger of effect.triggers ?? []) {
+    for (const [index, trigger] of (effect.triggers ?? []).entries()) {
       if (trigger.on !== 'damaged' || trigger.damage?.to !== 'source') continue;
       applyTriggerDamage(ctx, room, e.mapId, trigger, e.target, e.attacker, {
         melee: e.melee,
         tempBefore: e.tempBefore,
-        turnKey,
+        onceKey: `trigger:${effect.id}:${index}`,
         creditOwner: true,
         feature: effect.name,
         messageCode: 'automation.retaliate',

@@ -22,9 +22,8 @@ import { CREATURE_TYPES, DAMAGE_TYPES } from '../labels';
 
 const DAMAGE_KEYS = new Set(DAMAGE_TYPES.map((d) => d.key));
 
-/** Потолки persisted-триггеров: число на эффект и длина текстовых полей. */
+/** Потолок persisted-триггеров на эффект. */
 const MAX_TRIGGERS = 24;
-const MAX_TRIGGER_TEXT = 40;
 
 /** Payload начала/конца хода: временные HP и/или повторный урон. */
 function parseTurnTrigger(value: unknown): EffectTurnPayload | undefined {
@@ -84,10 +83,6 @@ function normalizeTriggers(raw: unknown): TriggerInstance[] | undefined {
           payload.proficiency === true
         ) {
           trigger.damage = payload;
-          // Метка «раз за ход» — для ответного урона по попаданию (Shadowmoor Hexer).
-          if (payload.oncePerTurn && (typeof t.usedTurn === 'string' || t.usedTurn === null)) {
-            trigger.usedTurn = typeof t.usedTurn === 'string' ? t.usedTurn.slice(0, MAX_TRIGGER_TEXT) : null;
-          }
         }
       }
     }
@@ -112,10 +107,6 @@ function normalizeTriggers(raw: unknown): TriggerInstance[] | undefined {
             damageType: x.damageType,
             ...(oncePerTurn ? { oncePerTurn: true } : { from: 'source' as const }),
           };
-          // Метка «раз за ход» осмысленна только у Elemental Bane.
-          if (oncePerTurn && (typeof t.usedTurn === 'string' || t.usedTurn === null)) {
-            trigger.usedTurn = typeof t.usedTurn === 'string' ? t.usedTurn.slice(0, MAX_TRIGGER_TEXT) : null;
-          }
         }
       }
     }

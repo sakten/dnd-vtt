@@ -12,8 +12,8 @@ import { controllerIdOfToken } from '../rooms';
 import type { Room } from '../roomTypes';
 import type { ConnCtx } from './context';
 import { actorStats } from '../room/actor';
-import { turnForToken } from '../room/combat';
 import { afterDamage, beforeDamage, type DamageEvent } from './triggers';
+import { markUsedThisTurn, usedThisTurn } from './turnMarks';
 import { pushRollMessage } from './messages';
 import { checkSummonDeath } from './summons';
 
@@ -61,14 +61,18 @@ export function hasHpTracking(room: Room, token: Token): boolean {
 }
 
 /** Доп. урон фичи «раз в ход» при нанесении урона носителем (Celestial Revelation). */
-function extraDamageDealt(room: Room, mapId: string | null, attacker: Token): { amount: number; damageType: string } | null {
-  const turn = mapId ? turnForToken(room, mapId, attacker) : null;
+function extraDamageDealt(
+  ctx: ConnCtx,
+  room: Room,
+  mapId: string | null,
+  attacker: Token
+): { amount: number; damageType: string } | null {
   for (const effect of attacker.effects) {
     const extra = effect.extraDamageDealt;
     if (!extra) continue;
-    const key = effect.sourceKey ?? effect.id;
-    if (extra.oncePerTurn && turn?.damageOnce?.includes(key)) continue;
-    if (extra.oncePerTurn && turn) turn.damageOnce = [...(turn.damageOnce ?? []), key];
+    const key = `damage:${effect.id}`;
+    if (extra.oncePerTurn && usedThisTurn(room, mapId, key)) continue;
+    if (extra.oncePerTurn) markUsedThisTurn(ctx, room, mapId, key);
     return { amount: extra.amount, damageType: extra.damageType };
   }
   return null;
@@ -101,11 +105,9 @@ export function applyDamage(ctx: ConnCtx, input: ApplyDamageInput): DamageApplic
           amount: part.amount,
           ...(part.damageType ?? damageType ? { damageType: part.damageType ?? damageType } : {}),
         }));
-  const extra = kind === 'damage' && input.attacker ? extraDamageDealt(room, mapId, input.attacker) : null;
-  if (extra) {
-    groups.push({ amount: extra.amount, damageType: extra.damageType });
-    ctx.manager.saveSoon(room);
-  }
+  const extra =
+    kind === 'damage' && input.attacker ? extraDamageDealt(ctx, room, mapId, input.attacker) : null;
+  if (extra) groups.push({ amount: extra.amount, damageType: extra.damageType });
   const adjusted = input.unreducible
     ? { amount: groups.reduce((sum, g) => sum + g.amount, 0), note: undefined }
     : applyDamageToParts(groups, defenses);

@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { triggerOn, type EffectInstance, type Token } from 'shared';
+import { type EffectInstance, type Token } from 'shared';
 import { makeConnCtx } from '../test/ctx';
 import { makeRoom as makePlainRoom, makeToken } from '../test/fixtures';
 import type { Room } from '../roomTypes';
@@ -104,7 +104,7 @@ describe('beforeDamage (фаза damaged до HP)', () => {
     beforeDamage(f.ctx, room, e);
 
     expect(e.amount).toBe(18);
-    expect(triggerOn(target.effects[0]!, 'damaged')?.usedTurn).toBeNull();
+    expect(room.scene.maps[0]!.combat.turnMarks).toContain('out:bane:e1');
   });
 
   it('unreducible пропускает снижение', () => {

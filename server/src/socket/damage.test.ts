@@ -457,7 +457,7 @@ describe('Elemental Bane: снятие сопротивления и доп. у�
     const second = applyDamage(f.ctx, { target, mapId: 'm1', amount: 10, damageType: 'fire' });
     expect(first.amount).toBe(18);
     expect(second.amount).toBe(10);
-    expect(triggersOn(target.effects, 'damaged').find((t) => t.extraDamage?.oncePerTurn)?.usedTurn).toBe('1:e1');
+    expect(room.scene.maps[0]!.combat!.turnMarks).toContain('1:e1:bane:eb');
     expect(f.room.chat.some((m) => m.kind === 'roll' && m.labelParams?.damageType === 'fire')).toBe(true);
     room.scene.maps[0]!.combat!.round = 2;
     const third = applyDamage(f.ctx, { target, mapId: 'm1', amount: 10, damageType: 'fire' });
@@ -471,7 +471,7 @@ describe('Elemental Bane: снятие сопротивления и доп. у�
     target.effects.push(bane('fire'));
     const result = applyDamage(ctx, { target, mapId: 'm1', amount: 10, damageType: 'cold' });
     expect(result.amount).toBe(10);
-    expect(triggersOn(target.effects, 'damaged').find((t) => t.extraDamage?.oncePerTurn)?.usedTurn).toBeUndefined();
+    expect(ctx.getRoom()!.scene.maps[0]!.combat.turnMarks ?? []).not.toContain('1:e1:bane:eb');
   });
 
   it('вне боя срабатывает один раз — до начала боя', () => {
@@ -481,7 +481,7 @@ describe('Elemental Bane: снятие сопротивления и доп. у�
     const second = applyDamage(ctx, { target, mapId: 'm1', amount: 10, damageType: 'fire' });
     expect(first.amount).toBeGreaterThan(10);
     expect(second.amount).toBe(10);
-    expect(triggersOn(target.effects, 'damaged').find((t) => t.extraDamage?.oncePerTurn)?.usedTurn).toBeNull();
+    expect(ctx.getRoom()!.scene.maps[0]!.combat.turnMarks).toContain('out:bane:eb');
   });
 });
 

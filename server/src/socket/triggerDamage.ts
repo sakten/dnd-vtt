@@ -3,6 +3,7 @@ import type { Room } from '../roomTypes';
 import { sheetOfToken } from '../rooms';
 import type { ApplyDamageInput, DamageApplication } from './damage';
 import type { ConnCtx } from './context';
+import { markUsedThisTurn, usedThisTurn } from './turnMarks';
 
 export type TriggerDamage = NonNullable<TriggerInstance['damage']>;
 export type ApplyDamageFn = (input: ApplyDamageInput) => DamageApplication;
@@ -12,8 +13,8 @@ export interface TriggerDamageOptions {
   melee?: boolean;
   /** Временные HP носителя до урона (requiresTempHp). */
   tempBefore?: number;
-  /** Ключ текущего хода для oncePerTurn; null — вне боя. */
-  turnKey: string | null;
+  /** Ключ метки «раз в ход» на состоянии боя; без него oncePerTurn не ограничивается. */
+  onceKey?: string;
   /** Засчитывать урон носителю эффекта (ответка); иначе — без атакующего. */
   creditOwner?: boolean;
   /** Имя эффекта для системного сообщения. */
@@ -44,7 +45,7 @@ export function applyTriggerDamage(
   if (damage.to === 'source' && target.id === owner.id) return false;
   if (damage.meleeOnly && !options.melee) return false;
   if (damage.requiresTempHp && !(options.tempBefore && options.tempBefore > 0)) return false;
-  if (damage.oncePerTurn && options.turnKey !== null && trigger.usedTurn === options.turnKey) return false;
+  if (damage.oncePerTurn && options.onceKey && usedThisTurn(room, mapId, options.onceKey)) return false;
   if (
     damage.requiresMark &&
     !target.effects.some(
@@ -71,9 +72,8 @@ export function applyTriggerDamage(
     ...(options.creditOwner ? { attacker: owner } : {}),
   });
   if (!result.applied) return false;
-  if (damage.oncePerTurn && options.turnKey !== null) {
-    trigger.usedTurn = options.turnKey;
-    ctx.manager.saveSoon(room);
+  if (damage.oncePerTurn && options.onceKey) {
+    markUsedThisTurn(ctx, room, mapId, options.onceKey);
   }
   ctx.systemMessage(room, {
     code: options.messageCode,

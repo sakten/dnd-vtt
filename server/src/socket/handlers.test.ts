@@ -3749,9 +3749,7 @@ describe('зоны и концентрация', () => {
     rand.mockRestore();
 
     expect(room.scene.maps[0]!.tokens[1]!.hpCurrent).toBe(22); // 30 − 8 (лучший из 1 и 8)
-    expect(
-      room.scene.maps[0]!.tokens[0]!.effects.some((e) => e.sourceKey === 'feat:XPHB:savageAttacker:used')
-    ).toBe(true);
+    expect(room.scene.maps[0]!.combat.turnMarks?.some((m) => m.endsWith(':feat:XPHB:savageAttacker'))).toBe(true);
   });
 
   it('Бардовское вдохновение: кость на союзнике и трата на промахе', () => {

@@ -403,10 +403,10 @@ describe('normalizeEffects: Elemental Bane', () => {
   });
   const damaged = (input: unknown) => triggerOn(normalizeEffects([input])[0]!, 'damaged');
 
-  it('сохраняет тип, кости и метку хода (включая null)', () => {
+  it('сохраняет тип и кости, не тащит старую метку хода', () => {
     expect(damaged(raw())?.extraDamage).toEqual({ dice: '2d6', damageType: 'fire', oncePerTurn: true });
-    expect(damaged(raw({}, { usedTurn: '2:e1' }))?.usedTurn).toBe('2:e1');
-    expect(damaged(raw({}, { usedTurn: null }))?.usedTurn).toBeNull();
+    expect('usedTurn' in (damaged(raw({}, { usedTurn: '2:e1' })) ?? {})).toBe(false);
+    expect('usedTurn' in (damaged(raw({}, { usedTurn: null })) ?? {})).toBe(false);
   });
 
   it('отбрасывает неизвестный тип урона', () => {

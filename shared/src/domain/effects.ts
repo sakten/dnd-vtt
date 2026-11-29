@@ -233,15 +233,12 @@ export type TriggerReaction =
   | { kind: 'ward'; types: string[] }
   | { kind: 'saveCondition'; ability: AbilityKey; feet: number; condition: ConditionKey };
 
-/** Runtime-метка «раз в ход» доп. урона (Elemental Bane): ключ хода или null вне боя. */
-export type TriggerUsedMark = { usedTurn?: string | null };
-
 /**
  * Инстанс триггера эффекта: событие + типизированный payload (R16, AUTOMATION.md §3.2).
  * Единый формат вместо именованных полей: способности ссылаются на событие, а не
  * заводят поле под механику.
  */
-export interface TriggerInstance extends TriggerUsedMark {
+export interface TriggerInstance {
   on: TriggerEvent;
   /** Спас носителя события (Sanctuary: WIS против СЛ каста; `dc` подставляет apply). */
   save?: { ability: AbilityKey; dc?: number; advantage?: boolean };
@@ -260,7 +257,7 @@ export interface TriggerInstance extends TriggerUsedMark {
     meleeOnly?: boolean;
     /** Только если у носителя были временные HP до урона (Armor of Agathys). */
     requiresTempHp?: boolean;
-    /** Один раз за текущий ход (метка `usedTurn`). */
+    /** Один раз за текущий ход (метка на состоянии боя). */
     oncePerTurn?: boolean;
   };
   /** Снижение входящего урона перечисленных типов (Resistance). */

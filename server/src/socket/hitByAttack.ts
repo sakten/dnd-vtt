@@ -3,7 +3,6 @@ import type { Room } from '../roomTypes';
 import type { ConnCtx } from './context';
 import { applyDamage } from './damage';
 import { applyTriggerDamage } from './triggerDamage';
-import { currentTurnKey } from './triggers';
 
 /**
  * Событие `hitByAttack`: носитель эффекта получил попадание броском атаки.
@@ -17,12 +16,11 @@ export function fireHitByAttack(
   defender: Token | null | undefined
 ): void {
   if (!attacker || !defender || attacker.id === defender.id) return;
-  const turnKey = currentTurnKey(ctx, room, mapId);
   for (const effect of defender.effects) {
-    for (const trigger of effect.triggers ?? []) {
+    for (const [index, trigger] of (effect.triggers ?? []).entries()) {
       if (trigger.on !== 'hitByAttack' || !trigger.damage) continue;
       applyTriggerDamage(ctx, room, mapId, trigger, defender, attacker, {
-        turnKey,
+        onceKey: `trigger:${effect.id}:${index}`,
         feature: effect.name,
         messageCode: 'automation.hitByAttack',
       }, (input) => applyDamage(ctx, input));

@@ -26,10 +26,6 @@ export interface TurnState {
   movementMax: number;
   /** Последняя учтённая скорость (для пересчёта движения при баффах/дебаффах). */
   speed?: number;
-  /** Fueled Spellfire: хук урона излучением уже использован в этом ходу. */
-  spellfireUsed?: boolean;
-  /** Доп. урон фич «раз в ход» уже применён: ключи эффектов (Celestial Revelation). */
-  damageOnce?: string[];
   /** Доп. действия/бонусные от эффектов (например, Haste). */
   extraActions: number;
   extraBonusActions: number;
@@ -92,6 +88,11 @@ export interface CombatState {
   moveQueue?: string[];
   /** id записи, чей ход продолжается после очереди движения. */
   moveReturn?: string | null;
+  /**
+   * Метки «раз в ход»: `<round>:<entryId>:<ключ>` (вне боя — `out:<ключ>`).
+   * Единый механизм для черт/эффектов/наездников; старые ключи чистятся при метке.
+   */
+  turnMarks?: string[];
 }
 
 export function emptyCombatState(): CombatState {

@@ -41,7 +41,7 @@ Circle of Power, Primordial Ward, Fount of Moonlight.
 
 ### 3.3. `uses` — заряды и счётчики (выделяется)
 `effect.charges {count, on}` (Flame Arrows — 12 боеприпасов, Magic Stone — 3 камня, Resistance), `charges.on: 'rangedWeaponAttack'`, `zone.charges` (Cordon of Arrows, Healing Spirit), `zone.dealtLimit` (Guardian of Faith
-— 60), `misdirect.charges` (Mirror Image), `bonusDieUses` (Бардовское вдохновение), `consumeOnAttackRoll` (Zephyr Strike), `elementalBane.usedTurn`. Общий вид: `uses: { count, spendOn, endsWhen, replenish }`.
+— 60), `misdirect.charges` (Mirror Image), `bonusDieUses` (Бардовское вдохновение), `consumeOnAttackRoll` (Zephyr Strike), `combat.turnMarks` (Elemental Bane и другие «раз в ход»). Общий вид: `uses: { count, spendOn, endsWhen, replenish }`.
 
 Реализовано (`UsesSpec`): `charges` (count + `on`), `consumeOnAttack` (Zephyr Strike), `misdirect` (Mirror Image) — компилируются в существующие поля эффекта, пока серверные потребители не унифицированы. Мигрированы:
 Flame Arrows, Magic Stone, Resistance, Zephyr Strike, Mirror Image; зонные счётчики — Guardian of Faith (`dealtLimit`), Cordon of Arrows (`charges: perLevel`), Healing Spirit (`charges: spellMod`).

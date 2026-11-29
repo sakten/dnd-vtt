@@ -19,10 +19,15 @@ import type { Room } from '../roomTypes';
 import type { ConnCtx } from './context';
 import { pushSaveMessage } from './messages';
 import { applyMasteryChoice, MASTERY_RU, masteryFor } from './masteries';
+import { markUsedThisTurn, usedThisTurn } from './turnMarks';
 
-const USED_PREFIX = 'rider-used:';
 const RAGE_KEY = 'class:barbarian:rage';
 const RECKLESS_KEY = 'class:barbarian:recklessAttack';
+
+/** Ключ метки «наездник уже сработал в этом ходу». */
+function riderMark(rider: AttackRiderDef): string {
+  return `rider:${rider.id}`;
+}
 
 export interface AppliedRiders {
   /** Дополнительное выражение урона ('1d6+5+2'), пустая строка — нет наездников. */
@@ -76,7 +81,7 @@ export function applyAttackRiders(
     if (rider.requiresMarker && !hasEffect(rider.requiresMarker)) continue;
     if (rider.kensei && !kensei) continue;
     if (rider.choiceOnHit && !activated?.includes(rider.id)) continue;
-    if (!rider.noTurnLimit && hasEffect(`${USED_PREFIX}${rider.id}`)) continue;
+    if (!rider.noTurnLimit && usedThisTurn(room, mapId, riderMark(rider))) continue;
     if (rider.resourceKey && !hasResourceFor(room, cid, rider.resourceKey, rider.resourceAmount ?? 1)) continue;
 
     const expr = riderExpression(rider, level, abilities);
@@ -97,7 +102,16 @@ export function applyAttackRiders(
     }
     if (expr) parts.push(expr);
     notes.push(expr ? `${attacker.name}: ${rider.name} (+${expr})` : `${attacker.name}: ${rider.name}`);
-    if (!rider.noTurnLimit) markUsed(ctx, room, mapId, attacker, rider);
+    if (!rider.noTurnLimit) {
+      // Метка-активатор (Vex и подобные) снимается вместе с расходом «раз в ход».
+      if (rider.requiresMarker) {
+        for (const effect of attacker.effects.filter((e) => e.sourceKey === rider.requiresMarker)) {
+          ctx.manager.removeEffect(room, attacker, effect.id);
+        }
+        ctx.emitToken(room, 'token:update', mapId, attacker);
+      }
+      markUsedThisTurn(ctx, room, mapId, riderMark(rider));
+    }
     if (rider.save && target) applyRiderSave(ctx, room, mapId, attacker, target, rider, saveDc);
     if (rider.conditionOnHit && target) applyRiderCondition(ctx, room, mapId, attacker, target, rider);
     if (rider.targetEffect && target) applyRiderTargetEffect(ctx, room, mapId, attacker, target, rider);
@@ -169,11 +183,12 @@ export function availableChoiceRiders(ctx: ConnCtx, room: Room, attacker: Token,
   const sheet = cid ? room.sheets[cid] : undefined;
   if (!cid || !sheet) return [];
   const out: ChoiceRider[] = [];
+  const mapId = ctx.manager.locateToken(room, attacker.id)?.mapId ?? null;
   const kensei = !!attack && isKenseiAttack({ attacks: sheet.attacks, hands: sheet.hands, classes: sheet.classes }, attack);
   for (const rider of attackRidersFor(sheet.classes, sheet.race, sheet.choices)) {
     if (!rider.choiceOnHit) continue;
     if (rider.kensei && !kensei) continue;
-    if (!rider.noTurnLimit && attacker.effects.some((e) => e.sourceKey === `${USED_PREFIX}${rider.id}`)) continue;
+    if (!rider.noTurnLimit && usedThisTurn(room, mapId, riderMark(rider))) continue;
     if (rider.resourceKey && !hasResourceFor(room, cid, rider.resourceKey, rider.resourceAmount ?? 1)) continue;
     out.push({
       id: rider.id,
@@ -254,22 +269,4 @@ function applyRiderSave(
   ctx.emitToken(room, 'token:update', mapId, target);
 }
 
-/** Ставит скрытую метку «использовано до конца хода» и снимает метку-активатор. */
-function markUsed(ctx: ConnCtx, room: Room, mapId: string, attacker: Token, rider: AttackRiderDef): void {
-  const usedKey = `${USED_PREFIX}${rider.id}`;
-  if (rider.requiresMarker) {
-    for (const effect of attacker.effects.filter((e) => e.sourceKey === rider.requiresMarker)) {
-      ctx.manager.removeEffect(room, attacker, effect.id);
-    }
-  }
-  ctx.manager.applyEffect(room, attacker, {
-    id: randomUUID(),
-    name: `${rider.name}: использовано`,
-    sourceKey: usedKey,
-    sourceId: attacker.id,
-    duration: { type: 'endOfTurn', of: 'target' },
-    modifiers: [],
-    hidden: true,
-  });
-  ctx.emitToken(room, 'token:update', mapId, attacker);
-}
+

@@ -1,4 +1,4 @@
-import { randomUUID } from 'node:crypto';
+
 import {
   attackRange,
   attackRollParts,
@@ -69,6 +69,7 @@ import { misdirectCheck } from './misdirect';
 import { maybeRollAnim } from './rollAnim';
 import { familiarCannotAttack } from './summons';
 import { gateAttackOnTarget } from './triggers';
+import { markUsedThisTurn, usedThisTurn } from './turnMarks';
 import { controllerIdOfToken, gridSizeOfMap } from '../rooms';
 
 export interface AttackResolveInput {
@@ -580,7 +581,7 @@ export interface WeaponDamageResult {
 }
 
 /** Метка «Свирепый атакующий уже сработал в этом ходу». */
-const SAVAGE_MARKER = 'feat:XPHB:savageAttacker:used';
+const SAVAGE_MARK = 'feat:XPHB:savageAttacker';
 
 /** Свирепый атакующий: раз в ход перебрасывает кости урона оружия и берёт лучший бросок. */
 function savageAttackerRoll(
@@ -597,19 +598,10 @@ function savageAttackerRoll(
   const hasFeat = (controllerId ? room.sheets[controllerId]?.choices : undefined)?.some(
     (c) => c.kind === 'feat' && c.key === 'XPHB:savageAttacker'
   );
-  if (!hasFeat || attacker.effects.some((e) => e.sourceKey === SAVAGE_MARKER)) return roll;
+  if (!hasFeat || usedThisTurn(room, plan.attackerMapId ?? null, SAVAGE_MARK)) return roll;
   const again = attackDamageRoll(expression, undefined, crit);
   if (again.total > roll.total) roll = again;
-  ctx.manager.applyEffect(room, attacker, {
-    id: randomUUID(),
-    name: 'Свирепый атакующий',
-    sourceKey: SAVAGE_MARKER,
-    sourceId: attacker.id,
-    duration: { type: 'rounds', rounds: 1 },
-    modifiers: [],
-    hidden: true,
-  });
-  if (plan.attackerMapId) ctx.emitToken(room, 'token:update', plan.attackerMapId, attacker);
+  markUsedThisTurn(ctx, room, plan.attackerMapId ?? null, SAVAGE_MARK);
   return roll;
 }
 

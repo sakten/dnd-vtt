@@ -8,8 +8,11 @@ import {
 import type { Room } from '../roomTypes';
 import type { ConnCtx } from './context';
 import { sheetOfToken } from '../room/helpers';
-import { turnForToken } from '../room/combat';
 import { pushRollMessage } from './messages';
+import { markUsedThisTurn, usedThisTurn } from './turnMarks';
+
+/** Ключ метки «Fueled Spellfire уже использован в этом ходу». */
+const SPELLFIRE_MARK = 'feat:FRHoF:spellfireAdept';
 
 /** Хук Spellfire Adept: Fueled Spellfire — выбор 1–2 костей хитов. */
 export const SPELLFIRE_FEAT = 'FRHoF:spellfireAdept';
@@ -38,7 +41,7 @@ export function spellfireOptions(
     typeof def.weaponAttack?.riderDice === 'string' ||
     (!!def.weaponAttack && variant === 'radiant');
   if (!singleRoll) return null;
-  if (turnForToken(room, mapId, token)?.spellfireUsed) return null;
+  if (usedThisTurn(room, mapId, SPELLFIRE_MARK)) return null;
   const available = (room.resources[controllerId]?.hitDice ?? []).reduce(
     (sum, die) => sum + Math.max(0, die.current),
     0
@@ -58,8 +61,7 @@ export function applySpellfire(
   const { controllerId, sheet } = sheetOfToken(room, token);
   if (!controllerId || !sheet) return null;
   if (!damageTypeHooksFor(sheet.choices, ['radiant']).some((h) => h.key === SPELLFIRE_FEAT)) return null;
-  const turn = turnForToken(room, mapId, token);
-  if (turn?.spellfireUsed) return null;
+  if (usedThisTurn(room, mapId, SPELLFIRE_MARK)) return null;
   const res = room.resources[controllerId];
   if (!res) return null;
   const picks: number[] = [];
@@ -72,7 +74,7 @@ export function applySpellfire(
   }
   if (picks.length < count) return null;
   const roll = rollDice(picks.map((die) => `1d${die}`).join(' + '));
-  if (turn) turn.spellfireUsed = true;
+  markUsedThisTurn(ctx, room, mapId, SPELLFIRE_MARK);
   ctx.emitResources(room, controllerId);
   pushRollMessage(ctx, room, {
     author: token.name,

@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { normalizeEffects } from './effects';
 
 describe('normalizeEffects: hitByAttack', () => {
-  it('сохраняет урон проклятия и метку хода', () => {
+  it('сохраняет урон проклятия и отбрасывает старую метку хода', () => {
     const [effect] = normalizeEffects([
       {
         id: 'curse',
@@ -27,7 +27,6 @@ describe('normalizeEffects: hitByAttack', () => {
     ]);
     expect(effect?.triggers?.[0]).toEqual({
       on: 'hitByAttack',
-      usedTurn: '1:e1',
       damage: {
         to: 'source',
         damageType: 'psychic',
