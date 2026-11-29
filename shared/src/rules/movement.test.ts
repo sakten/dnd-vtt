@@ -183,11 +183,58 @@ describe('planWalk', () => {
     expect(planWalk({ ...base, from: { x: 25, y: 75 }, to: { x: 225, y: 75 }, visibleAt })).toBeNull();
   });
 
-  it('полная слепота: ровно один шаг в соседнюю клетку к курсору', () => {
-    const path = planWalk({ ...base, from: { x: 25, y: 75 }, to: { x: 225, y: 25 }, blind: true });
-    expect(path?.points).toHaveLength(2);
-    expect(path?.cells[1]).toEqual({ cx: 1, cy: 0 });
-    expect(path?.feet).toBe(5);
+  it('марш в мгле идёт по прямой без проверки видимости', () => {
+    const path = planWalk({
+      ...base,
+      from: { x: 25, y: 75 },
+      to: { x: 225, y: 25 },
+      visibleAt: () => false,
+      march: true,
+    });
+    expect(path?.points).toHaveLength(5);
+    expect(path?.cells[path.cells.length - 1]).toEqual({ cx: 4, cy: 0 });
+    expect(path?.points[path.points.length - 1]).toEqual({ x: 225, y: 25 });
+    expect(path?.feet).toBe(20);
+  });
+
+  it('марш останавливается у стены и не обходит её', () => {
+    const path = planWalk({
+      ...base,
+      from: { x: 25, y: 75 },
+      to: { x: 225, y: 75 },
+      walls: [wall(100, 0, 100, 150)],
+      march: true,
+    });
+    expect(path?.points[path.points.length - 1]).toEqual({ x: 75, y: 75 });
+    expect(path?.cells[path.cells.length - 1]).toEqual({ cx: 1, cy: 1 });
+  });
+
+  it('марш останавливается перед врагом и занятой целью', () => {
+    const enemy = [{ id: 'e1', x: 125, y: 75, w: 50, h: 50, faction: 'enemy' }];
+    const stoppedByEnemy = planWalk({
+      ...base,
+      from: { x: 25, y: 75 },
+      to: { x: 225, y: 75 },
+      tokens: enemy,
+      march: true,
+    });
+    expect(stoppedByEnemy?.points[stoppedByEnemy.points.length - 1]).toEqual({ x: 75, y: 75 });
+
+    const ally = [{ id: 'a1', x: 225, y: 75, w: 50, h: 50, faction: 'ally' }];
+    const stoppedBeforeAlly = planWalk({
+      ...base,
+      from: { x: 25, y: 75 },
+      to: { x: 225, y: 75 },
+      tokens: ally,
+      march: true,
+    });
+    expect(stoppedBeforeAlly?.points[stoppedBeforeAlly.points.length - 1]).toEqual({ x: 175, y: 75 });
+  });
+
+  it('марш 2×2 идёт по пересечениям линий', () => {
+    const path = planWalk({ ...base, cells: 2, from: { x: 100, y: 100 }, to: { x: 200, y: 100 }, march: true });
+    expect(path?.points[path.points.length - 1]).toEqual({ x: 200, y: 100 });
+    expect(path?.points.every((p) => p.x % GRID.size === 0 && p.y % GRID.size === 0)).toBe(true);
   });
 
   it('враги/нейтралы блокируют, союзники — сложная местность', () => {

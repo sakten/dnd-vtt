@@ -346,8 +346,12 @@ export interface PlanWalkInput {
   zones: ZoneInstance[];
   /** Видна ли клетка игроку: ходить можно только по видимым (не задано — без ограничения). */
   visibleAt?: ((cx: number, cy: number) => boolean) | null;
-  /** Полная слепота (магическая тьма/мгла без зрения): не больше одной клетки за ход. */
-  blind?: boolean;
+  /**
+   * Слепой марш (мгла/магическая тьма): идти к выбранной клетке по прямой,
+   * не требуя её видимости; первое препятствие (стена/дверь/край/враг/занятая
+   * цель) останавливает на последней свободной клетке.
+   */
+  march?: boolean;
   /** Freedom of Movement: сложная местность и клетки союзников не удваивают стоимость. */
   ignoreDifficult?: boolean;
   /** Полёт: можно проходить сквозь существ (конечная клетка всё равно должна быть свободной). */
@@ -359,6 +363,8 @@ export interface PlanWalkInput {
  * План похода: A* со стенами/дверями; подошва ходока (1×1, 2×2, …) проверяется по
  * всем своим клеткам: враги/нейтралы непроходимы, союзники и сложная местность — ×2;
  * цель, чья подошва накрывает другого, — отмена. Первая точка — ровно текущая позиция.
+ * В режиме `march` (мгла/магическая тьма) — прямой марш без требования видимости:
+ * первое препятствие или занятая цель останавливают на последней свободной клетке.
  */
 export function planWalk(input: PlanWalkInput): FoundPath | null {
   const { grid } = input;
@@ -423,44 +429,67 @@ export function planWalk(input: PlanWalkInput): FoundPath | null {
     even
       ? { x: grid.offsetX + cell.cx * grid.size, y: grid.offsetY + cell.cy * grid.size }
       : cellCenter(cell.cx, cell.cy, grid);
-
-  // Полная слепота: шаг только в одну соседнюю свободную клетку (без опоры на видимость).
-  if (input.blind) {
-    const fromCell = pointCell(input.from, grid);
-    let best: GridCell | null = null;
-    let bestDist = Infinity;
-    for (let dx = -1; dx <= 1; dx++) {
-      for (let dy = -1; dy <= 1; dy++) {
-        if (dx === 0 && dy === 0) continue;
-        const cx = fromCell.cx + dx;
-        const cy = fromCell.cy + dy;
-        if (cx < 0 || cy < 0 || cx >= cols || cy >= rows) continue;
-        if (footprintHits(cx, cy, cells, blocked)) continue;
-        if (footprintHits(cx, cy, cells, occupied)) continue;
-        const center = cellCenter(cx, cy, grid);
-        if (crossesWalls(input.from, center, walls, 'move')) continue;
-        const distance = Math.hypot(center.x - input.to.x, center.y - input.to.y);
-        if (distance < bestDist) {
-          bestDist = distance;
-          best = { cx, cy };
-        }
-      }
-    }
-    if (!best) return null;
-    const point = node(best);
-    const cost = movementCost(input.from, point, grid.size, input.diagonalsBefore ?? 0);
-    return { cells: [fromCell, best], points: [input.from, point], feet: cost.feet, diagonals: cost.diagonals, steps: [cost.feet] };
-  }
-
-  const visibleAt = input.visibleAt ?? null;
-  const cursorCell = pointCell(input.to, grid);
   // Якорь постановки: чётные размеры — по пересечениям, нечётные — по центрам.
   const anchorPoint = {
     x: snapToGrid(input.to.x, grid.offsetX, grid.size, cells),
     y: snapToGrid(input.to.y, grid.offsetY, grid.size, cells),
   };
   const anchorCell = pointCell(anchorPoint, grid);
-  // В невидимую клетку ходить нельзя: маршрут отменяется (кроме режима слепоты выше).
+
+  // Слепой марш: идём к выбранной клетке по прямой, не требуя видимости.
+  // Стена/закрытая дверь/враг/край карты/занятая цель — стоп на последней свободной.
+  if (input.march) {
+    const goal = anchorCell;
+    let cur = startAnchor;
+    const walked: GridCell[] = [];
+    const points: GridPoint[] = [input.from];
+    const steps: number[] = [];
+    let feet = 0;
+    let diagonals = input.diagonalsBefore ?? 0;
+    const canStep = (to: GridCell): boolean => {
+      if (to.cx < 0 || to.cy < 0 || to.cx >= cols || to.cy >= rows) return false;
+      if (footprintHits(to.cx, to.cy, cells, blocked)) return false;
+      // Конечная клетка не должна быть занята никем: остановимся перед ней.
+      if (to.cx === goal.cx && to.cy === goal.cy && footprintHits(to.cx, to.cy, cells, occupied)) return false;
+      return !crossesWalls(node(cur), node(to), walls, 'move');
+    };
+    let guard = Math.abs(goal.cx - cur.cx) + Math.abs(goal.cy - cur.cy) + 2;
+    while ((cur.cx !== goal.cx || cur.cy !== goal.cy) && guard-- > 0) {
+      const dx = Math.sign(goal.cx - cur.cx);
+      const dy = Math.sign(goal.cy - cur.cy);
+      // Сначала диагональ (кратчайший путь), затем ортогональ по большей оси.
+      const candidates: { cx: number; cy: number; diagonal: boolean }[] = [];
+      if (dx && dy) candidates.push({ cx: cur.cx + dx, cy: cur.cy + dy, diagonal: true });
+      const horizontal = { cx: cur.cx + dx, cy: cur.cy, diagonal: false };
+      const vertical = { cx: cur.cx, cy: cur.cy + dy, diagonal: false };
+      if (Math.abs(goal.cx - cur.cx) >= Math.abs(goal.cy - cur.cy)) {
+        if (dx) candidates.push(horizontal);
+        if (dy) candidates.push(vertical);
+      } else {
+        if (dy) candidates.push(vertical);
+        if (dx) candidates.push(horizontal);
+      }
+      const next = candidates.find((c) => canStep(c));
+      if (!next) break;
+      cur = { cx: next.cx, cy: next.cy };
+      const point = node(cur);
+      const mult = cellCostMultiplier(cur.cx, cur.cy, cells, difficult, costly);
+      const units = (next.diagonal ? (diagonals % 2 === 0 ? 1 : 2) : 1) * mult;
+      feet += units * DEFAULT_FEET_PER_CELL;
+      steps.push(units * DEFAULT_FEET_PER_CELL);
+      if (next.diagonal) diagonals += 1;
+      walked.push({ ...cur });
+      points.push(point);
+    }
+    if (points.length < 2) return null;
+    // Первая точка — ровно текущая позиция (как у обычного маршрута).
+    points[0] = { x: input.from.x, y: input.from.y };
+    return { cells: [startAnchor, ...walked], points, feet, diagonals, steps };
+  }
+
+  const visibleAt = input.visibleAt ?? null;
+  const cursorCell = pointCell(input.to, grid);
+  // В невидимую клетку ходить нельзя: маршрут отменяется (кроме марша выше).
   if (visibleAt && !visibleAt(cursorCell.cx, cursorCell.cy)) return null;
   // Конечная клетка должна быть свободной: подошва целиком, цель на занятой клетке не выбирается.
   if (footprintHits(anchorCell.cx, anchorCell.cy, cells, occupied)) return null;

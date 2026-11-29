@@ -11,11 +11,11 @@ import {
   isBanished,
   movementBlocked,
   planWalk,
+  pointCell,
   sightContextOf,
   statNumber,
   tokenSenses,
   visionKindAt,
-  visionRadiiCells,
   type FoundPath,
   type Token,
 } from 'shared';
@@ -60,6 +60,7 @@ function TokenView({ token, ghost = false }: { token: Token; ghost?: boolean }) 
   const fogActive = useGameStore((s) => s.fogMode.active);
   const lightActive = useGameStore((s) => s.lightMode.active);
   const wallsActive = useGameStore((s) => s.wallsMode.active);
+  const fogSight = useGameStore((s) => s.optionalRules.fogSight);
   const isDm = useIsDm();
   const canMove = useCanControl(token);
   const lastClickRef = useRef(0);
@@ -76,7 +77,7 @@ function TokenView({ token, ghost = false }: { token: Token; ghost?: boolean }) 
   // Метка-прицел (Hex/Hunter's Mark): прицел поверх помеченного существа.
   const marked = token.effects.some((e) => e.mark === true && !e.hidden);
 
-  /** Путь токена: видимость, стены, союзники (×2), полная слепота — 1 клетка. */
+  /** Путь токена: видимость, стены, союзники (×2); в мгле — марш до препятствия. */
   const computeRoute = (world: { x: number; y: number }): FoundPath | null => {
     const st = useGameStore.getState();
     const map = activeMapOf(st);
@@ -87,7 +88,8 @@ function TokenView({ token, ghost = false }: { token: Token; ghost?: boolean }) 
     const turn = entry?.tokenId === token.id ? map.combat.turns[entry.id] : undefined;
 
     let visibleAt: ((cx: number, cy: number) => boolean) | null = null;
-    let blind = false;
+    let inFog = false;
+    let seenAt: ((cx: number, cy: number) => boolean) | null = null;
     if (!isDm && visionViewersList && visionViewersList.length > 0) {
       const viewers = visionViewersList;
       const sight = { ...sightContextOf(map, pathGrid), light: lightMap };
@@ -103,9 +105,16 @@ function TokenView({ token, ghost = false }: { token: Token; ghost?: boolean }) 
         return seen;
       };
       const kind = visionKindAt(sight, { x: token.x, y: token.y });
-      const radii = visionRadiiCells(map.vision.darkness, tokenSenses(token), kind);
-      blind = radii.length === 1 && radii[0] === 0;
+      inFog = kind === 'obscured' || kind === 'magical';
+      // Что игрок реально видит: с опцией «Видимость в мгле», иначе в мгле — только своя клетка.
+      seenAt = (cx, cy) =>
+        viewers.some((v) =>
+          canSee({ x: v.x, y: v.y }, cellCenter(cx, cy, pathGrid), v.senses, sight, { fogSight })
+        );
     }
+    const targetCell = pointCell(world, pathGrid);
+    // Слепой марш — только пока токен в мгле/магической тьме и цель ему не видна.
+    const march = inFog && !!seenAt && !seenAt(targetCell.cx, targetCell.cy);
 
     return planWalk({
       from: { x: token.x, y: token.y },
@@ -120,7 +129,7 @@ function TokenView({ token, ghost = false }: { token: Token; ghost?: boolean }) 
       cells: token.cells,
       zones: map.zones,
       visibleAt,
-      blind,
+      march,
       // Freedom of Movement и полёт: маршрут не удваивает сложную местность;
       // полёт дополнительно позволяет проходить сквозь существ.
       ignoreDifficult: hasCondition(token.conditions, 'flying') || ignoresDifficultTerrain(token.effects),
@@ -216,7 +225,7 @@ function TokenView({ token, ghost = false }: { token: Token; ghost?: boolean }) 
           .filter(
             (e) =>
               sight &&
-              canSee(point, e, senses, sight) &&
+              canSee(point, e, senses, sight, { fogSight }) &&
               tokenSeenByConditions(current, e, grid.size, point)
           )
           .map((e) => e.id)
@@ -261,7 +270,7 @@ function TokenView({ token, ghost = false }: { token: Token; ghost?: boolean }) 
       cancelAnimationFrame(raf);
       window.clearTimeout(timer);
     };
-  }, [moving, token.id, finishTokenWalk, moveToken, stepTokenWalk, grid.size]);
+  }, [moving, token.id, finishTokenWalk, moveToken, stepTokenWalk, grid.size, fogSight]);
 
   const circleClip = (ctx: Konva.Context) => {
     ctx.arc(0, 0, token.w / 2, 0, Math.PI * 2, false);
