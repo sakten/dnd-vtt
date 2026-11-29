@@ -501,6 +501,25 @@ const effectTriggerSpec: Record<string, unknown> = {
   additionalProperties: false,
 };
 
+/** Урон триггера (общий для hitByAttack/retaliate/willingMove). */
+const triggerDamageAction: Record<string, unknown> = {
+  type: 'object',
+  properties: {
+    damageType: { $ref: '#/$defs/valueExpr' },
+    dice: { $ref: '#/$defs/valueExpr' },
+    amount: { $ref: '#/$defs/valueExpr' },
+    to: enumOf(['source', 'self']),
+    feet: { type: 'number' },
+    proficiency: { type: 'boolean' },
+    requiresMark: { $ref: '#/$defs/valueExpr' },
+    meleeOnly: { type: 'boolean' },
+    requiresTempHp: { type: 'boolean' },
+    oncePerTurn: { type: 'boolean' },
+  },
+  required: ['damageType', 'to'],
+  additionalProperties: false,
+};
+
 const triggerAction: Record<string, unknown> = {
   oneOf: [
     {
@@ -523,25 +542,7 @@ const triggerAction: Record<string, unknown> = {
     },
     {
       type: 'object',
-      properties: {
-        damage: {
-          type: 'object',
-          properties: {
-            damageType: { $ref: '#/$defs/valueExpr' },
-            dice: { $ref: '#/$defs/valueExpr' },
-            amount: { $ref: '#/$defs/valueExpr' },
-            to: enumOf(['source', 'self']),
-            feet: { type: 'number' },
-            proficiency: { type: 'boolean' },
-            requiresMark: { $ref: '#/$defs/valueExpr' },
-            meleeOnly: { type: 'boolean' },
-            requiresTempHp: { type: 'boolean' },
-            oncePerTurn: { type: 'boolean' },
-          },
-          required: ['damageType', 'to'],
-          additionalProperties: false,
-        },
-      },
+      properties: { damage: { $ref: '#/$defs/triggerDamageAction' } },
       required: ['damage'],
       additionalProperties: false,
     },
@@ -1367,6 +1368,7 @@ const DEFS: Record<string, unknown> = {
   modifierSpec,
   modifierPlain,
   effectTriggerSpec,
+  triggerDamageAction,
   triggerAction,
   gatedValueExpr,
   gatedModifier,

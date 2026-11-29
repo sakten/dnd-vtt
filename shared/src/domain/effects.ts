@@ -233,6 +233,25 @@ export type TriggerReaction =
   | { kind: 'ward'; types: string[] }
   | { kind: 'saveCondition'; ability: AbilityKey; feet: number; condition: ConditionKey };
 
+/** Урон триггера (runtime): конкретные значения после компиляции. */
+export interface TriggerDamage {
+  dice?: string;
+  amount?: number;
+  damageType?: string;
+  to: 'source' | 'self';
+  feet?: number;
+  /** Урон равен бонусу владения носителя (Shadowmoor Hexer). */
+  proficiency?: boolean;
+  /** Только если источник отмечен этим ключом (Hex). */
+  requiresMark?: string;
+  /** Только ближняя атака (Armor of Agathys/Fire Shield). */
+  meleeOnly?: boolean;
+  /** Только если у носителя были временные HP до урона (Armor of Agathys). */
+  requiresTempHp?: boolean;
+  /** Один раз за текущий ход (метка на состоянии боя). */
+  oncePerTurn?: boolean;
+}
+
 /**
  * Инстанс триггера эффекта: событие + типизированный payload (R16, AUTOMATION.md §3.2).
  * Единый формат вместо именованных полей: способности ссылаются на событие, а не
@@ -243,23 +262,7 @@ export interface TriggerInstance {
   /** Спас носителя события (Sanctuary: WIS против СЛ каста; `dc` подставляет apply). */
   save?: { ability: AbilityKey; dc?: number; advantage?: boolean };
   /** Урон: ответный источнику (`to:'source'`) или носителю (Booming Blade, `feet`). */
-  damage?: {
-    dice?: string;
-    amount?: number;
-    damageType?: string;
-    to: 'source' | 'self';
-    feet?: number;
-    /** Урон равен бонусу владения носителя (Shadowmoor Hexer). */
-    proficiency?: boolean;
-    /** Только если источник отмечен этим ключом (Hex). */
-    requiresMark?: string;
-    /** Только ближняя атака (Armor of Agathys/Fire Shield). */
-    meleeOnly?: boolean;
-    /** Только если у носителя были временные HP до урона (Armor of Agathys). */
-    requiresTempHp?: boolean;
-    /** Один раз за текущий ход (метка на состоянии боя). */
-    oncePerTurn?: boolean;
-  };
+  damage?: TriggerDamage;
   /** Снижение входящего урона перечисленных типов (Resistance). */
   reduce?: { dice: string; types: string[] };
   /** Доп. урон по носителю: `oncePerTurn` — Elemental Bane, `from:'source'` — Spirit Shroud/CME. */

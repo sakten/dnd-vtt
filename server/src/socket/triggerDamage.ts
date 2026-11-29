@@ -5,7 +5,6 @@ import type { ApplyDamageInput, DamageApplication } from './damage';
 import type { ConnCtx } from './context';
 import { markUsedThisTurn, usedThisTurn } from './turnMarks';
 
-export type TriggerDamage = NonNullable<TriggerInstance['damage']>;
 export type ApplyDamageFn = (input: ApplyDamageInput) => DamageApplication;
 
 export interface TriggerDamageOptions {

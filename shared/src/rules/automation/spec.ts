@@ -233,6 +233,25 @@ export interface ModifierSpec extends Omit<Modifier, 'id' | 'value' | 'filter'> 
   };
 }
 
+/** Урон триггера (authored): ответный атакующему или самому носителю. */
+export interface TriggerDamageAction {
+  damageType: ValueExpr;
+  dice?: ValueExpr;
+  amount?: ValueExpr;
+  to: 'source' | 'self';
+  feet?: number;
+  /** Урон равен бонусу владения носителя. */
+  proficiency?: boolean;
+  /** Только если источник отмечен этим ключом. */
+  requiresMark?: ValueExpr;
+  /** Только ближняя атака. */
+  meleeOnly?: boolean;
+  /** Только если были временные HP до урона. */
+  requiresTempHp?: boolean;
+  /** Раз за текущий ход. */
+  oncePerTurn?: boolean;
+}
+
 /**
  * Блок `triggers` (AUTOMATION.md §3.2): единый словарь событий × общие операции.
  * Событие — точка рантайма, операция — общий payload; спелл ссылается на событие,
@@ -243,25 +262,7 @@ export type TriggerAction =
   /** Спасбросок носителя события; при провале/успехе — вложенные операции. */
   | { save: { ability: AbilityKey; dc?: ValueExpr; onFail?: TriggerAction[]; onSuccess?: TriggerAction[] } }
   /** Урон: ответный атакующему (`to:'source'`) или самому носителю (Booming Blade, `feet`). */
-  | {
-      damage: {
-        damageType: ValueExpr;
-        dice?: ValueExpr;
-        amount?: ValueExpr;
-        to: 'source' | 'self';
-        feet?: number;
-        /** Урон равен бонусу владения носителя. */
-        proficiency?: boolean;
-        /** Только если источник отмечен этим ключом. */
-        requiresMark?: ValueExpr;
-        /** Только ближняя атака. */
-        meleeOnly?: boolean;
-        /** Только если были временные HP до урона. */
-        requiresTempHp?: boolean;
-        /** Раз за текущий ход. */
-        oncePerTurn?: boolean;
-      };
-    }
+  | { damage: TriggerDamageAction }
   /** Уменьшение получаемого урона перечисленных типов (Resistance). */
   | { reduce: { dice: ValueExpr; types: ValueExpr[] } }
   /** Доп. урон по носителю: `oncePerTurn` — Elemental Bane, `from:'source'` — Spirit Shroud/CME. */

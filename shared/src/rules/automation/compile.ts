@@ -1,6 +1,6 @@
 import type { AutomationDef, AutomationDice, AutomationEffect, AutomationPayload, AutomationUtility, GrantedAction, SummonDef, ZoneDef } from '../../domain/automation';
 import type { AbilityKey } from '../../domain/core';
-import type { ConditionKey, Modifier, TriggerEvent, TriggerInstance } from '../../domain/effects';
+import type { ConditionKey, Modifier, TriggerDamage, TriggerEvent, TriggerInstance } from '../../domain/effects';
 import { modifierModeAllowed } from '../../domain/effects';
 import { ABILITIES, DAMAGE_TYPES, SKILLS } from '../../labels';
 import { CONDITION_KEYS } from '../conditions';
@@ -23,6 +23,7 @@ import type {
   SpecIssue,
   SummonSpec,
   TriggerAction,
+  TriggerDamageAction,
   TriggerList,
   UsesSpec,
   UtilitySpec,
@@ -173,6 +174,35 @@ function resolveValue(ctx: CompileCtx, expr: ValueExpr | undefined): string | nu
 }
 
 /** Обязательное значение: не резолвилось — ошибка компиляции (а не молчаливое поле). */
+/**
+ * Runtime-урон триггера из authored-операции: общий для hitByAttack, retaliate
+ * и willingMove. Различия событий — только `to` и обязательность полей.
+ */
+function compileTriggerDamage(
+  ctx: CompileCtx,
+  action: TriggerDamageAction,
+  at: string,
+  event: string,
+  to: 'source' | 'self'
+): TriggerDamage {
+  if (action.to !== to) {
+    throw new Error(`AutomationSpec ${ctx.spec.key}: ${at} — ${event} принимает damage to:'${to}'`);
+  }
+  const damage: TriggerDamage = {
+    to,
+    damageType: String(mustValue(ctx, action.damageType, at)),
+  };
+  if (action.dice !== undefined) damage.dice = String(mustValue(ctx, action.dice, at));
+  if (action.amount !== undefined) damage.amount = Number(mustValue(ctx, action.amount, at));
+  if (action.feet !== undefined) damage.feet = action.feet;
+  if (action.proficiency) damage.proficiency = true;
+  if (action.requiresMark !== undefined) damage.requiresMark = String(mustValue(ctx, action.requiresMark, at));
+  if (action.meleeOnly) damage.meleeOnly = true;
+  if (action.requiresTempHp) damage.requiresTempHp = true;
+  if (action.oncePerTurn) damage.oncePerTurn = true;
+  return damage;
+}
+
 function mustValue(ctx: CompileCtx, expr: ValueExpr, label: string): string | number {
   const value = resolveValue(ctx, expr);
   if (value === undefined) throw new Error(`AutomationSpec ${ctx.spec.key}: не резолвится ${label}`);
@@ -402,28 +432,11 @@ function compileTriggers(ctx: CompileCtx, triggers: EffectTriggers, effectId: st
 
   event('hitByAttack', (action, at) => {
     if (!('damage' in action)) throw new Error(`AutomationSpec ${ctx.spec.key}: ${at} — только damage`);
-    if (action.damage.to !== 'source') {
-      throw new Error(`AutomationSpec ${ctx.spec.key}: ${at} — hitByAttack принимает damage to:'source'`);
-    }
     return {
       op: 'hitByAttack',
       trigger: {
         on: 'hitByAttack',
-        damage: {
-          to: 'source',
-          damageType: String(mustValue(ctx, action.damage.damageType, at)),
-          ...(action.damage.dice ? { dice: String(mustValue(ctx, action.damage.dice, at)) } : {}),
-          ...(action.damage.amount !== undefined
-            ? { amount: Number(mustValue(ctx, action.damage.amount, at)) }
-            : {}),
-          ...(action.damage.proficiency ? { proficiency: true } : {}),
-          ...(action.damage.oncePerTurn ? { oncePerTurn: true } : {}),
-          ...(action.damage.meleeOnly ? { meleeOnly: true } : {}),
-          ...(action.damage.requiresTempHp ? { requiresTempHp: true } : {}),
-          ...(action.damage.requiresMark !== undefined
-            ? { requiresMark: String(mustValue(ctx, action.damage.requiresMark, at)) }
-            : {}),
-        },
+        damage: compileTriggerDamage(ctx, action.damage, at, 'hitByAttack', 'source'),
       },
     };
   });
@@ -442,26 +455,11 @@ function compileTriggers(ctx: CompileCtx, triggers: EffectTriggers, effectId: st
       };
     }
     if ('damage' in action) {
-      if (action.damage.to !== 'source') {
-        throw new Error(`AutomationSpec ${ctx.spec.key}: ${at} — damaged принимает damage to:'source'`);
-      }
       return {
         op: 'retaliate',
         trigger: {
           on: 'damaged',
-          damage: {
-            to: 'source',
-            damageType: String(mustValue(ctx, action.damage.damageType, at)),
-            ...(action.damage.dice ? { dice: String(mustValue(ctx, action.damage.dice, at)) } : {}),
-            ...(action.damage.amount !== undefined ? { amount: Number(mustValue(ctx, action.damage.amount, at)) } : {}),
-            ...(action.damage.meleeOnly ? { meleeOnly: true } : {}),
-            ...(action.damage.requiresTempHp ? { requiresTempHp: true } : {}),
-            ...(action.damage.proficiency ? { proficiency: true } : {}),
-            ...(action.damage.oncePerTurn ? { oncePerTurn: true } : {}),
-            ...(action.damage.requiresMark !== undefined
-              ? { requiresMark: String(mustValue(ctx, action.damage.requiresMark, at)) }
-              : {}),
-          },
+          damage: compileTriggerDamage(ctx, action.damage, at, 'damaged', 'source'),
         },
       };
     }
@@ -537,22 +535,18 @@ function compileTriggers(ctx: CompileCtx, triggers: EffectTriggers, effectId: st
   });
 
   event('willingMove', (action, at) => {
-    if (!('damage' in action) || action.damage.to !== 'self') {
+    if (!('damage' in action)) {
       throw new Error(`AutomationSpec ${ctx.spec.key}: ${at} — willingMove принимает damage to:'self'`);
     }
     if (action.damage.dice === undefined) {
       throw new Error(`AutomationSpec ${ctx.spec.key}: ${at} — willingMove требует dice`);
     }
+    const damage = compileTriggerDamage(ctx, action.damage, at, 'willingMove', 'self');
     return {
       op: 'willingMove',
       trigger: {
         on: 'willingMove',
-        damage: {
-          to: 'self',
-          dice: String(mustValue(ctx, action.damage.dice, at)),
-          damageType: String(mustValue(ctx, action.damage.damageType, at)),
-          feet: action.damage.feet ?? 5,
-        },
+        damage: { ...damage, feet: action.damage.feet ?? 5 },
       },
     };
   });
