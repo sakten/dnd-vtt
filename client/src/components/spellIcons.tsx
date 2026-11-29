@@ -553,6 +553,14 @@ export const SPELL_ICONS: Record<string, ReactNode> = {
       <g fill="#fff"><circle cx="8" cy="14" r="1.2"/><circle cx="56" cy="18" r="1.2"/><circle cx="52" cy="50" r="1"/></g>
     </>
   ),
+  'confounding shadows': (
+    <>
+      <defs><radialGradient id="g-cfs" cx="40%" cy="35%" r="65%"><stop offset="0%" stopColor="#6b4a8f"/><stop offset="60%" stopColor="#2a1638"/><stop offset="100%" stopColor="#0a0414"/></radialGradient></defs>
+      <circle cx="32" cy="30" r="22" fill="url(#g-cfs)"/>
+      <path d="M10 44c10-6 18-6 26-2s14 4 22-2M8 52c12-6 20-6 28-2s16 4 24-2" stroke="#8f6bb5" strokeWidth="2" opacity=".55" fill="none"/>
+      <g fill="#d9c6ff"><circle cx="22" cy="24" r="1.6"/><circle cx="40" cy="20" r="1.2"/><circle cx="44" cy="36" r="1.8"/><circle cx="26" cy="38" r="1"/></g>
+    </>
+  ),
   'color spray': (
     <>
       <defs>

@@ -1,6 +1,6 @@
 {
-  "attribution": "Cat's Spring — Cthulhu by Torchlight (CBT); Hunter Sense — Grim Hollow (GHLoE). Short mechanical summaries.",
-  "count": 2,
+  "attribution": "Cat's Spring and Confounding Shadows — Cthulhu by Torchlight (CBT); Hunter Sense — Grim Hollow (GHLoE). Short mechanical summaries.",
+  "count": 3,
   "spells": [
     {
       "key": "CBT:Cat's Spring",
@@ -74,6 +74,45 @@
             "name": "Hunter Sense",
             "duration": { "type": "concentration" },
             "concentration": true,
+            "to": "targets",
+            "modifiers": []
+          }
+        ]
+      }
+    },
+    {
+      "key": "CBT:Confounding Shadows",
+      "name": "Confounding Shadows",
+      "source": "CBT",
+      "level": 0,
+      "school": "Conjuration",
+      "time": [{ "number": 1, "unit": "action" }],
+      "range": { "type": "point", "distance": { "type": "feet", "amount": 120 } },
+      "components": { "v": true, "s": true },
+      "duration": [{ "type": "timed", "duration": { "type": "round", "amount": 1 } }],
+      "classes": ["bard", "sorcerer", "warlock", "wizard"],
+      "damage": { "dice": ["1d6"], "types": ["psychic"] },
+      "save": ["wis"],
+      "description": [
+        "You create an orb of writhing shadows and hurl it at a creature within range. The target must succeed on a Wisdom saving throw or take 1d6 Psychic damage and it is unable to see you until the end of your next turn."
+      ],
+      "higherLevel": [
+        "The damage increases by 1d6 when you reach levels 5 (2d6), 11 (3d6), and 17 (4d6)."
+      ],
+      "cantrip": [
+        { "level": 5, "dice": "2d6" },
+        { "level": 11, "dice": "3d6" },
+        { "level": 17, "dice": "4d6" }
+      ],
+      "automation": {
+        "primary": "save",
+        "save": { "ability": "wis" },
+        "damage": { "dice": { "ref": "spellDamage" }, "types": ["psychic"] },
+        "effects": [
+          {
+            "id": "confoundingShadows",
+            "name": "Не видит заклинателя",
+            "duration": { "type": "endOfTurn", "of": "source" },
             "to": "targets",
             "modifiers": []
           }

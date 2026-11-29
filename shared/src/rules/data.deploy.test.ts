@@ -45,7 +45,7 @@ const HASHES = {
   invocations: '7efff7e520cc92ad',
   maneuvers: '98e5b88e86c01a3a',
   cbtFeatures: 'b0e88c690dd3a755',
-  cbtSpells: '96d57dc5ff0cccfc',
+  cbtSpells: 'e3399e74e76315f1',
   homebrewSpells: '81580b3fb8bde143',
 };
 
@@ -131,6 +131,7 @@ describe('снимок данных', () => {
     expect(spells.map((s) => [s.key, s.source])).toEqual([
       ["CBT:Cat's Spring", 'CBT'],
       ['GHLoE:Hunter Sense', 'GHLoE'],
+      ['CBT:Confounding Shadows', 'CBT'],
     ]);
     const cat = spells[0]!;
     expect(cat.automation?.primary).toBe('attack');
