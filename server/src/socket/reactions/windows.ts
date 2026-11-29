@@ -1,10 +1,7 @@
 import {
-  abilityMod,
   absorbTypesOf,
-  hostileTokens,
   isIncapacitated,
   rollDice,
-  superiorityDie,
   triggersOn,
   type AttackEntry,
   type DiceRollResult,
@@ -15,9 +12,8 @@ import {
 import type { Room } from '../../roomTypes';
 import type { ConnCtx } from '../context';
 import { withinFeet } from '../../rooms';
-import type { WeaponDamageMods } from '../attackResolve';
+import { mergeDamageMods, type WeaponDamageMods } from '../attackResolve';
 import { applyBonusDieChoices, applyCombatInspirationChoices, bonusDieOptions } from '../bonusDice';
-import { pushRollMessage } from '../messages';
 import {
   applyCounterAttack,
   applyRollBonusChoices,
@@ -25,19 +21,12 @@ import {
   featureOffer,
   featureOption,
   findFeatureReaction,
-  reactionDieExpr,
   rollBonusOffers,
   spendFeatureCost,
 } from './features';
+import { featureKind, type HitWindowQuery } from './featureKinds';
 import { applyDamage } from '../damage';
-import {
-  audienceOf,
-  classLevelOf,
-  diceMax,
-  reactionOfferAllowed,
-  reactionSlotFree,
-  type ReactionChoice,
-} from './internal';
+import { audienceOf, reactionOfferAllowed, reactionSlotFree, type ReactionChoice } from './internal';
 import { openReactionWindow, type ReactionOfferInput } from './queue';
 import { acBonusOf, applyFountReaction, applyReactionChoice, applyWardReaction, reactionSpellOptions } from './spellReactions';
 
@@ -63,7 +52,7 @@ export interface AttackWindowPlan {
 
 /** Выбранные в окне попадания черты → модификаторы урона (половина/AC/снижение). */
 function attackWindowMods(ctx: ConnCtx, room: Room, mapId: string, choices: ReactionChoice[]): WeaponDamageMods {
-  const mods: WeaponDamageMods = {};
+  let mods: WeaponDamageMods = {};
   for (const choice of choices) {
     if (!choice.optionId?.startsWith('feature:')) continue;
     const id = choice.optionId.slice('feature:'.length);
@@ -73,76 +62,8 @@ function attackWindowMods(ctx: ConnCtx, room: Room, mapId: string, choices: Reac
     const def = availableFeatureReactions(room, reactor, 'attackHit').find((d) => d.id === id);
     if (!def) continue;
     if (!spendFeatureCost(ctx, room, reactor, choiceMapId, def)) continue;
-    if (def.kind === 'halveDamage') {
-      mods.halveDamage = true;
-      continue;
-    }
-    if (def.kind === 'reduceDamage') {
-      const roll = rollDice(def.dice ?? '2d6');
-      let reduction = roll.total;
-      if (def.abilityBonus) {
-        const abilities = (ctx.manager.abilitiesForToken(room, reactor) ?? {}) as Partial<Record<string, number>>;
-        reduction += abilityMod(abilities[def.abilityBonus] ?? 10);
-      }
-      if (def.levelBonusClass) reduction += classLevelOf(room, reactor, def.levelBonusClass);
-      mods.flatReduction = (mods.flatReduction ?? 0) + reduction;
-      if (def.redirect) mods.redirect = { reactorId: reactor.id, mapId: choiceMapId };
-      pushRollMessage(ctx, room, {
-        author: reactor.name,
-        roll,
-        kind: 'plain',
-        params: { subject: `${def.name} (−${reduction} урона)` },
-      });
-      continue;
-    }
-    if (def.kind === 'acBonus') {
-      const expr = def.diceFrom
-        ? reactionDieExpr(def, room, reactor)
-        : def.dice ?? `1d${superiorityDie(classLevelOf(room, reactor, def.className ?? '') || 1)}`;
-      if (!expr) continue;
-      const roll = rollDice(expr);
-      mods.extraAc = (mods.extraAc ?? 0) + roll.total;
-      pushRollMessage(ctx, room, {
-        author: reactor.name,
-        roll,
-        kind: 'plain',
-        params: { subject: `${def.name} (+${roll.total} к AC)` },
-      });
-      continue;
-    }
-    if (def.kind === 'acBonusAlly') {
-      const roll = rollDice(def.dice ?? '1d8');
-      mods.extraAc = (mods.extraAc ?? 0) + roll.total;
-      pushRollMessage(ctx, room, {
-        author: reactor.name,
-        roll,
-        kind: 'plain',
-        params: { subject: `${def.name} (+${roll.total} к AC)` },
-      });
-      continue;
-    }
-    if (def.kind === 'rollPenalty' || def.kind === 'damagePenalty') {
-      const expr = reactionDieExpr(def, room, reactor);
-      if (!expr) continue;
-      const roll = rollDice(expr);
-      if (def.kind === 'rollPenalty') {
-        mods.extraAc = (mods.extraAc ?? 0) + roll.total;
-        pushRollMessage(ctx, room, {
-          author: reactor.name,
-          roll,
-          kind: 'plain',
-          params: { subject: `${def.name} (−${roll.total} к атаке)` },
-        });
-      } else {
-        mods.flatReduction = (mods.flatReduction ?? 0) + roll.total;
-        pushRollMessage(ctx, room, {
-          author: reactor.name,
-          roll,
-          kind: 'plain',
-          params: { subject: `${def.name} (−${roll.total} урона)` },
-        });
-      }
-    }
+    const next = featureKind(def)?.hitMods?.({ ctx, room, mapId: choiceMapId, reactor, def });
+    if (next) mods = mergeDamageMods(mods, next);
   }
   return mods;
 }
@@ -184,7 +105,7 @@ export function offerDamageReactions(
   if (isIncapacitated(target.conditions)) return;
   if (!reactionSlotFree(ctx.manager, room, mapId, target)) return;
   const features = availableFeatureReactions(room, target, 'damage').filter((def) => {
-    if (def.kind !== 'counterAttack' && def.kind !== 'damageBack') return false;
+    if (featureKind(def)?.damageWindow !== true) return false;
     if (def.rangeFeet && !withinFeet(room, target, source, def.rangeFeet)) return false;
     return true;
   });
@@ -243,8 +164,11 @@ export function offerDamageReactions(
           if (choice.optionId.startsWith('feature:')) {
             const id = choice.optionId.slice('feature:'.length);
             const def = findFeatureReaction(currentRoom, target, ['damage'], id);
-            if (def?.kind === 'damageBack') applyDamageBackReaction(ctx, currentRoom, choice, source, def);
-            else applyCounterAttack(ctx, currentRoom, choice, source);
+            if (def && featureKind(def)?.damageBack === true) {
+              applyDamageBackReaction(ctx, currentRoom, choice, source, def);
+            } else {
+              applyCounterAttack(ctx, currentRoom, choice, source);
+            }
           } else if (choice.optionId.startsWith('ward:')) applyWardReaction(ctx, currentRoom, choice, damage);
           else if (choice.optionId.startsWith('fount:')) applyFountReaction(ctx, currentRoom, choice, source);
           else applyReactionChoice(ctx, currentRoom, choice, [source]);
@@ -271,7 +195,7 @@ export function openAttackMissWindows(
   if (!target || !targetMapId) return false;
   const melee = plan.rangeType !== 'ranged';
   const features = availableFeatureReactions(room, target, 'attackMiss').filter(
-    (def) => def.kind === 'counterAttack' && (!def.meleeOnly || melee)
+    (def) => featureKind(def)?.missWindow?.({ def, melee }) ?? false
   );
   const offers: ReactionOfferInput[] = [];
   let bonus = 0;
@@ -351,33 +275,21 @@ export function openAttackHitWindows(
   if (!target || !targetMapId) return false;
   const { ac, total, melee } = input;
   const features = availableFeatureReactions(room, target, 'attackHit').filter((def) => {
-    if (def.kind === 'halveDamage') return true;
-    if (def.kind === 'reduceDamage') {
-      // Отражение атак — только когда бьют самого монаха (self), не союзника.
-      if (def.targets !== 'self') return false;
-      if (def.damageTypes?.length) {
-        return !!plan.damageType && def.damageTypes.includes(plan.damageType);
-      }
-      return true;
-    }
-    if (def.kind === 'acBonus') {
-      if (def.meleeOnly && !melee) return false;
-      const expr = def.diceFrom ? reactionDieExpr(def, room, target) : undefined;
-      const margin = expr ? diceMax(expr) : def.amount ?? 0;
-      return total < ac + margin;
-    }
-    // Режущие слова носителя (Знание): −кость к атаке врага или к урону.
-    if (def.kind === 'rollPenalty' || def.kind === 'damagePenalty') {
-      if (def.hostileSource && (!plan.attacker || !hostileTokens(target, plan.attacker))) return false;
-      if (def.rangeFeet) {
-        if (!plan.attacker) return false;
-        if (!withinFeet(room, target, plan.attacker, def.rangeFeet)) return false;
-      }
-      if (def.kind === 'damagePenalty') return true;
-      const expr = reactionDieExpr(def, room, target);
-      return !!expr && total - diceMax(expr) < ac;
-    }
-    return false;
+    const query: HitWindowQuery = {
+      ctx,
+      room,
+      mapId: targetMapId,
+      reactor: target,
+      protectedToken: target,
+      def,
+      self: true,
+      melee,
+      total,
+      ac,
+      damageType: plan.damageType,
+      attacker: plan.attacker,
+    };
+    return featureKind(def)?.hitWindow?.(query) ?? false;
   });
   const spellOpts = reactionSpellOptions(room, target, 'attackHit').filter((o) => {
     const absorb = absorbTypesOf(o.spellKey ?? '');
@@ -396,25 +308,21 @@ export function openAttackHitWindows(
     if (isIncapacitated(helper.conditions)) continue;
     if (!reactionSlotFree(ctx.manager, room, targetMapId, helper)) continue;
     const defs = availableFeatureReactions(room, helper, 'attackHit').filter((def) => {
-      // Режущие слова (Знание): кость снимается с атаки/урона врага, дистанция и видимость — до атакующего.
-      if (def.kind === 'rollPenalty' || def.kind === 'damagePenalty') {
-        if (!plan.attacker) return false;
-        if (def.hostileSource && !hostileTokens(helper, plan.attacker)) return false;
-        if (!reactionOfferAllowed(ctx, room, targetMapId, helper, plan.attacker, def.rangeFeet)) return false;
-        if (def.kind === 'damagePenalty') return true;
-        const expr = reactionDieExpr(def, room, helper);
-        return !!expr && total - diceMax(expr) < ac;
-      }
-      if (def.kind !== 'reduceDamage' && def.kind !== 'acBonusAlly') return false;
-      // Черты защиты себя (Отражение атак) в цикле защитников-союзников не предлагаем.
-      if (def.kind === 'reduceDamage' && def.targets !== 'creature') return false;
-      if (def.kind === 'reduceDamage' && def.damageTypes?.length) {
-        if (!plan.damageType || !def.damageTypes.includes(plan.damageType)) return false;
-      }
-      // RAW (Щит духов, Защитный манёвр): защищаемое существо в пределах дистанции, которое видишь.
-      if (!reactionOfferAllowed(ctx, room, targetMapId, helper, target, def.rangeFeet)) return false;
-      if (def.kind === 'reduceDamage') return total > 0;
-      return total < ac + diceMax(def.dice);
+      const query: HitWindowQuery = {
+        ctx,
+        room,
+        mapId: targetMapId,
+        reactor: helper,
+        protectedToken: target,
+        def,
+        self: false,
+        melee,
+        total,
+        ac,
+        damageType: plan.damageType,
+        attacker: plan.attacker,
+      };
+      return featureKind(def)?.hitWindow?.(query) ?? false;
     });
     if (!defs.length) continue;
     helperOffers.push(featureOffer(ctx, room, targetMapId, helper, defs));

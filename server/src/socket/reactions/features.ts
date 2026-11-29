@@ -1,6 +1,5 @@
 import {
   abilityMod,
-  bardicDie,
   characterLevel,
   hasManeuver,
   isIncapacitated,
@@ -36,6 +35,7 @@ import {
   reactionSlotFree,
   type ReactionChoice,
 } from './internal';
+import { featureKind, reactionDieExpr } from './featureKinds';
 import { opportunityAttack } from './opportunity';
 
 /** Доступные персонажу реакционные черты под триггер (с оплатой ресурсов). */
@@ -100,15 +100,6 @@ export function featureOffer(
   };
 }
 
-/** Кость реакционной черты: фиксированная или по уровню класса (Режущие слова — бардовская). */
-export function reactionDieExpr(def: ReactionFeatureDef, room: Room, token: Token): string | undefined {
-  if (def.diceFrom === 'bard') return `1d${bardicDie(classLevelOf(room, token, 'bard') || 1)}`;
-  if (def.diceFrom === 'superiority') {
-    return `1d${superiorityDie(classLevelOf(room, token, def.className ?? 'fighter') || 1)}`;
-  }
-  return def.dice;
-}
-
 /** Тратит реакцию и ресурс черты (сначала проверка обоих). */
 export function spendFeatureCost(ctx: ConnCtx, room: Room, token: Token, mapId: string, def: ReactionFeatureDef): boolean {
   const cid = controllerIdOfToken(room, token);
@@ -138,7 +129,7 @@ export function applyAttackRollChoices(
     if (choice.optionId?.startsWith('feature:')) {
       const id = choice.optionId.slice('feature:'.length);
       const def = findFeatureReaction(room, target, ['attackRoll'], id);
-      if (!def || def.kind !== 'disadvantage') continue;
+      if (!def || featureKind(def)?.preRoll !== true) continue;
       if (imposed) continue; // помеха не складывается — остальным ресурс не тратим
       if (!spendFeatureCost(ctx, room, target, choice.mapId, def)) continue;
       imposed = true;
@@ -164,7 +155,7 @@ export function applyCounterAttack(
   const reactor = choiceToken(ctx, room, choice);
   if (!reactor) return;
   const def = findFeatureReaction(room, reactor, ['attackMiss', 'damage'], id);
-  if (!def || def.kind !== 'counterAttack') return;
+  if (!def || featureKind(def)?.counterAttack !== true) return;
   if (!spendFeatureCost(ctx, room, reactor, choice.mapId, def)) return;
   const source = opportunityAttack(ctx, room, reactor);
   if (!source) return;
@@ -231,7 +222,7 @@ export function preRollOffers(ctx: ConnCtx, room: Room, prep: WeaponAttackPrep):
   if (!reactionSlotFree(ctx.manager, room, targetMapId, target)) return [];
   const features = availableFeatureReactions(room, target, 'attackRoll').filter(
     // RAW (Ослепляющая вспышка): существо в 30 футах, которое видишь.
-    (def) => def.kind === 'disadvantage' && reactionOfferAllowed(ctx, room, targetMapId, target, attacker, 30)
+    (def) => featureKind(def)?.preRoll === true && reactionOfferAllowed(ctx, room, targetMapId, target, attacker, 30)
   );
   if (!features.length) return [];
   return [featureOffer(ctx, room, targetMapId, target, features)];
@@ -351,7 +342,7 @@ export function rollBonusOffers(
       if (!reactionSlotFree(ctx.manager, room, attackerMapId, helper)) continue;
     }
     const defs = availableFeatureReactions(room, helper, 'attackMiss').filter((def) => {
-      if (def.kind !== 'rollBonus') return false;
+      if (featureKind(def)?.rollBonus !== true) return false;
       // Бонус «только себе» (Точный удар) не предлагается союзникам.
       if (!self && def.selfOnly) return false;
       if (!self && def.rangeFeet && !withinFeet(room, helper, attacker, def.rangeFeet)) return false;
@@ -381,7 +372,9 @@ export function applyRollBonusChoices(ctx: ConnCtx, room: Room, choices: Reactio
     const defId = self ? key.slice(0, -':self'.length) : key;
     const owner = ctx.manager.findToken(room, choice.mapId, choice.tokenId);
     if (!owner) continue;
-    const def = availableFeatureReactions(room, owner, 'attackMiss').find((d) => d.id === defId && d.kind === 'rollBonus');
+    const def = availableFeatureReactions(room, owner, 'attackMiss').find(
+      (d) => d.id === defId && featureKind(d)?.rollBonus === true
+    );
     if (!def) continue;
     const cid = controllerIdOfToken(room, owner);
     if (self) {
