@@ -1,4 +1,14 @@
-import type { AutomationDef, AutomationDice, AutomationEffect, AutomationPayload, AutomationUtility, GrantedAction, SummonDef, ZoneDef } from '../../domain/automation';
+import type {
+  AutomationAttack,
+  AutomationDef,
+  AutomationDice,
+  AutomationEffect,
+  AutomationPayload,
+  AutomationUtility,
+  GrantedAction,
+  SummonDef,
+  ZoneDef,
+} from '../../domain/automation';
 import type { AbilityKey } from '../../domain/core';
 import type { ConditionKey, Modifier, TriggerDamage, TriggerEvent, TriggerInstance } from '../../domain/effects';
 import { modifierModeAllowed } from '../../domain/effects';
@@ -101,6 +111,11 @@ function resolveValue(ctx: CompileCtx, expr: ValueExpr | undefined): string | nu
   if ('scale' in expr) {
     const base = resolveValue(ctx, expr.scale.dice);
     if (base === undefined) return undefined;
+    if (expr.scale.by === 'cantrip') {
+      // Вторичный кантрип-урон: +одна кость на ступенях 5/11/17 из данных `cantrip`.
+      const steps = (ctx.spell.cantrip ?? []).filter((tier) => tier.level <= ctx.characterLevel).length;
+      return scaledDice(String(base), String(base), steps);
+    }
     const extra = expr.scale.by === 'upcast' ? ctx.spell.upcast?.dice : expr.scale.by.dice;
     return scaledDice(String(base), extra, upcastSteps(ctx.spell, ctx.castLevel));
   }
@@ -201,6 +216,20 @@ function compileTriggerDamage(
   if (action.requiresTempHp) damage.requiresTempHp = true;
   if (action.oncePerTurn) damage.oncePerTurn = true;
   return damage;
+}
+
+/** Атака спека: диапазон/преимущество зоны + рикошет при промахе. */
+function compileAttack(ctx: CompileCtx, attack: NonNullable<AutomationSpec['attack']>): AutomationAttack {
+  const out: AutomationAttack = { rangeType: attack.rangeType };
+  if (attack.advantageInZone) out.advantageInZone = true;
+  if (attack.redirectOnMiss) {
+    out.redirectOnMiss = {
+      feet: attack.redirectOnMiss.feet,
+      dice: String(mustValue(ctx, attack.redirectOnMiss.dice, 'attack.redirectOnMiss.dice')),
+      damageType: String(mustValue(ctx, attack.redirectOnMiss.damageType, 'attack.redirectOnMiss.damageType')),
+    };
+  }
+  return out;
 }
 
 function mustValue(ctx: CompileCtx, expr: ValueExpr, label: string): string | number {
@@ -845,7 +874,7 @@ export function compileSpec(spec: AutomationSpec, input: CompileInput): Automati
     ...(spec.maxHpFromDamage ? { maxHpFromDamage: true } : {}),
     ...(spec.lifesteal ? { lifesteal: true } : {}),
     ...(spec.lifeTransfer ? { lifeTransfer: { ...spec.lifeTransfer } } : {}),
-    ...(spec.attack ? { attack: { ...spec.attack } } : {}),
+    ...(spec.attack ? { attack: compileAttack(ctx, spec.attack) } : {}),
     ...(spec.count !== undefined ? { count: Number(mustValue(ctx, spec.count, 'count')) } : {}),
     ...(spec.targets !== undefined ? { targets: spec.targets } : {}),
     ...(spec.autoTargets ? { autoTargets: { ...spec.autoTargets } } : {}),

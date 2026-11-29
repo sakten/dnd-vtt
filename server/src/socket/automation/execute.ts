@@ -458,6 +458,64 @@ function runWeaponAttacks(run: AutomationRun, stats: SpellStats): boolean {
      */
     /** Бонус окна промаха уже превращал промах в попадание в этой цепочке. */
     let bonusGranted = false;
+    /**
+     * Конец промаха: рикошет (Brittle Bone) — выбор другого враждебного существа
+     * в 15 фт от исходной цели и новая атака; иначе прежнее поведение.
+     */
+    const finishMiss = (naturalMiss: boolean) => {
+      const fallback = () => (naturalMiss ? afterMiss() : afterRay(false));
+      const attack = def.attack;
+      const redirect = attack?.redirectOnMiss;
+      if (!attack || !redirect || run.redirectOffered || rays !== 1) {
+        fallback();
+        return;
+      }
+      run.redirectOffered = true;
+      const opened = offerLeap(ctx, {
+        room,
+        mapId,
+        caster,
+        from: target,
+        spellKey: def.key,
+        spellName: def.name,
+        leapsLeft: 1,
+        feet: redirect.feet,
+        hitIds: new Set<string>(),
+        reason: 'miss',
+        hostileOnly: true,
+        resume: (next) => {
+          if (!next) {
+            fallback();
+            return;
+          }
+          const redirectDef: AutomationDef = {
+            key: def.key,
+            name: def.name,
+            resolution: 'attack',
+            attack: { rangeType: attack.rangeType },
+            damage: { dice: redirect.dice, types: [redirect.damageType] },
+          };
+          runWeaponAttacks(
+            {
+              ...run,
+              def: redirectDef,
+              targets: [next],
+              count: 1,
+              subject: `${subject} · рикошет`,
+              expression: redirect.dice,
+              damageType: redirect.damageType,
+              leap: undefined,
+              teleportTo: undefined,
+              // Seeking — один раз за каст и не на рикошет (решение владельца).
+              seeking: undefined,
+              seekingOffered: true,
+            },
+            stats
+          );
+        },
+      });
+      if (!opened) fallback();
+    };
     const chain = createAttackWindowChain({
       ctx,
       room,
@@ -471,10 +529,9 @@ function runWeaponAttacks(run: AutomationRun, stats: SpellStats): boolean {
       },
       onHit: (mods) => applyRayHit(mods, afterHit),
       onMiss: (miss) => {
-        // Melf's Acid Arrow: половина урона при промахе. Щит, погасивший исходное
+        // Melf's Acid Arrow: половина урона при промахе; Щит, погасивший исходное
         // попадание без окна промаха, урона не даёт (прежнее поведение).
-        if (!miss.windowOpened && miss.negatedByHitWindow && !bonusGranted) afterRay(false);
-        else afterMiss();
+        finishMiss(miss.windowOpened || !miss.negatedByHitWindow || bonusGranted);
       },
     });
 

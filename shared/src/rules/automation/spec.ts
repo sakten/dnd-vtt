@@ -65,7 +65,7 @@ export type ValueExpr =
   /** `max(min, base + round(spellMod))` (Healing Spirit: заряды 1 + мод, мин 2). */
   | { spellMod: { base: number; min?: number } }
   /** Кость с апкаст-скейлом: данные (`upcast`) или литеральная добавка за шаг (Ice: +2d6). */
-  | { scale: { dice: ValueExpr; by: 'upcast' | { dice: string } } }
+  | { scale: { dice: ValueExpr; by: 'upcast' | 'cantrip' | { dice: string } } }
   /** Отображение значения по таблице (Fire Shield: warm → сопротивление холоду, ответ огнём). */
   | { mapped: { of: ValueExpr; values: Record<string, string>; fallback?: ValueExpr } };
 
@@ -467,7 +467,12 @@ export interface AutomationSpec {
    * фактически полученный урон.
    */
   lifeTransfer?: { factor: number };
-  attack?: { rangeType: 'melee' | 'ranged'; advantageInZone?: boolean };
+  attack?: {
+    rangeType: 'melee' | 'ranged';
+    advantageInZone?: boolean;
+    /** Промах: рикошет в другое существо в `feet` от исходной цели (Brittle Bone Throw). */
+    redirectOnMiss?: { feet: number; dice: ValueExpr; damageType: ValueExpr };
+  };
   /** Число атак/снарядов/повторов: литерал или ссылка (`spellAttackCount` — скейл данных). */
   count?: ValueExpr;
   /** Массовая цель без области: до N существ (Steel Wind Strike — 5). */

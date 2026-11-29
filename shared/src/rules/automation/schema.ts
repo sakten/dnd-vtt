@@ -191,6 +191,7 @@ const valueExpr: Record<string, unknown> = {
             by: {
               oneOf: [
                 { const: 'upcast' },
+                { const: 'cantrip' },
                 {
                   type: 'object',
                   properties: { dice: { type: 'string', minLength: 1 } },
@@ -1251,7 +1252,20 @@ const automation: Record<string, unknown> = {
     },
     attack: {
       type: 'object',
-      properties: { rangeType: enumOf(['melee', 'ranged']), advantageInZone: { type: 'boolean' } },
+      properties: {
+        rangeType: enumOf(['melee', 'ranged']),
+        advantageInZone: { type: 'boolean' },
+        redirectOnMiss: {
+          type: 'object',
+          properties: {
+            feet: { type: 'number' },
+            dice: { $ref: '#/$defs/valueExpr' },
+            damageType: { $ref: '#/$defs/valueExpr' },
+          },
+          required: ['feet', 'dice', 'damageType'],
+          additionalProperties: false,
+        },
+      },
       required: ['rangeType'],
       additionalProperties: false,
     },

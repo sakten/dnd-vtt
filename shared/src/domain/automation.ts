@@ -28,6 +28,11 @@ export interface AutomationAttack {
   rangeType: 'melee' | 'ranged';
   /** Атака действия зоны (Storm Sphere): цель внутри зоны-источника — преимущество. */
   advantageInZone?: boolean;
+  /**
+   * Промах: рикошет в другое существо в `feet` от исходной цели (Brittle Bone Throw).
+   * Новая атака тем же бонусом, отдельный бросок и урон; не больше раза за каст.
+   */
+  redirectOnMiss?: { feet: number; dice: string; damageType: string };
 }
 
 export interface AutomationSave {

@@ -35,4 +35,12 @@ describe('LeapPrompt', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Не отскакивать' }));
     expect(onRespond).toHaveBeenCalledWith(null);
   });
+
+  it('рикошет при промахе: свои подписи и без счётчика отскоков', () => {
+    render(<LeapPrompt offer={{ ...offer, reason: 'miss' }} onRespond={vi.fn()} />);
+    expect(screen.getByText('Рикошет заклинания')).toBeInTheDocument();
+    expect(screen.getByText('Кость раскололась — выберите другую цель.')).toBeInTheDocument();
+    expect(screen.queryByText(/Отскоков осталось/)).toBeNull();
+    expect(screen.getByRole('button', { name: 'Не рикошетить' })).toBeInTheDocument();
+  });
 });

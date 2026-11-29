@@ -3762,6 +3762,15 @@ export const SPELL_ICONS: Record<string, ReactNode> = {
       <path d="M2 56h60" stroke="#c9d2de" strokeWidth="2" opacity=".5"/>
     </>
   ),
+  'brittle bone throw': (
+    <>
+      <defs><linearGradient id="g-bbt" x1="0" y1="0" x2="1" y2="1"><stop offset="0%" stopColor="#f5f1e6"/><stop offset="100%" stopColor="#b9b2a1"/></linearGradient></defs>
+      <path d="M8 54c9-2 16-7 23-14" stroke="#fff" strokeWidth="1.4" opacity=".45" strokeDasharray="3 4" fill="none"/>
+      <path d="M21 43l19-19 7 7-19 19z" fill="url(#g-bbt)" stroke="#7d776a" strokeWidth="1.2"/>
+      <path d="M42 20l3-7 6 2-2 6M45 48l6 3-2 6-6-2" fill="url(#g-bbt)" stroke="#7d776a" strokeWidth="1.2"/>
+      <g fill="#fff"><circle cx="12" cy="17" r="1.2"/><circle cx="53" cy="12" r="1"/><circle cx="58" cy="49" r="1.3"/></g>
+    </>
+  ),
   'bones of the earth': (
     <>
       <defs><linearGradient id="g-boe" x1="0" y1="0" x2="0" y2="1"><stop offset="0%" stopColor="#d9d2c0"/><stop offset="100%" stopColor="#7a7464"/></linearGradient></defs>

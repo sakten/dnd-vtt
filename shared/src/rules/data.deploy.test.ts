@@ -46,7 +46,7 @@ const HASHES = {
   maneuvers: '98e5b88e86c01a3a',
   cbtFeatures: 'b0e88c690dd3a755',
   cbtSpells: '96d57dc5ff0cccfc',
-  homebrewSpells: '72e94013664cf25a',
+  homebrewSpells: '81580b3fb8bde143',
 };
 
 const hash = (value: unknown) => createHash('sha256').update(JSON.stringify(value)).digest('hex').slice(0, 16);
@@ -149,7 +149,8 @@ describe('снимок данных', () => {
     expect(new Set(data.spells.map((s) => s.key)).size).toBe(data.spells.length);
     const bad: string[] = [];
     for (const spell of data.spells) {
-      if (spell.source !== 'HB' || !spell.key.startsWith('HB:')) bad.push(`${spell.key}: источник`);
+      const prefix = spell.source === 'HB' ? 'HB:' : spell.source === 'SGEHPP' ? 'SGEHPP:' : undefined;
+      if (!prefix || !spell.key.startsWith(prefix)) bad.push(`${spell.key}: источник`);
       if (!Number.isInteger(spell.level) || spell.level < 0 || spell.level > 6) bad.push(`${spell.key}: уровень`);
       if (!SCHOOLS.has(spell.school)) bad.push(`${spell.key}: школа ${spell.school}`);
       if (spell.areaSpec && (!AREA_SHAPES.has(spell.areaSpec.shape) || !(spell.areaSpec.size > 0))) {

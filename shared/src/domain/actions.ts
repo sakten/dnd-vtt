@@ -151,6 +151,8 @@ export interface LeapOffer {
   sourceTokenId: string;
   /** Сколько отскоков ещё доступно в этом касте. */
   leapsLeft: number;
+  /** Причина выбора цели: отскок Chromatic Orb или рикошет при промахе. */
+  reason?: 'leap' | 'miss';
   candidates: { id: string; name: string }[];
   /** true — получатель может отвечать (контролёр кастера и DM). */
   active: boolean;

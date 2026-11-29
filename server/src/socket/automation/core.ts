@@ -198,6 +198,8 @@ export interface AutomationRun {
   /** Seeking Spell: окно решения уже показано (один промах за каст). */
   seekingOffered?: boolean;
   seekingUsed?: boolean;
+  /** Рикошет при промахе (Brittle Bone): окно уже предложено за каст. */
+  redirectOffered?: boolean;
   carefulIds?: string[];
   heightened?: boolean;
   /** Steel Wind Strike: точка телепорта, выполняется после резолва всех атак. */

@@ -1,6 +1,7 @@
 import {
   gridDistanceFeet,
   gridOfMap,
+  hostileTokens,
   isBanished,
   tokenVisibleFrom,
   wallsWithZones,
@@ -19,7 +20,8 @@ export function leapCandidates(
   caster: Token,
   from: Token,
   hitIds: Set<string>,
-  feet: number
+  feet: number,
+  opts: { hostileOnly?: boolean } = {}
 ): Token[] {
   const map = room.scene.maps.find((m) => m.id === mapId);
   if (!map) return [];
@@ -31,6 +33,7 @@ export function leapCandidates(
       token.id !== from.id &&
       !hitIds.has(token.id) &&
       !isBanished(token) &&
+      (!opts.hostileOnly || hostileTokens(caster, token)) &&
       gridDistanceFeet(from, token, grid.size) <= feet &&
       tokenVisibleFrom(caster, token, walls, grid)
   );
@@ -52,10 +55,16 @@ export function offerLeap(
     leapsLeft: number;
     feet: number;
     hitIds: Set<string>;
+    /** Причина выбора цели: отскок Chromatic Orb или рикошет при промахе. */
+    reason?: 'leap' | 'miss';
+    /** Только враждебные кастеру существа (рикошет Brittle Bone). */
+    hostileOnly?: boolean;
     resume: (target: Token | null) => void;
   }
 ): boolean {
-  const candidates = leapCandidates(args.room, args.mapId, args.caster, args.from, args.hitIds, args.feet);
+  const candidates = leapCandidates(args.room, args.mapId, args.caster, args.from, args.hitIds, args.feet, {
+    hostileOnly: args.hostileOnly,
+  });
   if (!candidates.length) return false;
   const audience = new Set<string>();
   const controller = controllerIdOfToken(args.room, args.caster);
@@ -74,6 +83,7 @@ export function offerLeap(
     spellName: args.spellName,
     sourceTokenId: args.from.id,
     leapsLeft: args.leapsLeft,
+    ...(args.reason === 'miss' ? { reason: 'miss' as const } : {}),
     candidates: candidates.map((token) => ({ id: token.id, name: token.name })),
   };
   const ids = new Set(candidates.map((token) => token.id));
