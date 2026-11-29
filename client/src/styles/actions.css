@@ -212,6 +212,75 @@
   min-width: 48px;
 }
 
+/* Lay on Hands: ползунок + поле + быстрые ±5/Макс, без сжатия числа до чекбокса. */
+.lay-picker {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding: 4px 2px;
+  font-size: 13px;
+}
+
+.lay-head {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  flex-wrap: wrap;
+}
+
+.lay-close {
+  margin-left: auto;
+}
+
+.lay-controls {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+input.lay-slider {
+  flex: 0 1 140px;
+  width: auto;
+  max-width: 140px;
+  min-width: 80px;
+  height: 16px;
+  padding: 0;
+}
+
+.lay-step {
+  min-width: 40px;
+  padding: 3px 8px;
+}
+
+.lay-max {
+  min-width: 52px;
+}
+
+.lay-amount-wrap {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  color: var(--text-dim);
+}
+
+input.lay-amount {
+  width: 58px;
+  flex: 0 0 auto;
+  padding: 3px 6px;
+  text-align: center;
+}
+
+.lay-total {
+  margin-left: auto;
+  color: var(--text-dim);
+  white-space: nowrap;
+}
+
+.lay-pick {
+  min-width: 72px;
+}
+
 .ap-panel {
   position: relative;
   flex: 1;
@@ -324,6 +393,53 @@
   overflow-x: hidden;
   overflow-y: auto;
   padding-right: 4px;
+}
+
+/* Обёртка иконки: по ней же тянется порядок, поэтому drag работает и у disabled-кнопок. */
+.ap-slot {
+  position: relative;
+  display: inline-flex;
+  border-radius: 12px;
+}
+
+.ap-slot.dragging {
+  opacity: 0.4;
+}
+
+.ap-slot.drop-before::before,
+.ap-slot.drop-after::after {
+  content: '';
+  position: absolute;
+  top: 2px;
+  bottom: 2px;
+  width: 2px;
+  border-radius: 2px;
+  background: var(--accent);
+  pointer-events: none;
+}
+
+.ap-slot.drop-before::before {
+  left: -4px;
+}
+
+.ap-slot.drop-after::after {
+  right: -4px;
+}
+
+.ap-reset {
+  padding: 0 5px;
+  font-size: 13px;
+  line-height: 16px;
+  border: 0;
+  border-radius: 7px;
+  background: transparent;
+  color: var(--text-dim);
+  cursor: pointer;
+}
+
+.ap-reset:hover {
+  color: var(--accent);
+  background: rgba(124, 156, 255, 0.14);
 }
 
 .ap-icon-btn {

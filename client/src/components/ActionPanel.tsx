@@ -36,6 +36,7 @@ import { t } from '../i18n';
 import { baseActionLabel, conditionLabel, masteryLabel } from '../i18n/domain';
 import { featureDisplayName } from '../i18n/names';
 import { useDragSize } from '../lib/useDragSize';
+import { orderByCustom, usePanelOrder } from '../lib/usePanelOrder';
 import { useSpellByKey } from '../lib/useSpells';
 import ActionIcon from './ActionIcon';
 import ActionGlyph, { hasActionIcon } from './actionIcons';
@@ -64,6 +65,12 @@ interface IconTipState {
   x: number;
   y: number;
   below: boolean;
+}
+
+/** Кнопка панели с устойчивым id: по нему хранится пользовательский порядок. */
+interface PanelItem {
+  id: string;
+  node: ReactNode;
 }
 
 function IconTip({ tip }: { tip: IconTipState }) {
@@ -136,6 +143,11 @@ export default function ActionPanel() {
   const [collapsed, setCollapsed] = useState(() => localStorage.getItem('vtt-action-panel') === 'collapsed');
   // Фильтр заклинаний панели по уровню (фокус/1–6); в бою долгие и manual скрываются.
   const [spellLevel, setSpellLevel] = useState<'all' | number>('all');
+  const { order, move: moveOrder, reset: resetOrder } = usePanelOrder();
+  /** Перетаскивание иконок: секция-restriction не даёт переносить между колонками. */
+  const [drag, setDrag] = useState<{ id: string; section: string } | null>(null);
+  const [dropAt, setDropAt] = useState<{ id: string; after: boolean } | null>(null);
+  const dragRef = useRef<{ id: string; section: string } | null>(null);
   const panelRef = useRef<HTMLDivElement>(null);
 
   const clampHeight = useCallback((v: number) => Math.max(140, Math.min(v, window.innerHeight - 80)), []);
@@ -436,6 +448,80 @@ export default function ActionPanel() {
         }}
       >
         <SpellIcon spell={spell} className="ap-icon" />
+      </button>
+    );
+  };
+
+  /** Кнопки с сохранённым порядком и перетаскиванием в пределах одной секции. */
+  const sectionItems = (section: string, items: PanelItem[]): ReactNode => {
+    const ordered = orderByCustom(items, order);
+    if (ordered.length === 0) return <span className="ap-empty">{t('ui.action.none')}</span>;
+    return ordered.map((item) => {
+      const dropping = dropAt?.id === item.id && drag?.section === section ? (dropAt.after ? ' drop-after' : ' drop-before') : '';
+      return (
+        <span
+          key={item.id}
+          className={`ap-slot${drag?.id === item.id ? ' dragging' : ''}${dropping}`}
+          draggable
+          data-item-id={item.id}
+          onDragStart={(e) => {
+            dragRef.current = { id: item.id, section };
+            setDrag({ id: item.id, section });
+            e.dataTransfer.effectAllowed = 'move';
+            e.dataTransfer.setData('text/plain', item.id);
+          }}
+          onDragOver={(e) => {
+            const dragged = dragRef.current;
+            if (!dragged || dragged.section !== section || dragged.id === item.id) return;
+            e.preventDefault();
+            e.dataTransfer.dropEffect = 'move';
+            const rect = e.currentTarget.getBoundingClientRect();
+            const after = e.clientX > rect.left + rect.width / 2;
+            setDropAt((prev) => (prev?.id === item.id && prev.after === after ? prev : { id: item.id, after }));
+          }}
+          onDragLeave={(e) => {
+            if (!e.currentTarget.contains(e.relatedTarget as Node | null)) setDropAt(null);
+          }}
+          onDrop={(e) => {
+            const dragged = dragRef.current;
+            if (!dragged || dragged.section !== section || dragged.id === item.id) return;
+            e.preventDefault();
+            const rect = e.currentTarget.getBoundingClientRect();
+            const after = e.clientX > rect.left + rect.width / 2;
+            moveOrder(
+              ordered.map((x) => x.id),
+              dragged.id,
+              item.id,
+              after
+            );
+            dragRef.current = null;
+            setDrag(null);
+            setDropAt(null);
+          }}
+          onDragEnd={() => {
+            dragRef.current = null;
+            setDrag(null);
+            setDropAt(null);
+          }}
+        >
+          {item.node}
+        </span>
+      );
+    });
+  };
+
+  /** Сброс порядка секции — только когда для неё есть сохранённый порядок. */
+  const resetOrderButton = (items: PanelItem[]) => {
+    if (!items.some((item) => order.includes(item.id))) return null;
+    return (
+      <button
+        type="button"
+        className="ap-reset"
+        data-tip={t('ui.action.resetOrder')}
+        aria-label={t('ui.action.resetOrder')}
+        onClick={() => resetOrder(items.map((item) => item.id))}
+      >
+        ↺
       </button>
     );
   };
@@ -771,60 +857,69 @@ export default function ActionPanel() {
     );
   };
 
-  const renderButtons = (slot: ActionCost) => {
-    const buttons: ReactNode[] = [];
+  const renderButtons = (slot: ActionCost): PanelItem[] => {
+    const buttons: PanelItem[] = [];
     const hasAttack = BASE_ACTIONS.some((a) => a.id === 'attack' && a.costs.includes(slot));
     if (hasAttack) {
       if (weapons.length === 0) {
-        buttons.push(
-          <button
-            key={`${slot}:attack:none`}
-            className="ap-icon-btn"
-            data-tip={t('ui.action.attackNoWeapon')}
-            aria-label={t('ui.action.attackNoWeapon')}
-            disabled
-          >
-            <WeaponIcon name="" className="ap-icon" />
-          </button>
-        );
+        buttons.push({
+          id: 'attack:none',
+          node: (
+            <button
+              key={`${slot}:attack:none`}
+              className="ap-icon-btn"
+              data-tip={t('ui.action.attackNoWeapon')}
+              aria-label={t('ui.action.attackNoWeapon')}
+              disabled
+            >
+              <WeaponIcon name="" className="ap-icon" />
+            </button>
+          ),
+        });
       } else {
         for (const { entry, index } of weapons) {
           const label = entry.name.trim() || t('ui.action.weaponN', { n: index + 1 });
           const mastery = weaponMastery(entry, sheet?.classes);
           const attackLabel = t('ui.action.attackLabel', { name: label });
           const tip = mastery ? `${attackLabel} · ${masteryLabel(mastery)}` : attackLabel;
-          buttons.push(
-            <button
-              key={`${slot}:attack:${index}`}
-              className="ap-icon-btn"
-              data-tip={tip}
-              aria-label={tip}
-              disabled={!canSpendSlot(turnCtx, slot, 'attack', isUnarmedAttack(entry))}
-              onClick={() => fire('attack', slot, index, t('ui.action.attackLabel', { name: label }))}
-            >
-              <WeaponIcon name={entry.name} className="ap-icon" />
-              <span className={`ap-attack-badge${entry.rangeType === 'ranged' ? ' ranged' : ''}`}>
-                <ActionIcon id={entry.rangeType === 'ranged' ? 'arrow' : 'sword'} className="ap-badge-icon" />
-              </span>
-            </button>
-          );
+          buttons.push({
+            id: `attack:${entry.id}`,
+            node: (
+              <button
+                key={`${slot}:attack:${index}`}
+                className="ap-icon-btn"
+                data-tip={tip}
+                aria-label={tip}
+                disabled={!canSpendSlot(turnCtx, slot, 'attack', isUnarmedAttack(entry))}
+                onClick={() => fire('attack', slot, index, t('ui.action.attackLabel', { name: label }))}
+              >
+                <WeaponIcon name={entry.name} className="ap-icon" />
+                <span className={`ap-attack-badge${entry.rangeType === 'ranged' ? ' ranged' : ''}`}>
+                  <ActionIcon id={entry.rangeType === 'ranged' ? 'arrow' : 'sword'} className="ap-badge-icon" />
+                </span>
+              </button>
+            ),
+          });
         }
       }
     }
     if (slot === 'bonus' && token.shape?.kind === 'wildShape') {
       // Досрочный выход из Wild Shape — бонусное действие (XPHB).
-      buttons.push(
-        <button
-          key="shape:revert"
-          className="ap-icon-btn"
-          data-tip={t('ui.shape.revertAction')}
-          aria-label={t('ui.shape.revertAction')}
-          disabled={!controlled || !canSpendSlot(turnCtx, 'bonus', 'shape:revert')}
-          onClick={() => revertShape(token.id)}
-        >
-          <FeatureIcon id="class:druid:wildShape" fallback="beast" className="ap-icon" />
-        </button>
-      );
+      buttons.push({
+        id: 'shape:revert',
+        node: (
+          <button
+            key="shape:revert"
+            className="ap-icon-btn"
+            data-tip={t('ui.shape.revertAction')}
+            aria-label={t('ui.shape.revertAction')}
+            disabled={!controlled || !canSpendSlot(turnCtx, 'bonus', 'shape:revert')}
+            onClick={() => revertShape(token.id)}
+          >
+            <FeatureIcon id="class:druid:wildShape" fallback="beast" className="ap-icon" />
+          </button>
+        ),
+      });
     }
     for (const a of BASE_ACTIONS.filter((x) => x.costs.includes(slot) && x.id !== 'attack')) {
       // В форме зверя нет «безоружного удара»: у формы свои естественные атаки.
@@ -833,34 +928,62 @@ export default function ActionPanel() {
       const isAttack = ATTACK_BADGED.has(a.id);
       const name = baseActionLabel(a.id, a.name);
       const label = isAttack ? t('ui.action.attackLabel', { name }) : name;
-      buttons.push(
-        <button
-          key={`${slot}:${a.id}`}
-          className="ap-icon-btn"
-          data-tip={label}
-          aria-label={label}
-          disabled={!canSpendSlot(turnCtx, slot, a.id)}
-          onClick={() => fire(a.id, slot, undefined, label)}
-        >
-          <ActionIcon id={a.id} className="ap-icon" />
-          {isAttack && (
-            <span className="ap-attack-badge">
-              <ActionIcon id="sword" className="ap-badge-icon" />
-            </span>
-          )}
-        </button>
-      );
+      buttons.push({
+        id: `base:${a.id}`,
+        node: (
+          <button
+            key={`${slot}:${a.id}`}
+            className="ap-icon-btn"
+            data-tip={label}
+            aria-label={label}
+            disabled={!canSpendSlot(turnCtx, slot, a.id)}
+            onClick={() => fire(a.id, slot, undefined, label)}
+          >
+            <ActionIcon id={a.id} className="ap-icon" />
+            {isAttack && (
+              <span className="ap-attack-badge">
+                <ActionIcon id="sword" className="ap-badge-icon" />
+              </span>
+            )}
+          </button>
+        ),
+      });
     }
     if (slot === 'action' || slot === 'bonus') {
       const featureList = slot === 'action' ? featuresAction : featuresBonus;
       const spellList = slot === 'action' ? spellsAction : spellsBonus;
-      buttons.push(...featureList.map(featureButton));
-      buttons.push(...spellList.map(spellButton));
+      buttons.push(...featureList.map(featureItem));
+      buttons.push(...spellList.map(spellItem));
     }
-    buttons.push(...abilities.filter((a) => !legendaryOnly(a) && a.costs.includes(slot)).map(abilityButton));
-    if (buttons.length === 0) return slot === 'bonus' && canOffhand && bonusOffhand.length > 0 ? null : <span className="ap-empty">{t('ui.action.none')}</span>;
+    buttons.push(...abilities.filter((a) => !legendaryOnly(a) && a.costs.includes(slot)).map(abilityItem));
     return buttons;
   };
+
+  const featureItem = (f: ActionDef): PanelItem => ({ id: `feature:${f.id}`, node: featureButton(f) });
+  const spellItem = (s: Spell): PanelItem => ({ id: `spell:${s.key}`, node: spellButton(s) });
+  const abilityItem = (a: ActionDef): PanelItem => ({ id: `ability:${a.id}`, node: abilityButton(a) });
+  const offhandItem = (entry: AttackEntry, index: number, kind: 'light' | 'nick'): PanelItem => ({
+    id: `offhand:${kind}:${entry.id}`,
+    node: offhandButton(entry, index, kind),
+  });
+  const cleaveItem = (entry: AttackEntry, index: number): PanelItem => ({
+    id: `cleave:${entry.id}`,
+    node: cleaveButton(entry, index),
+  });
+
+  const actionItems = renderButtons('action');
+  const bonusItems = [
+    ...renderButtons('bonus'),
+    ...(canOffhand ? bonusOffhand.map(({ entry, index }) => offhandItem(entry, index, 'light')) : []),
+  ];
+  const otherItems = [
+    ...featuresOther.map(featureItem),
+    ...spellsOther.map(spellItem),
+    ...(canOffhand ? nickWeapons.map(({ entry, index }) => offhandItem(entry, index, 'nick')) : []),
+    ...(cleaveEntry ? [cleaveItem(cleaveEntry.entry, cleaveEntry.index)] : []),
+  ];
+  const legendaryItems = legendaryAbilities.map(abilityItem);
+  const levelItems = spellsOfLevel.map(spellItem);
 
   return (
     <div
@@ -966,56 +1089,107 @@ export default function ActionPanel() {
           const maxHeal = Math.max(0, left - (layPoison ? LAY_ON_HANDS_POISON_COST : 0));
           const heal = Math.min(Math.max(0, layAmount), maxHeal);
           const total = heal + (layPoison ? LAY_ON_HANDS_POISON_COST : 0);
+          // Для маленького пула шаг 5 бессмыслен: быстрые кнопки становятся ±1.
+          const step = maxHeal < 5 ? 1 : 5;
+          const setHeal = (value: number) =>
+            setLayAmount(Math.max(0, Math.min(maxHeal, Math.round(value) || 0)));
+          const pick = () => {
+            if (total <= 0 || total > left) return;
+            startTargeting({
+              kind: 'action',
+              tokenId: token.id,
+              actionId: lay.id,
+              slot: featureSlot(lay, turnCtx),
+              label: t('ui.action.layOnHandsTitle'),
+              featureAmount: total,
+              ...(layPoison ? { variant: 'poison' } : {}),
+            });
+            setLay(null);
+          };
           return (
             <div className="ap-shape-picker">
-              <div className="sharpen-picker" data-testid="lay-picker">
-                <strong>{t('ui.action.layOnHandsTitle')}</strong>
-                <span>{t('ui.action.layOnHandsPool', { left })}</span>
-                <label className="adv-check">
-                  <input
-                    type="number"
-                    min={0}
-                    max={maxHeal}
-                    value={heal}
-                    onChange={(e) =>
-                      setLayAmount(Math.max(0, Math.min(maxHeal, Math.round(Number(e.target.value) || 0))))
-                    }
-                  />
-                  {t('ui.action.layOnHandsHeal')}
-                </label>
-                <label className="adv-check">
-                  <input
-                    type="checkbox"
-                    checked={layPoison}
-                    disabled={left < LAY_ON_HANDS_POISON_COST}
-                    onChange={(e) => setLayPoison(e.target.checked)}
-                  />
-                  {t('ui.action.layOnHandsPoison')}
-                </label>
-                <span className="sharpen-amounts">
+              <div className="lay-picker" data-testid="lay-picker">
+                <div className="lay-head">
+                  <strong>{t('ui.action.layOnHandsTitle')}</strong>
+                  <span>{t('ui.action.layOnHandsPool', { left })}</span>
+                  <label className="adv-check">
+                    <input
+                      type="checkbox"
+                      checked={layPoison}
+                      disabled={left < LAY_ON_HANDS_POISON_COST}
+                      onChange={(e) => setLayPoison(e.target.checked)}
+                    />
+                    {t('ui.action.layOnHandsPoison')}
+                  </label>
+                  <button type="button" className="icon lay-close" onClick={() => setLay(null)}>
+                    {t('ui.common.close')}
+                  </button>
+                </div>
+                <div className="lay-controls">
                   <button
                     type="button"
-                    className="sharpen-amount"
+                    className="lay-step"
+                    disabled={heal <= 0}
+                    onClick={() => setHeal(heal - step)}
+                  >
+                    −{step}
+                  </button>
+                  <input
+                    type="range"
+                    className="lay-slider"
+                    min={0}
+                    max={maxHeal}
+                    step={1}
+                    value={heal}
+                    disabled={maxHeal <= 0}
+                    aria-label={t('ui.action.layOnHandsHeal')}
+                    onChange={(e) => setHeal(Number(e.target.value))}
+                  />
+                  <button
+                    type="button"
+                    className="lay-step"
+                    disabled={heal >= maxHeal}
+                    onClick={() => setHeal(heal + step)}
+                  >
+                    +{step}
+                  </button>
+                  <label className="lay-amount-wrap">
+                    <input
+                      type="number"
+                      className="lay-amount"
+                      min={0}
+                      max={maxHeal}
+                      step={1}
+                      value={heal}
+                      inputMode="numeric"
+                      autoFocus
+                      onFocus={(e) => e.currentTarget.select()}
+                      onChange={(e) => setHeal(Number(e.target.value))}
+                      onKeyDown={(e) => {
+                        if (e.key === 'Enter') pick();
+                      }}
+                      aria-label={t('ui.action.layOnHandsHeal')}
+                    />
+                    <span>HP</span>
+                  </label>
+                  <button
+                    type="button"
+                    className="lay-step lay-max"
+                    disabled={heal >= maxHeal}
+                    onClick={() => setHeal(maxHeal)}
+                  >
+                    {t('ui.action.layOnHandsMax')}
+                  </button>
+                  <span className="lay-total">{t('ui.action.layOnHandsTotal', { total, left })}</span>
+                  <button
+                    type="button"
+                    className="sharpen-amount lay-pick"
                     disabled={total <= 0 || total > left}
-                    onClick={() => {
-                      startTargeting({
-                        kind: 'action',
-                        tokenId: token.id,
-                        actionId: lay.id,
-                        slot: featureSlot(lay, turnCtx),
-                        label: t('ui.action.layOnHandsTitle'),
-                        featureAmount: total,
-                        ...(layPoison ? { variant: 'poison' } : {}),
-                      });
-                      setLay(null);
-                    }}
+                    onClick={pick}
                   >
                     {t('ui.action.layOnHandsPick')}
                   </button>
-                </span>
-                <button type="button" className="icon" onClick={() => setLay(null)}>
-                  {t('ui.common.close')}
-                </button>
+                </div>
               </div>
             </div>
           );
@@ -1043,14 +1217,9 @@ export default function ActionPanel() {
             <div className="ap-panel-head">
               <span className="ap-panel-title">{t('ui.action.spells')}</span>
               <span className="ap-count">{spellsOfLevel.length}</span>
+              {resetOrderButton(levelItems)}
             </div>
-            <div className="ap-icons">
-              {spellsOfLevel.length > 0 ? (
-                spellsOfLevel.map(spellButton)
-              ) : (
-                <span className="ap-empty">{t('ui.action.none')}</span>
-              )}
-            </div>
+            <div className="ap-icons">{sectionItems('spells', levelItems)}</div>
           </section>
         ) : (
           <>
@@ -1076,8 +1245,9 @@ export default function ActionPanel() {
               <span className="ap-count">
                 {legendaryRemaining}/{legendaryMax}
               </span>
+              {resetOrderButton(legendaryItems)}
             </div>
-            <div className="ap-icons">{legendaryAbilities.map(abilityButton)}</div>
+            <div className="ap-icons">{sectionItems('legendary', legendaryItems)}</div>
           </section>
         ) : (
           <>
@@ -1085,8 +1255,9 @@ export default function ActionPanel() {
           <div className="ap-panel-head">
             <span className="ap-panel-title">{t('ui.action.actions')}</span>
             {combatActive && turn && <Dots total={actionTotal} remaining={actionRemaining} tone="action" />}
+            {resetOrderButton(actionItems)}
           </div>
-          <div className="ap-icons">{renderButtons('action')}</div>
+          <div className="ap-icons">{sectionItems('action', actionItems)}</div>
           <div
             className="ap-col-resizer"
             data-tip={t('ui.action.resizeCols')}
@@ -1100,11 +1271,9 @@ export default function ActionPanel() {
           <div className="ap-panel-head">
             <span className="ap-panel-title">{t('ui.action.bonusActions')}</span>
             {combatActive && turn && <Dots total={bonusTotal} remaining={bonusRemaining} tone="bonus" />}
+            {resetOrderButton(bonusItems)}
           </div>
-          <div className="ap-icons">
-            {renderButtons('bonus')}
-            {canOffhand && bonusOffhand.map(({ entry, index }) => offhandButton(entry, index, 'light'))}
-          </div>
+          <div className="ap-icons">{sectionItems('bonus', bonusItems)}</div>
           <div
             className="ap-col-resizer"
             data-tip={t('ui.action.resizeCols')}
@@ -1114,17 +1283,13 @@ export default function ActionPanel() {
             onDoubleClick={resetCols}
           />
         </section>
-        {(featuresOther.length > 0 || spellsOther.length > 0 || (canOffhand && nickWeapons.length > 0) || !!cleaveEntry) && (
+        {otherItems.length > 0 && (
           <section className="ap-panel other" style={cols ? { flex: `0 0 ${cols.other}px` } : undefined}>
             <div className="ap-panel-head">
               <span className="ap-panel-title">{t('ui.action.other')}</span>
+              {resetOrderButton(otherItems)}
             </div>
-            <div className="ap-icons">
-              {featuresOther.map(featureButton)}
-              {spellsOther.map(spellButton)}
-              {canOffhand && nickWeapons.map(({ entry, index }) => offhandButton(entry, index, 'nick'))}
-              {cleaveEntry && cleaveButton(cleaveEntry.entry, cleaveEntry.index)}
-            </div>
+            <div className="ap-icons">{sectionItems('other', otherItems)}</div>
             <div
               className="ap-col-resizer"
               data-tip={t('ui.action.resizeCols')}
@@ -1144,8 +1309,9 @@ export default function ActionPanel() {
                   {turn.legendaryRemaining}/{turn.legendaryMax}
                 </span>
               )}
+              {resetOrderButton(legendaryItems)}
             </div>
-            <div className="ap-icons">{legendaryAbilities.map(abilityButton)}</div>
+            <div className="ap-icons">{sectionItems('legendary', legendaryItems)}</div>
           </section>
         )}
           </>

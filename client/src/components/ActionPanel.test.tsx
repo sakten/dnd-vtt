@@ -6,6 +6,7 @@ import { useGameStore } from '../store/useGameStore';
 import ActionPanel from './ActionPanel';
 
 beforeEach(() => {
+  localStorage.clear();
   const { socket } = fakeSocket();
   const token = makeToken('t1', { name: 'Бард', libraryItemId: 'lib1', isPlayerToken: true, x: 50, y: 75 });
   const map = makeMap('m1', [token]);
@@ -94,6 +95,84 @@ describe('бейдж атаки: меч или стрела', () => {
   });
 });
 
+describe('Наложение рук: выбор количества', () => {
+  const setupPaladin = (pool: number) => {
+    const paladin = normalizeSheet({
+      name: 'Паладин',
+      abilities: { str: 16, dex: 10, con: 14, int: 8, wis: 10, cha: 14 },
+      classes: [{ className: 'paladin', level: 5 }],
+    });
+    useGameStore.setState({
+      sheet: paladin,
+      resources: {
+        ...emptyResources(),
+        resources: [
+          {
+            id: 'r1',
+            key: 'paladin:layOnHands',
+            name: 'Наложение рук (запас)',
+            current: pool,
+            max: pool,
+            reset: 'long',
+          },
+        ],
+      },
+    });
+  };
+
+  it('поле ввода, ползунок, −5/+5, «Макс» и отравление считают итог', () => {
+    setupPaladin(25);
+    render(<ActionPanel />);
+
+    fireEvent.click(screen.getByRole('button', { name: /Lay on Hands/ }));
+    const picker = screen.getByTestId('lay-picker');
+    const amount = picker.querySelector<HTMLInputElement>('input[type="number"]')!;
+    expect(amount.value).toBe('5');
+
+    fireEvent.change(amount, { target: { value: '7' } });
+    expect(amount.value).toBe('7');
+
+    fireEvent.click(within(picker).getByRole('button', { name: 'Макс' }));
+    expect(amount.value).toBe('25');
+
+    fireEvent.click(within(picker).getByRole('button', { name: '−5' }));
+    expect(amount.value).toBe('20');
+
+    fireEvent.click(within(picker).getByRole('checkbox'));
+    expect(amount.value).toBe('20');
+    expect(within(picker).getByText('Итого: 25 из 25 HP')).toBeTruthy();
+
+    fireEvent.change(amount, { target: { value: '7' } });
+    fireEvent.keyDown(amount, { key: 'Enter' });
+
+    const interaction = useGameStore.getState().interaction;
+    expect(interaction?.mode).toBe('target');
+    if (interaction?.mode === 'target' && interaction.target.kind === 'action') {
+      expect(interaction.target.actionId).toBe('class:paladin:layOnHands');
+      expect(interaction.target.featureAmount).toBe(12);
+      expect(interaction.target.variant).toBe('poison');
+    }
+  });
+
+  it('для маленького пула шаг быстрых кнопок — 1', () => {
+    setupPaladin(2);
+    render(<ActionPanel />);
+
+    fireEvent.click(screen.getByRole('button', { name: /Lay on Hands/ }));
+    const picker = screen.getByTestId('lay-picker');
+    const amount = picker.querySelector<HTMLInputElement>('input[type="number"]')!;
+    expect(amount.value).toBe('2');
+    expect(picker.querySelector<HTMLInputElement>('input[type="range"]')!.max).toBe('2');
+    expect(within(picker).getByRole('button', { name: '−1' })).toBeTruthy();
+    expect(within(picker).getByRole('button', { name: '+1' })).toBeTruthy();
+    expect(within(picker).queryByRole('button', { name: '−5' })).toBeNull();
+    expect(within(picker).queryByRole('button', { name: '+5' })).toBeNull();
+
+    fireEvent.click(within(picker).getByRole('button', { name: '−1' }));
+    expect(amount.value).toBe('1');
+  });
+});
+
 describe('фильтр заклинаний по уровню', () => {
   it('показывает только заклинания выбранного уровня, без атак и черт', async () => {
     const wizard = normalizeSheet({
@@ -131,5 +210,46 @@ describe('фильтр заклинаний по уровню', () => {
 
     fireEvent.click(within(group).getByRole('button', { name: 'Все' }));
     expect(await screen.findByRole('button', { name: 'Атака: Longsword' })).toBeTruthy();
+  });
+});
+
+describe('перетаскивание кнопок панели', () => {
+  const slot = (id: string) => document.querySelector<HTMLElement>(`.ap-slot[data-item-id="${id}"]`);
+  const actionIds = () =>
+    Array.from(document.querySelectorAll('.ap-panel.actions .ap-slot')).map((el) => el.getAttribute('data-item-id'));
+
+  const dragTo = (fromId: string, toId: string, after: boolean) => {
+    const from = slot(fromId);
+    const to = slot(toId);
+    expect(from).toBeTruthy();
+    expect(to).toBeTruthy();
+    const dataTransfer = { effectAllowed: '', dropEffect: '', setData: () => {}, getData: () => '' };
+    const clientX = after ? 1000 : -1000;
+    const dragEvent = (type: 'dragover' | 'drop') => {
+      const event = new MouseEvent(type, { bubbles: true, cancelable: true, clientX });
+      Object.defineProperty(event, 'dataTransfer', { value: dataTransfer });
+      return event;
+    };
+    fireEvent.dragStart(from!, { dataTransfer });
+    fireEvent(to!, dragEvent('dragover'));
+    fireEvent(to!, dragEvent('drop'));
+  };
+
+  it('меняет порядок внутри секции, сохраняет его и сбрасывает кнопкой', () => {
+    const { unmount } = render(<ActionPanel />);
+    const before = actionIds();
+    expect(before.indexOf('base:dash')).toBeLessThan(before.indexOf('base:dodge'));
+
+    dragTo('base:dash', 'base:dodge', true);
+    const after = actionIds();
+    expect(after.indexOf('base:dash')).toBe(after.indexOf('base:dodge') + 1);
+    expect(JSON.parse(localStorage.getItem('vtt-action-order') ?? '[]')).toContain('base:dash');
+
+    unmount();
+    render(<ActionPanel />);
+    expect(actionIds().indexOf('base:dash')).toBe(actionIds().indexOf('base:dodge') + 1);
+
+    fireEvent.click(screen.getByRole('button', { name: 'Сбросить порядок' }));
+    expect(actionIds()).toEqual(before);
   });
 });

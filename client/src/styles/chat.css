@@ -417,7 +417,7 @@
   letter-spacing: 1px;
 }
 
-.adv-check input {
+.adv-check input[type='checkbox'] {
   width: 16px;
   height: 16px;
   margin: 0;
