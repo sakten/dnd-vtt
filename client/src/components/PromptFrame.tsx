@@ -19,6 +19,8 @@ interface Props {
   ariaLabel: string;
   className?: string;
   testId?: string;
+  /** Доп. действие в шапке (например, «пропустить» у DM). */
+  headerExtra?: ReactNode;
   footer?: ReactNode;
   children: ReactNode;
 }
@@ -33,6 +35,7 @@ export default function PromptFrame({
   ariaLabel,
   className,
   testId,
+  headerExtra,
   footer,
   children,
 }: Props) {
@@ -51,6 +54,7 @@ export default function PromptFrame({
           {token && <span className="rp-token">{token}</span>}
           {source && <span className="rp-source">{source}</span>}
           <span className="rp-timer">{timerLabel(seconds)}</span>
+          {headerExtra}
         </div>
         <div className="rp-options">{children}</div>
         {footer}
