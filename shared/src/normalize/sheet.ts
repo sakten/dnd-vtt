@@ -150,7 +150,12 @@ export function normalizeSheet(raw: Partial<CharacterSheet>): CharacterSheet {
     }
   }
   const race = normalizeRace((raw as { race?: unknown }).race);
-  const invocations = normalizeInvocations((raw as { invocations?: unknown }).invocations);
+  const classes = normalizeClasses(raw.classes);
+  // Инвокации — только у варлока: после смены класса старый список не должен
+  // продолжать открывать формы Pact of the Chain и прочие эффекты.
+  const invocations = classes.some((c) => c.className === 'warlock')
+    ? normalizeInvocations((raw as { invocations?: unknown }).invocations)
+    : [];
   const wildShape = normalizeWildShape((raw as { wildShape?: unknown }).wildShape);
   const attacks = normalizeAttacks(raw.attacks);
   const hands = normalizeHands((raw as { hands?: unknown }).hands, attacks);
@@ -167,7 +172,7 @@ export function normalizeSheet(raw: Partial<CharacterSheet>): CharacterSheet {
     skills: raw.skills ?? {},
     attacks,
     ...(hands ? { hands } : {}),
-    classes: normalizeClasses(raw.classes),
+    classes,
     ...(race ? { race } : {}),
     spells: normalizeSheetSpells((raw as { spells?: unknown }).spells),
     ...(spellAbility ? { spellAbility } : {}),

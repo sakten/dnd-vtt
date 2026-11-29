@@ -34,4 +34,22 @@ describe('sheet:update: смена класса', () => {
     expect(resources.resources.some((r) => r.key?.startsWith('fighter:'))).toBe(false);
     expect(resources.resources.some((r) => r.key === 'barbarian:rage')).toBe(true);
   });
+
+  it('снимает инвокации старого варлока при смене класса', () => {
+    const room = makeRoom({ controllers: { p1: 'lib1' } });
+    room.sheets.p1 = normalizeSheet({
+      name: 'Иван',
+      classes: [{ className: 'warlock', level: 5 }],
+      invocations: ['XPHB:Pact of the Chain'],
+    });
+    room.resources.p1 = makeResources();
+    const f = makeConnCtx(room, { playerId: 'p1' });
+    registerSheetHandlers(f.ctx);
+
+    f.invoke('sheet:update', { ...room.sheets.p1, classes: [{ className: 'druid', level: 5 }] });
+
+    const sent = f.selfEvents('sheet:update').at(-1)?.payload as { sheet: CharacterSheet };
+    expect(room.sheets.p1!.invocations).toBeUndefined();
+    expect(sent.sheet.invocations).toBeUndefined();
+  });
 });

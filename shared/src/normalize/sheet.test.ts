@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { MAX_FEATURE_CHOICES, MAX_INVOCATIONS, MAX_SHAPE_FORMS } from '../domain/core';
-import { normalizeInvocations, normalizeSheetChoices, normalizeWildShape } from './sheet';
+import { normalizeInvocations, normalizeSheet, normalizeSheetChoices, normalizeWildShape } from './sheet';
 
 describe('normalizeInvocations', () => {
   it('не массив — пустой список', () => {
@@ -24,6 +24,20 @@ describe('normalizeInvocations', () => {
   it('ограничивает список лимитом', () => {
     const raw = Array.from({ length: MAX_INVOCATIONS + 5 }, (_, index) => `XPHB:Invocation ${index}`);
     expect(normalizeInvocations(raw)).toHaveLength(MAX_INVOCATIONS);
+  });
+
+  it('normalizeSheet оставляет инвокации только у варлока', () => {
+    const warlock = normalizeSheet({
+      classes: [{ className: 'warlock', level: 5 }],
+      invocations: ['XPHB:Pact of the Chain'],
+    });
+    expect(warlock.invocations).toEqual(['XPHB:Pact of the Chain']);
+
+    const druid = normalizeSheet({
+      classes: [{ className: 'druid', level: 5 }],
+      invocations: ['XPHB:Pact of the Chain'],
+    });
+    expect(druid.invocations).toBeUndefined();
   });
 });
 
