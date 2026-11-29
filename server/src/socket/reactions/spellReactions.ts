@@ -10,8 +10,9 @@ import {
   isIncapacitated,
   reactionSpellTrigger,
   rollDice,
+  saveConditionReactionOf,
   shapeAllowsSpellcast,
-  triggersOn,
+  wardReactionOf,
   type ErrorPayload,
   type ReactionOption,
   type ReactionTriggerKind,
@@ -181,8 +182,8 @@ export function applyWardReaction(
   const token = choiceToken(ctx, room, choice);
   const effect = token?.effects.find((e) => e.id === choice.optionId?.slice('ward:'.length));
   if (!token || !effect || !damage.damageType) return;
-  const reaction = triggersOn([effect], 'damaged').find((t) => t.reaction?.kind === 'ward')?.reaction;
-  if (!reaction || reaction.kind !== 'ward' || !reaction.types.includes(damage.damageType)) return;
+  const reaction = wardReactionOf(effect);
+  if (!reaction || !reaction.types.includes(damage.damageType)) return;
   if (!ctx.manager.spendSlot(room, choice.mapId, token, 'reaction')) return;
   // «Включая спровоцировавший урон»: уже ушедший в HP урон возвращаем.
   if (damage.amount > 0) ctx.applyHp(room, choice.mapId, token, damage.amount);
@@ -214,8 +215,8 @@ export function applyFountReaction(ctx: ConnCtx, room: Room, choice: ReactionCho
   const token = choiceToken(ctx, room, choice);
   const effect = token?.effects.find((e) => e.id === choice.optionId?.slice('fount:'.length));
   if (!token || !effect) return;
-  const reaction = triggersOn([effect], 'damaged').find((t) => t.reaction?.kind === 'saveCondition')?.reaction;
-  if (!reaction || reaction.kind !== 'saveCondition') return;
+  const reaction = saveConditionReactionOf(effect);
+  if (!reaction) return;
   if (!ctx.manager.spendSlot(room, choice.mapId, token, 'reaction')) return;
   const dc = casterStatsFor(room, token, effect.sourceKey ?? 'XPHB:Fount of Moonlight')?.dc ?? 10;
   const { roll, success } = ctx.manager.rollSave(room, source, reaction.ability, dc, { magical: true });

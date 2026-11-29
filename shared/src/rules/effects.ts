@@ -10,6 +10,7 @@ import type {
   Restrictions,
   TriggerEvent,
   TriggerInstance,
+  TriggerReaction,
 } from '../domain/effects';
 import type { AttackRangeType } from '../domain/token';
 import { DAMAGE_TYPES } from '../labels';
@@ -306,6 +307,91 @@ export function hasTrigger(effect: EffectInstance, on: TriggerEvent): boolean {
   return (effect.triggers ?? []).some((trigger) => trigger.on === on);
 }
 
+/** Триггер эффекта вместе с эффектом и индексом (стабильный ключ «раз в ход»). */
+export interface EffectTriggerRef {
+  effect: EffectInstance;
+  trigger: TriggerInstance;
+  index: number;
+}
+
+/** Все триггеры эффектов по событию с их эффектами и индексами. */
+export function effectTriggersOn(effects: EffectInstance[] | undefined, on: TriggerEvent): EffectTriggerRef[] {
+  const out: EffectTriggerRef[] = [];
+  for (const effect of effects ?? []) {
+    (effect.triggers ?? []).forEach((trigger, index) => {
+      if (trigger.on === on) out.push({ effect, trigger, index });
+    });
+  }
+  return out;
+}
+
+/** Ответный урон источнику (Armor of Agathys/Fire Shield/Shadowmoor Hexer). */
+export function retaliationTriggers(effects: EffectInstance[] | undefined): EffectTriggerRef[] {
+  return effectTriggersOn(effects, 'damaged').filter(({ trigger }) => trigger.damage?.to === 'source');
+}
+
+/** Снижение входящего урона (Resistance и подобные). */
+export function damageReduceTriggers(effects: EffectInstance[] | undefined): EffectTriggerRef[] {
+  return effectTriggersOn(effects, 'damaged').filter(({ trigger }) => !!trigger.reduce);
+}
+
+/** Elemental Bane: доп. урон раз в ход выбранным типом. */
+export function elementalBaneTriggers(effects: EffectInstance[] | undefined): EffectTriggerRef[] {
+  return effectTriggersOn(effects, 'damaged').filter(({ trigger }) => !!trigger.extraDamage?.oncePerTurn);
+}
+
+/** Типы Elemental Bane: сопротивление им не действует, пока эффект жив. */
+export function elementalBaneTypes(effects: EffectInstance[] | undefined): string[] {
+  const out = new Set<string>();
+  for (const { trigger } of elementalBaneTriggers(effects)) {
+    if (trigger.extraDamage) out.add(trigger.extraDamage.damageType);
+  }
+  return [...out];
+}
+
+/** Доп. урон по носителю от атак источника (Spirit Shroud/Conjure Minor Elementals). */
+export function takesExtraDamageTriggers(effects: EffectInstance[] | undefined): EffectTriggerRef[] {
+  return effectTriggersOn(effects, 'damaged').filter(({ trigger }) => trigger.extraDamage?.from === 'source');
+}
+
+/** Реакция «иммунитет к типу урона» (Primordial Ward). */
+export function wardReactionOf(effect: EffectInstance): Extract<TriggerReaction, { kind: 'ward' }> | undefined {
+  for (const trigger of effect.triggers ?? []) {
+    if (trigger.on === 'damaged' && trigger.reaction?.kind === 'ward') return trigger.reaction;
+  }
+  return undefined;
+}
+
+/** Реакция «спас + состояние» (Fount of Moonlight). */
+export function saveConditionReactionOf(
+  effect: EffectInstance
+): Extract<TriggerReaction, { kind: 'saveCondition' }> | undefined {
+  for (const trigger of effect.triggers ?? []) {
+    if (trigger.on === 'damaged' && trigger.reaction?.kind === 'saveCondition') return trigger.reaction;
+  }
+  return undefined;
+}
+
+/** Повторный спас против длительности при уроне (Hideous Laughter). */
+export function repeatSaveOf(effect: EffectInstance): TriggerInstance['repeatSave'] | undefined {
+  return triggerOn(effect, 'damaged')?.repeatSave;
+}
+
+/** Warding Bond: эффект переносит получаемый урон на источник. */
+export function linksDamage(effect: EffectInstance): boolean {
+  return (effect.triggers ?? []).some((trigger) => trigger.on === 'damaged' && trigger.redirect === 'linked');
+}
+
+/** Эффект снимается по событию (пробуждение, обрыв невидимости, расход). */
+export function endsOn(effect: EffectInstance, on: TriggerEvent): boolean {
+  return (effect.triggers ?? []).some((trigger) => trigger.on === on && trigger.endEffect === true);
+}
+
+/** Есть ли среди эффектов снимаемый по этому событию. */
+export function endsOnAny(effects: EffectInstance[] | undefined, on: TriggerEvent): boolean {
+  return (effects ?? []).some((effect) => endsOn(effect, on));
+}
+
 /** Доп. урон по носителю от атак источника (Spirit Shroud: цель под аурой кастера). */
 export function takenDamageParts(
   defenderEffects: EffectInstance[] | undefined,
@@ -552,8 +638,7 @@ export function effectSummaryParts(effect: EffectInstance): EffectTextPart[] {
     parts.push({ key: 'domain.effect.mirrorImages', params: { charges: effect.misdirect.charges } });
   }
   if (effect.magicWeapon) parts.push({ key: 'domain.effect.magicWeapon' });
-  const damaged = triggersOn([effect], 'damaged');
-  if (damaged.some((t) => t.redirect)) parts.push({ key: 'domain.effect.damageLink' });
+  if (linksDamage(effect)) parts.push({ key: 'domain.effect.damageLink' });
   if (triggersOn([effect], 'healReceived').some((t) => t.maximizeHeal)) parts.push({ key: 'domain.effect.maxHeal' });
   if (triggersOn([effect], 'healReceived').some((t) => t.preventHeal)) parts.push({ key: 'domain.effect.noHeal' });
   if (triggersOn([effect], 'deathSave').some((t) => t.rollMode === 'advantage')) {
@@ -571,21 +656,21 @@ export function effectSummaryParts(effect: EffectInstance): EffectTextPart[] {
   if ((effect.triggers ?? []).some((t) => t.on === 'targetedByAttack' && t.save)) {
     parts.push({ key: 'domain.effect.sanctuary' });
   }
-  const retaliate = damaged.find((t) => t.damage?.to === 'source')?.damage;
+  const retaliate = retaliationTriggers([effect])[0]?.trigger.damage;
   if (retaliate) {
     parts.push({
       key: 'domain.effect.retaliate',
       params: { damage: retaliate.dice ?? retaliate.amount ?? 0, type: retaliate.damageType ?? '' },
     });
   }
-  const takesExtra = damaged.find((t) => t.extraDamage?.from === 'source')?.extraDamage;
+  const takesExtra = takesExtraDamageTriggers([effect])[0]?.trigger.extraDamage;
   if (takesExtra) {
     parts.push({
       key: 'domain.effect.takesExtraDamage',
       params: { damage: takesExtra.dice, type: takesExtra.damageType },
     });
   }
-  const bane = damaged.find((t) => t.extraDamage?.oncePerTurn)?.extraDamage;
+  const bane = elementalBaneTriggers([effect])[0]?.trigger.extraDamage;
   if (bane) {
     parts.push({
       key: 'domain.effect.elementalBane',

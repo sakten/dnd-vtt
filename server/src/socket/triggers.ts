@@ -1,10 +1,13 @@
 import {
   applyDamageDefenses,
   damageLinks,
+  damageReduceTriggers,
+  elementalBaneTriggers,
   gridDistanceFeet,
+  linksDamage,
+  retaliationTriggers,
   rollDice,
   triggerOn,
-  triggersOn,
   type DamageDefense,
   type DamageDefenseType,
   type DiceRollResult,
@@ -64,7 +67,7 @@ function dropDamageLinks(ctx: ConnCtx, room: Room, sourceId: string): void {
   for (const map of room.scene.maps) {
     for (const token of map.tokens) {
       for (const effect of [...token.effects]) {
-        if (!triggersOn([effect], 'damaged').some((t) => t.redirect)) continue;
+        if (!linksDamage(effect)) continue;
         if (effect.sourceId !== sourceId) continue;
         if (ctx.manager.removeEffect(room, token, effect.id)) ctx.emitToken(room, 'token:update', map.id, token);
       }
@@ -80,9 +83,7 @@ function transferLinkedDamage(ctx: ConnCtx, room: Room, mapId: string, target: T
   if (!mapInfo) return;
   const grid = gridSizeOfMap(mapInfo);
   for (const sourceId of sourceIds) {
-    const effect = target.effects.find(
-      (e) => e.sourceId === sourceId && triggersOn([e], 'damaged').some((t) => t.redirect)
-    );
+    const effect = target.effects.find((e) => e.sourceId === sourceId && linksDamage(e));
     if (!effect) continue;
     const drop = (): void => {
       if (ctx.manager.removeEffect(room, target, effect.id)) ctx.emitToken(room, 'token:update', mapId, target);
@@ -103,8 +104,8 @@ function damageReductionFor(
   target: Token,
   damageTypes: string[]
 ): { effect: EffectInstance; type: string; dice: string } | undefined {
-  for (const effect of target.effects) {
-    const reduce = (effect.triggers ?? []).find((t) => t.on === 'damaged' && t.reduce)?.reduce;
+  for (const { effect, trigger } of damageReduceTriggers(target.effects)) {
+    const reduce = trigger.reduce;
     if (!reduce || (effect.charges?.remaining ?? 0) <= 0) continue;
     const type = damageTypes.find((t) => reduce.types.includes(t));
     if (type) return { effect, type, dice: reduce.dice };
@@ -119,14 +120,12 @@ function elementalBaneFor(
   target: Token,
   damageTypes: string[]
 ): { effect: EffectInstance; trigger: TriggerInstance; mark: string } | undefined {
-  for (const effect of target.effects) {
-    for (const trigger of effect.triggers ?? []) {
-      const extra = trigger.extraDamage;
-      if (trigger.on !== 'damaged' || !extra?.oncePerTurn) continue;
-      const mark = `bane:${effect.id}`;
-      if (!usedThisTurn(room, mapId, mark) && damageTypes.includes(extra.damageType)) {
-        return { effect, trigger, mark };
-      }
+  for (const { effect, trigger } of elementalBaneTriggers(target.effects)) {
+    const extra = trigger.extraDamage;
+    if (!extra) continue;
+    const mark = `bane:${effect.id}`;
+    if (!usedThisTurn(room, mapId, mark) && damageTypes.includes(extra.damageType)) {
+      return { effect, trigger, mark };
     }
   }
   return undefined;
@@ -222,18 +221,15 @@ function breakOwnDamageDealtStep(ctx: ConnCtx, room: Room, e: DamageEvent): void
 /** Ответный урон источнику (`damage.to:'source'`) — Armor of Agathys, Fire Shield, Shadowmoor Hexer. */
 function retaliateStep(ctx: ConnCtx, room: Room, e: DamageEvent, apply?: ApplyDamageFn): void {
   if (!apply || !e.attacker || e.attacker.id === e.target.id) return;
-  for (const effect of e.target.effects) {
-    for (const [index, trigger] of (effect.triggers ?? []).entries()) {
-      if (trigger.on !== 'damaged' || trigger.damage?.to !== 'source') continue;
-      applyTriggerDamage(ctx, room, e.mapId, trigger, e.target, e.attacker, {
-        melee: e.melee,
-        tempBefore: e.tempBefore,
-        onceKey: `trigger:${effect.id}:${index}`,
-        creditOwner: true,
-        feature: effect.name,
-        messageCode: 'automation.retaliate',
-      }, apply);
-    }
+  for (const { effect, trigger, index } of retaliationTriggers(e.target.effects)) {
+    applyTriggerDamage(ctx, room, e.mapId, trigger, e.target, e.attacker, {
+      melee: e.melee,
+      tempBefore: e.tempBefore,
+      onceKey: `trigger:${effect.id}:${index}`,
+      creditOwner: true,
+      feature: effect.name,
+      messageCode: 'automation.retaliate',
+    }, apply);
   }
 }
 

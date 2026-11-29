@@ -2,7 +2,8 @@ import {
   absorbTypesOf,
   isIncapacitated,
   rollDice,
-  triggersOn,
+  saveConditionReactionOf,
+  wardReactionOf,
   type AttackEntry,
   type DiceRollResult,
   type ReactionFeatureDef,
@@ -111,16 +112,11 @@ export function offerDamageReactions(
   });
   // Primordial Ward: реакция на урон одного из типов эффекта — иммунитет к нему.
   const wardType = damage.damageType;
-  const ward = wardType
-    ? target.effects.find((e) => {
-        const reaction = triggersOn([e], 'damaged').find((t) => t.reaction?.kind === 'ward')?.reaction;
-        return reaction?.kind === 'ward' && reaction.types.includes(wardType);
-      })
-    : undefined;
+  const ward = wardType ? target.effects.find((e) => wardReactionOf(e)?.types.includes(wardType)) : undefined;
   // Fount of Moonlight: вспышка по видимому существу в 60 фт, нанёсшему урон.
   const fount = target.effects.find((e) => {
-    const reaction = triggersOn([e], 'damaged').find((t) => t.reaction?.kind === 'saveCondition')?.reaction;
-    return reaction?.kind === 'saveCondition' && reactionOfferAllowed(ctx, room, mapId, target, source, reaction.feet);
+    const reaction = saveConditionReactionOf(e);
+    return !!reaction && reactionOfferAllowed(ctx, room, mapId, target, source, reaction.feet);
   });
   const options: ReactionOption[] = [
     ...reactionSpellOptions(room, target, 'damage'),

@@ -4,6 +4,7 @@ import {
   cellCenter,
   combineRollMode,
   d20Expr,
+  endsOn,
   findPath,
   gridDistanceFeet,
   gridOfMap,
@@ -18,7 +19,6 @@ import {
   sizeAtMost,
   statNumber,
   teleportCellsNearBoxes,
-  triggersOn,
   wallsWithZones,
   withAdvantage,
   withRollParts,
@@ -585,7 +585,7 @@ const UTILITY_HANDLERS: Record<AutomationUtility['kind'], UtilityHandler> = {
       fail(ctx, 'outOfRange', { feet: Math.round(feet) });
       return;
     }
-    const asleep = target.effects.filter((e) => triggersOn([e], 'damaged').some((t) => t.endEffect));
+    const asleep = target.effects.filter((e) => endsOn(e, 'damaged'));
     if (!asleep.length) {
       fail(ctx, 'nothingToWake');
       return;

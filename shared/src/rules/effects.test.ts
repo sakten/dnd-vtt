@@ -8,11 +8,17 @@ import {
   concentratingEffects,
   conditionImmunities,
   damageLinks,
+  damageReduceTriggers,
   damageRollParts,
   deathSaveAdvantage,
   effectDefenses,
   effectDurationParts,
   effectSummaryParts,
+  effectTriggersOn,
+  elementalBaneTriggers,
+  elementalBaneTypes,
+  endsOn,
+  endsOnAny,
   evalModifierValue,
   hasConcentration,
   healBlocked,
@@ -20,15 +26,21 @@ import {
   immuneToSpeedReduction,
   isBanished,
   isDiceValue,
+  linksDamage,
   magicalDamageType,
   magicWeaponAttacks,
   maximizeHealing,
   modifiedValue,
+  repeatSaveOf,
   restrictionsFor,
+  retaliationTriggers,
   rollParts,
   savedAgainst,
+  saveConditionReactionOf,
   saveRollParts,
+  takesExtraDamageTriggers,
   triggerOn,
+  wardReactionOf,
   withRollParts,
 } from './effects';
 import { automationForSpell, materializeSpell, spellAutomated } from './automation';
@@ -660,5 +672,59 @@ describe('effectFieldsFromDef ↔ normalizeEffects (замок от потери
     };
     const [out] = normalizeEffects(JSON.parse(JSON.stringify([aura])));
     expect(out!.zoneId).toBe('z1');
+  });
+});
+
+describe('accessors триггеров', () => {
+  it('находят триггеры с эффектом и индексом', () => {
+    const e = effect({
+      triggers: [
+        { on: 'damaged', damage: { to: 'source', damageType: 'cold', dice: '1d6', meleeOnly: true } },
+        { on: 'hitByAttack', damage: { to: 'source', damageType: 'psychic', proficiency: true } },
+      ],
+    });
+    const [retaliate] = retaliationTriggers([e]);
+    expect(retaliate).toMatchObject({ effect: e, index: 0 });
+    expect(retaliate?.trigger.damage?.damageType).toBe('cold');
+    expect(effectTriggersOn([e], 'hitByAttack')[0]).toMatchObject({ effect: e, index: 1 });
+    expect(effectTriggersOn([e], 'damaged')).toHaveLength(1);
+  });
+
+  it('Elemental Bane: триггеры и типы, отдельно — урон от атак источника', () => {
+    const e = effect({
+      triggers: [
+        { on: 'damaged', extraDamage: { dice: '2d6', damageType: 'fire', oncePerTurn: true } },
+        { on: 'damaged', extraDamage: { dice: '1d4', damageType: 'cold', from: 'source' } },
+      ],
+    });
+    expect(elementalBaneTriggers([e])).toHaveLength(1);
+    expect(elementalBaneTypes([e])).toEqual(['fire']);
+    expect(takesExtraDamageTriggers([e])[0]?.trigger.extraDamage?.damageType).toBe('cold');
+  });
+
+  it('reduce/repeat/end/reaction/redirect', () => {
+    const reduce = effect({ triggers: [{ on: 'damaged', reduce: { dice: '1d4', types: ['fire'] } }] });
+    expect(damageReduceTriggers([reduce])).toHaveLength(1);
+
+    const repeat = effect({ triggers: [{ on: 'damaged', repeatSave: { advantage: true } }] });
+    expect(repeatSaveOf(repeat)).toEqual({ advantage: true });
+
+    const end = effect({ triggers: [{ on: 'damaged', endEffect: true }] });
+    expect(endsOn(end, 'damaged')).toBe(true);
+    expect(endsOnAny([reduce, end], 'damaged')).toBe(true);
+
+    const ward = effect({ triggers: [{ on: 'damaged', reaction: { kind: 'ward', types: ['fire'] } }] });
+    expect(wardReactionOf(ward)).toEqual({ kind: 'ward', types: ['fire'] });
+
+    const fount = effect({
+      triggers: [
+        { on: 'damaged', reaction: { kind: 'saveCondition', ability: 'con', feet: 60, condition: 'blinded' } },
+      ],
+    });
+    expect(saveConditionReactionOf(fount)).toMatchObject({ kind: 'saveCondition', feet: 60 });
+
+    const link = effect({ triggers: [{ on: 'damaged', redirect: 'linked' }] });
+    expect(linksDamage(link)).toBe(true);
+    expect(wardReactionOf(reduce)).toBeUndefined();
   });
 });

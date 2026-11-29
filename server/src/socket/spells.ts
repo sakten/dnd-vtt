@@ -30,7 +30,7 @@ import {
   SUBTLE_SPELL_KEY,
   TRANSMUTABLE_DAMAGE_TYPES,
   TRANSMUTED_SPELL_KEY,
-  triggersOn,
+  endsOn,
   TWINNED_SPELL_KEY,
   twinnedSpellEligible,
 } from 'shared';
@@ -387,7 +387,7 @@ export function registerSpellHandlers(ctx: ConnCtx) {
     // Invisibility: применение заклинания досрочно обрывает эффект носителя.
     // Снимок до каста — чтобы рекаст не снял только что наложенный эффект.
     const breakIds = new Set(
-      token.effects.filter((e) => triggersOn([e], 'ownSpellCast').some((t) => t.endEffect)).map((e) => e.id)
+      token.effects.filter((e) => endsOn(e, 'ownSpellCast')).map((e) => e.id)
     );
     const result = resolveSpellCastWithReactions(ctx, input);
     if (result.error) {

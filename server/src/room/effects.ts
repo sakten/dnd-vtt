@@ -6,8 +6,11 @@ import {
   concentratingEffects,
   conditionImmunities,
   conditionName,
+  damageReduceTriggers,
   effectDefenses,
   effectFieldsFromDef,
+  elementalBaneTypes,
+  endsOn,
   exhaustionRollPenalty,
   gridOfMap,
   hasConcentrationAdvantage,
@@ -22,7 +25,6 @@ import {
   sheetProficiencyBonus,
   statNumber,
   tokenCells,
-  triggersOn,
   wallsWithZones,
   withAdvantage,
   withRollParts,
@@ -162,11 +164,7 @@ export function damageDefensesForToken(room: Room, token: Token): DamageDefense[
   const extra = effectDefenses(token.effects);
   const all = extra.length ? [...base, ...extra] : base;
   // Elemental Bane: пока эффект жив, сопротивление выбранному типу не действует.
-  const lost = new Set(
-    triggersOn(token.effects, 'damaged')
-      .filter((t) => t.extraDamage?.oncePerTurn)
-      .map((t) => t.extraDamage!.damageType)
-  );
+  const lost = new Set(elementalBaneTypes(token.effects));
   return lost.size ? all.filter((d) => d.type !== 'resistance' || !lost.has(d.damageType)) : all;
 }
 
@@ -583,7 +581,13 @@ export function tickEffects(
       changed = true;
     }
     // Resistance: заряд снижения урона обновляется в начале хода носителя («раз в ход»).
-    if (!remove && phase === 'start' && triggersOn([effect], 'damaged').some((t) => t.reduce) && effect.charges && effect.charges.remaining < 1) {
+    if (
+      !remove &&
+      phase === 'start' &&
+      damageReduceTriggers([effect]).length > 0 &&
+      effect.charges &&
+      effect.charges.remaining < 1
+    ) {
       effect.charges.remaining = 1;
       changed = true;
     }
@@ -855,7 +859,7 @@ export function markControlledTokensDead(
 function wakeOnDamage(m: EffectsDeps, room: Room, token: Token): { mapId: string; token: Token }[] {
   const pruned = new Map<string, { mapId: string; token: Token }>();
   for (const effect of [...token.effects]) {
-    if (!triggersOn([effect], 'damaged').some((t) => t.endEffect)) continue;
+    if (!endsOn(effect, 'damaged')) continue;
     if (!removeEffect(m, room, token, effect.id)) continue;
     if (!effect.concentration || !effect.sourceId || !effect.sourceKey) continue;
     for (const c of pruneConcentration(m, room, effect.sourceId, effect.sourceKey)) pruned.set(c.token.id, c);

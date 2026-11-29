@@ -1,13 +1,13 @@
 import { randomUUID } from 'node:crypto';
 import {
   effectFieldsFromDef,
+  endsOn,
   gridOfMap,
   isIncapacitated,
   rollDice,
   sheetProficiencyBonus,
   snapToGrid,
   triggerOn,
-  triggersOn,
   type AutomationEffect,
   type ConditionKey,
   type EffectInstance,
@@ -219,9 +219,7 @@ export function removeBrokenEffects(
   event: 'ownAttackRoll' | 'ownSpellCast' | 'ownDamageDealt',
   onlyIds?: Set<string>
 ): string[] {
-  const broken = token.effects.filter(
-    (e) => triggersOn([e], event).some((t) => t.endEffect) && (!onlyIds || onlyIds.has(e.id))
-  );
+  const broken = token.effects.filter((e) => endsOn(e, event) && (!onlyIds || onlyIds.has(e.id)));
   if (!broken.length) return [];
   const anchors = new Set<string>();
   const removed: string[] = [];

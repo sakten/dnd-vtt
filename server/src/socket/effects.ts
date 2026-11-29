@@ -1,4 +1,4 @@
-import { rollDice, triggerOn, type Token } from 'shared';
+import { repeatSaveOf, rollDice, triggerOn, type Token } from 'shared';
 import type { Room } from '../roomTypes';
 import type { ConnCtx } from './context';
 import { applyDamage, singleDamageType } from './damage';
@@ -73,13 +73,11 @@ export function tickEndTurnEffectTriggers(ctx: ConnCtx, room: Room, mapId: strin
  * эффект вместе с состояниями; преимущество — в триггере (XPHB).
  */
 export function rollDamageSavesOnDamage(ctx: ConnCtx, room: Room, mapId: string, token: Token) {
-  const pending = token.effects.filter(
-    (e) => triggerOn(e, 'damaged')?.repeatSave && e.duration.type === 'untilSave'
-  );
+  const pending = token.effects.filter((e) => e.duration.type === 'untilSave' && repeatSaveOf(e));
   for (const effect of pending) {
     const duration = effect.duration;
     if (duration.type !== 'untilSave') continue;
-    const repeat = triggerOn(effect, 'damaged')?.repeatSave;
+    const repeat = repeatSaveOf(effect);
     const { roll, success } = ctx.manager.rollSave(room, token, duration.ability, duration.dc, {
       advantage: repeat?.advantage,
     });
