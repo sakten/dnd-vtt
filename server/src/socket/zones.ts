@@ -33,6 +33,7 @@ import { applyEffectTo, removeZoneEffects } from './effectsApply';
 import { findSpell } from '../spells';
 import { actorStats, creatureTypeOf } from '../room/actor';
 import { syncSurrounded } from './surrounded';
+import { breakOutOfRangeEffects } from './effectsRange';
 
 /**
  * Зоны на карте (R8.1, движок областей): создание при касте, аура внутри,
@@ -551,6 +552,7 @@ export function shrinkZone(ctx: ConnCtx, room: Room, mapId: string, zone: ZoneIn
 
 /** После перемещения: аура и триггеры enter/exit для зон; `moved` — проход сквозь листы стен. */
 export function handleMovementZones(ctx: ConnCtx, room: Room, mapId: string, moved?: MovedStep): void {
+  if (moved) breakOutOfRangeEffects(ctx, room, moved.token);
   const map = ctx.manager.findMap(room, mapId);
   if (!map?.zones?.length) return;
   let changed = false;

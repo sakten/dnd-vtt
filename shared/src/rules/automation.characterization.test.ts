@@ -79,8 +79,9 @@ const actual = {
 
 const EXPECTED = {
   // derived изменён осознанно: условия ответного урона вынесены в триггеры,
-  // Shadow of Moil переведён на hitByAttack, Armor/Fire Shield — melee-условия.
-  derived: 'a6d97a5627b4581f',
+  // Shadow of Moil переведён на hitByAttack, Armor/Fire Shield — melee-условия,
+  // Warding Bond получил breakRange 60 фт.
+  derived: '8c3851650cba9950',
   green: 246,
   red: 174,
 };

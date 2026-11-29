@@ -2,6 +2,7 @@ import { cellCenter, crossesWalls, gridOfMap, isBanished, pointCell, tokenCells,
 import type { Room } from '../roomTypes';
 import type { ConnCtx } from './context';
 import { handleMovementZones } from './zones';
+import { breakOutOfRangeEffects } from './effectsRange';
 
 /**
  * Проверка точки телепорта (Misty Step, Scatter): не дальше `feet` от `from`
@@ -60,4 +61,5 @@ export function executeTeleport(
   caster.y = dest.y;
   handleMovementZones(ctx, room, mapId);
   ctx.emitToken(room, 'token:update', mapId, caster);
+  breakOutOfRangeEffects(ctx, room, caster);
 }

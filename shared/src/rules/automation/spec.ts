@@ -338,6 +338,8 @@ export interface EffectSpec {
   conditionImmunities?: Gated<ValueExpr>[];
   /** Иммунитет к состояниям только от существ указанных типов (Protection from Evil and Good). */
   conditionImmunitiesFrom?: { conditions: ConditionKey[]; types: string[] };
+  /** Эффект гаснет, если носитель дальше `feet` от источника (Buzzing Bee, Warding Bond). */
+  breakRange?: { feet: number; from?: 'source' };
   /** Скорость не снижается магией/состояниями (Freedom of Movement). */
   immuneToSpeedReduction?: boolean;
   /** Сложная местность не замедляет (Freedom of Movement). */

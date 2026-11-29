@@ -35,7 +35,7 @@ import type { Spell } from './spells';
  */
 const HASHES = {
   spells: '2133927495d56bbf',
-  catalog: '7cbe868035c726d4',
+  catalog: '878a86729f114a68',
   spellcasting: '142392258946ec63',
   subclassSpells: '0538db9846fc0bec',
   features: 'd78e880ad9f8c0c4',
@@ -46,7 +46,7 @@ const HASHES = {
   maneuvers: '98e5b88e86c01a3a',
   cbtFeatures: 'b0e88c690dd3a755',
   cbtSpells: 'e3399e74e76315f1',
-  homebrewSpells: '81580b3fb8bde143',
+  homebrewSpells: '9dc997398a4fa413',
 };
 
 const hash = (value: unknown) => createHash('sha256').update(JSON.stringify(value)).digest('hex').slice(0, 16);

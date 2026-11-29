@@ -592,6 +592,7 @@ describe('effectFieldsFromDef ↔ normalizeEffects (замок от потери
       light: { bright: 30, dim: 30 },
       conditionImmunities: ['charmed'],
       conditionImmunitiesFrom: { conditions: ['charmed'], types: ['fiend'] },
+      breakRange: { feet: 60 },
       triggers: [
         { on: 'damaged', endEffect: true },
         { on: 'damaged', repeatSave: { advantage: true } },

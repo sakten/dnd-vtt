@@ -272,6 +272,8 @@ describe('SpellConstructorModal (R16 К1)', () => {
       damageType: 'fire',
       amount: { sum: [5, { ref: 'upcastFlat' }] },
       to: 'source',
+      meleeOnly: true,
+      requiresTempHp: true,
     });
   });
 

@@ -168,6 +168,8 @@ export interface AutomationEffect {
   conditionImmunities?: ConditionKey[];
   /** Иммунитет к состояниям только от существ указанных типов (Protection from Evil and Good). */
   conditionImmunitiesFrom?: { conditions: ConditionKey[]; types: string[] };
+  /** Эффект гаснет, если носитель дальше `feet` от источника (Buzzing Bee, Warding Bond). */
+  breakRange?: { feet: number; from?: 'source' };
   /**
    * Триггеры эффекта (R16): тёрн-слоты (`turn`) и реактивные события —
    * единый runtime-формат, без именованных полей-механик.
@@ -256,6 +258,7 @@ export function effectFieldsFromDef(def: AutomationEffect): Partial<EffectInstan
     conditionImmunitiesFrom: def.conditionImmunitiesFrom
       ? { conditions: [...def.conditionImmunitiesFrom.conditions], types: [...def.conditionImmunitiesFrom.types] }
       : undefined,
+    breakRange: def.breakRange ? { feet: def.breakRange.feet, from: 'source' } : undefined,
     triggers: def.triggers ? cloneTriggers(def.triggers) : undefined,
     magicWeapon: def.magicWeapon,
     weaponOverride: def.weaponOverride

@@ -3770,6 +3770,17 @@ export const SPELL_ICONS: Record<string, ReactNode> = {
       <path d="M2 56h60" stroke="#c9d2de" strokeWidth="2" opacity=".5"/>
     </>
   ),
+  'buzzing bee': (
+    <>
+      <defs><linearGradient id="g-bzz" x1="0" y1="0" x2="0" y2="1"><stop offset="0%" stopColor="#ffe27a"/><stop offset="100%" stopColor="#c99a1a"/></linearGradient></defs>
+      <path d="M47 32h11M11 32H3M49 22l8-4M49 42l8 4" stroke="#f7d154" strokeWidth="2" strokeLinecap="round" opacity=".8"/>
+      <ellipse cx="18" cy="20" rx="9" ry="5" fill="#fff" opacity=".65" transform="rotate(-25 18 20)"/>
+      <ellipse cx="18" cy="44" rx="9" ry="5" fill="#fff" opacity=".65" transform="rotate(25 18 44)"/>
+      <ellipse cx="34" cy="32" rx="15" ry="10" fill="url(#g-bzz)" stroke="#3a2b0f" strokeWidth="1.4"/>
+      <path d="M28 22v20M37 22v20" stroke="#3a2b0f" strokeWidth="3"/>
+      <circle cx="18" cy="32" r="1.4" fill="#3a2b0f"/>
+    </>
+  ),
   'brittle bone throw': (
     <>
       <defs><linearGradient id="g-bbt" x1="0" y1="0" x2="1" y2="1"><stop offset="0%" stopColor="#f5f1e6"/><stop offset="100%" stopColor="#b9b2a1"/></linearGradient></defs>

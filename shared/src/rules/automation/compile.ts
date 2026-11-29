@@ -666,6 +666,7 @@ function compileEffect(ctx: CompileCtx, effect: EffectSpec): AutomationEffect {
           },
         }
       : {}),
+    ...(effect.breakRange ? { breakRange: { ...effect.breakRange } } : {}),
     ...(effect.immuneToSpeedReduction ? { immuneToSpeedReduction: true } : {}),
     ...(effect.ignoresDifficultTerrain ? { ignoresDifficultTerrain: true } : {}),
     ...(escape ? { escape } : {}),

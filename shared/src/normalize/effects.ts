@@ -488,6 +488,13 @@ export function normalizeEffects(raw: unknown): EffectInstance[] {
         };
       }
     }
+    if (e.breakRange && typeof e.breakRange === 'object') {
+      const raw = e.breakRange as { feet?: unknown; from?: unknown };
+      const feet = clampInt(raw.feet, 5, 1000, 0);
+      if (feet > 0 && (raw.from === undefined || raw.from === 'source')) {
+        effect.breakRange = { feet, from: 'source' };
+      }
+    }
     if (typeof e.variant === 'string' && e.variant) effect.variant = e.variant.slice(0, 40);
     if (e.escape && typeof e.escape === 'object') {
       const esc = e.escape as { kind?: unknown; ability?: unknown; skill?: unknown; dc?: unknown; label?: unknown; iconKey?: unknown };

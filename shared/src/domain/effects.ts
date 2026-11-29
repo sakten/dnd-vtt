@@ -374,6 +374,8 @@ export interface EffectInstance {
   conditionImmunities?: ConditionKey[];
   /** Иммунитет к состояниям только от существ указанных типов (Protection from Evil and Good). */
   conditionImmunitiesFrom?: { conditions: ConditionKey[]; types: string[] };
+  /** Эффект гаснет, если носитель дальше `feet` от источника (Buzzing Bee, Warding Bond). */
+  breakRange?: { feet: number; from: 'source' };
   /**
    * Срабатывания эффекта (R16): начало/конец хода (`turn`), перехваты урона/HP,
    * обрывы, реакции. Единый словарь событий × операций.

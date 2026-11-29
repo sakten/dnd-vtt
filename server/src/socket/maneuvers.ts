@@ -18,6 +18,7 @@ import type { Room } from '../roomTypes';
 import { damageDefensesForToken } from '../room/effects';
 import type { ConnCtx } from './context';
 import { applyEffectTo } from './effectsApply';
+import { breakOutOfRangeEffects } from './effectsRange';
 import { fail, type ActionIssue } from './errors';
 import { mixedSwapPlan, sameFootprint } from './maneuverSwap';
 import { pushRollMessage } from './messages';
@@ -161,6 +162,8 @@ export function applyBaitAndSwitch(
   });
   ctx.emitToken(room, 'token:update', mapId, token);
   ctx.emitToken(room, 'token:update', mapId, target);
+  breakOutOfRangeEffects(ctx, room, token);
+  breakOutOfRangeEffects(ctx, room, target);
   ctx.systemMessage(room, {
     code: 'features.baitAndSwitch',
     params: { name: token.name, target: target.name, amount: roll.total, acTarget: recipient.name },

@@ -1,6 +1,6 @@
 {
-  "attribution": "Mireball and Conjure Cannonball — homebrew (HB); Brittle Bone Throw — SGEHPP. Short mechanical summaries added by the table owner.",
-  "count": 3,
+  "attribution": "Mireball, Conjure Cannonball and Buzzing Bee — homebrew (HB); Brittle Bone Throw — SGEHPP. Short mechanical summaries added by the table owner.",
+  "count": 4,
   "spells": [
     {
       "key": "HB:Mireball",
@@ -132,6 +132,44 @@
           }
         },
         "damage": { "dice": { "ref": "spellDamage" }, "types": ["piercing"] }
+      }
+    },
+    {
+      "key": "HB:Buzzing Bee",
+      "name": "Buzzing Bee",
+      "source": "HB",
+      "level": 1,
+      "school": "Conjuration",
+      "concentration": true,
+      "time": [{ "number": 1, "unit": "action" }],
+      "range": { "type": "point", "distance": { "type": "feet", "amount": 120 } },
+      "components": { "v": true, "s": true, "m": "a dab of honey" },
+      "duration": [{ "type": "timed", "concentration": true, "duration": { "type": "minute", "amount": 1 } }],
+      "classes": ["druid", "ranger", "sorcerer", "wizard"],
+      "description": [
+        "You call forth a noisy spectral bee. You target a creature that you can see within range. The bee hovers around the target, distracting it with loud buzzing. For the duration, the target has Disadvantage on Wisdom (Perception) checks, Dexterity (Stealth) checks, and Constitution saving throws made to maintain Concentration. In addition, the target cannot benefit from the Invisible condition.",
+        "The bee moves with the target, hovering within 3 feet of it as long as the target is within 120 feet of you. The bee disappears when the spell ends or if the target moves out of range."
+      ],
+      "automation": {
+        "primary": "effect",
+        "concentration": true,
+        "targeting": { "kind": "creature", "range": 120 },
+        "effects": [
+          {
+            "id": "buzzingBee",
+            "name": "Buzzing Bee",
+            "duration": { "type": "concentration" },
+            "concentration": true,
+            "to": "targets",
+            "modifiers": [
+              { "target": "check", "mode": "disadvantage", "filter": { "skill": "perception" } },
+              { "target": "check", "mode": "disadvantage", "filter": { "skill": "stealth" } },
+              { "target": "save", "mode": "disadvantage", "filter": { "ability": "con", "concentration": true } }
+            ],
+            "conditionImmunities": ["invisible"],
+            "breakRange": { "feet": 120, "from": "source" }
+          }
+        ]
       }
     }
   ]

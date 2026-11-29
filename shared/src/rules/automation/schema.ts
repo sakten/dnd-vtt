@@ -1007,6 +1007,12 @@ const effectSpec: Record<string, unknown> = {
       required: ['conditions', 'types'],
       additionalProperties: false,
     },
+    breakRange: {
+      type: 'object',
+      properties: { feet: { type: 'number' }, from: enumOf(['source']) },
+      required: ['feet'],
+      additionalProperties: false,
+    },
     immuneToSpeedReduction: { type: 'boolean' },
     ignoresDifficultTerrain: { type: 'boolean' },
     escape: {

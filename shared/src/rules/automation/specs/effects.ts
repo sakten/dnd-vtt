@@ -463,6 +463,7 @@ export const EFFECTS_SPECS: Record<string, AutomationSpec> = {
             filter: { damageType: type.key },
           })),
         ],
+        breakRange: { feet: 60, from: 'source' },
         triggers: { damaged: { redirect: 'linked' } },
       },
     ],
