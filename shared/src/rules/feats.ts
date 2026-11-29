@@ -44,22 +44,37 @@ export function hasShadowmoorHexer(choices?: readonly FeatureChoice[]): boolean 
   return (choices ?? []).some((choice) => choice.kind === 'feat' && choice.key === SHADOWMOOR_HEXER_KEY);
 }
 
-export function hasFlexCaster(choices?: readonly FeatureChoice[]): boolean {
-  return (choices ?? []).some((choice) => choice.kind === 'feat' && choice.key === FLEX_CASTER_KEY);
+/** Набор каст-опций Flex Caster у выбранных фитов персонажа. */
+function flexCastsOf(choices: readonly FeatureChoice[] | undefined): NonNullable<FeatKit['flexCast']>[] {
+  const out: NonNullable<FeatKit['flexCast']>[] = [];
+  for (const choice of choices ?? []) {
+    if (choice.kind !== 'feat') continue;
+    const flex = FEAT_KITS[choice.key]?.flexCast;
+    if (flex) out.push(flex);
+  }
+  return out;
 }
 
-/** Upcast доступен только заклинаниям со структурным апкаст-скейлом. */
-export function spellHasFlexUpcast(spell: Pick<Spell, 'upcast'>): boolean {
-  return !!spell.upcast;
+export function hasFlexCaster(choices?: readonly FeatureChoice[]): boolean {
+  return flexCastsOf(choices).length > 0;
+}
+
+/** Upcast доступен заклинаниям со структурным апкаст-скейлом (через kit фита). */
+export function spellHasFlexUpcast(choices: readonly FeatureChoice[] | undefined, spell: Pick<Spell, 'upcast'>): boolean {
+  return flexCastsOf(choices).some((flex) => flex.upcast(spell));
 }
 
 /**
  * Круг, на котором резолвится заклинание с учётом Flex Caster.
  * Twinned добавляет свой +1 отдельно (с общим потолком 9).
  */
-export function flexEffectiveLevel(spellLevel: number, selectedLevel: number, flex?: FlexCastMode): number {
-  if (flex === 'downcast') return spellLevel;
-  return flex === 'upcast' ? Math.min(9, selectedLevel + 1) : selectedLevel;
+export function flexEffectiveLevel(
+  choices: readonly FeatureChoice[] | undefined,
+  spellLevel: number,
+  selectedLevel: number,
+  flex?: FlexCastMode
+): number {
+  return flexCastsOf(choices)[0]?.effectiveLevel(spellLevel, selectedLevel, flex) ?? selectedLevel;
 }
 
 export function featsByCategory(category: FeatCategory): FeatDef[] {
@@ -96,6 +111,13 @@ export interface FeatKit {
   spellGrants?: (choice: FeatureChoice) => FeatSpellGrant[];
   freeCast?: (choice: FeatureChoice) => boolean;
   spellAbility?: (sheet: CharacterSheet, choice: FeatureChoice) => AbilityKey | undefined;
+  /** Flex Caster: Upcast/Downcast при касте. */
+  flexCast?: {
+    /** Доступен ли Upcast этому заклинанию. */
+    upcast: (spell: Pick<Spell, 'upcast'>) => boolean;
+    /** Эффективный круг резолва (не круг оплачиваемой ячейки). */
+    effectiveLevel: (spellLevel: number, selectedLevel: number, flex?: FlexCastMode) => number;
+  };
 }
 
 const FEAT_KITS: Record<string, FeatKit> = {
@@ -187,8 +209,16 @@ const FEAT_KITS: Record<string, FeatKit> = {
       },
     ],
   },
-  // Flex Caster не имеет пассивного эффекта; набор каст-опций живёт в spells/SpellPopover.
-  [FLEX_CASTER_KEY]: {},
+  // Flex Caster не имеет пассивного эффекта — только каст-опции Upcast/Downcast.
+  [FLEX_CASTER_KEY]: {
+    flexCast: {
+      upcast: (spell) => !!spell.upcast,
+      effectiveLevel: (spellLevel, selectedLevel, flex) => {
+        if (flex === 'downcast') return spellLevel;
+        return flex === 'upcast' ? Math.min(9, selectedLevel + 1) : selectedLevel;
+      },
+    },
+  },
 };
 
 /** Пассивные эффекты фитов персонажа (Tough, Alert и подобные). */

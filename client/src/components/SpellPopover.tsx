@@ -113,7 +113,7 @@ export default function SpellPopover({ spell, tokenId, onClose, abilityAction }:
   };
   const [level, setLevel] = useState(() => castLevelsForSpell(spell, casterInfo)[0] ?? spell.level);
   // Flex меняет эффективный круг для скейла/целей, но не круг оплачиваемой ячейки.
-  const effectiveLevel = flex ? flexEffectiveLevel(spell.level, level, flex) : level;
+  const effectiveLevel = flex ? flexEffectiveLevel(sheet?.choices, spell.level, level, flex) : level;
   const infoBase = spellCastInfo(spell, effectiveLevel, {
     ...casterInfo,
     classes: sheet?.classes ?? null,
@@ -131,7 +131,7 @@ export default function SpellPopover({ spell, tokenId, onClose, abilityAction }:
     !flexSlotFree &&
     !info.isCantrip &&
     info.canCast &&
-    spellHasFlexUpcast(spell) &&
+    spellHasFlexUpcast(sheet?.choices, spell) &&
     flexExtra !== undefined;
   const canFlexDowncast =
     hasFlex &&

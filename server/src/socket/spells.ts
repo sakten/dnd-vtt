@@ -235,7 +235,7 @@ export function registerSpellHandlers(ctx: ConnCtx) {
         return;
       }
       if (flex === 'upcast') {
-        if (!spellHasFlexUpcast(spell)) {
+        if (!spellHasFlexUpcast(sheet.choices, spell)) {
           fail(ctx, 'flexNotApplicable');
           return;
         }
@@ -257,7 +257,7 @@ export function registerSpellHandlers(ctx: ConnCtx) {
       flexMode = flex;
     }
 
-    const baseCastLevel = flexEffectiveLevel(spell.level, castLevel, flexMode);
+    const baseCastLevel = flexEffectiveLevel(sheet?.choices, spell.level, castLevel, flexMode);
     // Twinned не применяется, если уже выбран 9 круг; Flex Upcast не мешает
     // (его +1 упирается в потолок), Downcast считает от базового круга.
     const twinnedBaseLevel = flexMode === 'downcast' ? spell.level : castLevel;

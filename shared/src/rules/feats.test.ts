@@ -31,14 +31,18 @@ describe('каталог фитов PHB24 (feats.json)', () => {
     const feat = featByKey(FLEX_CASTER_KEY);
     expect(feat).toMatchObject({ category: 'general', levelReq: 4, prereq: 'Level 4+, Spellcasting feature' });
     expect(featMechanicsImplemented(FLEX_CASTER_KEY)).toBe(true);
-    expect(hasFlexCaster([{ kind: 'feat', key: FLEX_CASTER_KEY }])).toBe(true);
-    expect(hasFlexCaster([{ kind: 'feat', key: 'XPHB:tough' }])).toBe(false);
-    expect(spellHasFlexUpcast({ upcast: { above: 1, dice: '1d6' } })).toBe(true);
-    expect(spellHasFlexUpcast({})).toBe(false);
-    expect(flexEffectiveLevel(3, 3, 'upcast')).toBe(4);
-    expect(flexEffectiveLevel(3, 9, 'upcast')).toBe(9);
-    expect(flexEffectiveLevel(3, 5, 'downcast')).toBe(3);
-    expect(flexEffectiveLevel(3, 5)).toBe(5);
+    const flex = [{ kind: 'feat', key: FLEX_CASTER_KEY }] as const;
+    const tough = [{ kind: 'feat', key: 'XPHB:tough' }] as const;
+    expect(hasFlexCaster(flex)).toBe(true);
+    expect(hasFlexCaster(tough)).toBe(false);
+    expect(spellHasFlexUpcast(flex, { upcast: { above: 1, dice: '1d6' } })).toBe(true);
+    expect(spellHasFlexUpcast(flex, {})).toBe(false);
+    expect(spellHasFlexUpcast(tough, { upcast: { above: 1, dice: '1d6' } })).toBe(false);
+    expect(flexEffectiveLevel(flex, 3, 3, 'upcast')).toBe(4);
+    expect(flexEffectiveLevel(flex, 3, 9, 'upcast')).toBe(9);
+    expect(flexEffectiveLevel(flex, 3, 5, 'downcast')).toBe(3);
+    expect(flexEffectiveLevel(flex, 3, 5)).toBe(5);
+    expect(flexEffectiveLevel(tough, 3, 5, 'upcast')).toBe(5);
   });
 
   it('Shadowmoor Hexer: origin, Hex всегда подготовлен и магия проклятия', () => {
