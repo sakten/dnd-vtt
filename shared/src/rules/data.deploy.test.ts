@@ -40,7 +40,7 @@ const HASHES = {
   subclassSpells: '0538db9846fc0bec',
   features: 'd78e880ad9f8c0c4',
   weapons: '7910a91430bd729f',
-  feats: 'd9508d12f40455c9',
+  feats: 'cb87367a9f7e75e5',
   bestiary: 'b1692a1f409a3026',
   invocations: '7efff7e520cc92ad',
   maneuvers: '98e5b88e86c01a3a',
@@ -239,7 +239,7 @@ describe('снимок данных', () => {
     expect(data.feats.length).toBe(data.count);
     const cats = new Set(['origin', 'general', 'fightingStyle']);
     // Точечные дополнительные источники (Feats вне PHB'24).
-    const extraSources = new Set(['FRHoF:spellfireAdept']);
+    const extraSources = new Set(['FRHoF:spellfireAdept', 'VSS:PP2:flexCaster', 'VSS:PP2:shadowmoorHexer']);
     const bad: string[] = [];
     const seen = new Set<string>();
     for (const f of data.feats) {

@@ -206,7 +206,12 @@ describe('Armor of Agathys: ответный урон', () => {
       sourceId: target.id,
       duration: { type: 'permanent' },
       modifiers: [],
-      triggers: [{ on: 'damaged', damage: { to: 'source', damageType: 'cold', amount: 5 } }],
+      triggers: [
+        {
+          on: 'damaged',
+          damage: { to: 'source', damageType: 'cold', amount: 5, meleeOnly: true, requiresTempHp: true },
+        },
+      ],
     });
     return { target, attacker, f };
   }
@@ -236,7 +241,9 @@ describe('Armor of Agathys: ответный урон', () => {
 
   it('ответный урон костями (Fire Shield/Shadow of Moil): бросается 2d8', () => {
     const { target, attacker, f } = aoa();
-    target.effects[0]!.triggers = [{ on: 'damaged', damage: { to: 'source', damageType: 'fire', dice: '2d8' } }];
+    target.effects[0]!.triggers = [
+      { on: 'damaged', damage: { to: 'source', damageType: 'fire', dice: '2d8', meleeOnly: true } },
+    ];
     const original = Math.random;
     Math.random = () => 0.5; // каждая d8 = 5
     try {

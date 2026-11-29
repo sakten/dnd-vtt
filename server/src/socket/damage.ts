@@ -2,8 +2,6 @@ import {
   applyDamageToParts,
   healBlocked,
   ignoredResistanceTypes,
-  retaliationOf,
-  rollDice,
   statNumber,
   type DamagePartAmount,
   type DiceRollResult,
@@ -165,32 +163,7 @@ export function applyDamage(ctx: ConnCtx, input: ApplyDamageInput): DamageApplic
   });
   checkSummonDeath(ctx, room, mapId, target);
   if (kind !== 'heal' && event) {
-    afterDamage(ctx, room, event);
-    // Ответный урон атакующему в ближнем бою (Armor of Agathys и подобные).
-    const attacker = input.attacker;
-    if (input.melee && attacker && attacker.id !== target.id && event.tempBefore > 0) {
-      const retaliation = retaliationOf(target.effects);
-      const retaliationAmount = retaliation?.dice ? rollDice(retaliation.dice).total : retaliation?.amount ?? 0;
-      if (retaliation && retaliationAmount > 0) {
-        applyDamage(ctx, {
-          target: attacker,
-          mapId,
-          amount: retaliationAmount,
-          damageType: retaliation.damageType,
-          // Ответку наносит носитель — его триггер `ownDamageDealt` (Sanctuary) срабатывает.
-          attacker: target,
-        });
-        ctx.systemMessage(room, {
-          code: 'automation.retaliate',
-          params: {
-            name: target.name,
-            target: attacker.name,
-            amount: retaliationAmount,
-            type: retaliation.damageType ?? '',
-          },
-        });
-      }
-    }
+    afterDamage(ctx, room, event, (input) => applyDamage(ctx, input));
   }
   return { amount, applied: true };
 }

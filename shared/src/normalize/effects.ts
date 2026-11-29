@@ -13,6 +13,7 @@ import type {
   TriggerEvent,
   TriggerInstance,
 } from '../domain/effects';
+import { TRIGGER_EVENTS } from '../domain/effects';
 import { clampInt, isAbilityKey, newId } from './internal';
 import { normalizeSenses } from './sense';
 import type { GrantedAction, LightSource } from '../domain/automation';
@@ -24,21 +25,6 @@ const DAMAGE_KEYS = new Set(DAMAGE_TYPES.map((d) => d.key));
 /** Потолки persisted-триггеров: число на эффект и длина текстовых полей. */
 const MAX_TRIGGERS = 24;
 const MAX_TRIGGER_TEXT = 40;
-
-const TRIGGER_EVENTS: TriggerEvent[] = [
-  'startOfTurn',
-  'endOfTurn',
-  'targetedByAttack',
-  'damaged',
-  'hpReachedZero',
-  'healReceived',
-  'deathSave',
-  'ownAttackRoll',
-  'ownSpellCast',
-  'ownDamageDealt',
-  'willingMove',
-  'saveSucceeded',
-];
 
 /** Payload начала/конца хода: временные HP и/или повторный урон. */
 function parseTurnTrigger(value: unknown): EffectTurnPayload | undefined {
@@ -85,7 +71,24 @@ function normalizeTriggers(raw: unknown): TriggerInstance[] | undefined {
         if (typeof d.amount === 'number') payload.amount = clampInt(d.amount, 0, 999, 0);
         if (typeof d.damageType === 'string' && d.damageType) payload.damageType = d.damageType.slice(0, 40);
         if (typeof d.feet === 'number') payload.feet = clampInt(d.feet, 5, 120, 5);
-        if (payload.dice !== undefined || payload.amount !== undefined) trigger.damage = payload;
+        if (d.proficiency === true) payload.proficiency = true;
+        if (d.oncePerTurn === true) payload.oncePerTurn = true;
+        if (d.meleeOnly === true) payload.meleeOnly = true;
+        if (d.requiresTempHp === true) payload.requiresTempHp = true;
+        if (typeof d.requiresMark === 'string' && d.requiresMark.trim()) {
+          payload.requiresMark = d.requiresMark.trim().slice(0, 80);
+        }
+        if (
+          payload.dice !== undefined ||
+          payload.amount !== undefined ||
+          payload.proficiency === true
+        ) {
+          trigger.damage = payload;
+          // Метка «раз за ход» — для ответного урона по попаданию (Shadowmoor Hexer).
+          if (payload.oncePerTurn && (typeof t.usedTurn === 'string' || t.usedTurn === null)) {
+            trigger.usedTurn = typeof t.usedTurn === 'string' ? t.usedTurn.slice(0, MAX_TRIGGER_TEXT) : null;
+          }
+        }
       }
     }
     if (t.reduce && typeof t.reduce === 'object') {

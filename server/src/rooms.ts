@@ -321,6 +321,11 @@ export class RoomManager {
     return Resources.spendSpellSlot(this, room, playerId, level);
   }
 
+  /** Возвращает одну потраченную обычную ячейку круга (Flex Caster: Downcast). */
+  regainSpellSlot(room: Room, playerId: string, level: number): boolean {
+    return Resources.regainSpellSlot(this, room, playerId, level);
+  }
+
   /** Списывает ячейку заклинания монстра из статблока; без настроенных ячеек — без учёта. */
   spendTokenSpellSlot(room: Room, token: Token, level: number): boolean {
     return Resources.spendTokenSpellSlot(this, room, token, level);

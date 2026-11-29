@@ -21,7 +21,10 @@ npm run dev      # сервер + клиент
 ```bash
 npm run build
 npm start        # :3001, клиент из client/dist
+npm run start:bg # detached-запуск; логи во временной папке ОС
 ```
+
+`start:status` / `start:stop` / `start:restart` — управление detached-сервером (удобно для агентов и фоновых задач).
 
 Нужен Node.js >= 22.
 

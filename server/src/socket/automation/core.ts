@@ -65,7 +65,7 @@ export interface AutomationInput {
   placements?: { targetId: string; x: number; y: number }[];
   /** Единоразовые бонусы к первому урону (Fueled Spellfire, Elemental Affinity). */
   bonusDamages?: { amount: number; damageType: string }[];
-  /** Seeking Spell: перебросить первый промах заклинательной атаки (1 ОЧ по факту). */
+  /** Seeking Spell: после промаха — окно решения, переброс за 1 ОЧ. */
   seeking?: boolean;
   /** Careful Spell: защищённые существа автоматически проходят спасбросок. */
   carefulIds?: string[];
@@ -195,6 +195,8 @@ export interface AutomationRun {
   bonusDamages?: { amount: number; damageType: string }[];
   bonusUsed?: boolean;
   seeking?: boolean;
+  /** Seeking Spell: окно решения уже показано (один промах за каст). */
+  seekingOffered?: boolean;
   seekingUsed?: boolean;
   carefulIds?: string[];
   heightened?: boolean;

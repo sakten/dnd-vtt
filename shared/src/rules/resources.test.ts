@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import { arcaneRecoveryBudget } from './resources';
+import { arcaneRecoveryBudget, autoResourceDefs, sheetMods } from './resources';
+import { SHADOWMOOR_HEXER_KEY } from './feats';
 
 describe('arcaneRecoveryBudget', () => {
   it('половина уровня волшебника, округление вверх', () => {
@@ -13,5 +14,16 @@ describe('arcaneRecoveryBudget', () => {
   it('уровень клампится в 1..20', () => {
     expect(arcaneRecoveryBudget(0)).toBe(1);
     expect(arcaneRecoveryBudget(25)).toBe(10);
+  });
+});
+
+describe('autoResourceDefs: бесплатные касты фитов', () => {
+  it('Проклинатель Шэдоумура даёт заряд Hex без выбранного заклинания', () => {
+    const mods = sheetMods({ str: 10, dex: 10, con: 10, int: 10, wis: 10, cha: 10 });
+    const defs = autoResourceDefs([], mods, [{ kind: 'feat', key: SHADOWMOOR_HEXER_KEY }]);
+    expect(defs.find((d) => d.key === `feat:${SHADOWMOOR_HEXER_KEY}:freeCast`)).toMatchObject({
+      max: 1,
+      reset: 'long',
+    });
   });
 });

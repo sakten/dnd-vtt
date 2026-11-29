@@ -2,6 +2,7 @@ import type { ReactNode } from 'react';
 import {
   CONDITION_KEYS,
   DAMAGE_TYPES,
+  REACTIVE_TRIGGER_EVENTS,
   type AbilityKey,
   type ConditionKey,
   type EffectTriggerSpec,
@@ -16,19 +17,7 @@ import { ExprField } from './ExprField';
 import { Field } from './Field';
 
 /** Реактивные события эффекта (`EffectTriggers`), редактируемые формой. */
-const REACTIVE_EVENTS = [
-  'targetedByAttack',
-  'damaged',
-  'hpReachedZero',
-  'healReceived',
-  'deathSave',
-  'ownAttackRoll',
-  'ownSpellCast',
-  'ownDamageDealt',
-  'willingMove',
-  'saveSucceeded',
-] as const;
-type ReactiveEvent = (typeof REACTIVE_EVENTS)[number];
+type ReactiveEvent = (typeof REACTIVE_TRIGGER_EVENTS)[number];
 
 /** Операции триггеров с параметрами, редактируемыми формой (остальное — JSON). */
 const TRIGGER_OPS = [
@@ -340,7 +329,7 @@ export default function EffectTriggersEditor({
   return (
     <div className="constructor-triggers">
       <div className="constructor-chip-title">{t('ui.constructor.triggers')}</div>
-      {REACTIVE_EVENTS.map((event) => {
+      {REACTIVE_TRIGGER_EVENTS.map((event) => {
         const list = eventList(event);
         const enabled = list.length > 0;
         return (

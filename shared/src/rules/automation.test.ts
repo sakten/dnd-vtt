@@ -882,10 +882,20 @@ describe('automationForSpell', () => {
     const spell = makeSpell({ key: 'XPHB:Fire Shield', name: 'Fire Shield', level: 4, automation: 'manual' });
     const warm = automationForSpell(spell, { variant: 'warm' }).effects?.[0];
     expect(warm?.modifiers[0]?.filter?.damageType).toBe('cold');
-    expect(trigger(warm, 'damaged')?.damage).toEqual({ to: 'source', damageType: 'fire', dice: '2d8' });
+    expect(trigger(warm, 'damaged')?.damage).toEqual({
+      to: 'source',
+      damageType: 'fire',
+      dice: '2d8',
+      meleeOnly: true,
+    });
     const chill = automationForSpell(spell, { variant: 'chill' }).effects?.[0];
     expect(chill?.modifiers[0]?.filter?.damageType).toBe('fire');
-    expect(trigger(chill, 'damaged')?.damage).toEqual({ to: 'source', damageType: 'cold', dice: '2d8' });
+    expect(trigger(chill, 'damaged')?.damage).toEqual({
+      to: 'source',
+      damageType: 'cold',
+      dice: '2d8',
+      meleeOnly: true,
+    });
     expect(spellAutomated(spell)).toBe(true);
   });
 
@@ -908,7 +918,7 @@ describe('automationForSpell', () => {
       mode: 'resistance',
       filter: { damageType: 'radiant' },
     });
-    expect(trigger(effect, 'damaged')?.damage).toEqual({ to: 'source', damageType: 'necrotic', dice: '2d8' });
+    expect(trigger(effect, 'hitByAttack')?.damage).toEqual({ to: 'source', damageType: 'necrotic', dice: '2d8' });
     expect(spellAutomated(spell)).toBe(true);
   });
 
@@ -2334,10 +2344,22 @@ describe('automationForSpell', () => {
     expect(base.resolution).toBe('effect');
     const effect = base.effects?.[0];
     expect(effect?.tempHp).toBe(5);
-    expect(trigger(effect, 'damaged')?.damage).toEqual({ to: 'source', damageType: 'cold', amount: 5 });
+    expect(trigger(effect, 'damaged')?.damage).toEqual({
+      to: 'source',
+      damageType: 'cold',
+      amount: 5,
+      meleeOnly: true,
+      requiresTempHp: true,
+    });
     const upcast = automationForSpell(spell, { castLevel: 3 });
     expect(upcast.effects?.[0]?.tempHp).toBe(15);
-    expect(trigger(upcast.effects?.[0], 'damaged')?.damage).toEqual({ to: 'source', damageType: 'cold', amount: 15 });
+    expect(trigger(upcast.effects?.[0], 'damaged')?.damage).toEqual({
+      to: 'source',
+      damageType: 'cold',
+      amount: 15,
+      meleeOnly: true,
+      requiresTempHp: true,
+    });
     expect(spellAutomated({ key: 'XPHB:Armor of Agathys', automation: 'manual' })).toBe(true);
   });
 

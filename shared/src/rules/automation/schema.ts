@@ -1,4 +1,5 @@
 import { SENSE_TYPES } from '../../domain/sense';
+import { TRIGGER_EVENTS } from '../../domain/effects';
 import { CONDITION_KEYS } from '../conditions';
 
 /**
@@ -531,6 +532,11 @@ const triggerAction: Record<string, unknown> = {
             amount: { $ref: '#/$defs/valueExpr' },
             to: enumOf(['source', 'self']),
             feet: { type: 'number' },
+            proficiency: { type: 'boolean' },
+            requiresMark: { $ref: '#/$defs/valueExpr' },
+            meleeOnly: { type: 'boolean' },
+            requiresTempHp: { type: 'boolean' },
+            oncePerTurn: { type: 'boolean' },
           },
           required: ['damageType', 'to'],
           additionalProperties: false,
@@ -758,20 +764,14 @@ const triggerList: Record<string, unknown> = {
 
 const effectTriggers: Record<string, unknown> = {
   type: 'object',
-  properties: {
-    startOfTurn: { $ref: '#/$defs/gatedEffectTriggerSpec' },
-    endOfTurn: { $ref: '#/$defs/gatedEffectTriggerSpec' },
-    targetedByAttack: { $ref: '#/$defs/triggerList' },
-    damaged: { $ref: '#/$defs/triggerList' },
-    hpReachedZero: { $ref: '#/$defs/triggerList' },
-    healReceived: { $ref: '#/$defs/triggerList' },
-    deathSave: { $ref: '#/$defs/triggerList' },
-    ownAttackRoll: { $ref: '#/$defs/triggerList' },
-    ownSpellCast: { $ref: '#/$defs/triggerList' },
-    ownDamageDealt: { $ref: '#/$defs/triggerList' },
-    willingMove: { $ref: '#/$defs/triggerList' },
-    saveSucceeded: { $ref: '#/$defs/triggerList' },
-  },
+  properties: Object.fromEntries(
+    TRIGGER_EVENTS.map((event) => [
+      event,
+      event === 'startOfTurn' || event === 'endOfTurn'
+        ? { $ref: '#/$defs/gatedEffectTriggerSpec' }
+        : { $ref: '#/$defs/triggerList' },
+    ])
+  ),
   additionalProperties: false,
 };
 

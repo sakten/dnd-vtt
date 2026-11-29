@@ -37,6 +37,7 @@ File-level индекс: сначала «симптом → файл», зат�
 | Lay on Hands / Наложение рук | `client/src/components/ActionPanel.tsx` (пикер `lay-picker`) | `shared/src/rules/paladin.ts`, `server/src/socket/paladin.ts` |
 | Chromatic Orb / отскок | `client/src/components/LeapPrompt.tsx` | `shared/src/rules/spells.ts` (`SPELL_LEAPS`), `server/src/socket/leaps.ts`, `server/src/socket/automation/execute.ts` |
 | Empowered Spell / переброс урона | `client/src/components/DamageRerollPrompt.tsx` | `server/src/socket/empowered.ts`, `shared/src/dice.ts` (`rerollDamageDice`), `server/src/socket/automation/execute.ts` |
+| Seeking Spell / переброс промаха | `client/src/components/SeekingRerollPrompt.tsx` | `server/src/socket/seeking.ts`, `server/src/socket/automation/execute.ts` |
 | Wild Shape / Дикий облик | `ActionPanel.tsx`, `ShapePicker.tsx`, `WildShapeForm.tsx` | `shared/src/rules/wildShape.ts`, `server/src/room/shape.ts` |
 | Smite / смайты паладина | `SpellPopover.tsx` (райдер после попадания) | `server/src/socket/smites.ts`, `shared/src/rules/paladin.ts` |
 | Metamagic / метамагия | `ActionPanel.tsx`, `SpellPopover.tsx` | `shared/src/rules/metamagic.ts` |

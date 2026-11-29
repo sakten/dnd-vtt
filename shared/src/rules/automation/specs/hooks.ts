@@ -133,6 +133,7 @@ export const HOOKS_SPECS: Record<string, AutomationSpec> = {
               damageType: { mapped: { of: { ref: 'choice' }, values: { warm: 'fire', chill: 'cold' } } },
               dice: '2d8',
               to: 'source',
+              meleeOnly: true,
             },
           },
         },
@@ -153,7 +154,15 @@ export const HOOKS_SPECS: Record<string, AutomationSpec> = {
         to: 'self',
         tempHp: { sum: [5, { ref: 'upcastFlat' }] },
         triggers: {
-          damaged: { damage: { damageType: 'cold', amount: { sum: [5, { ref: 'upcastFlat' }] }, to: 'source' } },
+          damaged: {
+            damage: {
+              damageType: 'cold',
+              amount: { sum: [5, { ref: 'upcastFlat' }] },
+              to: 'source',
+              meleeOnly: true,
+              requiresTempHp: true,
+            },
+          },
         },
       },
     ],
@@ -214,7 +223,7 @@ export const HOOKS_SPECS: Record<string, AutomationSpec> = {
           { target: 'attack', mode: 'disadvantage', filter: { direction: 'against' } },
           { target: 'damage', mode: 'resistance', value: 0, filter: { damageType: 'radiant' } },
         ],
-        triggers: { damaged: { damage: { damageType: 'necrotic', dice: '2d8', to: 'source' } } },
+        triggers: { hitByAttack: { damage: { damageType: 'necrotic', dice: '2d8', to: 'source' } } },
       },
     ],
   },

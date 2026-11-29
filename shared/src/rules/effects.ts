@@ -438,13 +438,6 @@ export function saveNoDamage(effects: EffectInstance[] | undefined): boolean {
   return triggersOn(effects, 'saveSucceeded').some((trigger) => trigger.noDamageOnSuccess);
 }
 
-/** Ответный урон атакующему (Armor of Agathys) из триггеров носителя. */
-export function retaliationOf(
-  effects: EffectInstance[] | undefined
-): NonNullable<TriggerInstance['damage']> | undefined {
-  return triggersOn(effects, 'damaged').find((trigger) => trigger.damage?.to === 'source')?.damage;
-}
-
 /** Warding Bond: токены-источники, на которые переносится урон носителя. */
 export function damageLinks(effects: EffectInstance[] | undefined): string[] {
   const out: string[] = [];

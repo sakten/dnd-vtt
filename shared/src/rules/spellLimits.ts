@@ -133,3 +133,19 @@ export function sheetProficiencyBonus(sheet: CharacterSheet): number {
 export function casterClasses(classes: ClassLevel[]): ClassLevel[] {
   return classes.filter((c) => !!spellcastingClass(c.className) || isThirdCaster(c.className, c.subclass));
 }
+
+/**
+ * Основная заклинательная характеристика: явный выбор листа, затем главный
+ * кастерский класс (высший уровень), иначе — наибольшая из Инт/Мдр/Хар.
+ */
+export function primarySpellcastingAbility(sheet: CharacterSheet): AbilityKey {
+  if (sheet.spellAbility) return sheet.spellAbility;
+  const casters = casterClasses(sheet.classes);
+  if (casters.length) {
+    const primary = [...casters].sort((a, b) => clampLevel(b.level) - clampLevel(a.level))[0]!;
+    const ability = spellcastingAbility(primary.className, primary.subclass);
+    if (ability) return ability;
+  }
+  const order: AbilityKey[] = ['int', 'wis', 'cha'];
+  return [...order].sort((a, b) => (sheet.abilities[b] ?? 10) - (sheet.abilities[a] ?? 10))[0]!;
+}

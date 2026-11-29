@@ -400,6 +400,34 @@ function compileTriggers(ctx: CompileCtx, triggers: EffectTriggers, effectId: st
     return { op: 'sanctuary', trigger: { on: 'targetedByAttack', save: { ability: 'wis' } } };
   });
 
+  event('hitByAttack', (action, at) => {
+    if (!('damage' in action)) throw new Error(`AutomationSpec ${ctx.spec.key}: ${at} — только damage`);
+    if (action.damage.to !== 'source') {
+      throw new Error(`AutomationSpec ${ctx.spec.key}: ${at} — hitByAttack принимает damage to:'source'`);
+    }
+    return {
+      op: 'hitByAttack',
+      trigger: {
+        on: 'hitByAttack',
+        damage: {
+          to: 'source',
+          damageType: String(mustValue(ctx, action.damage.damageType, at)),
+          ...(action.damage.dice ? { dice: String(mustValue(ctx, action.damage.dice, at)) } : {}),
+          ...(action.damage.amount !== undefined
+            ? { amount: Number(mustValue(ctx, action.damage.amount, at)) }
+            : {}),
+          ...(action.damage.proficiency ? { proficiency: true } : {}),
+          ...(action.damage.oncePerTurn ? { oncePerTurn: true } : {}),
+          ...(action.damage.meleeOnly ? { meleeOnly: true } : {}),
+          ...(action.damage.requiresTempHp ? { requiresTempHp: true } : {}),
+          ...(action.damage.requiresMark !== undefined
+            ? { requiresMark: String(mustValue(ctx, action.damage.requiresMark, at)) }
+            : {}),
+        },
+      },
+    };
+  });
+
   event('damaged', (action, at) => {
     if ('reduce' in action) {
       return {
@@ -426,6 +454,13 @@ function compileTriggers(ctx: CompileCtx, triggers: EffectTriggers, effectId: st
             damageType: String(mustValue(ctx, action.damage.damageType, at)),
             ...(action.damage.dice ? { dice: String(mustValue(ctx, action.damage.dice, at)) } : {}),
             ...(action.damage.amount !== undefined ? { amount: Number(mustValue(ctx, action.damage.amount, at)) } : {}),
+            ...(action.damage.meleeOnly ? { meleeOnly: true } : {}),
+            ...(action.damage.requiresTempHp ? { requiresTempHp: true } : {}),
+            ...(action.damage.proficiency ? { proficiency: true } : {}),
+            ...(action.damage.oncePerTurn ? { oncePerTurn: true } : {}),
+            ...(action.damage.requiresMark !== undefined
+              ? { requiresMark: String(mustValue(ctx, action.damage.requiresMark, at)) }
+              : {}),
           },
         },
       };

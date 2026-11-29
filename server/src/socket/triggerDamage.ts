@@ -1,0 +1,89 @@
+import { rollDice, sheetProficiencyBonus, type Token, type TriggerInstance } from 'shared';
+import type { Room } from '../roomTypes';
+import { sheetOfToken } from '../rooms';
+import type { ApplyDamageInput, DamageApplication } from './damage';
+import type { ConnCtx } from './context';
+
+export type TriggerDamage = NonNullable<TriggerInstance['damage']>;
+export type ApplyDamageFn = (input: ApplyDamageInput) => DamageApplication;
+
+export interface TriggerDamageOptions {
+  /** Ближняя атака (meleeOnly). */
+  melee?: boolean;
+  /** Временные HP носителя до урона (requiresTempHp). */
+  tempBefore?: number;
+  /** Ключ текущего хода для oncePerTurn; null — вне боя. */
+  turnKey: string | null;
+  /** Засчитывать урон носителю эффекта (ответка); иначе — без атакующего. */
+  creditOwner?: boolean;
+  /** Имя эффекта для системного сообщения. */
+  feature?: string;
+  /** Код системного сообщения (`automation.retaliate` / `automation.hitByAttack`). */
+  messageCode: string;
+}
+
+/**
+ * Общий расчёт ответного урона из триггера: кубики/фикс/бонус владения,
+ * условия (melee/temp HP/метка), oncePerTurn и сообщение. Само применение
+ * урона передаётся колбэком, чтобы не плодить циклы `damage ↔ triggers`.
+ */
+export function applyTriggerDamage(
+  ctx: ConnCtx,
+  room: Room,
+  mapId: string,
+  trigger: TriggerInstance,
+  owner: Token,
+  source: Token | null | undefined,
+  options: TriggerDamageOptions,
+  apply: ApplyDamageFn
+): boolean {
+  const damage = trigger.damage;
+  if (!damage) return false;
+  const target = damage.to === 'source' ? source : owner;
+  if (!target) return false;
+  if (damage.to === 'source' && target.id === owner.id) return false;
+  if (damage.meleeOnly && !options.melee) return false;
+  if (damage.requiresTempHp && !(options.tempBefore && options.tempBefore > 0)) return false;
+  if (damage.oncePerTurn && options.turnKey !== null && trigger.usedTurn === options.turnKey) return false;
+  if (
+    damage.requiresMark &&
+    !target.effects.some(
+      (mark) => mark.mark === true && mark.sourceKey === damage.requiresMark && mark.sourceId === owner.id
+    )
+  ) {
+    return false;
+  }
+
+  let amount = damage.amount ?? 0;
+  if (damage.proficiency) {
+    const { sheet } = sheetOfToken(room, owner);
+    amount = sheet ? sheetProficiencyBonus(sheet) : 0;
+  } else if (damage.dice) {
+    amount = rollDice(damage.dice).total;
+  }
+  if (amount <= 0) return false;
+
+  const result = apply({
+    target,
+    mapId,
+    amount,
+    ...(damage.damageType ? { damageType: damage.damageType } : {}),
+    ...(options.creditOwner ? { attacker: owner } : {}),
+  });
+  if (!result.applied) return false;
+  if (damage.oncePerTurn && options.turnKey !== null) {
+    trigger.usedTurn = options.turnKey;
+    ctx.manager.saveSoon(room);
+  }
+  ctx.systemMessage(room, {
+    code: options.messageCode,
+    params: {
+      name: owner.name,
+      feature: options.feature ?? owner.name,
+      target: target.name,
+      amount: result.amount,
+      type: damage.damageType ?? '',
+    },
+  });
+  return true;
+}

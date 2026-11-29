@@ -9,12 +9,8 @@ import {
   type Token,
 } from 'shared';
 import type { Room } from '../roomTypes';
-import { controllerIdOfToken } from '../room/helpers';
-import { isDmViewer, type ConnCtx } from './context';
-import { fail } from './errors';
-import { openPrompt } from './prompts';
-
-const SORCERY_POINTS = 'sorcerer:sorceryPoints';
+import type { ConnCtx } from './context';
+import { openSorceryPrompt, spendSorceryPoint } from './sorceryPrompt';
 
 /** Кубы самого заклинания (без добавок эффектов, дописанных в конец выражения). */
 function spellDice(roll: DiceRollResult, expression: string): DamageRerollDie[] {
@@ -38,11 +34,6 @@ function spellDice(roll: DiceRollResult, expression: string): DamageRerollDie[] 
     });
   }
   return dice;
-}
-
-function pointsOf(room: Room, controllerId: string | null): number {
-  if (!controllerId) return 0;
-  return room.resources[controllerId]?.resources.find((r) => r.key === SORCERY_POINTS)?.current ?? 0;
 }
 
 /** Проверяет выбранные кубы; возвращает только допустимые и не больше `max`. */
@@ -82,51 +73,38 @@ export function offerEmpoweredDamage(
   }
 ): boolean {
   if (!args.spellExpression) return false;
-  const controllerId = controllerIdOfToken(args.room, args.caster) ?? null;
-  const points = pointsOf(args.room, controllerId);
-  if (points < 1) return false;
   const dice = spellDice(args.roll, args.spellExpression);
   if (!dice.length) return false;
   const maxDice = Math.max(1, Math.min(dice.length, abilityMod(args.abilities?.cha ?? 10)));
-  const audience = new Set<string>();
-  if (controllerId) audience.add(controllerId);
-  for (const player of args.room.players) {
-    if (isDmViewer(args.room, player.id)) audience.add(player.id);
-  }
-  if (!audience.size) return false;
+  const offer = { dice, maxDice };
 
-  const payload: DamageRerollPromptOffer = {
-    kind: 'damageReroll',
-    mapId: args.mapId,
-    casterId: args.caster.id,
-    casterName: args.caster.name,
-    spellName: args.spellName,
-    dice,
-    maxDice,
+  return openSorceryPrompt(ctx, {
+    room: args.room,
+    caster: args.caster,
     cost: 1,
-    points,
-  };
-  return (
-    openPrompt(ctx, {
-      room: args.room,
-      payload,
-      active: audience,
-      onRespond: (response) => {
-        const picks = validPicks(response, payload);
-        if (!picks.length) {
-          args.resume(args.roll, false);
-          return;
-        }
-        if (!controllerId || !ctx.manager.hasResource(args.room, controllerId, SORCERY_POINTS, 1)) {
-          fail(ctx, 'noResource', { key: SORCERY_POINTS, name: 'Метамагия' });
-          args.resume(args.roll, false);
-          return;
-        }
-        ctx.manager.spendResource(args.room, controllerId, SORCERY_POINTS, 1);
-        ctx.emitResources(args.room, controllerId);
-        args.resume(rerollDamageDice(args.roll, picks), true);
-      },
-      onTimeout: () => args.resume(args.roll, false),
-    }) !== null
-  );
+    payload: (points): DamageRerollPromptOffer => ({
+      kind: 'damageReroll',
+      mapId: args.mapId,
+      casterId: args.caster.id,
+      casterName: args.caster.name,
+      spellName: args.spellName,
+      dice,
+      maxDice,
+      cost: 1,
+      points,
+    }),
+    onRespond: (response, controllerId) => {
+      const picks = validPicks(response, offer);
+      if (!picks.length) {
+        args.resume(args.roll, false);
+        return;
+      }
+      if (!spendSorceryPoint(ctx, args.room, controllerId)) {
+        args.resume(args.roll, false);
+        return;
+      }
+      args.resume(rerollDamageDice(args.roll, picks), true);
+    },
+    onTimeout: () => args.resume(args.roll, false),
+  });
 }

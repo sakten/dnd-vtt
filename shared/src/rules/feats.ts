@@ -1,9 +1,12 @@
 import type { AbilityKey } from '../domain/core';
+import type { FlexCastMode } from '../domain/actions';
 import { permanentEffect, type AutomationEffect } from '../domain/automation';
 import type { FeatureChoice } from '../domain/feature';
-import type { ClassLevel } from '../domain/sheet';
+import type { CharacterSheet, ClassLevel } from '../domain/sheet';
 import raw from '../data/feats.json';
 import { clampLevel, proficiencyBonus } from './classes';
+import { primarySpellcastingAbility } from './spellLimits';
+import type { Spell } from './spells';
 
 /**
  * Каталог фитов PHB'24 (`npm run feats`) и ручной слой их механик (R8.8, выборы).
@@ -31,6 +34,34 @@ export function featByKey(key: string): FeatDef | undefined {
   return FEATS.find((feat) => feat.key === key);
 }
 
+/** Flex Caster (VSS:PP2): Upcast/Downcast при касте. */
+export const FLEX_CASTER_KEY = 'VSS:PP2:flexCaster';
+
+/** Проклинатель Шэдоумура (VSS:PP2): всегда подготовленный Hex и урон проклятия. */
+export const SHADOWMOOR_HEXER_KEY = 'VSS:PP2:shadowmoorHexer';
+
+export function hasShadowmoorHexer(choices?: readonly FeatureChoice[]): boolean {
+  return (choices ?? []).some((choice) => choice.kind === 'feat' && choice.key === SHADOWMOOR_HEXER_KEY);
+}
+
+export function hasFlexCaster(choices?: readonly FeatureChoice[]): boolean {
+  return (choices ?? []).some((choice) => choice.kind === 'feat' && choice.key === FLEX_CASTER_KEY);
+}
+
+/** Upcast доступен только заклинаниям со структурным апкаст-скейлом. */
+export function spellHasFlexUpcast(spell: Pick<Spell, 'upcast'>): boolean {
+  return !!spell.upcast;
+}
+
+/**
+ * Круг, на котором резолвится заклинание с учётом Flex Caster.
+ * Twinned добавляет свой +1 отдельно (с общим потолком 9).
+ */
+export function flexEffectiveLevel(spellLevel: number, selectedLevel: number, flex?: FlexCastMode): number {
+  if (flex === 'downcast') return spellLevel;
+  return flex === 'upcast' ? Math.min(9, selectedLevel + 1) : selectedLevel;
+}
+
 export function featsByCategory(category: FeatCategory): FeatDef[] {
   return FEATS.filter((feat) => feat.category === category);
 }
@@ -46,36 +77,118 @@ function totalLevel(classes: ClassLevel[]): number {
   return classes.reduce((acc, entry) => acc + clampLevel(entry.level), 0) || 1;
 }
 
-type FeatMechanicsSource = (classes: ClassLevel[]) => ChoiceFeature;
+/** Префикс псевдокласса заклинаний фита: `feat:XPHB:magicInitiate`. */
+export const FEAT_CAST_PREFIX = 'feat:';
 
-const FEAT_MECHANICS: Record<string, FeatMechanicsSource> = {
+export interface FeatSpellGrant {
+  key: string;
+  className: string;
+  level: number;
+}
+
+/**
+ * Механика фита одним пакетом: выдачи заклинаний, бесплатный каст,
+ * пассивные эффекты и способность заклинаний. Ключ фита остаётся только здесь,
+ * а `resources`/`spellCast`/`featSpellGrants` переиспользуют этот реестр.
+ */
+export interface FeatKit {
+  passiveEffects?: (classes: ClassLevel[]) => ChoiceFeature[];
+  spellGrants?: (choice: FeatureChoice) => FeatSpellGrant[];
+  freeCast?: (choice: FeatureChoice) => boolean;
+  spellAbility?: (sheet: CharacterSheet, choice: FeatureChoice) => AbilityKey | undefined;
+}
+
+const FEAT_KITS: Record<string, FeatKit> = {
   // Стойкий: +2 хитов за каждый уровень персонажа.
-  'XPHB:tough': (classes) => ({
-    key: 'XPHB:tough',
-    name: 'Стойкий',
-    effects: [permanentEffect('Стойкий', [{ target: 'maxHp', mode: 'add', value: 2 * totalLevel(classes) }])],
-  }),
-  // Бдительный: +бонус владения к инициативе.
-  'XPHB:alert': (classes) => ({
-    key: 'XPHB:alert',
-    name: 'Бдительный',
-    effects: [
-      permanentEffect('Бдительный', [{ target: 'initiative', mode: 'add', value: proficiencyBonus(totalLevel(classes)) }]),
-    ],
-  }),
-  // Адепт чародейского пламени: урон излучением игнорирует сопротивление (Searing Spellfire).
-  'FRHoF:spellfireAdept': () => ({
-    key: 'FRHoF:spellfireAdept',
-    name: 'Адепт чародейского пламени',
-    effects: [
+  'XPHB:tough': {
+    passiveEffects: (classes) => [
       {
-        name: 'Обжигающее пламя заклинаний',
-        duration: { type: 'permanent' },
-        modifiers: [],
-        ignoreResistances: ['radiant'],
+        key: 'XPHB:tough',
+        name: 'Стойкий',
+        effects: [permanentEffect('Стойкий', [{ target: 'maxHp', mode: 'add', value: 2 * totalLevel(classes) }])],
       },
     ],
-  }),
+  },
+  // Бдительный: +бонус владения к инициативе.
+  'XPHB:alert': {
+    passiveEffects: (classes) => [
+      {
+        key: 'XPHB:alert',
+        name: 'Бдительный',
+        effects: [
+          permanentEffect('Бдительный', [
+            { target: 'initiative', mode: 'add', value: proficiencyBonus(totalLevel(classes)) },
+          ]),
+        ],
+      },
+    ],
+  },
+  // Адепт чародейского пламени: урон излучением игнорирует сопротивление (Searing Spellfire).
+  'FRHoF:spellfireAdept': {
+    passiveEffects: () => [
+      {
+        key: 'FRHoF:spellfireAdept',
+        name: 'Адепт чародейского пламени',
+        effects: [
+          {
+            name: 'Обжигающее пламя заклинаний',
+            duration: { type: 'permanent' },
+            modifiers: [],
+            ignoreResistances: ['radiant'],
+          },
+        ],
+      },
+    ],
+  },
+  // Magic Initiate: два заговора и заклинание 1 круга, бесплатный каст 1/долгий отдых.
+  'XPHB:magicInitiate': {
+    spellGrants: (choice) => {
+      if (!choice.list) return [];
+      const className = `${FEAT_CAST_PREFIX}${choice.key}`;
+      return [
+        ...(choice.spells ?? []).map((key) => ({ key, className, level: 0 })),
+        ...(choice.spell ? [{ key: choice.spell, className, level: 1 }] : []),
+      ];
+    },
+    freeCast: (choice) => !!choice.spell,
+    spellAbility: (_sheet, choice) => choice.ability ?? 'int',
+  },
+  // Проклинатель Шэдоумура: Hex всегда подготовлен + пассивная Магия проклятия.
+  [SHADOWMOOR_HEXER_KEY]: {
+    spellGrants: (choice) => [
+      { key: 'XPHB:Hex', className: `${FEAT_CAST_PREFIX}${choice.key}`, level: 1 },
+    ],
+    freeCast: () => true,
+    spellAbility: (sheet) => primarySpellcastingAbility(sheet),
+    passiveEffects: () => [
+      {
+        key: SHADOWMOOR_HEXER_KEY,
+        name: 'Проклинатель Шэдоумура',
+        effects: [
+          {
+            name: 'Магия проклятия',
+            duration: { type: 'permanent' },
+            hidden: true,
+            modifiers: [],
+            triggers: [
+              {
+                on: 'hitByAttack',
+                damage: {
+                  to: 'source',
+                  damageType: 'psychic',
+                  proficiency: true,
+                  oncePerTurn: true,
+                  requiresMark: 'XPHB:Hex',
+                },
+              },
+            ],
+          },
+        ],
+      },
+    ],
+  },
+  // Flex Caster не имеет пассивного эффекта; набор каст-опций живёт в spells/SpellPopover.
+  [FLEX_CASTER_KEY]: {},
 };
 
 /** Пассивные эффекты фитов персонажа (Tough, Alert и подобные). */
@@ -83,32 +196,34 @@ export function featChoiceEffects(choices: FeatureChoice[] | undefined, classes:
   const out: ChoiceFeature[] = [];
   for (const choice of choices ?? []) {
     if (choice.kind !== 'feat') continue;
-    const source = FEAT_MECHANICS[choice.key];
-    if (!source) continue;
-    out.push(source(classes));
+    const effects = FEAT_KITS[choice.key]?.passiveEffects?.(classes);
+    if (effects?.length) out.push(...effects);
   }
   return out;
 }
 
-/** Фиты с механикой из заклинаний (Magic Initiate и подобные). */
-const SPELL_FEATS = new Set(['XPHB:magicInitiate']);
+/** Есть ли бесплатный каст у выбора фита (Magic Initiate, Shadowmoor Hexer). */
+export function featHasFreeCast(choice: FeatureChoice): boolean {
+  return !!FEAT_KITS[choice.key]?.freeCast?.(choice);
+}
+
+/** Способность заклинаний фита (Magic Initiate — выбранная, Shadowmoor — основная). */
+export function featSpellAbility(sheet: CharacterSheet, choice: FeatureChoice): AbilityKey | undefined {
+  return FEAT_KITS[choice.key]?.spellAbility?.(sheet, choice) ?? choice.ability;
+}
 
 /** Реализована ли механика фита (иначе в UI показываем «(TODO)»). */
 export function featMechanicsImplemented(key: string): boolean {
-  return !!FEAT_MECHANICS[key] || SPELL_FEATS.has(key);
+  return !!FEAT_KITS[key];
 }
 
-/** Префикс псевдокласса заклинаний фита: `feat:XPHB:magicInitiate`. */
-export const FEAT_CAST_PREFIX = 'feat:';
-
 /** Заклинания, выданные фитами: заговоры (без лимита) и заклинание 1 круга (бесплатно 1/долгий отдых). */
-export function featSpellGrants(choices: FeatureChoice[] | undefined): { key: string; className: string; level: number }[] {
-  const out: { key: string; className: string; level: number }[] = [];
+export function featSpellGrants(choices: FeatureChoice[] | undefined): FeatSpellGrant[] {
+  const out: FeatSpellGrant[] = [];
   for (const choice of choices ?? []) {
-    if (choice.kind !== 'feat' || !choice.list) continue;
-    const className = `${FEAT_CAST_PREFIX}${choice.key}`;
-    for (const key of choice.spells ?? []) out.push({ key, className, level: 0 });
-    if (choice.spell) out.push({ key: choice.spell, className, level: 1 });
+    if (choice.kind !== 'feat') continue;
+    const grants = FEAT_KITS[choice.key]?.spellGrants?.(choice);
+    if (grants?.length) out.push(...grants);
   }
   return out;
 }

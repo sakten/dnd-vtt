@@ -63,13 +63,23 @@ describe('поведение спеков (RAW, реальные данные)',
     expect(warm?.modifiers).toEqual([
       { target: 'damage', mode: 'resistance', value: 0, filter: { damageType: 'cold' } },
     ]);
-    expect(trigger(warm, 'damaged')?.damage).toEqual({ to: 'source', damageType: 'fire', dice: '2d8' });
+    expect(trigger(warm, 'damaged')?.damage).toEqual({
+      to: 'source',
+      damageType: 'fire',
+      dice: '2d8',
+      meleeOnly: true,
+    });
 
     const chill = automationForSpell(spell, { variant: 'chill' }).effects?.[0];
     expect(chill?.modifiers).toEqual([
       { target: 'damage', mode: 'resistance', value: 0, filter: { damageType: 'fire' } },
     ]);
-    expect(trigger(chill, 'damaged')?.damage).toEqual({ to: 'source', damageType: 'cold', dice: '2d8' });
+    expect(trigger(chill, 'damaged')?.damage).toEqual({
+      to: 'source',
+      damageType: 'cold',
+      dice: '2d8',
+      meleeOnly: true,
+    });
   });
 
   it('Protection from Energy: сопротивление выбранному типу, концентрация', () => {
@@ -251,10 +261,22 @@ describe('поведение спеков (RAW, реальные данные)',
     const spell = find('XPHB:Armor of Agathys');
     const base = automationForSpell(spell, { castLevel: 1 }).effects?.[0];
     expect(base?.tempHp).toBe(5);
-    expect(trigger(base, 'damaged')?.damage).toEqual({ to: 'source', damageType: 'cold', amount: 5 });
+    expect(trigger(base, 'damaged')?.damage).toEqual({
+      to: 'source',
+      damageType: 'cold',
+      amount: 5,
+      meleeOnly: true,
+      requiresTempHp: true,
+    });
     const up = automationForSpell(spell, { castLevel: 3 }).effects?.[0];
     expect(up?.tempHp).toBe(15);
-    expect(trigger(up, 'damaged')?.damage).toEqual({ to: 'source', damageType: 'cold', amount: 15 });
+    expect(trigger(up, 'damaged')?.damage).toEqual({
+      to: 'source',
+      damageType: 'cold',
+      amount: 15,
+      meleeOnly: true,
+      requiresTempHp: true,
+    });
   });
 
   it('Invisibility: цели по кругу, обрыв атакой/кастом; Greater — без обрыва', () => {
@@ -276,7 +298,7 @@ describe('поведение спеков (RAW, реальные данные)',
     expect(trigger(ward, 'hpReachedZero')?.survive).toEqual({ hp: 1 });
     expect(ward?.to).toBe('targets');
     const moil = automationForSpell(find('XGE:Shadow of Moil')).effects?.[0];
-    expect(trigger(moil, 'damaged')?.damage).toEqual({ to: 'source', damageType: 'necrotic', dice: '2d8' });
+    expect(trigger(moil, 'hitByAttack')?.damage).toEqual({ to: 'source', damageType: 'necrotic', dice: '2d8' });
     expect(moil?.modifiers).toEqual([
       { target: 'attack', mode: 'disadvantage', filter: { direction: 'against' } },
       { target: 'damage', mode: 'resistance', value: 0, filter: { damageType: 'radiant' } },

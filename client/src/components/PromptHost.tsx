@@ -1,6 +1,7 @@
 import { useGameStore } from '../store/useGameStore';
 import LeapPrompt from './LeapPrompt';
 import DamageRerollPrompt from './DamageRerollPrompt';
+import SeekingRerollPrompt from './SeekingRerollPrompt';
 
 /** Единая точка рендера общих окон выбора (отскок, Empowered Spell и т.п.). */
 export default function PromptHost() {
@@ -15,6 +16,14 @@ export default function PromptHost() {
       <DamageRerollPrompt
         offer={offer}
         onRespond={(dice) => respond(offer.id, { kind: 'damageReroll', dice })}
+      />
+    );
+  }
+  if (offer.kind === 'seekingReroll') {
+    return (
+      <SeekingRerollPrompt
+        offer={offer}
+        onRespond={(use) => respond(offer.id, { kind: 'seekingReroll', use })}
       />
     );
   }

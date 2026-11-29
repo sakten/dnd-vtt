@@ -78,9 +78,9 @@ const actual = {
 };
 
 const EXPECTED = {
-  // derived изменён осознанно: Fly получил эффект flying + скорость 60 (был manual).
-  // Прежние правки: Hunger of Hadar (апкаст частей) и 4.1–4.3 — в истории git.
-  derived: '0d7e94b7c5eb0fe3',
+  // derived изменён осознанно: условия ответного урона вынесены в триггеры,
+  // Shadow of Moil переведён на hitByAttack, Armor/Fire Shield — melee-условия.
+  derived: 'a6d97a5627b4581f',
   green: 246,
   red: 174,
 };

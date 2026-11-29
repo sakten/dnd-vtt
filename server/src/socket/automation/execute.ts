@@ -17,7 +17,6 @@ import {
   isSurrounded,
   knownMetamagic,
   parseDiceExpression,
-  resolveAttack,
   rollDice,
   saveNoDamage,
   seesInvisible,
@@ -46,7 +45,6 @@ import {
   attackDamageRoll,
   attackHitRoll,
   attackUnseen,
-  mergeDamageMods,
   type WeaponDamageMods,
 } from '../attackResolve';
 import { fail } from '../errors';
@@ -58,7 +56,7 @@ import { emitSpellFx } from '../fx';
 import { pushRollMessage } from '../messages';
 import { misdirectCheck } from '../misdirect';
 import { spellClassFor } from '../spellStats';
-import { openAttackHitWindows, openAttackMissWindows, offerDamageReactions } from '../reactions/windows';
+import { offerDamageReactions } from '../reactions/windows';
 import { openRedirectWindow } from '../reactions/features';
 import { maybeRollAnim } from '../rollAnim';
 import { runSummon, familiarCannotAttack } from '../summons';
@@ -66,6 +64,9 @@ import { applyPolymorphForm } from '../forms';
 import { applyWallPush, createZoneFromDef } from '../zones';
 import { offerLeap } from '../leaps';
 import { offerEmpoweredDamage } from '../empowered';
+import { offerSeekingReroll } from '../seeking';
+import { fireHitByAttack } from '../hitByAttack';
+import { acAfterMods, createAttackWindowChain } from '../attackWindowFlow';
 import {
   anchorConcentration,
   applyEffectLight,
@@ -365,27 +366,7 @@ function runWeaponAttacks(run: AutomationRun, stats: SpellStats): boolean {
         sources: sources.length ? sources : undefined,
       },
     });
-    // Seeking Spell: переброс промаха за 1 ОЧ (можно вместе с другой метамагией).
-    if (run.seeking && !run.seekingUsed && !hit.hitSuccess) {
-      const controllerId = ctx.manager.controllerOfToken(room, caster);
-      if (controllerId && ctx.manager.hasResource(room, controllerId, 'sorcerer:sorceryPoints', 1)) {
-        ctx.manager.spendResource(room, controllerId, 'sorcerer:sorceryPoints', 1);
-        ctx.emitResources(room, controllerId);
-        run.seekingUsed = true;
-        hit = rollHit();
-        pushRollMessage(ctx, room, {
-          author,
-          roll: hit.hitRoll,
-          kind: 'attack',
-          params: {
-            subject: `${label} · Наводящееся заклинание`,
-            hit: hit.hitSuccess ? 'hit' : 'miss',
-            penalty: penalty || undefined,
-            sources: sources.length ? sources : undefined,
-          },
-        });
-      }
-    }
+    // Seeking Spell: переброс не автоматический — после промаха спрашиваем в окне решения ниже.
     // Лучи/снаряды: анимируем d20 только для первого, иначе анимации перебивают друга.
     if (rays === 1 || i === 0) maybeRollAnim(ctx, hit.hitRoll);
     // Отвлекающий удар: следующая чужая атака по цели потратила преимущество.
@@ -413,6 +394,8 @@ function runWeaponAttacks(run: AutomationRun, stats: SpellStats): boolean {
     const applyRayHit = (mods: WeaponDamageMods, done: (primaryDamage?: number) => void) => {
       // Mirror Image: попадание может принять образ вместо цели.
       if (misdirectCheck(ctx, room, mapId, target, caster)) return done();
+      // Событие hitByAttack: ответные эффекты цели (Магия проклятия) — до урона.
+      fireHitByAttack(ctx, room, mapId, caster, target);
       let damageRoll: DiceRollResult | undefined;
       if (expression) {
         const damageParts = combineRollParts([
@@ -469,65 +452,79 @@ function runWeaponAttacks(run: AutomationRun, stats: SpellStats): boolean {
     };
 
     /**
-     * Окно попадания: Shield/Absorb/Отражение/Режущие слова; onDone — попадание после реакций.
-     * `carry` — модификаторы прошлых окон (Cutting Words): не записаны в эффекты цели,
-     * но нужны для повторной проверки попадания и урона.
+     * Окна после броска: попадание → защитные реакции → урон; Щит превратил
+     * попадание в промах → окно промаха (+10/вдохновение) → снова попадание.
+     * Специфика заклинания (Seeking, Empowered, лучи, отскок) — в колбэках.
      */
-    const withHitWindows = (
-      total: number,
-      onDone: (ok: boolean, mods?: WeaponDamageMods) => void,
-      carry: WeaponDamageMods = {}
-    ) => {
-      if (!castMap) return onDone(true, carry);
-      const opened = openAttackHitWindows(ctx, room, windowPlan, { ac, total, melee: rangeType !== 'ranged' }, (mods) => {
-        if (!ctx.getRoom()) return;
-        const all = mergeDamageMods(carry, mods);
-        // Shield/Парирование: AC мог вырасти после реакций — пересчитываем попадание.
-        const acNow = ctx.manager.acForToken(room, target) + (all.extraAc ?? 0);
-        onDone(resolveAttack(total, hit.crit, false, acNow), all);
-      });
-      if (!opened) onDone(true, carry);
-    };
+    /** Бонус окна промаха уже превращал промах в попадание в этой цепочке. */
+    let bonusGranted = false;
+    const chain = createAttackWindowChain({
+      ctx,
+      room,
+      plan: windowPlan,
+      crit: () => hit.crit,
+      ac: () => ac,
+      recheckAc: (mods) => acAfterMods(ctx.manager.acForToken(room, target), mods),
+      canOpenHitWindows: () => !!castMap,
+      onMissBonus: () => {
+        bonusGranted = true;
+      },
+      onHit: (mods) => applyRayHit(mods, afterHit),
+      onMiss: (miss) => {
+        // Melf's Acid Arrow: половина урона при промахе. Щит, погасивший исходное
+        // попадание без окна промаха, урона не даёт (прежнее поведение).
+        if (!miss.windowOpened && miss.negatedByHitWindow && !bonusGranted) afterRay(false);
+        else afterMiss();
+      },
+    });
 
-    /** Окно после промаха (Направленный удар +10, вдохновение); попадание после +10 — снова окна. */
-    function openMissWindows(baseTotal: number, acAfter: number, carry: WeaponDamageMods = {}): boolean {
-      if (!target) return false;
-      return openAttackMissWindows(ctx, room, windowPlan, ({ bonus, inspiration }) => {
-        if (!ctx.getRoom()) return;
-        const total = baseTotal + bonus + inspiration;
-        if (bonus + inspiration <= 0 || !resolveAttack(total, hit.crit, false, acAfter)) return afterMiss();
-        withHitWindows(
-          total,
-          (ok, mods) => {
-            if (ok) {
-              applyRayHit(mods ?? {}, afterHit);
-              return;
-            }
-            // Ещё одна защитная реакция подняла AC — снова окно промаха.
-            const acNow = ctx.manager.acForToken(room, target) + (mods?.extraAc ?? 0);
-            if (!openMissWindows(total, acNow, mods ?? {})) afterMiss();
-          },
-          carry
-        );
-      });
-    }
-
-    // Промах: окно реакций (Направленный удар +10, кости вдохновения).
+    // Промах: сначала решение Seeking Spell (переброс d20 за 1 ОЧ), затем окно реакций.
     if (hit.hitSuccess === false) {
-      if (openMissWindows(hit.hitRoll.total + penalty, ac)) return;
-      return afterMiss();
+      if (run.seeking && !run.seekingOffered && !run.seekingUsed) {
+        const opened = offerSeekingReroll(ctx, {
+          room,
+          mapId,
+          caster,
+          spellName: def.name,
+          targetName: target.name,
+          attackTotal: hit.hitRoll.total + penalty,
+          targetAc: ac,
+          resume: (use) => {
+            if (!ctx.getRoom()) return;
+            if (use) {
+              run.seekingUsed = true;
+              hit = rollHit();
+              pushRollMessage(ctx, room, {
+                author,
+                roll: hit.hitRoll,
+                kind: 'attack',
+                params: {
+                  subject: `${label} · Наводящееся заклинание`,
+                  hit: hit.hitSuccess ? 'hit' : 'miss',
+                  penalty: penalty || undefined,
+                  sources: sources.length ? sources : undefined,
+                },
+              });
+              if (rays === 1 || i === 0) maybeRollAnim(ctx, hit.hitRoll);
+              if (hit.hitSuccess) {
+                chain.hit(hit.hitRoll.total + penalty);
+                return;
+              }
+            }
+            chain.miss(hit.hitRoll.total + penalty, ac);
+          },
+        });
+        if (opened) {
+          run.seekingOffered = true;
+          return;
+        }
+      }
+      chain.miss(hit.hitRoll.total + penalty, ac);
+      return;
     }
 
     // Попадание: окно защитных реакций цели и защитников-союзников.
-    withHitWindows(hit.hitRoll.total + penalty, (ok, mods) => {
-      if (ok) {
-        applyRayHit(mods ?? {}, afterHit);
-        return;
-      }
-      // Shield превратил попадание в промах — окно промаха, иначе половина урона (Melf).
-      const acNow = ctx.manager.acForToken(room, target) + (mods?.extraAc ?? 0);
-      if (!openMissWindows(hit.hitRoll.total + penalty, acNow, mods ?? {})) afterRay(false);
-    });
+    chain.hit(hit.hitRoll.total + penalty);
   };
 
   resolveRay(0);

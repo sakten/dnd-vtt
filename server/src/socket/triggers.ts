@@ -19,6 +19,7 @@ import type { ConnCtx } from './context';
 import { runAbilityTriggers } from './abilityTriggers';
 import { removeBrokenEffects } from './effectsApply';
 import { pushRollMessage, pushSaveMessage } from './messages';
+import { applyTriggerDamage, type ApplyDamageFn } from './triggerDamage';
 
 /**
  * Диспетчеры триггеров (R14, `AUTOMATION.md` §3.2): единые точки событий
@@ -111,7 +112,7 @@ function damageReductionFor(
 }
 
 /** Ключ текущего хода карты (round:entryId) для «раз за ход»; вне боя — null. */
-function currentTurnKey(ctx: ConnCtx, room: Room, mapId: string | null): string | null {
+export function currentTurnKey(ctx: ConnCtx, room: Room, mapId: string | null): string | null {
   const map = mapId ? ctx.manager.findMap(room, mapId) : undefined;
   const combat = map?.combat;
   if (!combat?.active || combat.currentIndex < 0) return null;
@@ -139,7 +140,7 @@ type DamagePhase = 'before' | 'after';
 
 interface DamageStep {
   phase: DamagePhase;
-  run: (ctx: ConnCtx, room: Room, e: DamageEvent) => void;
+  run: (ctx: ConnCtx, room: Room, e: DamageEvent, apply?: ApplyDamageFn) => void;
 }
 
 /** Снижение урона (Resistance): кость снимается с суммы, заряд тратится. */
@@ -223,6 +224,25 @@ function breakOwnDamageDealtStep(ctx: ConnCtx, room: Room, e: DamageEvent): void
   removeBrokenEffects(ctx, room, e.mapId, e.attacker, 'ownDamageDealt');
 }
 
+/** Ответный урон источнику (`damage.to:'source'`) — Armor of Agathys, Fire Shield, Shadowmoor Hexer. */
+function retaliateStep(ctx: ConnCtx, room: Room, e: DamageEvent, apply?: ApplyDamageFn): void {
+  if (!apply || !e.attacker || e.attacker.id === e.target.id) return;
+  const turnKey = currentTurnKey(ctx, room, e.mapId);
+  for (const effect of e.target.effects) {
+    for (const trigger of effect.triggers ?? []) {
+      if (trigger.on !== 'damaged' || trigger.damage?.to !== 'source') continue;
+      applyTriggerDamage(ctx, room, e.mapId, trigger, e.target, e.attacker, {
+        melee: e.melee,
+        tempBefore: e.tempBefore,
+        turnKey,
+        creditOwner: true,
+        feature: effect.name,
+        messageCode: 'automation.retaliate',
+      }, apply);
+    }
+  }
+}
+
 /**
  * Реестр шагов события `damaged`: фаза и порядок — контракт (закреплён тестами).
  * Новые реакции добавляются шагом, а не правкой `applyDamage`.
@@ -236,21 +256,28 @@ const DAMAGE_STEPS: DamageStep[] = [
   { phase: 'after', run: abilityTakeDamageStep },
   { phase: 'after', run: abilityDeathStep },
   { phase: 'after', run: breakOwnDamageDealtStep },
+  { phase: 'after', run: retaliateStep },
 ];
 
 /** Прогон фазы события урона в объявленном порядке реестра. */
-export function runDamagePhase(phase: DamagePhase, ctx: ConnCtx, room: Room, e: DamageEvent): void {
-  for (const step of DAMAGE_STEPS) if (step.phase === phase) step.run(ctx, room, e);
+export function runDamagePhase(
+  phase: DamagePhase,
+  ctx: ConnCtx,
+  room: Room,
+  e: DamageEvent,
+  apply?: ApplyDamageFn
+): void {
+  for (const step of DAMAGE_STEPS) if (step.phase === phase) step.run(ctx, room, e, apply);
 }
 
 /** Фаза `before`: до применения HP (Resistance, карточка, Elemental Bane). */
-export function beforeDamage(ctx: ConnCtx, room: Room, e: DamageEvent): void {
-  runDamagePhase('before', ctx, room, e);
+export function beforeDamage(ctx: ConnCtx, room: Room, e: DamageEvent, apply?: ApplyDamageFn): void {
+  runDamagePhase('before', ctx, room, e, apply);
 }
 
 /** Фаза `after`: после применения HP (Warding Bond, триггеры монстра, обрыв эффектов). */
-export function afterDamage(ctx: ConnCtx, room: Room, e: DamageEvent): void {
-  runDamagePhase('after', ctx, room, e);
+export function afterDamage(ctx: ConnCtx, room: Room, e: DamageEvent, apply?: ApplyDamageFn): void {
+  runDamagePhase('after', ctx, room, e, apply);
 }
 
 /**

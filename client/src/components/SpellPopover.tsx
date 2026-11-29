@@ -8,6 +8,10 @@ import {
   crValue,
   EMPOWERED_SPELL_KEY,
   familiarFormAvailable,
+  flexEffectiveLevel,
+  flexExtraSlotLevel,
+  hasExpendedLevelOneSlot,
+  hasFlexCaster,
   hasInvocation,
   HEIGHTENED_SPELL_KEY,
   INVOCATION_PACT_KEYS,
@@ -24,6 +28,7 @@ import {
   spellAutomated,
   spellByDesign,
   spellCastAreaOverride,
+  spellHasFlexUpcast,
   spellVariantDef,
   TRANSMUTABLE_DAMAGE_TYPES,
   TRANSMUTED_SPELL_KEY,
@@ -33,6 +38,7 @@ import {
   wallMaxPanels,
   type AbilityKey,
   type ActionCost,
+  type FlexCastMode,
   type Spell,
 } from 'shared';
 import { useGameStore } from '../store/useGameStore';
@@ -69,6 +75,7 @@ export default function SpellPopover({ spell, tokenId, onClose, abilityAction }:
   const [metamagicKey, setMetamagicKey] = useState('');
   const [transmuteType, setTransmuteType] = useState('fire');
   const [seeking, setSeeking] = useState(false);
+  const [flex, setFlex] = useState<FlexCastMode | ''>('');
   const [carefulIds, setCarefulIds] = useState<string[]>([]);
 
   const castToken = tokenById(map, tokenId);
@@ -105,10 +112,41 @@ export default function SpellPopover({ spell, tokenId, onClose, abilityAction }:
     atWillKeys: sheetCaster && sheet ? new Set(invocationAtWillSpells(sheet)) : undefined,
   };
   const [level, setLevel] = useState(() => castLevelsForSpell(spell, casterInfo)[0] ?? spell.level);
-  const info = spellCastInfo(spell, level, {
+  // Flex меняет эффективный круг для скейла/целей, но не круг оплачиваемой ячейки.
+  const effectiveLevel = flex ? flexEffectiveLevel(spell.level, level, flex) : level;
+  const infoBase = spellCastInfo(spell, effectiveLevel, {
     ...casterInfo,
     classes: sheet?.classes ?? null,
   });
+  const info = { ...infoBase, slotLevel: infoBase.isCantrip ? undefined : level };
+
+  // Flex Caster: Upcast — доп. ячейка минимального уровня; Downcast — есть что вернуть.
+  const freeCastHere = !!casterInfo.freeCastKeys?.has(spell.key) && level === spell.level;
+  const flexSlotFree = !!casterInfo.atWillKeys?.has(spell.key) || freeCastHere;
+  const hasFlex = sheetCaster && sheet ? hasFlexCaster(sheet.choices) : false;
+  const flexPrimary = level;
+  const flexExtra = hasFlex && !info.isCantrip ? flexExtraSlotLevel(resources, flexPrimary) : undefined;
+  const canFlexUpcast =
+    hasFlex &&
+    !flexSlotFree &&
+    !info.isCantrip &&
+    info.canCast &&
+    spellHasFlexUpcast(spell) &&
+    flexExtra !== undefined;
+  const canFlexDowncast =
+    hasFlex &&
+    !flexSlotFree &&
+    !info.isCantrip &&
+    info.canCast &&
+    flexPrimary > spell.level &&
+    hasExpendedLevelOneSlot(resources);
+
+  useEffect(() => {
+    if (flex === 'upcast' && !canFlexUpcast) setFlex('');
+    if (flex === 'downcast' && !canFlexDowncast) setFlex('');
+  }, [flex, canFlexUpcast, canFlexDowncast]);
+
+  const flexPayload = flex ? { flex } : {};
 
   const mode: 'a' | 'd' | undefined = adv && !dis ? 'a' : dis && !adv ? 'd' : undefined;
   const carefulLimit = sheetCaster && sheet ? Math.max(1, abilityMod(sheet.abilities.cha ?? 10)) : 1;
@@ -118,44 +156,44 @@ export default function SpellPopover({ spell, tokenId, onClose, abilityAction }:
   const twinnedExtra =
     metamagicKey === TWINNED_SPELL_KEY && !!spell.upcast?.targets && spell.level > 0 ? 1 : 0;
   const twinnedMulti = twinnedExtra > 0 && !info.area && info.effectTargetCount > 0;
-  const weaponCantrip = !!automationForSpell(spell, { castLevel: info.slotLevel ?? level }).weaponAttack;
+  const weaponCantrip = !!automationForSpell(spell, { castLevel: effectiveLevel }).weaponAttack;
 
   const summonDef = (() => {
-    const def = automationForSpell(spell, { castLevel: info.slotLevel ?? level });
+    const def = automationForSpell(spell, { castLevel: effectiveLevel });
     return def.resolution === 'summon' ? def.summon : undefined;
   })();
   const needForm = !!summonDef?.choices && !summonDef.creature;
   // Misty Step и подобные: режим точки — выбор клетки телепорта в пределах дистанции.
   const teleportDef = (() => {
-    const def = automationForSpell(spell, { castLevel: info.slotLevel ?? level });
+    const def = automationForSpell(spell, { castLevel: effectiveLevel });
     return def.utility?.kind === 'teleport' ? def.utility : undefined;
   })();
   // Scatter/Telekinesis: цель(и), затем точка назначения; Telekinesis применяется сразу при касте.
   const scatterDef = (() => {
-    const def = automationForSpell(spell, { castLevel: info.slotLevel ?? level });
+    const def = automationForSpell(spell, { castLevel: effectiveLevel });
     return def.utility?.kind === 'scatter' || def.utility?.kind === 'telekinesis' ? def.utility : undefined;
   })();
   // Self-заклинание, выбирающее цель-существо (Eyebite): вместо каста «в себя» — клик по цели.
   const targetCreatureDef = (() => {
-    const def = automationForSpell(spell, { castLevel: info.slotLevel ?? level });
+    const def = automationForSpell(spell, { castLevel: effectiveLevel });
     return def.targeting?.kind === 'creature' ? def : undefined;
   })();
   // Polymorph: форма-зверь выбирается в попапе, цель — кликом по токену.
   const shapeDef = (() => {
-    const def = automationForSpell(spell, { castLevel: info.slotLevel ?? level });
+    const def = automationForSpell(spell, { castLevel: effectiveLevel });
     return def.shape;
   })();
   // Steel Wind Strike: после выбора целей — прицел телепорта рядом одной из них.
-  const strikeTeleport = automationForSpell(spell, { castLevel: info.slotLevel ?? level }).teleportAfter;
+  const strikeTeleport = automationForSpell(spell, { castLevel: effectiveLevel }).teleportAfter;
   const needBeast = !!shapeDef;
   // Lesser/Greater Restoration: допустимые к снятию состояния; выбор — после клика по цели.
   const endConditionDef = (() => {
-    const def = automationForSpell(spell, { castLevel: info.slotLevel ?? level });
+    const def = automationForSpell(spell, { castLevel: effectiveLevel });
     return def.utility?.kind === 'endCondition' ? def.endConditions : undefined;
   })();
   // Dispel Magic: цель — существо или зона на карте (клик по клеткам зоны).
   const dispelDef = (() => {
-    const def = automationForSpell(spell, { castLevel: info.slotLevel ?? level });
+    const def = automationForSpell(spell, { castLevel: effectiveLevel });
     return def.utility?.kind === 'dispel';
   })();
   // Вариант каста (Dragon's Breath: тип урона); значение по умолчанию — первый вариант.
@@ -167,7 +205,7 @@ export default function SpellPopover({ spell, tokenId, onClose, abilityAction }:
   const invocationAction = !!sheetCaster && !!sheet && invocationActionCast(sheet, spell.key);
   const pactChain = hasInvocation(sheet ?? {}, INVOCATION_PACT_KEYS.chain);
   // Зона заклинания (Moonbeam/Flaming Sphere/Faithful Hound): своя геометрия для прицела.
-  const zoneDef = automationForSpell(spell, { castLevel: info.slotLevel ?? level }).zone;
+  const zoneDef = automationForSpell(spell, { castLevel: effectiveLevel }).zone;
   const [form, setForm] = useState('');
   const [forms, setForms] = useState<{ key: string; name: string }[] | null>(null);
   const [showCr0, setShowCr0] = useState(false);
@@ -198,7 +236,7 @@ export default function SpellPopover({ spell, tokenId, onClose, abilityAction }:
     if (!abilityAction && !info.canCast) return;
     const common = abilityAction
       ? { actionId: abilityAction.id, slot: abilityAction.slot }
-      : { spellKey: spell.key, slotLevel: info.slotLevel };
+      : { spellKey: spell.key, slotLevel: info.slotLevel, ...flexPayload };
     // Тонкая стена цепочкой (Wall of Ice, вариант «wall»): пошаговая постановка секций.
     const chainWall = isThinWallSpell(spell.key) && variant !== 'ring';
     // Cat's Spring (CBT): сначала цель, затем клетка прыжка; точка и цель — в placements.
@@ -212,6 +250,7 @@ export default function SpellPopover({ spell, tokenId, onClose, abilityAction }:
         kind: 'catSpring',
         destFeet: 10,
         ...(variant ? { variant } : {}),
+        ...flexPayload,
       });
       return;
     }
@@ -225,6 +264,7 @@ export default function SpellPopover({ spell, tokenId, onClose, abilityAction }:
         rangeFeet: metamagicRangeFeet(spell, undefined, metamagicKey || undefined),
         ...(variant ? { variant } : {}),
         ...metamagicPayload,
+        ...flexPayload,
         ...(chainWall
           ? { chain: true, wallMax: wallMaxPanels(spell.key) }
           : {}),
@@ -238,6 +278,7 @@ export default function SpellPopover({ spell, tokenId, onClose, abilityAction }:
         distinct: info.multiKind === 'targets' || twinnedMulti,
         ...(variant ? { variant } : {}),
         ...metamagicPayload,
+        ...flexPayload,
         ...(strikeTeleport
           ? { thenAim: { rangeFeet: null, feet: strikeTeleport.feet } }
           : {}),
@@ -251,6 +292,7 @@ export default function SpellPopover({ spell, tokenId, onClose, abilityAction }:
         advantage: mode,
         ...(variant ? { variant } : {}),
         ...metamagicPayload,
+        ...flexPayload,
       });
     } else if (teleportDef) {
       startAim({
@@ -264,6 +306,7 @@ export default function SpellPopover({ spell, tokenId, onClose, abilityAction }:
         ...(teleportDef.passenger ? { passenger: teleportDef.passenger } : {}),
         ...(teleportDef.ignoreSight ? { ignoreSight: true } : {}),
         ...metamagicPayload,
+        ...flexPayload,
       });
     } else if (scatterDef) {
       const telekinesis = scatterDef.kind === 'telekinesis';
@@ -274,6 +317,7 @@ export default function SpellPopover({ spell, tokenId, onClose, abilityAction }:
         advantage: mode,
         maxTargets: telekinesis ? 1 : scatterDef.targets ?? 5,
         ...(telekinesis ? { kind: 'telekinesis', destFeet: scatterDef.amount ?? 30 } : {}),
+        ...flexPayload,
       });
     } else if (info.self && targetCreatureDef) {
       startTargeting({
@@ -285,6 +329,7 @@ export default function SpellPopover({ spell, tokenId, onClose, abilityAction }:
         label: spellDisplayName(spell),
         ...(variant ? { variant } : {}),
         ...metamagicPayload,
+        ...flexPayload,
       });
     } else if (info.self || selfOnlyAtWill) {
       if (abilityAction) runAction(tokenId, abilityAction.id, { slot: abilityAction.slot });
@@ -297,6 +342,7 @@ export default function SpellPopover({ spell, tokenId, onClose, abilityAction }:
           ...(variant ? { variant } : {}),
           ...(selfOnlyAtWill && !info.self ? { targetIds: [tokenId] } : {}),
           ...metamagicPayload,
+          ...flexPayload,
         });
     } else if (summonDef) {
       if (needForm && !form) return;
@@ -310,6 +356,7 @@ export default function SpellPopover({ spell, tokenId, onClose, abilityAction }:
         summon: true,
         ...(needForm && form ? { summonKey: form } : {}),
         ...metamagicPayload,
+        ...flexPayload,
       });
     } else if (zoneDef && zoneDef.origin === 'self') {
       // Зона «в своей клетке» без прицела (Cordon of Arrows): каст сразу.
@@ -320,6 +367,7 @@ export default function SpellPopover({ spell, tokenId, onClose, abilityAction }:
         advantage: mode,
         ...(variant ? { variant } : {}),
         ...metamagicPayload,
+        ...flexPayload,
       });
     } else if (zoneDef && zoneDef.origin === 'point') {
       // Зона от точки без режима области (Faithful Hound): прицел от кастера, радиус — зона.
@@ -332,6 +380,7 @@ export default function SpellPopover({ spell, tokenId, onClose, abilityAction }:
         rangeFeet: metamagicRangeFeet(spell, undefined, metamagicKey || undefined),
         ...(variant ? { variant } : {}),
         ...metamagicPayload,
+        ...flexPayload,
       });
     } else if (shapeDef) {
       if (needBeast && !form) return;
@@ -344,6 +393,7 @@ export default function SpellPopover({ spell, tokenId, onClose, abilityAction }:
         label: spellDisplayName(spell),
         ...(form ? { summonKey: form } : {}),
         ...metamagicPayload,
+        ...flexPayload,
       });
     } else if (abilityAction) {
       startTargeting({
@@ -365,6 +415,7 @@ export default function SpellPopover({ spell, tokenId, onClose, abilityAction }:
         ...(endConditionDef ? { endConditionKeys: endConditionDef } : {}),
         ...(dispelDef ? { zones: true } : {}),
         ...metamagicPayload,
+        ...flexPayload,
       });
     }
     onClose();
@@ -402,6 +453,23 @@ export default function SpellPopover({ spell, tokenId, onClose, abilityAction }:
                 </button>
               ))}
             </div>
+          </div>
+        )}
+
+        {!abilityAction && hasFlex && !info.isCantrip && (canFlexUpcast || canFlexDowncast) && (
+          <div className="sp-row">
+            <span className="sp-label">{t('ui.spellPopover.flexCaster')}</span>
+            <select
+              className="sp-select"
+              value={flex}
+              onChange={(e) => setFlex(e.target.value as FlexCastMode | '')}
+            >
+              <option value="">{t('ui.spellPopover.flexNone')}</option>
+              {canFlexUpcast && (
+                <option value="upcast">{t('ui.spellPopover.flexUpcast', { n: flexExtra ?? 1 })}</option>
+              )}
+              {canFlexDowncast && <option value="downcast">{t('ui.spellPopover.flexDowncast')}</option>}
+            </select>
           </div>
         )}
 

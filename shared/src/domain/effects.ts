@@ -193,20 +193,40 @@ export interface Restrictions {
   noSpells?: boolean;
 }
 
+/** Все события эффектов: turn-слоты и реактивные события. */
+export const TRIGGER_EVENTS = [
+  'startOfTurn',
+  'endOfTurn',
+  'targetedByAttack',
+  'hitByAttack',
+  'damaged',
+  'hpReachedZero',
+  'healReceived',
+  'deathSave',
+  'ownAttackRoll',
+  'ownSpellCast',
+  'ownDamageDealt',
+  'willingMove',
+  'saveSucceeded',
+] as const;
+
+/** Реактивные события (без startOfTurn/endOfTurn) — для редакторов и схемы. */
+export const REACTIVE_TRIGGER_EVENTS = [
+  'targetedByAttack',
+  'hitByAttack',
+  'damaged',
+  'hpReachedZero',
+  'healReceived',
+  'deathSave',
+  'ownAttackRoll',
+  'ownSpellCast',
+  'ownDamageDealt',
+  'willingMove',
+  'saveSucceeded',
+] as const;
+
 /** Событие триггера эффекта (R16): точки рантайма, на которые ссылаются способности. */
-export type TriggerEvent =
-  | 'startOfTurn'
-  | 'endOfTurn'
-  | 'targetedByAttack'
-  | 'damaged'
-  | 'hpReachedZero'
-  | 'healReceived'
-  | 'deathSave'
-  | 'ownAttackRoll'
-  | 'ownSpellCast'
-  | 'ownDamageDealt'
-  | 'willingMove'
-  | 'saveSucceeded';
+export type TriggerEvent = (typeof TRIGGER_EVENTS)[number];
 
 /** Реакция на событие: окно с выбором (Primordial Ward, Fount of Moonlight). */
 export type TriggerReaction =
@@ -226,7 +246,23 @@ export interface TriggerInstance extends TriggerUsedMark {
   /** Спас носителя события (Sanctuary: WIS против СЛ каста; `dc` подставляет apply). */
   save?: { ability: AbilityKey; dc?: number; advantage?: boolean };
   /** Урон: ответный источнику (`to:'source'`) или носителю (Booming Blade, `feet`). */
-  damage?: { dice?: string; amount?: number; damageType?: string; to: 'source' | 'self'; feet?: number };
+  damage?: {
+    dice?: string;
+    amount?: number;
+    damageType?: string;
+    to: 'source' | 'self';
+    feet?: number;
+    /** Урон равен бонусу владения носителя (Shadowmoor Hexer). */
+    proficiency?: boolean;
+    /** Только если источник отмечен этим ключом (Hex). */
+    requiresMark?: string;
+    /** Только ближняя атака (Armor of Agathys/Fire Shield). */
+    meleeOnly?: boolean;
+    /** Только если у носителя были временные HP до урона (Armor of Agathys). */
+    requiresTempHp?: boolean;
+    /** Один раз за текущий ход (метка `usedTurn`). */
+    oncePerTurn?: boolean;
+  };
   /** Снижение входящего урона перечисленных типов (Resistance). */
   reduce?: { dice: string; types: string[] };
   /** Доп. урон по носителю: `oncePerTurn` — Elemental Bane, `from:'source'` — Spirit Shroud/CME. */

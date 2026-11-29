@@ -35,6 +35,17 @@ export function spendSpellSlot(m: ResourceDeps, room: Room, playerId: string, le
   return null;
 }
 
+/** Возвращает одну потраченную обычную ячейку круга (Flex Caster: Downcast). */
+export function regainSpellSlot(m: ResourceDeps, room: Room, playerId: string, level: number): boolean {
+  const res = room.resources[playerId];
+  if (!res || level < 1) return false;
+  const slot = res.spellSlots.find((s) => s.level === level && s.current < s.max);
+  if (!slot) return false;
+  slot.current += 1;
+  m.saveSoon(room);
+  return true;
+}
+
 /** Списывает ячейку заклинания монстра из статблока; без настроенных ячеек — без учёта. */
 export function spendTokenSpellSlot(m: ResourceDeps, room: Room, token: Token, level: number): boolean {
   const sc = shapeStatblock(token)?.spellcasting;

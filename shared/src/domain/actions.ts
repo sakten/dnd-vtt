@@ -168,6 +168,27 @@ export interface DamageRerollDie {
   damageType?: string;
 }
 
+/** Вид применения фита Flex Caster: поднять эффективный круг или переработать избыток. */
+export type FlexCastMode = 'upcast' | 'downcast';
+
+/** Окно Seeking Spell: решение после промаха заклинательной атакой — переброс d20 за 1 ОЧ. */
+export interface SeekingRerollOffer {
+  id: string;
+  mapId: string;
+  casterId: string;
+  casterName: string;
+  spellName: string;
+  targetName: string;
+  /** Итог промахнувшегося броска атаки (с модификаторами). */
+  attackTotal: number;
+  targetAc: number;
+  cost: number;
+  /** Текущие очки чародейства у контролёра. */
+  points: number;
+  active: boolean;
+  expiresAt: number;
+}
+
 /** Окно Empowered Spell: переброс кубов урона до применения. */
 export interface DamageRerollOffer {
   id: string;

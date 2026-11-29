@@ -33,6 +33,34 @@ const EXTRA_TEXT: Record<string, string> = {
     'Ability Score Increase: Increase your Intelligence, Wisdom, or Charisma by 1, to a maximum of 20.',
 };
 
+/** Ручные записи вне 5e.tools (third-party): `npm run feats` их не теряет. */
+const EXTRA_FEATS: CatalogFeat[] = [
+  {
+    key: 'VSS:PP2:flexCaster',
+    name: 'Flex Caster',
+    category: 'general',
+    levelReq: 4,
+    prereq: 'Level 4+, Spellcasting feature',
+    description:
+      'Ability Score Increase: Increase your Intelligence, Wisdom, or Charisma by 1, to a maximum of 20.\n\n' +
+      'Upcast: When you cast a spell, such as Magic Missile, that can be cast with a higher-level spell slot for more powerful effects, ' +
+      'you can expend any additional spell slot to increase the spell’s effective level by 1, to a maximum of level 9.\n\n' +
+      'Downcast: When you cast a spell using a higher-level spell slot, you choose to recycle the excess magical energy instead of improving the spell. ' +
+      'The spell is cast at its base level and you regain an expended level 1 spell slot.',
+  },
+  {
+    key: 'VSS:PP2:shadowmoorHexer',
+    name: 'Shadowmoor Hexer',
+    category: 'origin',
+    description:
+      'Hex: You always have the Hex spell prepared. Use your primary spellcasting ability for it, or your highest ' +
+      'spellcasting ability if you have none. You can cast it without expending a spell slot, and you must finish a ' +
+      'Long Rest before you can cast it in this way again. You can also cast it using any spell slots you have.\n\n' +
+      'Curse Magic: When a creature you have cursed with Hex hits you with an attack roll, it takes Psychic damage ' +
+      'equal to your Proficiency Bonus. A creature can take this damage only once per turn.',
+  },
+];
+
 const CATEGORIES: Record<string, FeatCategory> = {
   O: 'origin',
   G: 'general',
@@ -210,6 +238,7 @@ async function main() {
       description: [EXTRA_TEXT[`${source}:${name}`], descriptionOf(raw)].filter(Boolean).join('\n\n'),
     });
   }
+  feats.push(...EXTRA_FEATS);
   feats.sort((a, b) => a.category.localeCompare(b.category) || a.name.localeCompare(b.name));
 
   const byCategory: Record<string, number> = {};
@@ -223,7 +252,7 @@ async function main() {
     JSON.stringify({
       attribution:
         'SRD 5.2 content © Wizards of the Coast LLC, licensed under CC-BY-4.0. ' +
-        'Non-SRD feats include name and mechanics only.',
+        'Non-SRD feats include name and mechanics only. Flex Caster, Shadowmoor Hexer — VSS:PP2 (third-party).',
       count: feats.length,
       feats,
     })

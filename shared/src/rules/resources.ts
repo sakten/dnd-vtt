@@ -10,7 +10,7 @@ import {
   spellSlotMaxes,
   type ResourceDef,
 } from './classes';
-import { FEAT_CAST_PREFIX, featByKey } from './feats';
+import { FEAT_CAST_PREFIX, featByKey, featHasFreeCast } from './feats';
 import { raceResourceDefs } from './races';
 
 interface AutoDef {
@@ -39,9 +39,9 @@ export function autoResourceDefs(
     push(def.key, def.resources, entry.level);
     if (entry.subclass) push(`${def.key}.${entry.subclass}`, def.subclasses[entry.subclass]?.resources, entry.level);
   }
-  // Фиты с бесплатным кастом (Magic Initiate): заряд 1/долгий отдых на каждый выбор со заклинанием.
+  // Фиты с бесплатным кастом (Magic Initiate, Проклинатель Шэдоумура): 1/долгий отдых.
   for (const choice of choices ?? []) {
-    if (choice.kind !== 'feat' || !choice.spell) continue;
+    if (choice.kind !== 'feat' || !featHasFreeCast(choice)) continue;
     out.push({
       key: `${FEAT_CAST_PREFIX}${choice.key}:freeCast`,
       name: `${featByKey(choice.key)?.name ?? 'Фит'}: каст без ячейки`,

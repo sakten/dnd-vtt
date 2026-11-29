@@ -1,6 +1,7 @@
 import Ajv2020 from 'ajv/dist/2020.js';
 import { describe, expect, it } from 'vitest';
 import spellsRaw from '../data/spells.json';
+import { TRIGGER_EVENTS } from '../domain/effects';
 import { AUTOMATION_SPECS, materializeSpell, validateSpec } from './automation';
 import { AUTOMATION_SPEC_SCHEMA, MATERIALIZED_AUTOMATION_SCHEMA } from './automation/schema';
 import type { Spell } from './spells';
@@ -123,5 +124,10 @@ describe('JSON-Schema AutomationSpec (R16 шаг 4, срез 2)', () => {
       ],
     });
     expect(ok).toEqual([]);
+  });
+
+  it('effectTriggers в схеме покрывает весь список TriggerEvent', () => {
+    const defs = (AUTOMATION_SPEC_SCHEMA as { $defs: Record<string, { properties?: Record<string, unknown> }> }).$defs;
+    expect(Object.keys(defs.effectTriggers?.properties ?? {}).sort()).toEqual([...TRIGGER_EVENTS].sort());
   });
 });

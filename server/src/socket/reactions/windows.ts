@@ -96,8 +96,11 @@ function attackWindowMods(ctx: ConnCtx, room: Room, mapId: string, choices: Reac
       continue;
     }
     if (def.kind === 'acBonus') {
-      const die = superiorityDie(classLevelOf(room, reactor, def.className ?? '') || 1);
-      const roll = rollDice(`1d${die}`);
+      const expr = def.diceFrom
+        ? reactionDieExpr(def, room, reactor)
+        : def.dice ?? `1d${superiorityDie(classLevelOf(room, reactor, def.className ?? '') || 1)}`;
+      if (!expr) continue;
+      const roll = rollDice(expr);
       mods.extraAc = (mods.extraAc ?? 0) + roll.total;
       pushRollMessage(ctx, room, {
         author: reactor.name,
@@ -267,11 +270,13 @@ export function openAttackMissWindows(
   const { target, targetMapId } = plan;
   if (!target || !targetMapId) return false;
   const melee = plan.rangeType !== 'ranged';
-  const features = availableFeatureReactions(room, target, 'attackMiss').filter((def) => def.kind === 'counterAttack');
+  const features = availableFeatureReactions(room, target, 'attackMiss').filter(
+    (def) => def.kind === 'counterAttack' && (!def.meleeOnly || melee)
+  );
   const offers: ReactionOfferInput[] = [];
   let bonus = 0;
   let inspiration = 0;
-  if (melee && features.length && reactionSlotFree(ctx.manager, room, targetMapId, target)) {
+  if (features.length && reactionSlotFree(ctx.manager, room, targetMapId, target)) {
     offers.push({
       token: target,
       audience: audienceOf(ctx, room, targetMapId, target),
@@ -350,18 +355,24 @@ export function openAttackHitWindows(
     if (def.kind === 'reduceDamage') {
       // Отражение атак — только когда бьют самого монаха (self), не союзника.
       if (def.targets !== 'self') return false;
-      return (
-        plan.damageType === 'bludgeoning' || plan.damageType === 'piercing' || plan.damageType === 'slashing'
-      );
+      if (def.damageTypes?.length) {
+        return !!plan.damageType && def.damageTypes.includes(plan.damageType);
+      }
+      return true;
     }
     if (def.kind === 'acBonus') {
-      if (!melee) return false;
-      return total < ac + superiorityDie(classLevelOf(room, target, def.className ?? '') || 1);
+      if (def.meleeOnly && !melee) return false;
+      const expr = def.diceFrom ? reactionDieExpr(def, room, target) : undefined;
+      const margin = expr ? diceMax(expr) : def.amount ?? 0;
+      return total < ac + margin;
     }
     // Режущие слова носителя (Знание): −кость к атаке врага или к урону.
     if (def.kind === 'rollPenalty' || def.kind === 'damagePenalty') {
-      if (!plan.attacker || !hostileTokens(target, plan.attacker)) return false;
-      if (def.rangeFeet && !withinFeet(room, target, plan.attacker, def.rangeFeet)) return false;
+      if (def.hostileSource && (!plan.attacker || !hostileTokens(target, plan.attacker))) return false;
+      if (def.rangeFeet) {
+        if (!plan.attacker) return false;
+        if (!withinFeet(room, target, plan.attacker, def.rangeFeet)) return false;
+      }
       if (def.kind === 'damagePenalty') return true;
       const expr = reactionDieExpr(def, room, target);
       return !!expr && total - diceMax(expr) < ac;
@@ -387,7 +398,8 @@ export function openAttackHitWindows(
     const defs = availableFeatureReactions(room, helper, 'attackHit').filter((def) => {
       // Режущие слова (Знание): кость снимается с атаки/урона врага, дистанция и видимость — до атакующего.
       if (def.kind === 'rollPenalty' || def.kind === 'damagePenalty') {
-        if (!plan.attacker || !hostileTokens(helper, plan.attacker)) return false;
+        if (!plan.attacker) return false;
+        if (def.hostileSource && !hostileTokens(helper, plan.attacker)) return false;
         if (!reactionOfferAllowed(ctx, room, targetMapId, helper, plan.attacker, def.rangeFeet)) return false;
         if (def.kind === 'damagePenalty') return true;
         const expr = reactionDieExpr(def, room, helper);
@@ -396,6 +408,9 @@ export function openAttackHitWindows(
       if (def.kind !== 'reduceDamage' && def.kind !== 'acBonusAlly') return false;
       // Черты защиты себя (Отражение атак) в цикле защитников-союзников не предлагаем.
       if (def.kind === 'reduceDamage' && def.targets !== 'creature') return false;
+      if (def.kind === 'reduceDamage' && def.damageTypes?.length) {
+        if (!plan.damageType || !def.damageTypes.includes(plan.damageType)) return false;
+      }
       // RAW (Щит духов, Защитный манёвр): защищаемое существо в пределах дистанции, которое видишь.
       if (!reactionOfferAllowed(ctx, room, targetMapId, helper, target, def.rangeFeet)) return false;
       if (def.kind === 'reduceDamage') return total > 0;

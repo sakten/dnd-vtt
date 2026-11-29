@@ -6,6 +6,8 @@ import {
   casterStats,
   castableLevels,
   characterLevel,
+  flexExtraSlotLevel,
+  hasExpendedLevelOneSlot,
   maxCastableLevel,
   spellActionCost,
   spellAreaOrigin,
@@ -306,6 +308,40 @@ describe('области (Ф7)', () => {
   });
 });
 
+describe('Flex Caster: ячейки', () => {
+  it('потраченная ячейка 1 круга', () => {
+    expect(hasExpendedLevelOneSlot(resources({}))).toBe(false);
+    expect(hasExpendedLevelOneSlot(resources({ spellSlots: [{ level: 1, current: 0, max: 1 }] }))).toBe(true);
+  });
+
+  it('доп. ячейка — минимальная доступная после основной', () => {
+    const res = resources({
+      spellSlots: [
+        { level: 1, current: 2, max: 2 },
+        { level: 2, current: 1, max: 1 },
+        { level: 3, current: 1, max: 1 },
+      ],
+    });
+    expect(flexExtraSlotLevel(res, 1)).toBe(1);
+    expect(flexExtraSlotLevel(res, 2)).toBe(1);
+    expect(flexExtraSlotLevel(res, 3)).toBe(1);
+  });
+
+  it('pact-ячейка учитывается как обычная', () => {
+    const res = resources({
+      spellSlots: [{ level: 1, current: 1, max: 1 }],
+      pact: { current: 1, max: 1, level: 2 },
+    });
+    expect(flexExtraSlotLevel(res, 1)).toBe(2);
+    expect(flexExtraSlotLevel(res, 2)).toBe(1);
+  });
+
+  it('без дополнительной ячейки — undefined', () => {
+    const res = resources({ spellSlots: [{ level: 1, current: 1, max: 1 }] });
+    expect(flexExtraSlotLevel(res, 1)).toBeUndefined();
+  });
+});
+
 describe('maxCastableLevel', () => {
   it('максимум доступной ячейки под круг заклинания', () => {
     const spell = makeSpell({ level: 2 });
@@ -432,6 +468,23 @@ describe('casterStats', () => {
       spellAbility: 'wis',
     });
     expect(casterStats(sheet, 'wizard')).toEqual({ ability: 'wis', mod: 2, dc: 13, attack: 5 });
+  });
+
+  it('Shadowmoor Hexer: основная заклинательная, иначе самая высокая', () => {
+    const wizard = normalizeSheet({
+      abilities: { str: 10, dex: 10, con: 10, int: 18, wis: 14, cha: 8 },
+      proficiencyBonus: '3',
+      classes: [{ className: 'wizard', level: 5 }],
+      choices: [{ kind: 'feat', key: 'VSS:PP2:shadowmoorHexer' }],
+    });
+    expect(casterStats(wizard, 'feat:VSS:PP2:shadowmoorHexer')).toMatchObject({ ability: 'int', mod: 4 });
+    const fighter = normalizeSheet({
+      abilities: { str: 10, dex: 10, con: 10, int: 8, wis: 12, cha: 18 },
+      proficiencyBonus: '2',
+      classes: [{ className: 'fighter', level: 5 }],
+      choices: [{ kind: 'feat', key: 'VSS:PP2:shadowmoorHexer' }],
+    });
+    expect(casterStats(fighter, 'feat:VSS:PP2:shadowmoorHexer')).toMatchObject({ ability: 'cha', mod: 4 });
   });
 });
 

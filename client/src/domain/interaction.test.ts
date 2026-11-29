@@ -12,6 +12,7 @@ import {
   startAim,
   startMulti,
   startScatter,
+  startTargeting,
   toggleScatterTarget,
 } from './interaction';
 import { makeToken } from '../test/fixtures';
@@ -77,6 +78,19 @@ describe('области прицеливания', () => {
       type: 'castSpell',
       payload: { spellKey: 'XPHB:Wall of Thorns', origin: { x: 225, y: 125 }, direction: { x: 325, y: 125 } },
     });
+  });
+
+  it('Flex Caster: flex проходит через выбор цели', () => {
+    const it = startTargeting({
+      kind: 'spell',
+      tokenId: 't1',
+      spellKey: 'XPHB:Magic Missile',
+      slotLevel: 1,
+      flex: 'upcast',
+      label: 'Magic Missile',
+    });
+    const { command } = pickTarget(it, 't2');
+    expect(command).toMatchObject({ type: 'castSpell', payload: { flex: 'upcast' } });
   });
 
   it('кольцо (Wall of Thorns, круг): сфера не тянет направление', () => {

@@ -14,6 +14,9 @@ Distracting Strike (наездник попадания; `filter.otherThanSource
 остальные — ручные кнопки с броском кости; фиты PHB'24 — `data/feats.json` (`npm
 run feats`), `rules/feats.ts` (`featChoiceEffects`), выборы заклинаний черт — `rules/spellChoices.ts` (Магические находки), клиент `components/FeatsForm.tsx`
 
+- Flex Caster (VSS:PP2): Upcast — доп. ячейка минимального доступного уровня и эффективный круг +1 (только при `spell.upcast`); Downcast — базовый круг и возврат ячейки 1 круга; Twinned складывается, потолок 9 — `server/src/socket/spells.ts`, `client/src/components/SpellPopover.tsx`.
+- Shadowmoor Hexer (VSS:PP2): Hex всегда подготовлен (основная заклинательная, иначе высшая), бесплатный каст 1/долгий отдых или ячейкой; Магия проклятия — психический урон PB при попадании проклятого по носителю, раз в ход — `server/src/socket/hitByAttack.ts`, событие `hitByAttack`.
+
 ## Воззвания варлока (XPHB)
 
 Каталог `npm run invocations` → `shared/src/data/invocations.json` (28 XPHB: уровень, предпосылки `pact`/`requires`/`cantrip`, лимиты 1–20), домен `domain/invocation.ts`, правила `rules/invocations.ts`
@@ -47,7 +50,7 @@ run feats`), `rules/feats.ts` (`featChoiceEffects`), выборы заклина
 
 - Врождённое чародейство: ресурс `sorcerer:innateSorcery` (2/долгий отдых), кнопка на бонусное действие; эффект `class:sorcerer:innateSorcery` на 10 раундов — `spellDc +1` и преимущество на заклинательные атаки; ограничение «только заклинания чародея» — `server/src/socket/spellStats.ts` и `automation/execute.ts`.
 - Очки чародейства — пул `sorcerer:sorceryPoints`; метамагия — выбор 2/4/6 опций в «Талантах» (`components/MetamagicForm.tsx`, `rules/metamagic.ts`), при касте — селектор в `SpellPopover` и оплата ОЧ (`socket/spells.ts`).
-- Автоматизированы: Subtle, Distant, Quickened, Transmuted, Seeking (переброс промаха за 1 ОЧ), Heightened (помеха спасброскам первой цели), Careful (защита союзников), Extended (длительность ×2 и преимущество на концентрацию), Twinned 2024 (эффективный уровень +1 и доп. цель) и Empowered (окно переброса кубов урона за 1 ОЧ, раз за каст; кубы заклинания, Chromatic Orb проверяет отскок после переброса — `socket/empowered.ts`, `DamageRerollPrompt.tsx`).
+- Автоматизированы: Subtle, Distant, Quickened, Transmuted, Seeking (окно переброса после промаха за 1 ОЧ, `SeekingRerollPrompt.tsx`), Heightened (помеха спасброскам первой цели), Careful (защита союзников), Extended (длительность ×2 и преимущество на концентрацию), Twinned 2024 (эффективный уровень +1 и доп. цель) и Empowered (окно переброса кубов урона за 1 ОЧ, раз за каст; кубы заклинания, Chromatic Orb проверяет отскок после переброса — `socket/empowered.ts`, `DamageRerollPrompt.tsx`).
 - Проверки: `server/src/socket/innateSorcery.test.ts`, `server/src/socket/metamagic.test.ts`.
 
 ## Воин — Rune Knight (TCE)

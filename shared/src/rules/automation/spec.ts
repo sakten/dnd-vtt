@@ -10,7 +10,7 @@ import type {
   ZoneWallDef,
 } from '../../domain/automation';
 import type { AbilityKey } from '../../domain/core';
-import type { ConditionKey, EffectDuration, Modifier, ModifierFilter, Restrictions } from '../../domain/effects';
+import type { ConditionKey, EffectDuration, Modifier, ModifierFilter, Restrictions, TriggerEvent } from '../../domain/effects';
 import type { Sense } from '../../domain/sense';
 import type { WallDims } from '../spellCast';
 import type { DamagePartRole } from '../spells';
@@ -243,7 +243,25 @@ export type TriggerAction =
   /** Спасбросок носителя события; при провале/успехе — вложенные операции. */
   | { save: { ability: AbilityKey; dc?: ValueExpr; onFail?: TriggerAction[]; onSuccess?: TriggerAction[] } }
   /** Урон: ответный атакующему (`to:'source'`) или самому носителю (Booming Blade, `feet`). */
-  | { damage: { damageType: ValueExpr; dice?: ValueExpr; amount?: ValueExpr; to: 'source' | 'self'; feet?: number } }
+  | {
+      damage: {
+        damageType: ValueExpr;
+        dice?: ValueExpr;
+        amount?: ValueExpr;
+        to: 'source' | 'self';
+        feet?: number;
+        /** Урон равен бонусу владения носителя. */
+        proficiency?: boolean;
+        /** Только если источник отмечен этим ключом. */
+        requiresMark?: ValueExpr;
+        /** Только ближняя атака. */
+        meleeOnly?: boolean;
+        /** Только если были временные HP до урона. */
+        requiresTempHp?: boolean;
+        /** Раз за текущий ход. */
+        oncePerTurn?: boolean;
+      };
+    }
   /** Уменьшение получаемого урона перечисленных типов (Resistance). */
   | { reduce: { dice: ValueExpr; types: ValueExpr[] } }
   /** Доп. урон по носителю: `oncePerTurn` — Elemental Bane, `from:'source'` — Spirit Shroud/CME. */
@@ -274,31 +292,13 @@ export type TriggerAction =
 export type TriggerList = Gated<TriggerAction> | Gated<TriggerAction>[];
 
 /** Триггеры эффекта: тёрн-слоты (payload) + реактивные точки рантайма (операции). */
-export interface EffectTriggers {
+export type EffectTriggers = {
   /** Начало/конец хода носителя: временные HP/повторный урон (Heroism, Searing Smite). */
   startOfTurn?: Gated<EffectTriggerSpec>;
   endOfTurn?: Gated<EffectTriggerSpec>;
-  /** Носителя выбрали целью атаки (Sanctuary): спас/отмена — до броска. */
-  targetedByAttack?: TriggerList;
-  /** Входящий урон: reduce/retaliate/extraDamage/endEffect/repeatSave/redirect/reaction. */
-  damaged?: TriggerList;
-  /** Носитель должен упасть до 0 HP (Death Ward). */
-  hpReachedZero?: TriggerList;
-  /** Носитель восстанавливает HP (noHeal/maximizeHeal). */
-  healReceived?: TriggerList;
-  /** Бросок против смерти (Beacon of Hope). */
-  deathSave?: TriggerList;
-  /** Носитель бросает атаку (обрыв Invisibility, расход Zephyr Strike). */
-  ownAttackRoll?: TriggerList;
-  /** Носитель применяет заклинание (обрыв Invisibility). */
-  ownSpellCast?: TriggerList;
-  /** Носитель наносит урон (обрыв Invisibility). */
-  ownDamageDealt?: TriggerList;
-  /** Носитель добровольно двигается (Booming Blade). */
-  willingMove?: TriggerList;
-  /** Спасбросок от эффекта/зоны успешен (Circle of Power: без урона). */
-  saveSucceeded?: TriggerList;
-}
+} & {
+  [K in Exclude<TriggerEvent, 'startOfTurn' | 'endOfTurn'>]?: TriggerList;
+};
 
 /**
  * Блок `utility` спека (R16): как `AutomationUtility`, но кости провала/вспышки —

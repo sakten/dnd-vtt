@@ -1,4 +1,4 @@
-import { cellCenter, nearestPointOnSegment, pointCell, snapWallAnchor, snapWallJoint, spellCastDirection, type ActionCost, type AreaSpec, type ConditionKey, type MetamagicCast, type Token, type WallPushSide } from 'shared';
+import { cellCenter, nearestPointOnSegment, pointCell, snapWallAnchor, snapWallJoint, spellCastDirection, type ActionCost, type AreaSpec, type ConditionKey, type FlexCastMode, type MetamagicCast, type Token, type WallPushSide } from 'shared';
 
 /** Точка в мировых координатах карты. */
 export interface Point {
@@ -16,6 +16,8 @@ export interface AimState {
   advantage?: 'a' | 'd';
   /** Выбранная метамагия при касте. */
   metamagic?: MetamagicCast;
+  /** Flex Caster: Upcast/Downcast. */
+  flex?: FlexCastMode;
   spec: AreaSpec;
   originKind: 'self' | 'point';
   /** Дистанция накладывания, футы; null — без ограничения (точка не тащится дальше). */
@@ -62,6 +64,7 @@ export interface MultiTargetState {
   slotLevel?: number;
   advantage?: 'a' | 'd';
   metamagic?: MetamagicCast;
+  flex?: FlexCastMode;
   count: number;
   targets: string[];
   /** Существа-цели: без повторов, можно применить, выбрав меньше максимума. */
@@ -79,6 +82,7 @@ export interface ScatterState {
   slot?: ActionCost;
   slotLevel?: number;
   advantage?: 'a' | 'd';
+  flex?: FlexCastMode;
   maxTargets: number;
   /** Вид машины: Scatter (каст), Telekinesis (подсветка точек переноса) или Cat's Spring (прыжок + атака). */
   kind?: 'scatter' | 'telekinesis' | 'catSpring';
@@ -121,6 +125,7 @@ export type TargetingState =
       slotLevel?: number;
       advantage?: 'a' | 'd';
       metamagic?: MetamagicCast;
+      flex?: FlexCastMode;
       label: string;
       /** Polymorph: выбранная форма-зверь (ключ каталога). */
       summonKey?: string;
@@ -146,6 +151,7 @@ export type TargetingState =
       slotLevel?: number;
       advantage?: 'a' | 'd';
       metamagic?: MetamagicCast;
+      flex?: FlexCastMode;
       label: string;
       /** Точка прибытия кастера. */
       origin: Point;
@@ -161,6 +167,7 @@ export interface ConditionChoiceState {
   slotLevel?: number;
   advantage?: 'a' | 'd';
   metamagic?: MetamagicCast;
+  flex?: FlexCastMode;
   /** Подходящие состояния цели (из permitted-списка заклинания). */
   options: ConditionKey[];
   label: string;
@@ -185,6 +192,7 @@ export interface SpellCastPayload {
   targetIds?: string[];
   advantage?: 'a' | 'd';
   metamagic?: MetamagicCast;
+  flex?: FlexCastMode;
   origin?: Point;
   direction?: Point;
   /** Призыв: выбранная форма (Find Familiar). */
@@ -350,6 +358,7 @@ export function confirmArea(interaction: Interaction | null): InteractionResult 
         ...(aim.summonKey ? { summonKey: aim.summonKey } : {}),
         ...(aim.variant ? { variant: aim.variant } : {}),
         ...(aim.metamagic ? { metamagic: aim.metamagic } : {}),
+        ...(aim.flex ? { flex: aim.flex } : {}),
       },
     },
   };
@@ -400,6 +409,7 @@ export function pickTarget(interaction: Interaction | null, targetId: string): I
           ...(t.summonKey ? { summonKey: t.summonKey } : {}),
           ...(t.variant ? { variant: t.variant } : {}),
           ...(t.metamagic ? { metamagic: t.metamagic } : {}),
+          ...(t.flex ? { flex: t.flex } : {}),
         },
       },
     };
@@ -417,6 +427,7 @@ export function pickTarget(interaction: Interaction | null, targetId: string): I
           origin: t.origin,
           passengerId: targetId,
           ...(t.metamagic ? { metamagic: t.metamagic } : {}),
+          ...(t.flex ? { flex: t.flex } : {}),
         },
       },
     };
@@ -447,6 +458,7 @@ export function pickCondition(interaction: Interaction | null, key: string): Int
         targetIds: [c.targetId],
         condition: key,
         ...(c.metamagic ? { metamagic: c.metamagic } : {}),
+        ...(c.flex ? { flex: c.flex } : {}),
       },
     },
   };
@@ -476,6 +488,7 @@ function multiFinish(mt: MultiTargetState, targets: string[]): InteractionResult
           advantage: mt.advantage,
           targetIds: targets,
           ...(mt.metamagic ? { metamagic: mt.metamagic } : {}),
+          ...(mt.flex ? { flex: mt.flex } : {}),
           spec: { shape: 'sphere', size: 0 },
           originKind: 'point',
           rangeFeet: mt.thenAim.rangeFeet,
@@ -510,6 +523,7 @@ function multiCommand(mt: MultiTargetState, targets: string[]): InteractionComma
       advantage: mt.advantage,
       targetIds: targets,
       ...(mt.metamagic ? { metamagic: mt.metamagic } : {}),
+      ...(mt.flex ? { flex: mt.flex } : {}),
     },
   };
 }
@@ -587,6 +601,7 @@ function scatterCommand(
       placements,
       ...(targetIds?.length ? { targetIds } : {}),
       ...(s.variant ? { variant: s.variant } : {}),
+      ...(s.flex ? { flex: s.flex } : {}),
     },
   };
 }

@@ -4,7 +4,7 @@ import type { CharacterSheet, ClassLevel, PlayerResources } from '../domain/shee
 import type { Spell } from './spells';
 import { FEET_PER_CELL } from './areas';
 import { clampLevel } from './classes';
-import { FEAT_CAST_PREFIX } from './feats';
+import { FEAT_CAST_PREFIX, featSpellAbility } from './feats';
 import { RACE_CAST_PREFIX, raceCantripAbility } from './races';
 import { sheetProficiencyBonus, spellcastingAbility } from './spellLimits';
 import { nearestPointOnSegment } from './walls';
@@ -485,6 +485,45 @@ export function castableLevels(
 }
 
 /**
+ * Есть ли потраченная ячейка 1 круга — условие Downcast у Flex Caster.
+ * Считаются обычные ячейки: pact-ячейка 1 круга бывает только на 1 уровне
+ * колдуна, где ячейки выше базовой для Downcast всё равно нет.
+ */
+export function hasExpendedLevelOneSlot(resources: PlayerResources | null): boolean {
+  return !!resources?.spellSlots.some((slot) => slot.level === 1 && slot.current < slot.max);
+}
+
+/**
+ * Уровень дополнительной ячейки для Upcast у Flex Caster: минимальный доступный
+ * после оплаты основной ячейки. Обычные и pact-ячейки учитываются вместе —
+ * `spendSpellSlot` при равном круге сначала тратит обычную.
+ */
+export function flexExtraSlotLevel(
+  resources: PlayerResources | null,
+  primaryLevel: number
+): number | undefined {
+  if (!resources || primaryLevel < 1) return undefined;
+  const counts = new Map<number, number>();
+  for (const slot of resources.spellSlots) {
+    if (slot.current > 0) counts.set(slot.level, (counts.get(slot.level) ?? 0) + slot.current);
+  }
+  if (resources.pact.current > 0) {
+    counts.set(resources.pact.level, (counts.get(resources.pact.level) ?? 0) + resources.pact.current);
+  }
+  const primaryAvailable =
+    resources.spellSlots.some((slot) => slot.level === primaryLevel && slot.current > 0) ||
+    (resources.pact.level === primaryLevel && resources.pact.current > 0);
+  if (!primaryAvailable) return undefined;
+  const left = (counts.get(primaryLevel) ?? 0) - 1;
+  if (left > 0) counts.set(primaryLevel, left);
+  else counts.delete(primaryLevel);
+  return [...counts.entries()]
+    .filter(([, count]) => count > 0)
+    .map(([level]) => level)
+    .sort((a, b) => a - b)[0];
+}
+
+/**
  * Максимальный доступный круг ячейки под заклинание (0 — кантрип/нет ячеек).
  * У персонажа — `resources` (обычные + пакт), у монстра — `monsterSlots` статблока;
  * без настроенных ячеек монстра каст не ограничиваем (DM ведёт вручную).
@@ -515,7 +554,9 @@ export function casterStats(sheet: CharacterSheet, className: string): SpellStat
   const ability =
     sheet.spellAbility ??
     raceAbility ??
-    (feat ? (feat.ability ?? 'int') : spellcastingAbility(className, entry?.subclass));
+    (feat
+      ? featSpellAbility(sheet, feat) ?? 'int'
+      : spellcastingAbility(className, entry?.subclass));
   if (!ability) return null;
   const proficiency = sheetProficiencyBonus(sheet);
   const mod = abilityMod(sheet.abilities[ability] ?? 10);

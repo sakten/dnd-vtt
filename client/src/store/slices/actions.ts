@@ -74,6 +74,7 @@ export const createActionSlice: Slice<
       path,
       ...(aim.variant ? { variant: aim.variant } : {}),
       ...(aim.pushSide ? { pushSide: aim.pushSide } : {}),
+      ...(aim.flex ? { flex: aim.flex } : {}),
     });
   };
 
@@ -112,6 +113,7 @@ export const createActionSlice: Slice<
                 slotLevel: t.slotLevel,
                 advantage: t.advantage,
                 metamagic: t.metamagic,
+                flex: t.flex,
                 options,
                 label: t.label,
               },
@@ -126,6 +128,7 @@ export const createActionSlice: Slice<
           advantage: t.advantage,
           targetIds: [targetId],
           ...(options[0] ? { condition: options[0] } : {}),
+          ...(t.flex ? { flex: t.flex } : {}),
         });
         _set({ interaction: null });
         return;
@@ -200,6 +203,7 @@ export const createActionSlice: Slice<
         slotLevel: target.slotLevel,
         advantage: target.advantage,
         origin: target.origin,
+        ...(target.flex ? { flex: target.flex } : {}),
       });
     },
 

@@ -1,4 +1,4 @@
-import { describe, expect, it, vi } from 'vitest';
+import { describe, expect, it } from 'vitest';
 import {
   CAREFUL_SPELL_KEY,
   DISTANT_SPELL_KEY,
@@ -81,6 +81,11 @@ const spLeft = (room: ReturnType<typeof setup>['room']): number =>
 const damageOffers = (room: ReturnType<typeof setup>['room']) =>
   pendingPrompts(room.code).filter(
     (offer): offer is Extract<PromptOffer, { kind: 'damageReroll' }> => offer.kind === 'damageReroll'
+  );
+
+const seekingOffers = (room: ReturnType<typeof setup>['room']) =>
+  pendingPrompts(room.code).filter(
+    (offer): offer is Extract<PromptOffer, { kind: 'seekingReroll' }> => offer.kind === 'seekingReroll'
   );
 
 describe('метамагия при касте', () => {
@@ -285,24 +290,56 @@ describe('метамагия при касте', () => {
     expect((f.selfEvents('chat:error')[0]?.payload as { code?: string })?.code).toBe('noResource');
   });
 
-  it('Seeking Spell: промах перебрасывается за 1 ОЧ', () => {
+  it('Seeking Spell: после промаха спрашивает и перебрасывает за 1 ОЧ', () => {
     const { room, f, target } = setup();
-    const seq = [0, 0.99, 0.5, 0.5];
-    const rand = vi.spyOn(Math, 'random').mockImplementation(() => seq.shift() ?? 0.5);
-    f.invoke('spell:cast', {
-      mapId: 'm1',
-      tokenId: 't1',
-      spellKey: 'XPHB:Fire Bolt',
-      targetIds: ['t2'],
-      metamagic: { key: SEEKING_SPELL_KEY },
-    });
-    rand.mockRestore();
+    withRandom(0, () =>
+      f.invoke('spell:cast', {
+        mapId: 'm1',
+        tokenId: 't1',
+        spellKey: 'XPHB:Fire Bolt',
+        targetIds: ['t2'],
+        metamagic: { key: SEEKING_SPELL_KEY },
+      })
+    );
+    const offer = seekingOffers(room)[0]!;
+    expect(offer).toBeTruthy();
+    expect(spLeft(room)).toBe(10);
+    expect(target.hpCurrent).toBe(100);
+    expect(room.chat.filter((m) => m.kind === 'roll' && m.rollKind === 'attack')).toHaveLength(1);
+    withRandom(0.99, () =>
+      f.invoke('prompt:respond', {
+        id: offer.id,
+        response: { kind: 'seekingReroll', use: true },
+      })
+    );
+    expect(takeHandlerErrors()).toEqual([]);
     expect(target.hpCurrent).toBeLessThan(100);
     expect(spLeft(room)).toBe(9);
     expect(room.chat.filter((m) => m.kind === 'roll' && m.rollKind === 'attack')).toHaveLength(2);
   });
 
-  it('Seeking Spell: попадание с первого раза — без траты ОЧ', () => {
+  it('Seeking Spell: можно оставить промах без траты ОЧ', () => {
+    const { room, f, target } = setup();
+    withRandom(0, () =>
+      f.invoke('spell:cast', {
+        mapId: 'm1',
+        tokenId: 't1',
+        spellKey: 'XPHB:Fire Bolt',
+        targetIds: ['t2'],
+        metamagic: { key: SEEKING_SPELL_KEY },
+      })
+    );
+    const offer = seekingOffers(room)[0]!;
+    f.invoke('prompt:respond', {
+      id: offer.id,
+      response: { kind: 'seekingReroll', use: false },
+    });
+    expect(spLeft(room)).toBe(10);
+    expect(target.hpCurrent).toBe(100);
+    expect(room.chat.filter((m) => m.kind === 'roll' && m.rollKind === 'attack')).toHaveLength(1);
+  });
+
+  it('Seeking Spell: попадание с первого раза — без окна и траты ОЧ', () => {
     const { room, f } = setup();
     withRandom(0.5, () =>
       f.invoke('spell:cast', {
@@ -313,6 +350,7 @@ describe('метамагия при касте', () => {
         metamagic: { key: SEEKING_SPELL_KEY },
       })
     );
+    expect(seekingOffers(room)).toHaveLength(0);
     expect(spLeft(room)).toBe(10);
   });
 

@@ -1,4 +1,4 @@
-import type { ActionCost, ReactionOffer } from '../domain/actions';
+import type { ActionCost, FlexCastMode, ReactionOffer } from '../domain/actions';
 import type { PromptOffer, PromptResponse } from '../domain/prompts';
 import type { ChatMessage, ErrorPayload, RollKind } from '../domain/chat';
 import type { SpellFxPayload } from '../domain/fx';
@@ -189,6 +189,8 @@ export interface ClientToServerEvents {
     advantage?: 'a' | 'd';
     /** Выбранная метамагия (оплата ОЧ и эффект при касте). */
     metamagic?: MetamagicCast;
+    /** Flex Caster: Upcast (доп. ячейка) или Downcast (базовый круг + возврат 1 круга). */
+    flex?: FlexCastMode;
     /** Точка привязки области (мировые координаты) для spellHasArea. */
     origin?: { x: number; y: number };
     /** Направление конуса/линии (мировая точка). */

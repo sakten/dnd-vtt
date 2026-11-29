@@ -69,6 +69,12 @@ export interface ReactionFeatureDef {
   rangeFeet?: number;
   /** Кого защищает черта (reduceDamage): себя или существо в пределах `rangeFeet`. */
   targets?: 'self' | 'creature';
+  /** Только ближние атаки (Парирование/Ответный удар). */
+  meleeOnly?: boolean;
+  /** Типы урона, на которые срабатывает реакция (Отражение атак). */
+  damageTypes?: string[];
+  /** Только враждебный источник (Режущие слова). */
+  hostileSource?: boolean;
   /** Тип урона ответной реакции (Гром бури: thunder). */
   damageType?: string;
   /** Готовый бонус к броску атаки (Направленный удар: +10). */
@@ -118,6 +124,8 @@ const REACTION_FEATURES: ReactionFeatureDef[] = [
     resourceKey: 'fighter.battleMaster:superiorityDice',
     resourceAmount: 1,
     requiresManeuver: 'XPHB:Parry',
+    meleeOnly: true,
+    diceFrom: 'superiority',
   },
   {
     id: 'fighter.battleMaster:riposte',
@@ -130,6 +138,7 @@ const REACTION_FEATURES: ReactionFeatureDef[] = [
     resourceKey: 'fighter.battleMaster:superiorityDice',
     resourceAmount: 1,
     requiresManeuver: 'XPHB:Riposte',
+    meleeOnly: true,
   },
   {
     id: 'fighter.battleMaster:precisionAttack',
@@ -178,6 +187,7 @@ const REACTION_FEATURES: ReactionFeatureDef[] = [
     trigger: 'attackHit',
     kind: 'reduceDamage',
     targets: 'self',
+    damageTypes: ['bludgeoning', 'piercing', 'slashing'],
     dice: '1d10',
     abilityBonus: 'dex',
     levelBonusClass: 'monk',
@@ -218,6 +228,7 @@ const REACTION_FEATURES: ReactionFeatureDef[] = [
     resourceKey: 'bard:bardicInspiration',
     resourceAmount: 1,
     rangeFeet: 60,
+    hostileSource: true,
   },
   {
     id: 'bard.lore:cuttingWords:damage',
@@ -231,6 +242,7 @@ const REACTION_FEATURES: ReactionFeatureDef[] = [
     resourceKey: 'bard:bardicInspiration',
     resourceAmount: 1,
     rangeFeet: 60,
+    hostileSource: true,
   },
   {
     id: 'race:XPHB:Goliath:giantAncestry:storm',

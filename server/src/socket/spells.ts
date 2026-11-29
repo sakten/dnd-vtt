@@ -9,6 +9,10 @@ import {
   EXTENDED_SPELL_KEY,
   extendedSpellEligible,
   featSpellGrants,
+  flexEffectiveLevel,
+  flexExtraSlotLevel,
+  hasExpendedLevelOneSlot,
+  hasFlexCaster,
   HEIGHTENED_SPELL_KEY,
   invocationActionCast,
   invocationAtWillSelfOnly,
@@ -21,6 +25,7 @@ import {
   SEEKING_SPELL_KEY,
   SMITE_SPELLS,
   spellActionCost,
+  spellHasFlexUpcast,
   spellRangeFeet,
   SUBTLE_SPELL_KEY,
   TRANSMUTABLE_DAMAGE_TYPES,
@@ -46,7 +51,7 @@ import { spellsInShapeAllowed } from './forms';
 export function registerSpellHandlers(ctx: ConnCtx) {
   const { socket, manager, isDm, syncCombat, emitToken } = ctx;
 
-  ctx.on('spell:cast', ({ mapId, tokenId, spellKey, slotLevel, targetIds, advantage, metamagic, origin, direction, path, pushSide, summonKey, variant, condition, passengerId, placements }) => {
+  ctx.on('spell:cast', ({ mapId, tokenId, spellKey, slotLevel, targetIds, advantage, metamagic, flex, origin, direction, path, pushSide, summonKey, variant, condition, passengerId, placements }) => {
     if (!ctx.playerId || typeof spellKey !== 'string') return;
     if (rejectIfReaction(ctx)) return;
     const scope = scopedToken(ctx, mapId, tokenId);
@@ -99,6 +104,11 @@ export function registerSpellHandlers(ctx: ConnCtx) {
       fail(ctx, 'spellNotInStatblock');
       return;
     }
+
+    // Magic Initiate: заклинание 1 круга можно скастовать бесплатно раз в долгий отдых.
+    const featGrant = sheet ? featSpellGrants(sheet.choices).find((g) => g.key === spellKey && g.level > 0) : undefined;
+    const featChargeKey = featGrant ? `${featGrant.className}:freeCast` : undefined;
+    const freeCastAvailable = !!featChargeKey && manager.hasResource(room, ctx.playerId, featChargeKey, 1);
 
     // Метамагия: только известная опция чародея, оплата ОЧ до каста.
     let primaryMetamagic: ReturnType<typeof metamagicDef>;
@@ -209,12 +219,54 @@ export function registerSpellHandlers(ctx: ConnCtx) {
       castLevel = Number.isFinite(requested) ? Math.max(spell.level, Math.min(9, requested)) : spell.level;
     }
     if (atWill) castLevel = spell.level;
-    if (twinned && castLevel >= 9) {
+    // Бесплатный каст фита — только на базовом круге; выше — обычная ячейка.
+    const freeCast = freeCastAvailable && castLevel === spell.level;
+
+    // Flex Caster: Upcast/Downcast. Бесплатные касты (фит/инвокация) не подходят.
+    let flexMode: 'upcast' | 'downcast' | undefined;
+    let flexExtraLevel: number | undefined;
+    if (flex !== undefined) {
+      if (flex !== 'upcast' && flex !== 'downcast') {
+        fail(ctx, 'flexNotApplicable');
+        return;
+      }
+      if (!isCharacter || !sheet || !hasFlexCaster(sheet.choices) || atWill || freeCast || spell.level === 0) {
+        fail(ctx, 'flexNotApplicable');
+        return;
+      }
+      if (flex === 'upcast') {
+        if (!spellHasFlexUpcast(spell)) {
+          fail(ctx, 'flexNotApplicable');
+          return;
+        }
+        flexExtraLevel = flexExtraSlotLevel(room.resources[ctx.playerId] ?? null, castLevel);
+        if (flexExtraLevel === undefined) {
+          fail(ctx, 'flexNoSlot');
+          return;
+        }
+      } else {
+        if (castLevel <= spell.level) {
+          fail(ctx, 'flexNotApplicable');
+          return;
+        }
+        if (!hasExpendedLevelOneSlot(room.resources[ctx.playerId] ?? null)) {
+          fail(ctx, 'flexNoRegain');
+          return;
+        }
+      }
+      flexMode = flex;
+    }
+
+    const baseCastLevel = flexEffectiveLevel(spell.level, castLevel, flexMode);
+    // Twinned не применяется, если уже выбран 9 круг; Flex Upcast не мешает
+    // (его +1 упирается в потолок), Downcast считает от базового круга.
+    const twinnedBaseLevel = flexMode === 'downcast' ? spell.level : castLevel;
+    if (twinned && twinnedBaseLevel >= 9) {
       fail(ctx, 'metamagicNotApplicable');
       return;
     }
     // Сдвоенное заклинание: эффективный уровень +1, ячейка тратится прежняя.
-    const effectiveCastLevel = twinned ? Math.min(9, castLevel + 1) : castLevel;
+    const effectiveCastLevel = twinned ? Math.min(9, baseCastLevel + 1) : baseCastLevel;
 
     const input = collectSpellCast(ctx, {
       mapId,
@@ -256,10 +308,6 @@ export function registerSpellHandlers(ctx: ConnCtx) {
     }
 
     // Magic Initiate: заклинание 1 круга можно скастовать бесплатно раз в долгий отдых.
-    const featGrant = sheet ? featSpellGrants(sheet.choices).find((g) => g.key === spellKey && g.level > 0) : undefined;
-    const featChargeKey = featGrant ? `${featGrant.className}:freeCast` : undefined;
-    const freeCast = !!featChargeKey && !!ctx.playerId && manager.hasResource(room, ctx.playerId, featChargeKey, 1);
-
     if (atWill) {
       // Инвокация: ячейка не тратится (действие списывается ниже общим путём).
     } else if (spell.level > 0 && freeCast && featChargeKey) {
@@ -272,7 +320,25 @@ export function registerSpellHandlers(ctx: ConnCtx) {
           fail(ctx, 'noSlot');
           return;
         }
+        if (flexMode === 'upcast' && flexExtraLevel !== undefined) {
+          if (!manager.spendSpellSlot(room, ctx.playerId, flexExtraLevel)) {
+            fail(ctx, 'flexNoSlot');
+            return;
+          }
+        }
+        if (flexMode === 'downcast') manager.regainSpellSlot(room, ctx.playerId, 1);
         ctx.emitResources(room, ctx.playerId);
+        if (flexMode === 'upcast') {
+          ctx.systemMessage(room, {
+            code: 'spells.flexUpcast',
+            params: { name: token.name, spell: spell.name, level: effectiveCastLevel },
+          });
+        } else if (flexMode === 'downcast') {
+          ctx.systemMessage(room, {
+            code: 'spells.flexDowncast',
+            params: { name: token.name, spell: spell.name, level: spell.level },
+          });
+        }
       } else if (token.statblock?.spellcasting) {
         if (!manager.spendTokenSpellSlot(room, token, castLevel)) {
           fail(ctx, 'noSlot');

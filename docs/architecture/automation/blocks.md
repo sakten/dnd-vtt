@@ -23,7 +23,7 @@
 Shroud, CME), `redirect:'linked'` (Warding Bond), `endEffect` (пробуждение Sleep/Eyebite/Hypnotic Pattern), `repeatSave` (Hideous Laughter, Dominate), `reaction` (`kind:'ward'` — Primordial Ward; `kind:'saveCondition'` —
 Fount of Moonlight);
 - `healReceived` (`preventHeal` — Chill Touch; `maximizeHeal` — Beacon of Hope), `hpReachedZero` (`survive {hp:1}` — Death Ward), `deathSave` (Beacon of Hope), `saveSucceeded` (`noDamageOnSuccess` — Circle of Power),
-`targetedByAttack` (спас + `cancel` — Sanctuary);
+`targetedByAttack` (спас + `cancel` — Sanctuary), `hitByAttack` (ответный урон источнику — Shadowmoor Hexer);
 - `ownAttackRoll`/`ownSpellCast`/`ownDamageDealt` (`endEffect` — обрыв Invisibility/Sanctuary), `willingMove` — зарезервирован под B-срез (Booming Blade пока в `weaponAttack.hitEffect.onWillingMove`);
 - `startOfTurn`/`endOfTurn` — тёрн-слоты (`EffectTriggerSpec`: `tempHp`/`damage`), живут в том же объекте.
 

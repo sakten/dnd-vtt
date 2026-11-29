@@ -1,10 +1,9 @@
-import { resolveAttack, type ReactionOption } from 'shared';
+import { type ReactionOption } from 'shared';
 import type { Room } from '../../roomTypes';
 import type { ConnCtx } from '../context';
 import { availableChoiceRiders } from '../attackRiders';
 import {
   applyWeaponAttackDamage,
-  mergeDamageMods,
   prepareWeaponAttack,
   rollPreparedAttack,
   type AttackResolveInput,
@@ -12,12 +11,13 @@ import {
   type WeaponAttackPlan,
   type WeaponDamageMods,
 } from '../attackResolve';
+import { acAfterMods, createAttackWindowChain } from '../attackWindowFlow';
 import { applySmiteChoice, availableSmites, type SmiteOption } from '../smites';
 import { gateAttackOnTarget } from '../triggers';
 import { openReactionWindow, type ReactionOfferInput } from './queue';
 import { audienceOf, type ReactionChoice } from './internal';
 import { applyAttackRollChoices, openRedirectWindow, preRollOffers } from './features';
-import { offerDamageReactions, openAttackHitWindows, openAttackMissWindows } from './windows';
+import { offerDamageReactions } from './windows';
 
 /** Опции смайтов для окон реакций (общие для попадания и промаха). */
 function smiteReactionOptions(smites: SmiteOption[]): ReactionOption[] {
@@ -153,106 +153,74 @@ function continueAfterRoll(
 
   // Атака по возможности не проверяет дистанцию, но окна реакций открывает как обычная:
   // вложенные паузы (промах/попадание) отыгрывают до продолжения очереди реакций.
-  /**
-   * `carry` — модификаторы прошлых окон (Cutting Words/Парирование), которые не
-   * записаны в эффекты цели; их нужно сохранять при повторной проверке попадания.
-   */
-  function openHitWindows(carry: WeaponDamageMods = {}): boolean {
-    if (!target || !targetMapId || result.hitSuccess !== true || result.crit) return false;
-    const ac = ctx.manager.acForToken(room, target);
-    const total = result.hitRoll ? result.hitRoll.total + plan.penalty : 0;
-    return openAttackHitWindows(
-      ctx,
-      room,
-      windowPlan,
-      { ac, total, melee: plan.attack.rangeType !== 'ranged' },
-      (mods) => {
-        const currentRoom = ctx.getRoom();
-        if (!currentRoom) return;
-        const all = mergeDamageMods(carry, mods);
-        // Shield/Парирование: AC мог вырасти после реакций — пересчитываем попадание.
-        const acNow = ctx.manager.acForToken(currentRoom, target) + (all.extraAc ?? 0);
-        if (acNow <= 0 || resolveAttack(total, result.crit === true, false, acNow)) {
-          applyDamageWithRiders(all);
-          return;
-        }
-        // Щит/Режущие слова превратили попадание в промах: снова окно промаха.
-        if (!openMissWindows(all)) applyWeaponAttackDamage(ctx, plan, all);
-      }
-    );
-  }
+  let missSmiteChoice: string | undefined;
+  /** Смайты на промах (Lightning Arrow и подобные) — доп. оффер окна промаха. */
+  const missOffers = (): ReactionOfferInput[] => {
+    if (!plan.attacker || !plan.attackerMapId) return [];
+    const missSmites = availableSmites(ctx, room, plan.attackerMapId, plan.attacker, plan.attack, false, {
+      onMiss: true,
+    });
+    if (!missSmites.length) return [];
+    return [
+      {
+        token: plan.attacker,
+        audience: audienceOf(ctx, room, plan.attackerMapId, plan.attacker),
+        options: smiteReactionOptions(missSmites),
+        apply: (choice: ReactionChoice): boolean => {
+          if (choice.optionId) missSmiteChoice = choice.optionId;
+          return true;
+        },
+      },
+    ];
+  };
 
-  // Промах: Ответный удар цели (реакция), Направленный удар (+10) и кости вдохновения;
-  // Lightning Arrow («после попадания или промаха») — отдельный оффер атакующего.
-  function openMissWindows(carry: WeaponDamageMods = {}): boolean {
-    if (!target || !targetMapId) return false;
-    let missSmiteChoice: string | undefined;
-    const missSmites =
-      plan.attacker && plan.attackerMapId
-        ? availableSmites(ctx, room, plan.attackerMapId, plan.attacker, plan.attack, false, { onMiss: true })
-        : [];
-    const smiteOffers: ReactionOfferInput[] =
-      missSmites.length && plan.attacker && plan.attackerMapId
-        ? [
-            {
-              token: plan.attacker,
-              audience: audienceOf(ctx, room, plan.attackerMapId, plan.attacker),
-              options: smiteReactionOptions(missSmites),
-              apply: (choice: ReactionChoice): boolean => {
-                if (choice.optionId) missSmiteChoice = choice.optionId;
-                return true;
-              },
-            },
-          ]
-        : [];
-    return openAttackMissWindows(
-      ctx,
-      room,
-      windowPlan,
-      ({ bonus, inspiration }) => {
+  const targetAc = (): number => (target ? ctx.manager.acForToken(room, target) : 0);
+  const chain = createAttackWindowChain({
+    ctx,
+    room,
+    plan: windowPlan,
+    crit: () => result.crit === true,
+    ac: targetAc,
+    recheckAc: (mods) => acAfterMods(targetAc(), mods),
+    canOpenHitWindows: () => result.hitSuccess === true && !result.crit,
+    missOffers,
+    onMissBonus: (bonus) => {
+      plan.penalty += bonus;
+      plan.hitSuccess = true;
+      result.hitSuccess = true;
+    },
+    onHit: (mods) => applyDamageWithRiders(mods),
+    onMiss: (miss) => {
+      // +10 не хватило — попадания нет, Graze как за промах (смайт на промах не применяется).
+      if (miss.windowOpened && miss.bonus > 0) {
+        applyWeaponAttackDamage(ctx, plan, miss.mods);
+        return;
+      }
+      if (miss.windowOpened && missSmiteChoice && plan.attacker && target && targetMapId) {
         const currentRoom = ctx.getRoom();
-        if (!currentRoom) {
-          applyDamage(carry);
-          return;
-        }
-        if (bonus + inspiration > 0) {
-          plan.penalty += bonus + inspiration;
-          const total = result.hitRoll ? result.hitRoll.total + plan.penalty : 0;
-          const ac = ctx.manager.acForToken(currentRoom, target) + (carry.extraAc ?? 0);
-          // Бросок мог остаться промахом (+10 не хватило) — попадания нет, Graze как за промах.
-          if (!resolveAttack(total, result.crit === true, false, ac)) {
-            applyWeaponAttackDamage(ctx, plan, carry);
-            return;
-          }
-          plan.hitSuccess = true;
-          result.hitSuccess = true;
-          if (!openHitWindows(carry)) applyDamageWithRiders(carry);
-        } else if (missSmiteChoice && plan.attacker) {
+        if (currentRoom) {
           const applied = applySmiteChoice(ctx, currentRoom, targetMapId, plan.attacker, target, missSmiteChoice, {
             onMiss: true,
           });
           if (applied?.replaceDamage) hitReplacement = applied.replaceDamage;
           if (applied?.afterDamage) smiteAfterDamage.push(applied.afterDamage);
-          applyDamage(carry);
-        } else {
-          // Graze: промах оружием с мастерством — урон по модификатору характеристики.
-          applyWeaponAttackDamage(ctx, plan, carry);
         }
-      },
-      smiteOffers
-    );
-  }
+        applyDamage(miss.mods);
+        return;
+      }
+      // Graze: промах оружием с мастерством — урон по модификатору характеристики.
+      applyWeaponAttackDamage(ctx, plan, miss.mods);
+    },
+  });
 
+  const total = result.hitRoll ? result.hitRoll.total + plan.penalty : 0;
   if (result.hitSuccess === false && target && targetMapId) {
-    if (openMissWindows()) return result;
-    // Graze без окна реакций.
-    applyWeaponAttackDamage(ctx, plan);
+    chain.miss(total, targetAc());
     return result;
   }
 
   // Попадание: Shield/черты цели перед уроном.
-  if (openHitWindows()) return result;
-  applyDamageWithRiders();
+  chain.hit(total);
   return result;
 }
 

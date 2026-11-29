@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { FEATS, featByKey, featChoiceEffects, featMechanicsImplemented, featSpellGrants, featsByCategory } from './feats';
+import { FEATS, FLEX_CASTER_KEY, SHADOWMOOR_HEXER_KEY, featByKey, featChoiceEffects, featMechanicsImplemented, featSpellGrants, featsByCategory, flexEffectiveLevel, hasFlexCaster, hasShadowmoorHexer, spellHasFlexUpcast } from './feats';
 import { automationDamageTypes, damageTypeHooksFor } from './damageHooks';
 import { casterStats } from './spellCast';
 import type { AutomationDef } from '../domain/automation';
@@ -13,8 +13,8 @@ describe('каталог фитов PHB24 (feats.json)', () => {
     expect(feat?.spellLists?.map((l) => l.className)).toEqual(['cleric', 'druid', 'wizard']);
   });
 
-  it('категории: origin 10, general и fightingStyle непустые', () => {
-    expect(featsByCategory('origin')).toHaveLength(10);
+  it('категории: origin 11, general и fightingStyle непустые', () => {
+    expect(featsByCategory('origin')).toHaveLength(11);
     expect(featsByCategory('general').length).toBeGreaterThan(30);
     expect(featsByCategory('fightingStyle').length).toBeGreaterThan(8);
     expect(FEATS.every((f) => f.description)).toBe(true);
@@ -25,6 +25,43 @@ describe('каталог фитов PHB24 (feats.json)', () => {
     expect(featMechanicsImplemented('XPHB:alert')).toBe(true);
     expect(featMechanicsImplemented('XPHB:magicInitiate')).toBe(true);
     expect(featMechanicsImplemented('XPHB:actor')).toBe(false);
+  });
+
+  it('Flex Caster: general 4 уровня, Upcast/Downcast', () => {
+    const feat = featByKey(FLEX_CASTER_KEY);
+    expect(feat).toMatchObject({ category: 'general', levelReq: 4, prereq: 'Level 4+, Spellcasting feature' });
+    expect(featMechanicsImplemented(FLEX_CASTER_KEY)).toBe(true);
+    expect(hasFlexCaster([{ kind: 'feat', key: FLEX_CASTER_KEY }])).toBe(true);
+    expect(hasFlexCaster([{ kind: 'feat', key: 'XPHB:tough' }])).toBe(false);
+    expect(spellHasFlexUpcast({ upcast: { above: 1, dice: '1d6' } })).toBe(true);
+    expect(spellHasFlexUpcast({})).toBe(false);
+    expect(flexEffectiveLevel(3, 3, 'upcast')).toBe(4);
+    expect(flexEffectiveLevel(3, 9, 'upcast')).toBe(9);
+    expect(flexEffectiveLevel(3, 5, 'downcast')).toBe(3);
+    expect(flexEffectiveLevel(3, 5)).toBe(5);
+  });
+
+  it('Shadowmoor Hexer: origin, Hex всегда подготовлен и магия проклятия', () => {
+    const feat = featByKey(SHADOWMOOR_HEXER_KEY);
+    expect(feat).toMatchObject({ category: 'origin' });
+    expect(feat?.prereq).toBeUndefined();
+    expect(featMechanicsImplemented(SHADOWMOOR_HEXER_KEY)).toBe(true);
+    expect(hasShadowmoorHexer([{ kind: 'feat', key: SHADOWMOOR_HEXER_KEY }])).toBe(true);
+    expect(hasShadowmoorHexer([{ kind: 'feat', key: 'XPHB:tough' }])).toBe(false);
+    expect(
+      featSpellGrants([{ kind: 'feat', key: SHADOWMOOR_HEXER_KEY }])
+    ).toEqual([{ key: 'XPHB:Hex', className: `feat:${SHADOWMOOR_HEXER_KEY}`, level: 1 }]);
+    const effect = featChoiceEffects([{ kind: 'feat', key: SHADOWMOOR_HEXER_KEY }], [])[0]?.effects[0];
+    expect(effect?.triggers?.[0]).toMatchObject({
+      on: 'hitByAttack',
+      damage: {
+        to: 'source',
+        damageType: 'psychic',
+        proficiency: true,
+        oncePerTurn: true,
+        requiresMark: 'XPHB:Hex',
+      },
+    });
   });
 
   it('Spellfire Adept: FRHoF, Searing и типизированный хук излучением', () => {
