@@ -19,6 +19,23 @@ const fxLabLoaders = import.meta.glob('./lab/FxLab.tsx');
 const fxLabLoader = fxLabLoaders['./lab/FxLab.tsx'];
 const FxLab = fxLabLoader ? lazy(fxLabLoader as () => Promise<{ default: React.ComponentType }>) : null;
 
+// Лаборатория Spirit Guardians: 3 технологии × 4 стиля, маршрут `?sg-lab`.
+const sgLabLoaders = import.meta.glob('./lab/SpiritGuardiansLab.tsx');
+const sgLabLoader = sgLabLoaders['./lab/SpiritGuardiansLab.tsx'];
+const SpiritGuardiansLab = sgLabLoader
+  ? lazy(sgLabLoader as () => Promise<{ default: React.ComponentType }>)
+  : null;
+
+// Лаборатория Fireball: 2 технологии × 5 стилей, маршрут `?fb-lab`.
+const fbLabLoaders = import.meta.glob('./lab/FireballLab.tsx');
+const fbLabLoader = fbLabLoaders['./lab/FireballLab.tsx'];
+const FireballLab = fbLabLoader ? lazy(fbLabLoader as () => Promise<{ default: React.ComponentType }>) : null;
+
+// Лаборатория Shield: 2 технологии × 5 стилей, маршрут `?sh-lab`.
+const shLabLoaders = import.meta.glob('./lab/ShieldLab.tsx');
+const shLabLoader = shLabLoaders['./lab/ShieldLab.tsx'];
+const ShieldLab = shLabLoader ? lazy(shLabLoader as () => Promise<{ default: React.ComponentType }>) : null;
+
 // Лаборатория иконок оружия (20 вариантов great axe) — маршрут `?axe-lab`.
 const axeLabLoaders = import.meta.glob('./lab/AxeLab.tsx');
 const axeLabLoader = axeLabLoaders['./lab/AxeLab.tsx'];
@@ -93,6 +110,9 @@ sessionStorage.removeItem('vtt:preloadErrorReload');
 const params = new URLSearchParams(window.location.search);
 const isDiceLab = params.has('dice-lab');
 const isFxLab = params.has('fx-lab');
+const isSgLab = params.has('sg-lab');
+const isFbLab = params.has('fb-lab');
+const isShLab = params.has('sh-lab');
 const isAxeLab = params.has('axe-lab');
 const isAttackLab = params.has('attack-lab');
 const isAttackLab2 = params.has('attack-lab2');
@@ -122,6 +142,18 @@ void loadNames(getLocale()).finally(() => {
         ) : isFxLab && FxLab ? (
           <Suspense fallback={null}>
             <FxLab />
+          </Suspense>
+        ) : isSgLab && SpiritGuardiansLab ? (
+          <Suspense fallback={null}>
+            <SpiritGuardiansLab />
+          </Suspense>
+        ) : isFbLab && FireballLab ? (
+          <Suspense fallback={null}>
+            <FireballLab />
+          </Suspense>
+        ) : isShLab && ShieldLab ? (
+          <Suspense fallback={null}>
+            <ShieldLab />
           </Suspense>
         ) : isAxeLab && AxeLab ? (
           <Suspense fallback={null}>

@@ -8,6 +8,10 @@ import { buildFxPlan, type FxAnchor, type FxPhase, type FxPlan, type WorldPoint 
 import type { FxMask } from './mask';
 import { createConeFlame } from './flameCone';
 import { canvasTexture, coneTex, glowTex } from './textures';
+import { createSpiritGuardiansVisual, spiritGuardiansColor, type SpiritGuardiansVisual } from './spiritGuardians';
+import { createFireballVisual } from './fireball';
+import { createShieldVisual, type ShieldVisual } from './shield';
+import { startWalkSession, walkFrame } from '../../lib/walk';
 import { createWebGLRenderer } from '../../lib/webgl';
 
 /** Ударная волна/кольцо ауры. */
@@ -503,10 +507,30 @@ function flameConeVisual(phase: FxPhase): Visual {
     dispose: () => visual.dispose(),
   };
 }
+function fireballVisual(phase: FxPhase): Visual {
+  const visual = createFireballVisual(phase.color);
+  return {
+    group: visual.group,
+    update: (t, ctx) => visual.update(t, ctx, phase),
+    dispose: () => visual.dispose(),
+  };
+}
+
+function shieldVisual(phase: FxPhase): Visual {
+  const visual = createShieldVisual(phase.color);
+  return {
+    group: visual.group,
+    update: (t, ctx) => visual.update(t, ctx, phase),
+    dispose: () => visual.dispose(),
+  };
+}
+
 function createVisual(phase: FxPhase): Visual {
   if (phase.kind === 'travel') return travelVisual(phase);
   if (phase.kind === 'burst') return burstVisual(phase);
   if (phase.kind === 'impact') return impactVisual(phase);
+  if (phase.kind === 'fireball') return fireballVisual(phase);
+  if (phase.kind === 'shield') return shieldVisual(phase);
   if (phase.kind === 'shape') return phase.shape === 'line' ? beamVisual(phase) : flameConeVisual(phase);
   return auraVisual(phase);
 }
@@ -557,6 +581,26 @@ export default function SpellFxOverlay({ mask }: { mask?: FxMask | null }) {
     const root = new THREE.Group();
     scene.add(root);
 
+    // Постоянные ауры (Spirit Guardians) живут отдельной сценой: у неё
+    // экранная ось Y вниз, поэтому стоящие спрайты не переворачиваются.
+    const persistentScene = new THREE.Scene();
+    const persistentCamera = new THREE.OrthographicCamera(0, 1, 0, 1, -100, 100);
+    persistentCamera.position.z = 10;
+    const persistent = new Map<string, SpiritGuardiansVisual>();
+    const persistentShields = new Map<string, ShieldVisual>();
+    const clearPersistent = () => {
+      for (const visual of persistent.values()) {
+        persistentScene.remove(visual.group);
+        visual.dispose();
+      }
+      persistent.clear();
+      for (const visual of persistentShields.values()) {
+        persistentScene.remove(visual.group);
+        visual.dispose();
+      }
+      persistentShields.clear();
+    };
+
     const reduced = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
     let active: ActiveFx | null = null;
     let last = performance.now();
@@ -590,6 +634,9 @@ export default function SpellFxOverlay({ mask }: { mask?: FxMask | null }) {
         camera.right = lastW;
         camera.bottom = lastH;
         camera.updateProjectionMatrix();
+        persistentCamera.right = lastW;
+        persistentCamera.bottom = lastH;
+        persistentCamera.updateProjectionMatrix();
       }
 
       // Маска видимости: игрок видит эффект только в открытых клетках (DM — везде).
@@ -615,6 +662,88 @@ export default function SpellFxOverlay({ mask }: { mask?: FxMask | null }) {
         canvasEl.style.removeProperty('-webkit-mask-image');
         canvasEl.style.removeProperty('mask-size');
         canvasEl.style.removeProperty('mask-position');
+      }
+
+      // Постоянные ауры зон: Spirit Guardians живёт, пока жива зона концентрации.
+      if (!reduced && map) {
+        const grid = activeGridOf(state);
+        const zones = (map.zones ?? []).filter((zone) => zone.sourceKey === 'XPHB:Spirit Guardians');
+        const alive = new Set(zones.map((zone) => zone.id));
+        for (const [id, visual] of persistent) {
+          if (!alive.has(id)) {
+            persistentScene.remove(visual.group);
+            visual.dispose();
+            persistent.delete(id);
+          }
+        }
+        for (const zone of zones) {
+          const source = zone.anchor === 'source' ? tokenById(map, zone.sourceId) : null;
+          let at = source ? { x: source.x, y: source.y } : zone.origin;
+          // Токен во время похода рисуется по интерполированной точке, а в сторе
+          // координаты обновляются по клеткам. Берём тот же кадр, что TokenView,
+          // иначе аура дёргается на каждом шаге.
+          const moving = source ? state.movingTokens[zone.sourceId] : undefined;
+          if (source && moving && moving.points.length > 1) {
+            at = walkFrame(startWalkSession(moving.points, moving.startedAt ?? now), now).position;
+          }
+          if (!at) continue;
+          let visual = persistent.get(zone.id);
+          if (!visual) {
+            visual = createSpiritGuardiansVisual(spiritGuardiansColor(zone));
+            persistentScene.add(visual.group);
+            persistent.set(zone.id, visual);
+          }
+          const feet = zone.area.shape === 'sphere' ? zone.area.size : 15;
+          const radius = (feet / 5) * (grid.size || 50) * view.scale;
+          visual.update(
+            now / 1000,
+            { x: view.x + at.x * view.scale, y: view.y + at.y * view.scale },
+            radius
+          );
+        }
+
+        // Shield — эффект на кастере: кайт-щиты живут, пока эффект не снят.
+        const shieldUnits: Array<{ key: string; token: (typeof map.tokens)[number] }> = [];
+        for (const token of map.tokens) {
+          for (const effect of token.effects ?? []) {
+            if (effect.sourceKey === 'XPHB:Shield') {
+              shieldUnits.push({ key: `shield:${token.id}:${effect.id}`, token });
+            }
+          }
+        }
+        const shieldAlive = new Set(shieldUnits.map((u) => u.key));
+        for (const [id, visual] of persistentShields) {
+          if (!shieldAlive.has(id)) {
+            persistentScene.remove(visual.group);
+            visual.dispose();
+            persistentShields.delete(id);
+          }
+        }
+        for (const unit of shieldUnits) {
+          let at = { x: unit.token.x, y: unit.token.y };
+          const moving = state.movingTokens[unit.token.id];
+          if (moving && moving.points.length > 1) {
+            at = walkFrame(startWalkSession(moving.points, moving.startedAt ?? now), now).position;
+          }
+          let visual = persistentShields.get(unit.key);
+          if (!visual) {
+            visual = createShieldVisual('#9fc4ff');
+            persistentScene.add(visual.group);
+            persistentShields.set(unit.key, visual);
+          }
+          // Щиты летят ровно по краю круглого токена: D/2 для любого размера,
+          // включая масштаб токена (Large/Huge и ручное изменение размера).
+          const scale = unit.token.scale || 1;
+          const tokenSpan = Math.max(unit.token.w * scale, unit.token.h * scale, grid.size || 50);
+          const radius = (tokenSpan / 2) * view.scale;
+          visual.updatePersistent(
+            now / 1000,
+            { x: view.x + at.x * view.scale, y: view.y + at.y * view.scale },
+            radius
+          );
+        }
+      } else if (persistent.size > 0 || persistentShields.size > 0) {
+        clearPersistent();
       }
 
       // Следующий эффект очереди: чужую карту, reduced-motion и протухшие просто пропускаем.
@@ -653,8 +782,15 @@ export default function SpellFxOverlay({ mask }: { mask?: FxMask | null }) {
         }
       }
 
-      if (active) renderer.render(scene, camera);
-      else renderer.clear();
+      if (active || persistent.size > 0 || persistentShields.size > 0) {
+        renderer.clear();
+        if (persistent.size > 0 || persistentShields.size > 0) {
+          renderer.render(persistentScene, persistentCamera);
+        }
+        if (active) renderer.render(scene, camera);
+      } else {
+        renderer.clear();
+      }
     };
 
     raf = requestAnimationFrame(frame);
@@ -662,6 +798,7 @@ export default function SpellFxOverlay({ mask }: { mask?: FxMask | null }) {
     return () => {
       disposed = true;
       cancelAnimationFrame(raf);
+      clearPersistent();
       if (active) {
         active.visuals.forEach((visual) => {
           root.remove(visual.group);

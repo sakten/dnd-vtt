@@ -17,7 +17,7 @@ export interface FxGrid {
 export type FxAnchor = { point: WorldPoint } | { tokenId: string };
 
 export interface FxPhase {
-  kind: 'travel' | 'burst' | 'impact' | 'aura' | 'shape';
+  kind: 'travel' | 'burst' | 'impact' | 'aura' | 'shape' | 'fireball' | 'shield';
   /** Начало, мс от старта эффекта. */
   at: number;
   dur: number;
@@ -112,6 +112,27 @@ export function buildFxPlan(fx: SpellFxPayload, grid: FxGrid): FxPlan {
   const travelArc = style.travelArc ?? 55;
   const burstDur = Math.round(900 * (style.burstDur ?? 1));
   const phases: FxPhase[] = [];
+
+  // Shield (B1): постоянную ауру рисует SpellFxOverlay по эффекту на токене.
+  // Одноразовый каст не нужен — иначе сначала проигрывается маленький щит,
+  // а затем появляется большой постоянный.
+  if (fx.key === 'XPHB:Shield') {
+    return { id: fx.id, phases: [], duration: 0 };
+  }
+
+  // Fireball (B2): отдельный 2.5D-визуал с летящим шаром, тенью и выжженной землёй.
+  if (fx.key === 'XPHB:Fireball' && fx.origin && fx.area?.shape === 'sphere' && !fx.attack) {
+    phases.push({
+      kind: 'fireball',
+      at: 0,
+      dur: 1600,
+      from: caster,
+      to: { point: fx.origin },
+      color,
+      radius: feet(fx.area?.size ?? 20),
+    });
+    return { id: fx.id, phases, duration: 1600 };
+  }
 
   if (fx.attack === 'ranged') {
     // Луч/снаряд на каждый выстрел; у лучей — сдвиг по времени и чередование дуги.

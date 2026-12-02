@@ -31,17 +31,36 @@ describe('палитра эффектов', () => {
 });
 
 describe('таймлайн эффекта', () => {
-  it('Fireball: снаряд к точке, взрыв радиусом области и искры на целях', () => {
+  it('Fireball: отдельный B2-визуал с летящим шаром и радиусом области', () => {
     const plan = buildFxPlan(fx(), GRID);
-    const kinds = plan.phases.map((p) => p.kind);
-    expect(kinds.filter((k) => k === 'travel')).toHaveLength(1);
-    expect(kinds.filter((k) => k === 'burst')).toHaveLength(1);
-    expect(kinds.filter((k) => k === 'impact')).toHaveLength(2);
-    const burst = plan.phases.find((p) => p.kind === 'burst')!;
+    expect(plan.phases).toHaveLength(1);
+    const phase = plan.phases[0]!;
+    expect(phase.kind).toBe('fireball');
+    expect(phase.from).toEqual({ tokenId: 't1' });
+    expect(phase.to).toEqual({ point: { x: 300, y: 100 } });
     // 20 фт радиуса = 4 клетки по 50 px.
-    expect(burst.radius).toBe(200);
-    expect(burst.color).toBe('#ff8a2b');
-    expect(plan.duration).toBeGreaterThan(900);
+    expect(phase.radius).toBe(200);
+    expect(phase.color).toBe('#ff8a2b');
+    expect(plan.duration).toBe(1600);
+  });
+
+  it('Shield: одноразовый каст не нужен — аура живёт по эффекту на токене', () => {
+    const plan = buildFxPlan(
+      fx({
+        key: 'XPHB:Shield',
+        name: 'Shield',
+        resolution: 'effect',
+        mode: 'buff',
+        area: undefined,
+        origin: null,
+        targets: [],
+        toSelf: true,
+        types: [],
+      }),
+      GRID
+    );
+    expect(plan.phases).toHaveLength(0);
+    expect(plan.duration).toBe(0);
   });
 
   it('атака заклинанием: снаряд на каждую цель со сдвигом', () => {
@@ -142,12 +161,5 @@ describe('оверрайды заклинаний (Ф3)', () => {
     expect(travels[0]!.color).toBe('#b48aff');
   });
 
-  it('Щит: гранёная аура на кастере', () => {
-    const plan = buildFxPlan(
-      fx({ key: 'XPHB:Shield', resolution: 'effect', mode: 'buff', area: undefined, types: [], toSelf: true, targets: [] }),
-      GRID
-    );
-    expect(plan.phases[0]!.aura).toBe('shield');
-    expect(plan.phases[0]!.color).toBe('#9fc4ff');
-  });
+
 });
