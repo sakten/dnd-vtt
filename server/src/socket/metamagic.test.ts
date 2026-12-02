@@ -318,6 +318,24 @@ describe('метамагия при касте', () => {
     expect(room.chat.filter((m) => m.kind === 'roll' && m.rollKind === 'attack')).toHaveLength(2);
   });
 
+  it('Seeking Spell: окно при промахе открывается без выбора метамагии до каста', () => {
+    const { room, f } = setup();
+    withRandom(0, () =>
+      f.invoke('spell:cast', {
+        mapId: 'm1',
+        tokenId: 't1',
+        spellKey: 'XPHB:Fire Bolt',
+        targetIds: ['t2'],
+      })
+    );
+    expect(seekingOffers(room)).toHaveLength(1);
+    f.invoke('prompt:respond', {
+      id: seekingOffers(room)[0]!.id,
+      response: { kind: 'seekingReroll', use: false },
+    });
+    expect(spLeft(room)).toBe(10);
+  });
+
   it('Seeking Spell: можно оставить промах без траты ОЧ', () => {
     const { room, f, target } = setup();
     withRandom(0, () =>

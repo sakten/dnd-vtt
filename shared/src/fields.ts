@@ -2,6 +2,7 @@ import { clampCells, statsPaired } from './domain/core';
 import type { LibraryItem, Token, TokenFields, TokenShape, TokenSummon } from './domain/token';
 import { normalizeAttacks, normalizeDamageDefenses } from './normalize/attacks';
 import { normalizeStatblock } from './normalize/actions';
+import { normalizeSenses } from './normalize/sense';
 
 /**
  * Реестр полей токена/предмета библиотеки — единственное место, где описано,
@@ -124,6 +125,13 @@ export const TOKEN_FIELD_SPECS: Record<keyof TokenFields, FieldSpec> = {
     full: (raw) => normalizeDamageDefenses(raw.damageDefenses),
     patch: (raw) => (Array.isArray(raw.damageDefenses) ? normalizeDamageDefenses(raw.damageDefenses) : undefined),
     hidden: { token: [], library: [] },
+  },
+  senses: {
+    full: (raw) => normalizeSenses(raw.senses),
+    // Восприятие — DM-поле: на поле его меняет отдельная DM-ветка `token:update`,
+    // в шаблоне библиотеки — только ведущий.
+    patch: (raw, _prev, opts) =>
+      opts.includeDm && Array.isArray(raw.senses) ? normalizeSenses(raw.senses) : undefined,
   },
   statblock: {
     full: (raw) => normalizeStatblock(raw.statblock),

@@ -74,7 +74,6 @@ export default function SpellPopover({ spell, tokenId, onClose, abilityAction }:
   const [dis, setDis] = useState(false);
   const [metamagicKey, setMetamagicKey] = useState('');
   const [transmuteType, setTransmuteType] = useState('fire');
-  const [seeking, setSeeking] = useState(false);
   const [flex, setFlex] = useState<FlexCastMode | ''>('');
   const [carefulIds, setCarefulIds] = useState<string[]>([]);
 
@@ -86,17 +85,19 @@ export default function SpellPopover({ spell, tokenId, onClose, abilityAction }:
   const maxTargetCr = selectedTarget?.statblock?.cr ? crValue(selectedTarget.statblock.cr) : undefined;
   const sheetCaster = !!sheet && currentCharacterId !== null && castToken?.libraryItemId === currentCharacterId;
   const knownMetamagicKeys = sheetCaster && sheet ? knownMetamagic(sheet.choices) : [];
-  const metamagicPayload =
-    metamagicKey || seeking
-      ? {
-          metamagic: {
-            key: metamagicKey || SEEKING_SPELL_KEY,
-            ...(metamagicKey === TRANSMUTED_SPELL_KEY ? { damageType: transmuteType } : {}),
-            ...(seeking ? { seeking: true } : {}),
-            ...(metamagicKey === CAREFUL_SPELL_KEY ? { careful: carefulIds } : {}),
-          },
-        }
-      : {};
+  // Seeking/Empowered выбираются не до каста, а окнами в момент промаха/урона.
+  const selectableMetamagicKeys = knownMetamagicKeys.filter(
+    (key) => key !== SEEKING_SPELL_KEY && key !== EMPOWERED_SPELL_KEY
+  );
+  const metamagicPayload = metamagicKey
+    ? {
+        metamagic: {
+          key: metamagicKey,
+          ...(metamagicKey === TRANSMUTED_SPELL_KEY ? { damageType: transmuteType } : {}),
+          ...(metamagicKey === CAREFUL_SPELL_KEY ? { careful: carefulIds } : {}),
+        },
+      }
+    : {};
   const pickMetamagic = (key: string) => {
     setMetamagicKey(key);
     if (key === TRANSMUTED_SPELL_KEY) {
@@ -156,7 +157,6 @@ export default function SpellPopover({ spell, tokenId, onClose, abilityAction }:
   const twinnedExtra =
     metamagicKey === TWINNED_SPELL_KEY && !!spell.upcast?.targets && spell.level > 0 ? 1 : 0;
   const twinnedMulti = twinnedExtra > 0 && !info.area && info.effectTargetCount > 0;
-  const weaponCantrip = !!automationForSpell(spell, { castLevel: effectiveLevel }).weaponAttack;
 
   const summonDef = (() => {
     const def = automationForSpell(spell, { castLevel: effectiveLevel });
@@ -556,7 +556,7 @@ export default function SpellPopover({ spell, tokenId, onClose, abilityAction }:
           </div>
         )}
 
-        {!abilityAction && knownMetamagicKeys.length > 0 && (
+        {!abilityAction && selectableMetamagicKeys.length > 0 && (
           <div className="sp-row">
             <span className="sp-label">{t('ui.spellPopover.metamagic')}</span>
             <select
@@ -565,9 +565,7 @@ export default function SpellPopover({ spell, tokenId, onClose, abilityAction }:
               onChange={(e) => pickMetamagic(e.target.value)}
             >
               <option value="">{t('ui.spellPopover.metamagicNone')}</option>
-              {knownMetamagicKeys
-                .filter((key) => key !== SEEKING_SPELL_KEY && key !== EMPOWERED_SPELL_KEY)
-                .map((key) => {
+              {selectableMetamagicKeys.map((key) => {
                   const def = metamagicDef(key);
                   if (!def) return null;
                   const name = getLocale() === 'en' ? def.nameEn : def.name;
@@ -582,17 +580,6 @@ export default function SpellPopover({ spell, tokenId, onClose, abilityAction }:
             </select>
           </div>
         )}
-
-        {!abilityAction &&
-          knownMetamagicKeys.includes(SEEKING_SPELL_KEY) &&
-          !weaponCantrip &&
-          info.attacky &&
-          spell.spellAttack && (
-            <label className="adv-check">
-              <input type="checkbox" checked={seeking} onChange={(e) => setSeeking(e.target.checked)} />
-              {t('ui.spellPopover.seekingSpell')}
-            </label>
-          )}
 
         {metamagicKey === TRANSMUTED_SPELL_KEY && (
           <div className="sp-row">

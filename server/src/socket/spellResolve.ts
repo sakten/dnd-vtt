@@ -70,8 +70,6 @@ export interface SpellCastInput {
   /** Точка/направление каста (для создания зон). */
   origin?: { x: number; y: number } | null;
   direction?: { x: number; y: number } | null;
-  /** Fueled Spellfire: сумма костей хитов, добавленная к одному броску урона. */
-  fueledBonus?: number;
   /** Тонкая стена цепочкой панелей (Wall of Ice): узлы пути. */
   path?: { x: number; y: number }[];
   /** Тонкая стена: сторона выталкивания разрезанных существ. */
@@ -453,18 +451,12 @@ export function resolveSpellCast(ctx: ConnCtx, input: SpellCastInput): { error?:
   const affinityOnDamage = !!affinity && !!def.damage?.types?.includes(affinity.damageType);
   const affinityOnWeapon =
     !!affinity && !!def.weaponAttack && automationDamageTypes(def).includes(affinity.damageType);
-  const damageFlat = [
-    ...(input.fueledBonus ? [String(input.fueledBonus)] : []),
-    ...(affinityOnDamage ? [String(affinity!.amount)] : []),
-  ];
+  const damageFlat = [...(affinityOnDamage ? [String(affinity!.amount)] : [])];
   const damage =
     damageFlat.length && !multi && def.damage?.dice
       ? { ...def.damage, dice: `${def.damage.dice} + ${damageFlat.join(' + ')}` }
       : undefined;
-  const riderFlat = [
-    ...(input.fueledBonus ? [`${input.fueledBonus}radiant`] : []),
-    ...(affinityOnWeapon ? [`${affinity!.amount}${affinity!.damageType}`] : []),
-  ];
+  const riderFlat = [...(affinityOnWeapon ? [`${affinity!.amount}${affinity!.damageType}`] : [])];
   const weaponAttack =
     riderFlat.length && !multi && def.weaponAttack
       ? {
@@ -473,7 +465,6 @@ export function resolveSpellCast(ctx: ConnCtx, input: SpellCastInput): { error?:
         }
       : undefined;
   const bonusDamages = [
-    ...(input.fueledBonus && multi ? [{ amount: input.fueledBonus, damageType: 'radiant' }] : []),
     ...(affinityOnDamage && multi ? [{ amount: affinity!.amount, damageType: affinity!.damageType }] : []),
   ];
   const resolvedDef = {
@@ -504,6 +495,7 @@ export function resolveSpellCast(ctx: ConnCtx, input: SpellCastInput): { error?:
     ...(input.placements ? { placements: input.placements } : {}),
     ...(input.dispelZoneId ? { dispelZoneId: input.dispelZoneId } : {}),
     ...(input.passengerId ? { passengerId: input.passengerId } : {}),
+    ...(input.variant ? { variant: input.variant } : {}),
     ...(bonusDamages.length ? { bonusDamages } : {}),
     ...(input.metamagic?.seeking || input.metamagic?.key === SEEKING_SPELL_KEY ? { seeking: true } : {}),
     ...(input.metamagic?.key === CAREFUL_SPELL_KEY && input.metamagic.careful?.length

@@ -73,4 +73,20 @@ describe('реакционные касты в форме', () => {
     expect(token.effects).toEqual([]);
     expect(room.scene.maps[0]!.combat.turns['e1']!.reactionUsed).toBe(false);
   });
+
+  it('без ячеек 1 круга Shield уходит в апкаст и тратит доступную ячейку', () => {
+    const { room, token, f } = setup();
+    room.resources['p1']!.spellSlots = [
+      { level: 1, current: 0, max: 2 },
+      { level: 2, current: 1, max: 1 },
+    ];
+
+    expect(reactionSpellOptions(room, token, 'attackHit').map((o) => o.id)).toEqual(['spell:XPHB:Shield']);
+    applyReactionChoice(f.ctx, room, { tokenId: 't1', mapId: 'm1', optionId: 'spell:XPHB:Shield' }, [token]);
+
+    expect(f.selfEvents('chat:error')).toEqual([]);
+    expect(room.resources['p1']!.spellSlots[1]!.current).toBe(0);
+    expect(token.effects.some((e) => e.sourceKey === 'XPHB:Shield')).toBe(true);
+    expect(room.scene.maps[0]!.combat.turns['e1']!.reactionUsed).toBe(true);
+  });
 });

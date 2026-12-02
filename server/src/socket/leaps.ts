@@ -1,19 +1,29 @@
 import {
+  canSee,
+  cellCenter,
   gridDistanceFeet,
   gridOfMap,
+  hasCondition,
   hostileTokens,
   isBanished,
-  tokenVisibleFrom,
-  wallsWithZones,
+  seesHidden,
+  seesInvisible,
+  tokenCells,
   type LeapPromptOffer,
   type Token,
 } from 'shared';
 import type { Room } from '../roomTypes';
 import { controllerIdOfToken } from '../room/helpers';
+import { actorStats } from '../room/actor';
 import { isDmViewer, type ConnCtx } from './context';
+import { attackSight } from './attackResolve';
 import { openPrompt } from './prompts';
 
-/** Кандидаты отскока: другое существо в `feet` от текущей цели, видимое кастеру, кроме уже выбранных. */
+/**
+ * Кандидаты отскока: другое живое существо в `feet` от текущей цели, которое
+ * кастер реально видит (свет/тьма/мгла/сенсы/невидимость), кроме уже выбранных.
+ * Для выбора на карте `fogSight` учитывается так же, как в клиентской вуали.
+ */
 export function leapCandidates(
   room: Room,
   mapId: string,
@@ -26,17 +36,34 @@ export function leapCandidates(
   const map = room.scene.maps.find((m) => m.id === mapId);
   if (!map) return [];
   const grid = gridOfMap(map, room.scene.grid);
-  const walls = wallsWithZones(map.walls, map.zones, grid);
-  return map.tokens.filter(
-    (token) =>
-      token.id !== caster.id &&
-      token.id !== from.id &&
-      !hitIds.has(token.id) &&
-      !isBanished(token) &&
-      (!opts.hostileOnly || hostileTokens(caster, token)) &&
-      gridDistanceFeet(from, token, grid.size) <= feet &&
-      tokenVisibleFrom(caster, token, walls, grid)
-  );
+  const sight = attackSight(room, map);
+  const senses = actorStats(room, caster).senses;
+  const edgeCells = Math.max(0, (caster.cells ?? 1) / 2);
+  const fogSight = Math.max(0, Math.round(room.optionalRules.fogSight ?? 0));
+  return map.tokens.filter((token) => {
+    if (
+      token.id === caster.id ||
+      token.id === from.id ||
+      hitIds.has(token.id) ||
+      isBanished(token) ||
+      hasCondition(token.conditions, 'dead') ||
+      (opts.hostileOnly && !hostileTokens(caster, token))
+    ) {
+      return false;
+    }
+    const distanceFeet = gridDistanceFeet(from, token, grid.size);
+    if (distanceFeet > feet) return false;
+    if (hasCondition(token.conditions, 'invisible') && !seesInvisible(caster.effects)) return false;
+    const casterFeet = gridDistanceFeet(caster, token, grid.size);
+    if (hasCondition(token.conditions, 'hidden') && !seesHidden({ senses, effects: caster.effects }, casterFeet)) {
+      return false;
+    }
+    return tokenCells(token, grid).some((key) => {
+      const [cx, cy] = key.split(',').map(Number);
+      if (cx === undefined || cy === undefined || Number.isNaN(cx) || Number.isNaN(cy)) return false;
+      return canSee(caster, cellCenter(cx, cy, grid), senses, sight, { fogSight, edgeCells });
+    });
+  });
 }
 
 /**
@@ -98,7 +125,14 @@ export function offerLeap(
           response.targetId && ids.has(response.targetId)
             ? ctx.manager.findToken(args.room, args.mapId, response.targetId) ?? null
             : null;
-        args.resume(target);
+        // Перепроверяем фильтр на момент ответа: цель могла умереть/сдвинуться,
+        // пока окно было открыто.
+        const stillValid =
+          !!target &&
+          leapCandidates(args.room, args.mapId, args.caster, args.from, args.hitIds, args.feet, {
+            hostileOnly: args.hostileOnly,
+          }).some((token) => token.id === target.id);
+        args.resume(stillValid ? target : null);
       },
       onTimeout: () => args.resume(null),
     }) !== null

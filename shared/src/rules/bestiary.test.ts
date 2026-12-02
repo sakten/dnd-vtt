@@ -340,6 +340,7 @@ describe('бестиарий: защита и выставление', () => {
     expect(fields.statblock).toMatchObject({ multiattack: 3, legendary: { max: 3, actions: [] } });
     expect(fields.statblock?.actions?.some((a) => a.name === 'Fire Breath')).toBe(true);
     expect(fields.attacks[0]).toMatchObject({ name: 'Rend', damage: '1d10 + 8 + 2d4fire' });
+    expect(fields.senses).toEqual(entry.senses);
   });
 
   it('спавн призыва: HP/AC/атака скейлятся от круга и кастера', () => {

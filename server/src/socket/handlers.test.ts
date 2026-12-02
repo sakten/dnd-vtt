@@ -812,6 +812,69 @@ describe('action:use', () => {
     expect(room.resources.p1!.resources[0]!.current).toBe(1);
   });
 
+  it('Направленный удар: Guiding Bolt в упор в мгле по скрытым статам — окно и +10', () => {
+    const room = makeRoom(
+      [
+        makeToken('t1', { libraryItemId: 'lib1', x: 100, y: 100 }),
+        makeToken('t2', {
+          x: 150,
+          y: 100,
+          hpMax: '30',
+          hpCurrent: 30,
+          ac: '20',
+          faction: 'enemy',
+          showStats: false,
+        }),
+      ],
+      { p1: 'lib1' }
+    );
+    room.scene.maps[0]!.zones.push({
+      id: 'fog',
+      name: 'Fog Cloud',
+      sourceKey: 'XPHB:Fog Cloud',
+      sourceId: 't1',
+      origin: { x: 125, y: 100 },
+      area: { shape: 'sphere', size: 30 },
+      duration: { type: 'rounds', rounds: 10 },
+      flags: { obscured: 'heavy' },
+    });
+    room.players.push({ id: 'p1', name: 'P1', role: 'player', isConnected: true, socketId: null });
+    room.sheets.p1 = {
+      ...casterSheet(),
+      abilities: { ...casterSheet().abilities, wis: 16 },
+      classes: [{ className: 'cleric', level: 6, subclass: 'war' }],
+      spells: [{ key: 'XPHB:Guiding Bolt', className: 'cleric' }],
+    };
+    room.resources.p1 = {
+      ...casterResources(),
+      spellSlots: [{ level: 1, current: 1, max: 1 }],
+      resources: [{ id: 'cd1', key: 'cleric:channelDivinity', name: 'Проведение', current: 2, max: 2, reset: 'short' }],
+    };
+    const rand = vi.spyOn(Math, 'random').mockReturnValue(0.3); // d20 7 (+6) — промах по AC 20
+    const f = makeCtx(room, { playerId: 'p1' });
+    registerSpellHandlers(f.ctx);
+    registerReactionHandlers(f.ctx);
+
+    f.invoke('spell:cast', {
+      mapId: 'm1',
+      tokenId: 't1',
+      spellKey: 'XPHB:Guiding Bolt',
+      slotLevel: 1,
+      targetIds: ['t2'],
+    });
+
+    const offer = pendingOffers('TEST').find((o) =>
+      o.options.some((op) => op.id === 'feature:cleric.war:guidedStrike:self')
+    );
+    expect(offer).toBeDefined();
+    f.invoke('reaction:respond', { id: offer!.id, optionId: 'feature:cleric.war:guidedStrike:self' });
+    rand.mockRestore();
+
+    // 13 + 10 ≥ AC 20; 4d6 по 2 — 8 урона.
+    expect(room.scene.maps[0]!.tokens[1]!.hpCurrent).toBe(22);
+    expect(room.resources.p1!.resources[0]!.current).toBe(1);
+  });
+
   it('Shield отменяет попадание заклинательной атаки', () => {
     const room = makeRoom(
       [
@@ -6551,6 +6614,54 @@ describe('реакции (R1)', () => {
     expect(room.scene.maps[0]!.tokens[1]!.hpCurrent).toBe(30);
     expect(room.chat.some((m) => m.kind === 'text' && m.system?.code === 'spells.countered')).toBe(true);
     expect(combatOf(room).turns.e3!.reactionUsed).toBe(true);
+    expect(room.resources.p2!.spellSlots[0]!.current).toBe(0);
+  });
+
+  it('Counterspell без ячейки 3 круга уходит в апкаст и отменяет каст', () => {
+    const room = makeRoom(
+      [
+        makeToken('t1', { libraryItemId: 'lib1', x: 0, y: 0, faction: 'ally' }),
+        makeToken('t2', { x: 100, y: 0, hpMax: '30', hpCurrent: 30, faction: 'enemy' }),
+        makeToken('t3', { libraryItemId: 'lib3', x: 0, y: 100, faction: 'enemy' }),
+      ],
+      { p1: 'lib1', p2: 'lib3' }
+    );
+    room.players.push({ id: 'p1', name: 'P1', role: 'player', isConnected: true, socketId: null });
+    room.players.push({ id: 'p2', name: 'P2', role: 'player', isConnected: true, socketId: null });
+    combatOf(room).entries.push({ id: 'e2', tokenId: 't2', name: 'B', imageUrl: '', initiative: 5, bonus: '' });
+    combatOf(room).entries.push({ id: 'e3', tokenId: 't3', name: 'C', imageUrl: '', initiative: 4, bonus: '' });
+    room.sheets.p1 = { ...casterSheet(), spells: [{ key: 'XPHB:Fireball', className: 'wizard' }] };
+    room.resources.p1 = { ...casterResources(), spellSlots: [{ level: 3, current: 1, max: 1 }] };
+    room.sheets.p2 = { ...casterSheet(), spells: [{ key: 'XPHB:Counterspell', className: 'wizard' }] };
+    room.resources.p2 = {
+      ...casterResources(),
+      spellSlots: [
+        { level: 3, current: 0, max: 1 },
+        { level: 4, current: 1, max: 1 },
+      ],
+    };
+    const f = makeCtx(room, { playerId: 'p1' });
+    registerSpellHandlers(f.ctx);
+    registerReactionHandlers(f.ctx);
+
+    f.invoke('spell:cast', {
+      mapId: 'm1',
+      tokenId: 't1',
+      spellKey: 'XPHB:Fireball',
+      slotLevel: 3,
+      origin: { x: 100, y: 0 },
+    });
+
+    const offers = pendingOffers('TEST');
+    expect(offers[0]!.options.map((o) => o.id)).toContain('spell:XPHB:Counterspell');
+
+    const f2 = makeCtx(room, { playerId: 'p2' });
+    registerReactionHandlers(f2.ctx);
+    f2.invoke('reaction:respond', { id: offers[0]!.id, optionId: 'spell:XPHB:Counterspell' });
+
+    expect(room.scene.maps[0]!.tokens[1]!.hpCurrent).toBe(30);
+    expect(room.chat.some((m) => m.kind === 'text' && m.system?.code === 'spells.countered')).toBe(true);
+    expect(room.resources.p2!.spellSlots[1]!.current).toBe(0);
     expect(room.resources.p2!.spellSlots[0]!.current).toBe(0);
   });
 

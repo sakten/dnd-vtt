@@ -125,6 +125,9 @@ export default function TableTop() {
   const interaction = useGameStore((s) => s.interaction);
   const cancelInteraction = useGameStore((s) => s.cancelInteraction);
   const resolveTargeting = useGameStore((s) => s.resolveTargeting);
+  const promptOffer = useGameStore((s) => s.promptOffer);
+  const respondPrompt = useGameStore((s) => s.respondPrompt);
+  const leapOffer = promptOffer?.kind === 'leap' && promptOffer.active ? promptOffer : null;
   const hoverTokenId = useGameStore((s) => s.hoverTokenId);
   const optionalRules = useGameStore((s) => s.optionalRules);
   const fogMode = useGameStore((s) => s.fogMode);
@@ -153,6 +156,11 @@ export default function TableTop() {
   const multiTarget = interaction?.mode === 'multi' ? interaction.multi : null;
   const scatter = interaction?.mode === 'scatter' ? interaction.scatter : null;
   const activeMap = useActiveMap();
+  const leapTargets = useMemo(() => {
+    if (!leapOffer || !activeMap) return [];
+    const ids = new Set(leapOffer.candidates.map((candidate) => candidate.id));
+    return activeMap.tokens.filter((token) => ids.has(token.id));
+  }, [leapOffer, activeMap]);
   const sheet = useGameStore((s) => s.sheet);
   const currentCharacterId = useGameStore((s) => s.currentCharacterId);
   const hiddenSet = useMemo(() => new Set(activeMap?.fog.hidden ?? []), [activeMap?.fog.hidden]);
@@ -653,6 +661,8 @@ export default function TableTop() {
   const handleMouseDown = (e: Konva.KonvaEventObject<MouseEvent>) => {
     // В режиме рисования ввод перехватывает DrawLayer (пока не идёт прицеливание).
     if (drawMode.active && !interaction) return;
+    // Выбор цели отскока идёт кликом по токену, карта не должна реагировать.
+    if (leapOffer) return;
     if (deploymentMode.draw) {
       if (!isDm) return;
       e.evt.preventDefault();
@@ -795,6 +805,7 @@ export default function TableTop() {
 
   const handleClick = (e: Konva.KonvaEventObject<MouseEvent>) => {
     if (drawMode.active && !interaction) return;
+    if (leapOffer) return;
     if (deploymentMode.active) return;
     if (deploymentPending) return;
     // Правая/средняя кнопка не применяет действие (ПКМ в режиме прицела — отмена в onContextMenu).
@@ -884,7 +895,7 @@ export default function TableTop() {
   return (
     <div
       ref={containerRef}
-      className={`table-top${aim || targeting || multiTarget || scatter ? ' targeting' : ''}${drawMode.active ? ' drawing' : ''}${doorHover ? ` door-${doorHover.state}` : ''}`}
+      className={`table-top${aim || targeting || multiTarget || scatter || leapOffer ? ' targeting' : ''}${drawMode.active ? ' drawing' : ''}${doorHover ? ` door-${doorHover.state}` : ''}`}
       data-testid="table-top"
       onDragOver={onDragOver}
       onDrop={onDrop}
@@ -897,7 +908,7 @@ export default function TableTop() {
           y={view.y}
           scaleX={view.scale}
           scaleY={view.scale}
-          draggable={!fogMode.active && !lightMode.active && !deploymentMode.draw && !aim && !multiTarget && !targeting && !scatter && !drawMode.active}
+          draggable={!fogMode.active && !lightMode.active && !deploymentMode.draw && !aim && !multiTarget && !targeting && !scatter && !leapOffer && !drawMode.active}
           onWheel={handleWheel}
           onDragMove={handleStageDrag}
           onDragEnd={handleStageDrag}
@@ -907,6 +918,12 @@ export default function TableTop() {
           onMouseUp={handleMouseUp}
           onClick={handleClick}
           onContextMenu={(e) => {
+            // ПКМ в режиме отскока — отказ от выбора цели.
+            if (leapOffer) {
+              e.evt.preventDefault();
+              respondPrompt(leapOffer.id, { kind: 'leap', targetId: null });
+              return;
+            }
             // ПКМ в режиме применения/прицеливания — отмена (а не подтверждение).
             if (interaction) {
               e.evt.preventDefault();
@@ -1019,7 +1036,7 @@ export default function TableTop() {
               wallSegments={aimWallSegments}
               rangeCircle={aimRangeCircle}
               multiTargetTokens={scatter ? scatterTokens : multiTargetTokens}
-              eligibleTokens={multiTarget ? eligibleTargets : targetEligible}
+              eligibleTokens={leapOffer ? leapTargets : multiTarget ? eligibleTargets : targetEligible}
               teleportCells={teleportCells}
               scatterPins={scatterPins}
               viewScale={view.scale}

@@ -12,6 +12,7 @@ import {
   hasCondition,
   hostileTokens,
   EMPOWERED_SPELL_KEY,
+  SEEKING_SPELL_KEY,
   INNATE_SORCERY_ID,
   isBanished,
   isSurrounded,
@@ -64,6 +65,7 @@ import { applyPolymorphForm } from '../forms';
 import { applyWallPush, createZoneFromDef } from '../zones';
 import { offerLeap } from '../leaps';
 import { offerEmpoweredDamage } from '../empowered';
+import { offerSpellfire, spellfireOptions } from '../spellfire';
 import { offerSeekingReroll } from '../seeking';
 import { fireHitByAttack } from '../hitByAttack';
 import { acAfterMods, createAttackWindowChain } from '../attackWindowFlow';
@@ -204,6 +206,29 @@ function withEmpoweredDamage(
   return opened;
 }
 
+/**
+ * Fueled Spellfire: окно выбора костей хитов после попадания/спасброска, но до
+ * броска урона. Кости добавляются к выражению урона (`+ 1d8radiant`), поэтому
+ * входят в один бросок, а не кидаются отдельно.
+ */
+function withSpellfireDamage(
+  run: AutomationRun,
+  expression: string,
+  resume: (expr: string) => void
+): boolean {
+  if (!run.spellfire || run.healing || run.spellfireOffered) return false;
+  run.spellfireOffered = true;
+  return offerSpellfire({
+    ctx: run.ctx,
+    room: run.room,
+    mapId: run.mapId,
+    caster: run.caster,
+    def: run.def,
+    variant: run.variant,
+    onResolve: (dice) => resume(dice ? `${expression} + ${dice}` : expression),
+  });
+}
+
 /** Атака заклинанием (лучи/снаряды): попадание, урон, эффекты на попадании. `true` — бросок атаки состоялся. */
 function runWeaponAttacks(run: AutomationRun, stats: SpellStats): boolean {
   const { ctx, room, def, caster, mapId, targets, author, abilities, expression, subject, damageType, adv, count } = run;
@@ -255,10 +280,19 @@ function runWeaponAttacks(run: AutomationRun, stats: SpellStats): boolean {
           }
           leap.used += 1;
           leap.hitIds.add(target.id);
-          runWeaponAttacks(
-            { ...run, targets: [target], count: 1, subject: `${run.subject} · отскок` },
-            stats
-          );
+          const nextRun: AutomationRun = {
+            ...run,
+            targets: [target],
+            count: 1,
+            subject: `${run.subject} · отскок`,
+          };
+          // Метамагия оплачена/выбрана на каст один раз. Если Empowered/Seeking
+          // ещё НЕ использованы, разрешаем предложить их на отскоке снова.
+          if (nextRun.empowered && !nextRun.empowered.used) {
+            nextRun.empowered = { ...nextRun.empowered, offered: false };
+          }
+          if (nextRun.seeking && !nextRun.seekingUsed) nextRun.seekingOffered = false;
+          runWeaponAttacks(nextRun, stats);
         },
       });
       if (opened) return;
@@ -396,15 +430,17 @@ function runWeaponAttacks(run: AutomationRun, stats: SpellStats): boolean {
       if (misdirectCheck(ctx, room, mapId, target, caster)) return done();
       // Событие hitByAttack: ответные эффекты цели (Магия проклятия) — до урона.
       fireHitByAttack(ctx, room, mapId, caster, target);
-      let damageRoll: DiceRollResult | undefined;
-      if (expression) {
-        const damageParts = combineRollParts([
-          damageRollParts(caster.effects, { rangeType, attackType: rangeType, damageType, targetId: target.id }, abilities),
-          // Доп. урон по цели от атак кастера (Spirit Shroud: цель под аурой).
-          takenDamageParts(target.effects, caster.id),
-        ]);
-        damageRoll = attackDamageRoll(expression, damageParts, hit.crit);
-      }
+      const damageParts = expression
+        ? combineRollParts([
+            damageRollParts(
+              caster.effects,
+              { rangeType, attackType: rangeType, damageType, targetId: target.id },
+              abilities
+            ),
+            // Доп. урон по цели от атак кастера (Spirit Shroud: цель под аурой).
+            takenDamageParts(target.effects, caster.id),
+          ])
+        : undefined;
       const finishHit = (finalRoll: DiceRollResult | undefined) => {
         const applied = finalRoll
           ? applyResult(run, target, finalRoll, { subject: label, crit: hit.crit, mods })
@@ -446,9 +482,15 @@ function runWeaponAttacks(run: AutomationRun, stats: SpellStats): boolean {
         }
         done(finalRoll?.total);
       };
-      // Empowered Spell: переброс кубов заклинания до применения урона и проверки отскока.
-      if (withEmpoweredDamage(run, damageRoll, expression, finishHit)) return;
-      finishHit(damageRoll);
+      const rollAndContinue = (expr: string | null) => {
+        const damageRoll = expr ? attackDamageRoll(expr, damageParts, hit.crit) : undefined;
+        // Empowered Spell: переброс кубов заклинания до применения урона и проверки отскока.
+        if (expr && withEmpoweredDamage(run, damageRoll, expr, finishHit)) return;
+        finishHit(damageRoll);
+      };
+      // Fueled Spellfire: кости хитов входят в тот же бросок урона, что и заклинание.
+      if (expression && withSpellfireDamage(run, expression, rollAndContinue)) return;
+      rollAndContinue(expression);
     };
 
     /**
@@ -591,19 +633,27 @@ function runWeaponAttacks(run: AutomationRun, stats: SpellStats): boolean {
 /** Способность без атаки и сейва: урон и эффекты срабатывают сразу. */
 function runAutoAbility(run: AutomationRun, stats: SpellStats | null): void {
   const { targets, expression } = run;
-  const jobs = targets.map((target) => ({ target, roll: expression ? rollDice(expression) : undefined }));
-  const applyAll = () => {
-    for (const job of jobs) {
-      if (job.roll) applyResult(run, job.target, job.roll);
-      applyTargetEffects(run, job.target, stats);
-    }
-  };
-  const first = jobs.find((job) => job.roll);
-  if (first && withEmpoweredDamage(run, first.roll, expression, (next) => {
-    if (next) first.roll = next;
+  if (!expression) {
+    for (const target of targets) applyTargetEffects(run, target, stats);
+    return;
+  }
+  const rollAll = (expr: string) => {
+    const jobs = targets.map((target, i) => ({ target, roll: rollDice(i === 0 ? expr : expression) }));
+    const applyAll = () => {
+      for (const job of jobs) {
+        applyResult(run, job.target, job.roll);
+        applyTargetEffects(run, job.target, stats);
+      }
+    };
+    const first = jobs[0];
+    if (first && withEmpoweredDamage(run, first.roll, expr, (next) => {
+      if (next) first.roll = next;
+      applyAll();
+    })) return;
     applyAll();
-  })) return;
-  applyAll();
+  };
+  if (targets.length && withSpellfireDamage(run, expression, rollAll)) return;
+  rollAll(expression);
 }
 
 /** Божественная искра: союзник лечится, враждебная цель — спасбросок и урон (половина при успехе). */
@@ -672,8 +722,10 @@ function runSave(run: AutomationRun, stats: SpellStats): void {
   // Один бросок урона на всё заклинание (5e: AoE кидает урон один раз). При
   // `successDamage` бросок свой на каждую цель: успех и провал — разные кости.
   let damageRoll: DiceRollResult | null = null;
-  // Пустая область (некого бить) — урон не бросаем и карточку не сыпем.
-  if (expression && !successExpr && targets.length > 0) {
+  let damageExpr = expression ?? '';
+  // Fueled Spellfire спрашивает кости после спасбросков — только тогда откладываем бросок.
+  // Без фита сохраняем прежний порядок бросков (урон до спасбросков).
+  if (!run.spellfire && expression && !successExpr && targets.length > 0) {
     damageRoll = rollDice(withRollParts(expression, rollParts));
   }
   // Negative Energy Flood: нежить спас не бросает — вместо урона получает половину броска врем. хитами.
@@ -783,7 +835,7 @@ function runSave(run: AutomationRun, stats: SpellStats): void {
     if (run.def.concentration && shaped) anchorConcentration(run.ctx, run.room, run.caster, run.mapId, run.def);
   };
   const applyWithReroll = () => {
-    if (damageRoll && withEmpoweredDamage(run, damageRoll, expression, (next) => {
+    if (damageRoll && withEmpoweredDamage(run, damageRoll, damageExpr, (next) => {
       if (next) damageRoll = next;
       if (damageRoll) {
         pushRollMessage(ctx, room, {
@@ -805,44 +857,70 @@ function runSave(run: AutomationRun, stats: SpellStats): void {
     }
     applyAll();
   };
-  if (openSaveInspiration(ctx, room, run.mapId, stats.dc, def.name, saves, applyWithReroll)) return;
-  applyWithReroll();
+  // Fueled Spellfire спрашиваем после спасбросков (и вдохновения), но до броска урона:
+  // игрок уже видит, кто провалил спас, и кости хитов входят в общий бросок.
+  const afterSaves = () => {
+    const needsDamage = !!expression && !successExpr && targets.length > 0;
+    const willDamage = saves.some((save) => !save.success || (half && !saveNoDamage(save.target.effects)));
+    const rollAndApply = (expr: string) => {
+      if (needsDamage && run.spellfire) {
+        damageExpr = expr;
+        damageRoll = rollDice(withRollParts(expr, rollParts));
+      }
+      applyWithReroll();
+    };
+    if (needsDamage && willDamage && withSpellfireDamage(run, expression!, rollAndApply)) return;
+    rollAndApply(expression ?? '');
+  };
+  if (openSaveInspiration(ctx, room, run.mapId, stats.dc, def.name, saves, afterSaves)) return;
+  afterSaves();
 }
 
 /** Массовая цель без области (Mass Healing Word): каждая выбранная цель — один раз. */
 function runMultiTarget(run: AutomationRun): void {
   const { def, targets, expression } = run;
   if (!def.targets || !expression) return;
-  const jobs = targets.slice(0, Math.max(1, def.targets)).map((target) => ({ target, roll: rollDice(expression) }));
-  const applyAll = () => {
-    for (const job of jobs) applyResult(run, job.target, job.roll);
-  };
-  if (jobs[0] && withEmpoweredDamage(run, jobs[0].roll, expression, (next) => {
-    if (next) jobs[0]!.roll = next;
+  const chosen = targets.slice(0, Math.max(1, def.targets));
+  const rollAll = (firstExpr: string) => {
+    const jobs = chosen.map((target, i) => ({ target, roll: rollDice(i === 0 ? firstExpr : expression) }));
+    const applyAll = () => {
+      for (const job of jobs) applyResult(run, job.target, job.roll);
+    };
+    const first = jobs[0];
+    if (first && withEmpoweredDamage(run, first.roll, firstExpr, (next) => {
+      if (next) first.roll = next;
+      applyAll();
+    })) return;
     applyAll();
-  })) return;
-  applyAll();
+  };
+  if (chosen.length && withSpellfireDamage(run, expression, rollAll)) return;
+  rollAll(expression);
 }
 
 /** Одиночная цель (или повтор той же): по броску урона/лечения на цель. */
 function runSingleTargets(run: AutomationRun): void {
   const { targets, subject, expression, count } = run;
   if (!expression) return;
-  const jobs: { target: Token; label: string; roll: DiceRollResult }[] = [];
-  for (let i = 0; i < count; i++) {
-    const target = targets[i] ?? targets[targets.length - 1] ?? targets[0];
-    if (!target) continue;
-    const label = count > 1 ? `${subject} (${i + 1}/${count})` : subject;
-    jobs.push({ target, label, roll: rollDice(expression) });
-  }
-  const applyAll = () => {
-    for (const job of jobs) applyResult(run, job.target, job.roll, { subject: job.label });
-  };
-  if (jobs[0] && withEmpoweredDamage(run, jobs[0].roll, expression, (next) => {
-    if (next) jobs[0]!.roll = next;
+  const rollAll = (firstExpr: string) => {
+    const jobs: { target: Token; label: string; roll: DiceRollResult }[] = [];
+    for (let i = 0; i < count; i++) {
+      const target = targets[i] ?? targets[targets.length - 1] ?? targets[0];
+      if (!target) continue;
+      const label = count > 1 ? `${subject} (${i + 1}/${count})` : subject;
+      jobs.push({ target, label, roll: rollDice(i === 0 ? firstExpr : expression) });
+    }
+    const applyAll = () => {
+      for (const job of jobs) applyResult(run, job.target, job.roll, { subject: job.label });
+    };
+    const first = jobs[0];
+    if (first && withEmpoweredDamage(run, first.roll, firstExpr, (next) => {
+      if (next) first.roll = next;
+      applyAll();
+    })) return;
     applyAll();
-  })) return;
-  applyAll();
+  };
+  if (targets.length && withSpellfireDamage(run, expression, rollAll)) return;
+  rollAll(expression);
 }
 
 export function executeAutomation(ctx: ConnCtx, input: AutomationInput): { attackRolled?: boolean } | undefined {
@@ -987,6 +1065,14 @@ export function executeAutomation(ctx: ConnCtx, input: AutomationInput): { attac
     input.manual?.castLevel !== undefined &&
     !!casterSheet &&
     knownMetamagic(casterSheet.choices).includes(EMPOWERED_SPELL_KEY);
+  // Seeking Spell — не выбор до каста, а окно при промахе: предлагаем его
+  // автоматически любому sorcerer'у, который знает метамагию и имеет ОЧ.
+  const seeking =
+    input.seeking === true ||
+    (input.manual?.castLevel !== undefined &&
+      !!def.attack &&
+      !!casterSheet &&
+      knownMetamagic(casterSheet.choices).includes(SEEKING_SPELL_KEY));
   const run: AutomationRun = {
     ctx,
     room,
@@ -1007,7 +1093,15 @@ export function executeAutomation(ctx: ConnCtx, input: AutomationInput): { attac
     count: Math.max(1, def.count ?? 1),
     ...(input.summonKey ? { shapeForm: input.summonKey } : {}),
     ...(input.bonusDamages?.length ? { bonusDamages: input.bonusDamages } : {}),
-    ...(input.seeking ? { seeking: true } : {}),
+    ...(input.variant ? { variant: input.variant } : {}),
+    // Fueled Spellfire — только для кастов заклинаний (у классовых способностей castLevel нет).
+    ...(input.manual?.castLevel !== undefined &&
+    !!expression &&
+    !def.heal &&
+    !!spellfireOptions(room, mapId, caster, def, input.variant)
+      ? { spellfire: true }
+      : {}),
+    ...(seeking ? { seeking: true } : {}),
     ...(input.carefulIds?.length ? { carefulIds: [...input.carefulIds] } : {}),
     ...(input.heightened ? { heightened: true } : {}),
     ...(input.zoneId ? { zoneId: input.zoneId } : {}),

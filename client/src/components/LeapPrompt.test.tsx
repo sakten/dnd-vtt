@@ -22,17 +22,24 @@ const offer: Extract<PromptOffer, { kind: 'leap' }> = {
 };
 
 describe('LeapPrompt', () => {
-  it('выбор цели отдаёт id цели', () => {
-    const onRespond = vi.fn();
-    render(<LeapPrompt offer={offer} onRespond={onRespond} />);
-    fireEvent.click(screen.getByRole('button', { name: 'Гоблин' }));
-    expect(onRespond).toHaveBeenCalledWith('t3');
+  it('не рисует список целей, а подсказывает выбрать цель на карте', () => {
+    render(<LeapPrompt offer={offer} onRespond={vi.fn()} />);
+    expect(screen.getByText('Кликните по подсвеченной цели на карте.')).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Гоблин' })).toBeNull();
+    expect(screen.getByText(/Отскоков осталось/)).toBeInTheDocument();
   });
 
   it('«Не отскакивать» отдаёт null', () => {
     const onRespond = vi.fn();
     render(<LeapPrompt offer={offer} onRespond={onRespond} />);
     fireEvent.click(screen.getByRole('button', { name: 'Не отскакивать' }));
+    expect(onRespond).toHaveBeenCalledWith(null);
+  });
+
+  it('Escape отказывается от отскока', () => {
+    const onRespond = vi.fn();
+    render(<LeapPrompt offer={offer} onRespond={onRespond} />);
+    fireEvent.keyDown(window, { key: 'Escape' });
     expect(onRespond).toHaveBeenCalledWith(null);
   });
 

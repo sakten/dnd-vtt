@@ -41,6 +41,9 @@ function TokenView({ token, ghost = false }: { token: Token; ghost?: boolean }) 
   const multiTarget = useGameStore((s) => s.interaction?.mode === 'multi');
   const scatter = useGameStore((s) => s.interaction?.mode === 'scatter');
   const aim = useGameStore((s) => s.interaction?.mode === 'aim');
+  const leapOffer = useGameStore((s) =>
+    s.promptOffer?.kind === 'leap' && s.promptOffer.active ? s.promptOffer : null
+  );
   const moveToken = useGameStore((s) => s.moveToken);
   const startTokenWalk = useGameStore((s) => s.startTokenWalk);
   const finishTokenWalk = useGameStore((s) => s.finishTokenWalk);
@@ -294,6 +297,14 @@ function TokenView({ token, ghost = false }: { token: Token; ghost?: boolean }) 
   /** Клик: в режиме выбора цели — применить по токену, иначе выбрать/открыть меню. */
   const activate = (e: Konva.KonvaEventObject<MouseEvent | TouchEvent>) => {
     const st = useGameStore.getState();
+    // Отскок заклинания: клик по подсвеченной цели отправляет ответ окна.
+    if (leapOffer) {
+      e.cancelBubble = true;
+      if (leapOffer.candidates.some((candidate) => candidate.id === token.id)) {
+        st.respondPrompt(leapOffer.id, { kind: 'leap', targetId: token.id });
+      }
+      return;
+    }
     const mode = tokenClickMode({
       wallsMode: st.wallsMode,
       lightMode: st.lightMode,
@@ -336,7 +347,7 @@ function TokenView({ token, ghost = false }: { token: Token; ghost?: boolean }) 
       scaleY={token.scale}
       rotation={token.rotation}
       opacity={ghost ? 0.4 : lockedByOther ? 0.5 : dead ? 0.55 : 1}
-      draggable={canDragToken({
+      draggable={!leapOffer && canDragToken({
         lockedByOther,
         moving: !!moving,
         fogActive,

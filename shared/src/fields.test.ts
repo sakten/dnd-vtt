@@ -69,6 +69,7 @@ describe('реестр полей', () => {
       'showStats',
       'canInteract',
       'damageDefenses',
+      'senses',
       'statblock',
       'summon',
       'shape',
@@ -100,6 +101,17 @@ describe('normalizeTokenFields', () => {
   it('имя предмета библиотеки — до 60 символов', () => {
     expect(normalizeTokenFields({ name: 'y'.repeat(80) }, 60).name).toHaveLength(60);
   });
+
+  it('восприятие шаблона: только известные типы, диапазон и лимит', () => {
+    const fields = normalizeTokenFields({
+      senses: [
+        { type: 'darkvision', range: 60 },
+        { type: 'blindsight', range: 0 },
+        { type: 'not-a-sense', range: 30 },
+      ] as TokenFields['senses'],
+    });
+    expect(fields.senses).toEqual([{ type: 'darkvision', range: 60 }]);
+  });
 });
 
 describe('normalizeTokenFieldsPatch', () => {
@@ -116,6 +128,13 @@ describe('normalizeTokenFieldsPatch', () => {
     expect(
       normalizeTokenFieldsPatch({ showStats: true }, { ac: '', hpMax: '' }, { includeDm: true }).showStats
     ).toBe(true);
+  });
+
+  it('восприятие меняется патчем только у DM', () => {
+    const senses: TokenFields['senses'] = [{ type: 'darkvision', range: 60 }];
+    const prev = { ac: '', hpMax: '' };
+    expect(normalizeTokenFieldsPatch({ senses }, prev)).not.toHaveProperty('senses');
+    expect(normalizeTokenFieldsPatch({ senses }, prev, { includeDm: true }).senses).toEqual(senses);
   });
 
   it('пометку «токен игрока» даёт includePlayerToken, но не остальные DM-поля', () => {

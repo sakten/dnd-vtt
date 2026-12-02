@@ -79,6 +79,8 @@ export interface AutomationInput {
   zoneId?: string;
   /** Выбранное количество (Sharpen the Blade: 1–3 ки); по умолчанию — из стоимости действия. */
   amount?: number;
+  /** Вариант каста (True Strike: radiant; влияет на хуки урона). */
+  variant?: string;
 }
 
 /** Бонус владения кастера по его листу (монстры и токены без листа — 2). */
@@ -210,6 +212,12 @@ export interface AutomationRun {
   leap?: { budget: number; used: number; hitIds: Set<string>; feet: number; diceSides: number };
   /** Empowered Spell: одно окно переброса урона на каст. */
   empowered?: { offered: boolean; used: boolean };
+  /** Каст заклинания: доступен ли типизированный хук Fueled Spellfire. */
+  spellfire?: boolean;
+  /** Окно Fueled Spellfire уже показано на этот каст. */
+  spellfireOffered?: boolean;
+  /** Вариант каста (True Strike: radiant). */
+  variant?: string;
 }
 
 /** Лечение с бонусом Ученика жизни. */

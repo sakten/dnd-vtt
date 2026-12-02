@@ -36,7 +36,8 @@ function continueAfterRoll(
   room: Room,
   input: AttackResolveInput,
   result: AttackResolveResult,
-  plan: WeaponAttackPlan
+  plan: WeaponAttackPlan,
+  beforeDamage?: (resume: (extraDice?: string) => void) => boolean
 ): AttackResolveResult {
   const target = plan.target;
   const targetMapId = plan.targetMapId;
@@ -53,11 +54,16 @@ function continueAfterRoll(
   const smiteAfterDamage: (() => void)[] = [];
   // Lightning Arrow: урон оружия заменяется костями (промах — половина).
   let hitReplacement: { expr: string; damageType: string; half: boolean } | undefined;
-  const applyDamage = (mods: WeaponDamageMods = {}) => {
-    // Наездник заклинания (Green-Flame Blade) суммируется со смайтом из окна.
-    const combined: WeaponDamageMods = input.riderDice
-      ? { ...mods, smiteDice: [mods.smiteDice, input.riderDice].filter(Boolean).join(' + ') }
-      : mods;
+  const applyDamage = (mods: WeaponDamageMods = {}, extraDice?: string) => {
+    // Наездник заклинания (Green-Flame Blade) суммируется со смайтом из окна и
+    // костями хитов Fueled Spellfire.
+    const combined: WeaponDamageMods =
+      input.riderDice || extraDice
+        ? {
+            ...mods,
+            smiteDice: [mods.smiteDice, input.riderDice, extraDice].filter(Boolean).join(' + '),
+          }
+        : mods;
     const withReplace: WeaponDamageMods = hitReplacement
       ? {
           ...combined,
@@ -99,8 +105,13 @@ function continueAfterRoll(
             plan.attack.rangeType !== 'ranged'
           )
         : [];
+    const applyWithSpellfire = (nextMods: WeaponDamageMods) => {
+      const resume = (extraDice?: string) => applyDamage(nextMods, extraDice);
+      if (beforeDamage?.(resume)) return;
+      resume();
+    };
     if ((!riders.length && !smites.length) || !plan.attacker || !plan.attackerMapId || !currentRoom) {
-      applyDamage(mods);
+      applyWithSpellfire(mods);
       return;
     }
     const windowMapId = targetMapId ?? plan.attackerMapId;
@@ -145,7 +156,7 @@ function continueAfterRoll(
       done: () => {
         const roomAfter = ctx.getRoom();
         if (!roomAfter) return;
-        applyDamage({ ...mods, riders: activated, ...(smiteDice ? { smiteDice } : {}) });
+        applyWithSpellfire({ ...mods, riders: activated, ...(smiteDice ? { smiteDice } : {}) });
         ctx.syncCombat(roomAfter, windowMapId);
       },
     });
@@ -228,7 +239,12 @@ function continueAfterRoll(
 export function resolveWeaponAttackWithReactions(
   ctx: ConnCtx,
   input: AttackResolveInput,
-  opts: { beforeRoll?: () => boolean; afterCommit?: () => void } = {}
+  opts: {
+    beforeRoll?: () => boolean;
+    afterCommit?: () => void;
+    /** Перед броском урона (Fueled Spellfire): true — окно открыто, урон ждёт resume. */
+    beforeDamage?: (resume: (extraDice?: string) => void) => boolean;
+  } = {}
 ): AttackResolveResult {
   const room = ctx.getRoom();
   // Sanctuary: защищённая цель заставляет атакующего пройти спас или потерять атаку.
@@ -244,7 +260,7 @@ export function resolveWeaponAttackWithReactions(
     opts.afterCommit?.();
     const rolled = rollPreparedAttack(ctx, prep, { extraDisadvantage });
     if (!rolled.plan) return rolled.result;
-    return continueAfterRoll(ctx, room, input, rolled.result, rolled.plan);
+    return continueAfterRoll(ctx, room, input, rolled.result, rolled.plan, opts.beforeDamage);
   };
 
   // Окно до броска (attackRoll): Warding Flare и подобные.

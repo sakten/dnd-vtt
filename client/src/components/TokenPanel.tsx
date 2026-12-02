@@ -76,6 +76,7 @@ export default function TokenPanel() {
         showStats: editing.showStats,
         canInteract: editing.canInteract,
         damageDefenses: editing.damageDefenses ?? [],
+        senses: editing.senses ?? [],
         statblock: editing.statblock,
       });
       setTab('main');

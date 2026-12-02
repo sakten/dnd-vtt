@@ -386,6 +386,8 @@ class ReactionQueue {
       const cid = controllerIdOfToken(room, token);
       return !!cid && hasResourceFor(room, cid, option.resourceKey, option.resourceAmount ?? 1);
     }
+    // Fueled Spellfire: платится костями хитов, слот реакции не нужен.
+    if (option.kind === 'feature' && option.id.startsWith('spellfire:')) return true;
     if (!reactionSlotFree(ctx.manager, room, mapId, token)) return false;
     if (option.kind === 'opportunity') return true;
     // Реакции-эффекты (Primordial Ward): только слот реакции, без ячейки/ресурса.

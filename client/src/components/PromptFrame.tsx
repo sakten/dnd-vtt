@@ -1,7 +1,7 @@
 import { useEffect, useState, type ReactNode } from 'react';
 
 /** Секунды до истечения окна; обновление раз в 500 мс. */
-function usePromptTimer(expiresAt: number): number {
+export function usePromptTimer(expiresAt: number): number {
   const [, tick] = useState(0);
   useEffect(() => {
     const timer = window.setInterval(() => tick((n) => n + 1), 500);

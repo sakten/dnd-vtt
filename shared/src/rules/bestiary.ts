@@ -876,6 +876,8 @@ export function bestiaryTokenFields(entry: BestiaryEntry, opts: BestiarySpawnOpt
       ...defense('resistance', entry.resistances),
       ...defense('vulnerability', entry.vulnerabilities),
     ],
+    // Зрение из бестиария переносится в шаблон и далее в выставленные токены.
+    senses: [...entry.senses],
     statblock: {
       abilities: entry.abilities,
       ...(entry.cr ? { cr: entry.cr } : {}),

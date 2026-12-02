@@ -34,6 +34,23 @@ describe('clearCharacterStats', () => {
 });
 
 describe('addToken: статы персонажа и монстра', () => {
+  it('монстру восприятие из шаблона, персонажу — пустое (истина в листе)', () => {
+    const senses = [{ type: 'darkvision' as const, range: 60 }];
+    const monster = addToken(deps, makeRoom(), 'm1', item({ senses }), 0, 0, '')!;
+    expect(monster.senses).toEqual(senses);
+
+    const character = addToken(
+      deps,
+      makeRoom({ controllers: { p1: 'l1' } }),
+      'm1',
+      item({ isPlayerToken: true, senses }),
+      0,
+      0,
+      ''
+    )!;
+    expect(character.senses).toEqual([]);
+  });
+
   it('монстру статы из предмета, персонажу — пустые (истина в листе)', () => {
     const monsterRoom = makeRoom();
     const monster = addToken(deps, monsterRoom, 'm1', item(), 0, 0, '')!;

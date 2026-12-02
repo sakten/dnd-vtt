@@ -46,6 +46,29 @@ beforeEach(() => {
   localStorage.clear();
 });
 
+describe('TokenPanel: восприятие в шаблоне', () => {
+  const openEditor = () => {
+    const img = screen.getByAltText('libA');
+    fireEvent.click(img);
+    fireEvent.click(img);
+  };
+
+  it('DM задаёт зрение в свойствах шаблона', () => {
+    useGameStore.setState({ role: 'dm' });
+    render(<TokenPanel />);
+    openEditor();
+
+    expect(screen.getByText('Добавить зрение')).toBeTruthy();
+  });
+
+  it('игрок не видит редактор зрения', () => {
+    render(<TokenPanel />);
+    openEditor();
+
+    expect(screen.queryByText('Добавить зрение')).toBeNull();
+  });
+});
+
 describe('TokenPanel: звезда «мой персонаж»', () => {
   it('звезда есть только у подходящего предмета и привязывает игрока', () => {
     render(<TokenPanel />);

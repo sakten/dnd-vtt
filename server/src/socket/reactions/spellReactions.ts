@@ -2,6 +2,7 @@ import { randomUUID } from 'node:crypto';
 import {
   absorbTypesOf,
   automationForSpell,
+  castableLevels,
   CAT_SPRING_KEY,
   characterLevel,
   COUNTERSPELL,
@@ -16,6 +17,7 @@ import {
   type ErrorPayload,
   type ReactionOption,
   type ReactionTriggerKind,
+  type Spell,
   type Token,
 } from 'shared';
 import type { Room } from '../../roomTypes';
@@ -27,7 +29,6 @@ import { pushRollMessage, pushSaveMessage } from '../messages';
 import { casterStatsFor } from '../spellStats';
 import { resolveCatSpring } from '../catSpring';
 import { resolveSpellCast, validateSpellCast, type SpellCastInput } from '../spellResolve';
-import { applySpellfire, spellfireOptions } from '../spellfire';
 import { openReactionWindow, type ReactionOfferInput } from './queue';
 import {
   audienceOf,
@@ -68,6 +69,25 @@ export function acBonusOf(room: Room, option: ReactionOption): number {
   return bonus;
 }
 
+/**
+ * Круг ячейки для реакционного каста: бесплатный заряд фита — базовый круг,
+ * иначе низшая доступная ячейка. Без ячейки базового круга реакция уходит
+ * в апкаст (Shield 2-м кругом), а не отклоняется молча при списании.
+ */
+function reactionCastLevel(
+  room: Room,
+  token: Token,
+  cid: string | undefined,
+  spell: Spell,
+  freeCast: boolean
+): number {
+  if (freeCast || spell.level === 0) return spell.level;
+  const levels = cid
+    ? castableLevels(spell, room.resources[cid] ?? null)
+    : castableLevels(spell, null, token.statblock?.spellcasting?.slots);
+  return levels[0] ?? spell.level;
+}
+
 /** Применяет выбранную в окне реакцию (Shield, Absorb Elements, Hellish Rebuke и т.п.). */
 export function applyReactionChoice(
   ctx: ConnCtx,
@@ -90,11 +110,13 @@ export function applyReactionChoice(
     return;
   }
   const stats = casterStatsFor(room, token, key);
+  const chargeKey = cid ? featFreeCastKey(room, token, key) : undefined;
+  const castLevel = reactionCastLevel(room, token, cid, spell, !!chargeKey);
   const input: SpellCastInput = {
     caster: token,
     mapId: choice.mapId,
     spell,
-    castLevel: spell.level,
+    castLevel,
     characterLevel: sheet ? characterLevel(sheet.classes) : 1,
     stats,
     targets,
@@ -103,16 +125,15 @@ export function applyReactionChoice(
   if (validateSpellCast(room, input)) return;
 
   if (spell.level > 0) {
-    const chargeKey = cid ? featFreeCastKey(room, token, key) : undefined;
     if (cid && chargeKey) {
       // Magic Initiate: приоритет бесплатного каста, как в `spell:cast`.
       ctx.manager.spendResource(room, cid, chargeKey, 1);
       ctx.emitResources(room, cid);
       ctx.systemMessage(room, { code: 'spells.featCast', params: { name: token.name, spell: spell.name } });
     } else if (cid) {
-      if (!ctx.manager.spendSpellSlot(room, cid, spell.level)) return;
+      if (!ctx.manager.spendSpellSlot(room, cid, castLevel)) return;
       ctx.emitResources(room, cid);
-    } else if (!ctx.manager.spendTokenSpellSlot(room, token, spell.level)) {
+    } else if (!ctx.manager.spendTokenSpellSlot(room, token, castLevel)) {
       return;
     }
   }
@@ -268,16 +289,22 @@ function applyCounterspell(ctx: ConnCtx, room: Room, choice: ReactionChoice, inp
   const reactor = ctx.manager.findToken(room, choice.mapId, choice.tokenId);
   if (!reactor) return false;
   const cid = controllerIdOfToken(room, reactor);
+  const spell = findSpell(COUNTERSPELL_KEY, room);
+  // Без ячейки 3 круга Counterspell уходит в апкаст: низшая доступная ячейка
+  // усиливает порог отмены, как и положено.
+  const castLevel = spell
+    ? reactionCastLevel(room, reactor, cid, spell, false)
+    : COUNTERSPELL_LEVEL;
   if (cid) {
-    if (!ctx.manager.spendSpellSlot(room, cid, COUNTERSPELL_LEVEL)) return false;
+    if (!ctx.manager.spendSpellSlot(room, cid, castLevel)) return false;
     ctx.emitResources(room, cid);
-  } else if (!ctx.manager.spendTokenSpellSlot(room, reactor, COUNTERSPELL_LEVEL)) {
+  } else if (!ctx.manager.spendTokenSpellSlot(room, reactor, castLevel)) {
     return false;
   }
   if (!ctx.manager.spendSlot(room, choice.mapId, reactor, 'reaction')) return false;
 
   const targetLevel = Math.max(1, input.spell.level);
-  let success = COUNTERSPELL_LEVEL >= targetLevel;
+  let success = castLevel >= targetLevel;
   if (!success) {
     const mod = casterStatsFor(room, reactor, COUNTERSPELL_KEY)?.mod ?? 0;
     const roll = rollDice(d20Expr(mod));
@@ -299,52 +326,7 @@ export function resolveSpellCastWithReactions(ctx: ConnCtx, input: SpellCastInpu
   const room = ctx.getRoom();
   const resolve = () =>
     input.spell.key === CAT_SPRING_KEY ? resolveCatSpring(ctx, input) : resolveSpellCast(ctx, input);
-  // Fueled Spellfire: типизированный хук урона — окно выбора 1–2 костей хитов до резолва.
-  const resolveWithSpellfire = (): { error?: ErrorPayload } => {
-    const currentRoom = ctx.getRoom();
-    if (!currentRoom) return resolve();
-    if (input.spell.key === CAT_SPRING_KEY) return resolve();
-    const def = automationForSpell(input.spell, {
-      castLevel: input.castLevel,
-      characterLevel: input.characterLevel,
-      spellMod: input.stats?.mod,
-      invocations: sheetOfToken(currentRoom, input.caster).sheet?.invocations,
-      variant: input.variant,
-    });
-    const options = spellfireOptions(currentRoom, input.mapId, input.caster, def, input.variant);
-    if (!options) return resolve();
-    const opened = openReactionWindow(ctx, currentRoom, {
-      mapId: input.mapId,
-      trigger: 'spellCast',
-      sourceName: `${input.caster.name}: Питаемое пламя`,
-      offers: [
-        {
-          token: input.caster,
-          audience: audienceOf(ctx, currentRoom, input.mapId, input.caster),
-          options: options.map((count) => ({
-            id: `spellfire:${count}`,
-            name: `Питаемое пламя (${count} к.х.)`,
-            kind: 'feature' as const,
-          })),
-          apply: (choice: ReactionChoice): boolean => {
-            const after = ctx.getRoom();
-            if (!after || !choice.optionId) return true;
-            const count = Number(choice.optionId.slice('spellfire:'.length));
-            if (count === 1 || count === 2) {
-              const bonus = applySpellfire(ctx, after, input.mapId, input.caster, count);
-              if (bonus !== null) input.fueledBonus = bonus;
-            }
-            return false;
-          },
-        },
-      ],
-      done: () => {
-        if (ctx.getRoom()) resolve();
-      },
-    });
-    return opened ? {} : resolve();
-  };
-  if (!room) return resolveWithSpellfire();
+  if (!room) return resolve();
   let countered = false;
   const offers = counterspellOffers(ctx, room, input).map((offer) => ({
     ...offer,
@@ -361,7 +343,7 @@ export function resolveSpellCastWithReactions(ctx: ConnCtx, input: SpellCastInpu
       return false;
     },
   }));
-  if (!offers.length) return resolveWithSpellfire();
+  if (!offers.length) return resolve();
   const opened = openReactionWindow(ctx, room, {
     mapId: input.mapId,
     trigger: 'spellCast',
@@ -369,9 +351,8 @@ export function resolveSpellCastWithReactions(ctx: ConnCtx, input: SpellCastInpu
     offers,
     done: () => {
       if (countered) return;
-      const currentRoom = ctx.getRoom();
-      if (currentRoom) resolveWithSpellfire();
+      if (ctx.getRoom()) resolve();
     },
   });
-  return opened ? {} : resolveWithSpellfire();
+  return opened ? {} : resolve();
 }

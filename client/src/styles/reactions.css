@@ -150,19 +150,59 @@
   font-weight: 600;
 }
 
-/* Отскок заклинания: подсказка, цель списком и остаток отскоков. */
-.leap-prompt .rp-hint {
-  padding: 2px 2px 6px;
+/* Отскок заклинания: немодальная подсказка, цель выбирается кликом по карте. */
+.leap-target-prompt {
+  position: fixed;
+  left: 50%;
+  bottom: 22px;
+  transform: translateX(-50%);
+  z-index: var(--z-overlay);
+  width: min(460px, calc(100vw - 32px));
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 12px 14px;
+  background: var(--panel);
+  border: 1px solid var(--magic-2);
+  border-radius: 12px;
+  box-shadow: 0 10px 34px rgba(0, 0, 0, 0.55);
+}
+
+.ltp-head {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.ltp-body {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.ltp-hint {
   color: var(--text-dim);
   font-size: 12px;
 }
 
-.leap-target {
-  justify-content: flex-start;
+.ltp-ignore {
+  align-self: flex-end;
+  padding: 5px 10px;
+  border: 1px solid var(--magic-2);
+  border-radius: 8px;
+  background: var(--panel-2);
+  color: var(--text);
+  font-size: 12px;
+  cursor: pointer;
+}
+
+.ltp-ignore:hover {
+  border-color: var(--gold);
+  color: var(--gold);
 }
 
 .rp-leaps {
-  padding-top: 4px;
+  padding-top: 2px;
   color: var(--text-dim);
   font-size: 11px;
   text-align: right;

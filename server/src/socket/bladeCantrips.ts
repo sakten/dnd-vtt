@@ -27,6 +27,7 @@ import { fail } from './errors';
 import { applyDamage } from './damage';
 import { applyEffectTo } from './effectsApply';
 import { resolveWeaponAttackWithReactions } from './reactions/attack';
+import { offerSpellfire } from './spellfire';
 import type { SpellCastInput } from './spellResolve';
 
 /**
@@ -107,6 +108,17 @@ export function runBladeCantrip(ctx: ConnCtx, room: Room, input: SpellCastInput,
       if (spec.secondary) applySecondary(ctx, room, input, target, spec.secondary, input.stats);
       if (spec.hitEffect) applyHitEffect(ctx, room, input, target, spec.hitEffect);
     },
+  }, {
+    beforeDamage: (resume) =>
+      offerSpellfire({
+        ctx,
+        room,
+        mapId: input.mapId,
+        caster: input.caster,
+        def,
+        variant: input.variant,
+        onResolve: (dice) => resume(dice ?? undefined),
+      }),
   });
 }
 

@@ -30,11 +30,12 @@ beforeEach(() => {
 });
 
 describe('PromptHost', () => {
-  it('рендерит окно по kind и отправляет prompt:respond', () => {
+  it('рендерит окно отскока без списка целей и отправляет prompt:respond при отказе', () => {
     render(<PromptHost />);
-    fireEvent.click(screen.getByRole('button', { name: 'Гоблин' }));
+    expect(screen.queryByRole('button', { name: 'Гоблин' })).toBeNull();
+    fireEvent.click(screen.getByRole('button', { name: 'Не отскакивать' }));
     expect(emitted).toEqual([
-      { event: 'prompt:respond', payload: { id: 'leap1', response: { kind: 'leap', targetId: 't3' } } },
+      { event: 'prompt:respond', payload: { id: 'leap1', response: { kind: 'leap', targetId: null } } },
     ]);
     expect(useGameStore.getState().promptOffer).toBeNull();
   });

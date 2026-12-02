@@ -281,7 +281,12 @@ export default function TokenFieldsForm({
 
   return (
     <>
-      <TokenPassportFields value={value} onChange={onChange} />
+      <TokenPassportFields
+        value={value}
+        onChange={onChange}
+        senses={value.senses ?? []}
+        onSensesChange={isDm ? (senses) => onChange({ senses }) : undefined}
+      />
       <DescriptionField value={value} onChange={onChange} />
       <TokenPlayerFields value={value} onChange={onChange} isDm={isDm} canMark={canMarkPlayerToken} />
       <TokenHealthFields value={value} onChange={onChange} current={hpCurrent ?? 0} onCurrentChange={onHpCurrentChange} />
