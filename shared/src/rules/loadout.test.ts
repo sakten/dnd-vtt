@@ -3,7 +3,7 @@ import type { CharacterSheet } from '../domain/sheet';
 import type { EffectInstance } from '../domain/effects';
 import type { AttackEntry } from '../domain/token';
 import { HANDS_SHIELD } from './hands';
-import { applyWeaponOverrides, handOf, loadoutOf, weaponContextOf } from './loadout';
+import { applyAttackAbilityOverride, applyWeaponOverrides, handOf, loadoutOf, weaponContextOf } from './loadout';
 
 const sword: AttackEntry = {
   id: 'sw',
@@ -75,6 +75,51 @@ describe('Shillelagh (weaponOverride)', () => {
 
   it('вторая рука — урон без модификатора', () => {
     expect(applyWeaponOverrides(club, [shillelagh], ctx, { offhand: true }).damage).toBe('1d12');
+  });
+});
+
+describe('Пение клинка (attackAbility)', () => {
+  const bladesong: EffectInstance = {
+    id: 'bs',
+    name: 'Пение клинка',
+    duration: { type: 'rounds', rounds: 10 },
+    modifiers: [],
+    attackAbility: 'int',
+  };
+  const rapier: AttackEntry = {
+    id: 'rap',
+    name: 'Рапира',
+    hit: 'd20+6',
+    damage: '1d8+3',
+    damageType: 'piercing',
+    rangeType: 'melee',
+    rangeNormal: 5,
+    rangeLong: 0,
+    weaponKey: 'XPHB:Rapier',
+  };
+  const ctx = {
+    abilities: { str: 10, dex: 16, int: 18 },
+    classes: [{ className: 'wizard', subclass: 'bladesinging', level: 5 }],
+  };
+
+  it('попадание и урон — от Интеллекта (Bladework 2024)', () => {
+    const attack = loadoutOf({ attacks: [rapier], effects: [bladesong], ...ctx }).attacks[0]!;
+    expect(attack.hit).toBe('d20+7');
+    expect(attack.damage).toBe('1d8+4');
+  });
+
+  it('формулы с переменной характеристики тоже переводятся на Интеллект', () => {
+    const custom: AttackEntry = { ...rapier, hit: 'd20+dex+pb', damage: '1d8+dex' };
+    const attack = loadoutOf({ attacks: [custom], effects: [bladesong], ...ctx }).attacks[0]!;
+    expect(attack.hit).toBe('d20+4+pb');
+    expect(attack.damage).toBe('1d8+4');
+  });
+
+  it('вторая рука: попадание от Интеллекта, урон без положительного модификатора', () => {
+    const offhand: AttackEntry = { ...rapier, hit: 'd20+6', damage: '1d8' };
+    const attack = applyAttackAbilityOverride(offhand, [bladesong], ctx, { offhand: true });
+    expect(attack.hit).toBe('d20+7');
+    expect(attack.damage).toBe('1d8');
   });
 });
 

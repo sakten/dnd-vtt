@@ -71,6 +71,15 @@ function TokenView({ token, ghost = false }: { token: Token; ghost?: boolean }) 
   const visionViewersList = useVisionViewers();
   const lightMap = useMapLight();
 
+  // Токен исчез из-под курсора (ушел в тьму/скрыт/удалён) — не оставляем
+  // подсказку имени висеть на экране.
+  useEffect(
+    () => () => {
+      if (useGameStore.getState().hoverTokenId === token.id) setHoverToken(null);
+    },
+    [token.id, setHoverToken]
+  );
+
   const lockedByOther = token.lockedBy !== null && token.lockedBy !== selfId;
   const hpMax = statNumber(token.hpMax);
   const dead = hpMax > 0 && token.hpCurrent <= 0;
@@ -109,7 +118,10 @@ function TokenView({ token, ghost = false }: { token: Token; ghost?: boolean }) 
       // Что игрок реально видит: с опцией «Видимость в мгле», иначе в мгле — только своя клетка.
       seenAt = (cx, cy) =>
         viewers.some((v) =>
-          canSee({ x: v.x, y: v.y }, cellCenter(cx, cy, pathGrid), v.senses, sight, { fogSight })
+          canSee({ x: v.x, y: v.y }, cellCenter(cx, cy, pathGrid), v.senses, sight, {
+            fogSight,
+            edgeCells: Math.max(0, (v.sizeCells ?? 1) / 2),
+          })
         );
     }
     const targetCell = pointCell(world, pathGrid);
@@ -225,7 +237,10 @@ function TokenView({ token, ghost = false }: { token: Token; ghost?: boolean }) 
           .filter(
             (e) =>
               sight &&
-              canSee(point, e, senses, sight, { fogSight }) &&
+              canSee(point, e, senses, sight, {
+                fogSight,
+                edgeCells: Math.max(0, (current.cells ?? 1) / 2),
+              }) &&
               tokenSeenByConditions(current, e, grid.size, point)
           )
           .map((e) => e.id)

@@ -511,8 +511,10 @@ export const FEATURE_MECHANICS: Record<string, FeatureMechanicsSource> = {
           duration: { type: 'rounds', rounds: 10 },
           to: 'self',
           endsOnConditions: [...INCAPACITATING_CONDITIONS, 'dead'],
+          // Пение клинка: атаки оружием — от Интеллекта вместо Силы/Ловкости.
+          attackAbility: 'int',
           modifiers: [
-            { target: 'ac', mode: 'add', value: 'int' },
+            { target: 'ac', mode: 'add', value: 'int', min: 1 },
             { target: 'speed', mode: 'add', value: 10 },
             { target: 'check', mode: 'advantage', filter: { ability: 'dex', skill: 'acrobatics' } },
             { target: 'save', mode: 'add', value: 'int', filter: { ability: 'con', concentration: true } },

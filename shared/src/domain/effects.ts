@@ -123,6 +123,8 @@ export interface Modifier {
   mode: ModifierMode;
   /** Число, формула ('13+dex') или кость ('1d4'); нужно для add/set/multiply. */
   value?: number | string;
+  /** Нижняя граница значения `add` (Пение клинка: +1 к AC даже при Инт ≤ 10). */
+  min?: number;
   filter?: ModifierFilter;
 }
 
@@ -136,7 +138,11 @@ export type EffectDuration =
       /** Урон при провале повторного спасброска (Immolation: 4d6 огнём, эффект остаётся). */
       damage?: { dice: string; types: string[] };
     }
-  | { type: 'endOfTurn'; of: 'source' | 'target' }
+  /**
+   * `timing: 'start'` (по умолчанию) — до начала следующего хода носителя/источника;
+   * `timing: 'end'` — снимается в конце текущего хода (Tactical Shift).
+   */
+  | { type: 'endOfTurn'; of: 'source' | 'target'; timing?: 'start' | 'end' }
   | { type: 'concentration' }
   | { type: 'permanent' };
 
@@ -383,6 +389,11 @@ export interface EffectInstance {
   triggers?: TriggerInstance[];
   /** Оружейные атаки носителя считаются магическими (Magic Weapon). */
   magicWeapon?: boolean;
+  /**
+   * Броски атаки и урона оружием считаются от этой характеристики вместо
+   * Силы/Ловкости (Пение клинка: Интеллект).
+   */
+  attackAbility?: AbilityKey;
   /** Shillelagh: дубинка/посох в руке бьёт новой костью, типом и характеристикой. */
   weaponOverride?: WeaponOverride;
   /** Shadow Blade: синтетический клинок тени (кость, в руке/брошен). */

@@ -35,7 +35,7 @@ import type { Spell } from './spells';
  */
 const HASHES = {
   spells: '2133927495d56bbf',
-  catalog: '878a86729f114a68',
+  catalog: '145d6e1c5a8185fb',
   spellcasting: '142392258946ec63',
   subclassSpells: '0538db9846fc0bec',
   features: 'd78e880ad9f8c0c4',

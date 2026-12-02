@@ -156,6 +156,9 @@ export function registerResourceHandlers(ctx: ConnCtx) {
         slot.current = Math.min(slot.max, slot.current + count);
       }
       item.current -= 1;
+      // Пение клинка: Магическое восстановление возвращает один потраченный заряд.
+      const bladesong = res.resources.find((r) => r.key === 'wizard.bladesinging:bladesong');
+      if (bladesong && bladesong.current < bladesong.max) bladesong.current += 1;
       const author = room.players.find((p) => p.id === playerId)?.name ?? '?';
       ctx.systemMessage(room, { code: 'resources.arcaneRecovery', params: { name: author, levels: total } });
       ctx.emitResources(room, playerId);

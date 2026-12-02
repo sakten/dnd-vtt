@@ -24,7 +24,7 @@ export function applyTacticalShift(
     target: token,
     effectDef: {
       name: 'Тактический сдвиг',
-      duration: { type: 'endOfTurn', of: 'target' },
+      duration: { type: 'endOfTurn', of: 'target', timing: 'end' },
       modifiers: [],
       restrictions: { ignoresOpportunityAttacks: true },
     },

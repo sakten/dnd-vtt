@@ -38,6 +38,7 @@ export type ErrorCode =
   | 'shapeNoForm'
   | 'shapeNoUse'
   | 'shapeNoSpace'
+  | 'tokenNoSpace'
   | 'shapePolymorph'
   | 'shapeCrTooHigh'
   | 'shapeInForm'

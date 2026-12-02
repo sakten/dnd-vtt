@@ -151,7 +151,7 @@ export function rollParts(mods: Modifier[], abilities?: Partial<Record<AbilityKe
   for (const mod of mods) {
     if (mod.mode !== 'add' || mod.value === undefined) continue;
     if (isDiceValue(mod.value)) dice.push(String(mod.value).trim().toLowerCase());
-    else flat += evalModifierValue(mod.value, abilities);
+    else flat += Math.max(mod.min ?? Number.NEGATIVE_INFINITY, evalModifierValue(mod.value, abilities));
   }
   const { adv, dis } = rollBias(mods);
   return { flat, dice, mode: rollMode(adv, dis) };
@@ -427,7 +427,9 @@ export function modifiedValue(
   }
   for (const mod of mods) {
     if (mod.mode === 'add') {
-      value += mod.value !== undefined && isDiceValue(mod.value) ? 0 : evalModifierValue(mod.value ?? 0, abilities);
+      const added =
+        mod.value !== undefined && isDiceValue(mod.value) ? 0 : evalModifierValue(mod.value ?? 0, abilities);
+      value += Math.max(mod.min ?? Number.NEGATIVE_INFINITY, added);
     }
   }
   for (const mod of mods) {

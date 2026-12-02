@@ -1585,6 +1585,15 @@ describe('automationForSpell', () => {
     }
   });
 
+  it('Hex: выбор характеристики даёт помеху на проверки цели', () => {
+    const spell = makeSpell({ key: 'XPHB:Hex', name: 'Hex', automation: 'manual' });
+    expect(spell.automation.choices?.[0]?.options).toEqual(['str', 'dex', 'con', 'int', 'wis', 'cha']);
+    const def = automationForSpell(spell, { variant: 'int' });
+    expect(def.effects?.[1]?.modifiers).toEqual([
+      { target: 'check', mode: 'disadvantage', filter: { ability: 'int' } },
+    ]);
+  });
+
   it('свет: Faerie Fire dim, Sunbeam sunlight, Light/Daylight — источники света', () => {
     const faerie = automationForSpell(makeSpell({ key: 'XPHB:Faerie Fire', name: 'Faerie Fire', automation: 'manual' }));
     expect(faerie.effects?.[0]?.light).toEqual({ bright: 0, dim: 10 });

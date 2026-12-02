@@ -60,6 +60,27 @@ describe('resources:arcaneRecovery', () => {
     expect(room.resources.p1!.resources[0]!.current).toBe(0);
   });
 
+  it('возвращает один заряд Пения клинка вместе с ячейками', () => {
+    const room = makeRoom();
+    room.sheets.p1 = { ...wizardSheet(8), classes: [{ className: 'wizard', subclass: 'bladesinging', level: 8 }] };
+    room.resources.p1 = wizardResources();
+    room.resources.p1.resources.push({
+      id: 'song',
+      key: 'wizard.bladesinging:bladesong',
+      name: 'Пение клинка',
+      current: 0,
+      max: 3,
+      reset: 'long',
+      auto: true,
+    });
+    const f = makeConnCtx(room, { playerId: 'p1' });
+    registerResourceHandlers(f.ctx);
+
+    f.invoke('resources:arcaneRecovery', { slots: [{ level: 1, count: 1 }] });
+
+    expect(room.resources.p1!.resources.find((r) => r.key === 'wizard.bladesinging:bladesong')?.current).toBe(1);
+  });
+
   it('отклоняет превышение бюджета и не тратит ресурс', () => {
     const room = makeRoom();
     room.sheets.p1 = wizardSheet(8);

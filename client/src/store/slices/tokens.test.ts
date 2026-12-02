@@ -24,6 +24,7 @@ function setupState() {
     interaction: null,
     hoverTokenId: null,
     tokenMenuId: null,
+    chatError: null,
     movingTokens: {},
     dragGhost: null,
     dragPath: null,
@@ -239,6 +240,35 @@ describe('tokens slice: обновления', () => {
     expect(token().w).toBe(4 * DEFAULT_GRID.size);
     const update = emitted.find((e) => e.event === 'token:update');
     expect(update?.payload).toMatchObject({ mapId: 'm1', id: 't1', patch: { cells: 4 } });
+  });
+
+  it('setTokenFields не увеличивает токен поверх другого', () => {
+    const s = useGameStore.getState();
+    const map = s.scene.maps[0]!;
+    useGameStore.setState({
+      scene: {
+        ...s.scene,
+        maps: [
+          {
+            ...map,
+            tokens: [{ ...map.tokens[0]!, x: 25, y: 25 }, makeToken('t2', { x: 75, y: 25 })],
+          },
+        ],
+      },
+    });
+    emitted.length = 0;
+
+    useGameStore.getState().setTokenFields('t1', { cells: 2 });
+
+    expect(token()).toMatchObject({ cells: 1, x: 25, y: 25, w: 50, h: 50 });
+    expect(emitted.some((e) => e.event === 'token:update')).toBe(false);
+  });
+
+  it('setTokenFields при смене размера центрирует токен по сетке', () => {
+    useGameStore.getState().setTokenFields('t1', { x: 75, y: 75 });
+    useGameStore.getState().setTokenFields('t1', { cells: 2 });
+
+    expect(token()).toMatchObject({ cells: 2, x: 100, y: 100, w: 100, h: 100 });
   });
 });
 

@@ -343,8 +343,9 @@ describe('каталог черт (features.json)', () => {
     expect(def?.resolution).toBe('effect');
     expect(def?.targeting).toEqual({ kind: 'self' });
     expect(effect?.duration).toEqual({ type: 'rounds', rounds: 10 });
+    expect(effect?.attackAbility).toBe('int');
     expect(effect?.modifiers).toEqual([
-      { target: 'ac', mode: 'add', value: 'int' },
+      { target: 'ac', mode: 'add', value: 'int', min: 1 },
       { target: 'speed', mode: 'add', value: 10 },
       { target: 'check', mode: 'advantage', filter: { ability: 'dex', skill: 'acrobatics' } },
       { target: 'save', mode: 'add', value: 'int', filter: { ability: 'con', concentration: true } },

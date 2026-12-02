@@ -1,5 +1,5 @@
-import { describe, expect, it } from 'vitest';
-import { ELEMENTAL_AFFINITY_KEY, type CharacterSheet, type ConditionKey } from 'shared';
+import { describe, expect, it, vi } from 'vitest';
+import { ELEMENTAL_AFFINITY_KEY, type AttackEntry, type CharacterSheet, type ConditionKey } from 'shared';
 import { makeCombatRoom, makeResources, makeRoom, makeToken } from '../test/fixtures';
 import { makeConnCtx } from '../test/ctx';
 import { registerActionHandlers } from './actions';
@@ -191,9 +191,61 @@ describe('Пение клинка как классовое действие', (
 
     const effect = t1.effects.find((e) => e.name === 'Пение клинка');
     expect(effect?.duration).toEqual({ type: 'rounds', rounds: 10 });
-    expect(effect?.modifiers[0]).toMatchObject({ target: 'ac', mode: 'add', value: 'int' });
+    expect(effect?.attackAbility).toBe('int');
+    expect(effect?.modifiers[0]).toMatchObject({ target: 'ac', mode: 'add', value: 'int', min: 1 });
     expect(room.resources.p1!.resources[0]!.current).toBe(1);
     expect(room.scene.maps[0]!.combat.turns.e1!.bonusActionUsed).toBe(true);
+  });
+
+  it('Bladework: атака и урон оружием идут от Интеллекта', () => {
+    const rapier: AttackEntry = {
+      id: 'rapier',
+      name: 'Рапира',
+      hit: 'd20+5',
+      damage: '1d8+2',
+      damageType: 'piercing',
+      rangeType: 'melee',
+      rangeNormal: 5,
+      rangeLong: 0,
+      weaponKey: 'XPHB:Rapier',
+    };
+    const t1 = makeToken('t1', { libraryItemId: 'lib1', x: 100, y: 100, faction: 'ally' });
+    const t2 = makeToken('t2', { x: 100, y: 150, ac: '5', hpMax: '40', hpCurrent: 40, faction: 'enemy' });
+    const room = makeCombatRoom([t1, t2], { p1: 'lib1' });
+    room.sheets.p1 = {
+      ...sheet(),
+      abilities: { str: 10, dex: 14, con: 12, int: 18, wis: 10, cha: 10 },
+      classes: [{ className: 'wizard', subclass: 'bladesinging', level: 5 }],
+      attacks: [rapier],
+      hands: { right: 'rapier' },
+    };
+    room.resources.p1 = makeResources({
+      resources: [
+        {
+          id: 'bladesong',
+          key: 'wizard.bladesinging:bladesong',
+          name: 'Пение клинка',
+          current: 2,
+          max: 2,
+          reset: 'long',
+          auto: true,
+        },
+      ],
+    });
+    const f = makeConnCtx(room, { playerId: 'p1' });
+    registerActionHandlers(f.ctx);
+
+    f.invoke('action:use', {
+      mapId: 'm1',
+      tokenId: 't1',
+      actionId: 'class:wizard.bladesinging:bladesong',
+    });
+    const rand = vi.spyOn(Math, 'random').mockReturnValue(0.5);
+    f.invoke('action:use', { mapId: 'm1', tokenId: 't1', actionId: 'attack', attackIndex: 0, targetIds: ['t2'] });
+    rand.mockRestore();
+
+    // d20 = 11, попадание 11 + ПБ 3 + Инт 4 = 18; урон 1d8 (5) + Инт 4 = 9.
+    expect(t2.hpCurrent).toBe(31);
   });
 });
 

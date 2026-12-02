@@ -172,6 +172,67 @@ export function footprintHits(cx: number, cy: number, cells: number, set: Set<st
   return false;
 }
 
+/** Восемь направлений сетки: вперёд и боковая ось для шаблона конуса. */
+const CONE_FORWARD: { x: number; y: number }[] = [
+  { x: 1, y: 0 },
+  { x: 1, y: 1 },
+  { x: 0, y: 1 },
+  { x: -1, y: 1 },
+  { x: -1, y: 0 },
+  { x: -1, y: -1 },
+  { x: 0, y: -1 },
+  { x: 1, y: -1 },
+];
+
+/**
+ * Конус на сетке — шаблон 1-2-3 (и далее по 5 фт): в ряду `k` ровно `k`
+ * клеток. Направление квантуется до ближайшего из восьми.
+ *
+ * Прямые направления: второй (и каждый чётный) ряд сдвигается в сторону
+ * курсора — можно выбрать, какая из двух клеток ряда попадёт в конус.
+ * Диагонали: сплошной треугольник с катетами по осям, без «дырок» и без
+ * вылета за `size` по сеточной дистанции. Клетка вершины не входит.
+ * Это табличное приближение формы, а не точная евклидова 53°-область.
+ */
+function coneCells(spec: AreaSpec, originCell: { cx: number; cy: number }, dir: AreaPoint): string[] {
+  const octant = Math.round(Math.atan2(dir.y, dir.x) / (Math.PI / 4)) & 7;
+  const forward = CONE_FORWARD[octant]!;
+  const rows = Math.max(1, Math.round(spec.size / FEET_PER_CELL));
+  const keys: string[] = [];
+  // Диагональ: треугольник (a,b >= 1, a+b <= rows+1) вдоль двух осей.
+  // Он симметричен относительно диагонали, связен и укладывается в rows клеток.
+  if (octant % 2 === 1) {
+    const ax = { x: Math.sign(forward.x), y: 0 };
+    const ay = { x: 0, y: Math.sign(forward.y) };
+    for (let a = 1; a <= rows; a++) {
+      for (let b = 1; b <= rows - a + 1; b++) {
+        keys.push(
+          areaCellKey(
+            originCell.cx + ax.x * a + ay.x * b,
+            originCell.cy + ax.y * a + ay.y * b
+          )
+        );
+      }
+    }
+    return keys;
+  }
+  // Прямое направление: боковая ось (в экранных координатах y вниз — по часовой).
+  const lateral = { x: -forward.y, y: forward.x };
+  // Куда курсор смещён от оси: туда и сдвигаем второй/чётные ряды.
+  const side = dir.x * lateral.x + dir.y * lateral.y;
+  const shift = side < 0 ? -1 : 1;
+  for (let row = 1; row <= rows; row++) {
+    const even = row % 2 === 0;
+    const start = even ? (shift > 0 ? -row / 2 + 1 : -row / 2) : -(row - 1) / 2;
+    for (let offset = start; offset < start + row; offset++) {
+      const cx = originCell.cx + forward.x * row + lateral.x * offset;
+      const cy = originCell.cy + forward.y * row + lateral.y * offset;
+      keys.push(areaCellKey(cx, cy));
+    }
+  }
+  return keys;
+}
+
 /**
  * Клетки, попавшие в шаблон. `origin` — точка привязки (для конуса/линии —
  * вершина), `direction` — направление для конуса/линии (мировая точка).
@@ -186,6 +247,7 @@ export function areaCells(
   const originCell = pointCell(origin, grid);
   const center = cellCenter(originCell.cx, originCell.cy, grid);
   const dir = directionUnit(direction, center);
+  if (spec.shape === 'cone' && dir) return coneCells(spec, originCell, dir);
   const span = Math.ceil((spec.size + (spec.width ?? 0)) / FEET_PER_CELL) + 2;
   const keys: string[] = [];
 
@@ -308,8 +370,9 @@ export function spreadCells(
 ): Set<string> {
   const start = pointCell(origin, grid);
   const startKey = areaCellKey(start.cx, start.cy);
-  if (!cells.has(startKey)) return cells;
-  const reached = new Set<string>([startKey]);
+  // Конус-шаблон может не включать клетку вершины (кастер не в области),
+  // но заливка всё равно должна стартовать из неё и учитывать стены.
+  const reached = new Set<string>();
   const queue: Array<{ cx: number; cy: number }> = [start];
   for (let head = 0; head < queue.length; head++) {
     const cur = queue[head]!;
@@ -332,5 +395,6 @@ export function spreadCells(
       queue.push(next);
     }
   }
+  if (cells.has(startKey)) reached.add(startKey);
   return reached;
 }

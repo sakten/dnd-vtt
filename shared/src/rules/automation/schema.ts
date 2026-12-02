@@ -255,7 +255,11 @@ const duration: Record<string, unknown> = {
     },
     {
       type: 'object',
-      properties: { type: { const: 'endOfTurn' }, of: enumOf(['source', 'target']) },
+      properties: {
+        type: { const: 'endOfTurn' },
+        of: enumOf(['source', 'target']),
+        timing: enumOf(['start', 'end']),
+      },
       required: ['type', 'of'],
       additionalProperties: false,
     },
@@ -457,6 +461,7 @@ const modifierSpec: Record<string, unknown> = {
     target: enumOf(MODIFIER_TARGETS),
     mode: enumOf(MODIFIER_MODES),
     value: { $ref: '#/$defs/valueExpr' },
+    min: { type: 'number' },
     filter: { $ref: '#/$defs/modifierFilterSpec' },
   },
   required: ['target', 'mode'],
@@ -469,6 +474,7 @@ const modifierPlain: Record<string, unknown> = {
     target: enumOf(MODIFIER_TARGETS),
     mode: enumOf(MODIFIER_MODES),
     value: { type: ['number', 'string'] },
+    min: { type: 'number' },
     filter: {
       type: 'object',
       properties: {

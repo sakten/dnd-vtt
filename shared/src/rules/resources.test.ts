@@ -17,6 +17,23 @@ describe('arcaneRecoveryBudget', () => {
   });
 });
 
+describe('autoResourceDefs: Пение клинка', () => {
+  it('заряды = модификатор Интеллекта, минимум 1', () => {
+    const defs = autoResourceDefs(
+      [{ className: 'wizard', subclass: 'bladesinging', level: 2 }],
+      sheetMods({ str: 10, dex: 10, con: 10, int: 18, wis: 10, cha: 10 })
+    );
+    const song = defs.find((d) => d.key === 'wizard.bladesinging:bladesong');
+    expect(song?.max).toBe(4);
+
+    const weak = autoResourceDefs(
+      [{ className: 'wizard', subclass: 'bladesinging', level: 2 }],
+      sheetMods({ str: 10, dex: 10, con: 10, int: 10, wis: 10, cha: 10 })
+    );
+    expect(weak.find((d) => d.key === 'wizard.bladesinging:bladesong')?.max).toBe(1);
+  });
+});
+
 describe('autoResourceDefs: бесплатные касты фитов', () => {
   it('Проклинатель Шэдоумура даёт заряд Hex без выбранного заклинания', () => {
     const mods = sheetMods({ str: 10, dex: 10, con: 10, int: 10, wis: 10, cha: 10 });

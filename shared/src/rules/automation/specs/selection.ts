@@ -34,6 +34,8 @@ export const SELECTION_SPECS: Record<string, AutomationSpec> = {
     name: 'Hex',
     primary: 'effect',
     concentration: true,
+    // Проклятие: помеха на проверки выбранной характеристики.
+    choices: [{ id: 'ability', param: 'ability', options: ['str', 'dex', 'con', 'int', 'wis', 'cha'] }],
     effects: [
       {
         id: 'hex',
@@ -42,6 +44,7 @@ export const SELECTION_SPECS: Record<string, AutomationSpec> = {
         concentration: true,
         to: 'self',
         markTarget: true,
+        variant: { ref: 'choice' },
         modifiers: [{ target: 'damage', mode: 'add', value: '1d6necrotic' }],
         actions: [
           {
@@ -61,7 +64,8 @@ export const SELECTION_SPECS: Record<string, AutomationSpec> = {
         duration: CONCENTRATION,
         concentration: true,
         to: 'targets',
-        modifiers: [],
+        variant: { ref: 'choice' },
+        modifiers: [{ target: 'check', mode: 'disadvantage', filter: { ability: { ref: 'choice' } } }],
         mark: true,
       },
     ],

@@ -53,7 +53,8 @@ describe('Tactical Shift', () => {
     const turn = room.scene.maps[0]!.combat.turns.e1!;
     expect(turn.bonusActionUsed).toBe(true);
     expect(turn.movementMax).toBe(45);
-    expect(token.effects.some((e) => e.restrictions?.ignoresOpportunityAttacks)).toBe(true);
+    const shift = token.effects.find((e) => e.restrictions?.ignoresOpportunityAttacks);
+    expect(shift?.duration).toEqual({ type: 'endOfTurn', of: 'target', timing: 'end' });
   });
 
   it('до 5 уровня эффекта нет', () => {

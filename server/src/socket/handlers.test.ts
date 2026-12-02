@@ -11,6 +11,7 @@ import {
 } from 'shared';
 import type { Room } from '../roomTypes';
 import { actorStats } from '../room/actor';
+import { checkPartsForToken } from '../room/effects';
 import { makeCombatRoom as makeRoom, makeResources, makeRoom as makePlainRoom, makeToken } from '../test/fixtures';
 import { makeConnCtx as makeCtx } from '../test/ctx';
 import { registerCombatHandlers } from './combat';
@@ -213,6 +214,58 @@ describe('action:use', () => {
     expect(target.hpCurrent).toBeLessThan(30);
     expect(room.chat.some((m) => m.kind === 'roll' && m.rollKind === 'save')).toBe(true);
     expect(combatOf(room).turns.e1!.actionUsed).toBe(true);
+  });
+
+  it("Dragon's Breath: боковая клетка конуса 1-2-3 тоже попадает", () => {
+    const caster = makeToken('t1', {
+      libraryItemId: 'lib1',
+      x: 125,
+      y: 125,
+      statblock: {
+        abilities: { ...DEFAULT_ABILITIES },
+        spellcasting: { ability: 'int', dc: 13, spells: [] },
+        actions: [],
+      },
+    });
+    // Относительно клетки кастера (2,2) цель стоит в (-1,2) — боковой ряд шаблона.
+    const target = makeToken('t2', { x: 75, y: 225, hpMax: '30', hpCurrent: 30 });
+    const room = makeRoom([caster, target], { p1: 'lib1' });
+    caster.effects.push({
+      id: 'db1',
+      name: "Dragon's Breath",
+      sourceId: 't1',
+      duration: { type: 'concentration' },
+      concentration: true,
+      modifiers: [],
+      actions: [
+        {
+          id: 'breath',
+          name: 'Выдох',
+          cost: 'action',
+          def: {
+            key: "XPHB:Dragon's Breath",
+            name: 'Выдох',
+            resolution: 'save',
+            save: { ability: 'dex', half: true },
+            damage: { dice: '3d6', types: ['cold'] },
+            area: { shape: 'cone', size: 15 },
+            targeting: { kind: 'area', area: { shape: 'cone', size: 15 }, range: 15 },
+          },
+        },
+      ],
+    });
+    const f = makeCtx(room, { playerId: 'p1' });
+    registerActionHandlers(f.ctx);
+    const rand = vi.spyOn(Math, 'random').mockReturnValue(0);
+    f.invoke('action:use', {
+      mapId: 'm1',
+      tokenId: 't1',
+      actionId: 'spell:db1:breath',
+      origin: { x: 125, y: 125 },
+      direction: { x: 125, y: 500 },
+    });
+    rand.mockRestore();
+    expect(target.hpCurrent).toBeLessThan(30);
   });
 
   it("Dragon's Breath: каст вешает действие, Выдох кидает спас по врагу", () => {
@@ -1051,15 +1104,33 @@ describe('action:use', () => {
     registerSpellHandlers(f.ctx);
     registerActionHandlers(f.ctx);
 
-    f.invoke('spell:cast', { mapId: 'm1', tokenId: 't1', spellKey: 'XPHB:Hex', slotLevel: 1, targetIds: ['t2'] });
+    f.invoke('spell:cast', {
+      mapId: 'm1',
+      tokenId: 't1',
+      spellKey: 'XPHB:Hex',
+      slotLevel: 1,
+      targetIds: ['t2'],
+      variant: 'int',
+    });
 
     const tokens = room.scene.maps[0]!.tokens;
     const mark = tokens[0]!.effects.find((e) => e.sourceKey === 'XPHB:Hex' && e.modifiers.length)!;
     expect(mark.modifiers[0]?.filter?.targetId).toBe('t2');
-    const chip = tokens[1]!.effects.find((e) => e.sourceKey === 'XPHB:Hex' && !e.modifiers.length);
+    const chip = tokens[1]!.effects.find((e) => e.sourceKey === 'XPHB:Hex' && e.mark);
     expect(chip?.mark).toBe(true);
+    expect(chip?.modifiers[0]).toMatchObject({
+      target: 'check',
+      mode: 'disadvantage',
+      filter: { ability: 'int' },
+    });
+    expect(checkPartsForToken(room, tokens[1]!, { ability: 'int' }).mode).toBe('d');
+    expect(checkPartsForToken(room, tokens[1]!, { ability: 'str' }).mode).toBeUndefined();
 
-    tokens[1]!.hpCurrent = 0;
+    // Настоящая смерть цели: чистильщик эффектов не должен снять сам Hex
+    // вместе с действием «Перенести метку».
+    f.ctx.manager.adjustTokenHp(room, 'm1', tokens[1]!, -100, { damageEvent: true });
+    expect(tokens[1]!.conditions.some((c) => c.key === 'dead')).toBe(true);
+    expect(tokens[0]!.effects.some((e) => e.id === mark.id)).toBe(true);
     combatOf(room).turns.e1!.bonusActionUsed = false; // перенос — на следующем ходу
     f.invoke('action:use', {
       mapId: 'm1',
@@ -1069,8 +1140,16 @@ describe('action:use', () => {
     });
 
     expect(mark.modifiers[0]?.filter?.targetId).toBe('t3');
-    expect(tokens[1]!.effects.some((e) => e.sourceKey === 'XPHB:Hex' && !e.modifiers.length)).toBe(false);
-    expect(tokens[2]!.effects.find((e) => e.sourceKey === 'XPHB:Hex' && !e.modifiers.length)?.mark).toBe(true);
+    expect(tokens[1]!.effects.some((e) => e.sourceKey === 'XPHB:Hex' && e.mark)).toBe(false);
+    const movedChip = tokens[2]!.effects.find((e) => e.sourceKey === 'XPHB:Hex' && e.mark);
+    expect(movedChip?.mark).toBe(true);
+    expect(movedChip?.modifiers[0]).toMatchObject({
+      target: 'check',
+      mode: 'disadvantage',
+      filter: { ability: 'int' },
+    });
+    expect(checkPartsForToken(room, tokens[2]!, { ability: 'int' }).mode).toBe('d');
+    expect(checkPartsForToken(room, tokens[1]!, { ability: 'int' }).mode).toBeUndefined();
     expect(combatOf(room).turns.e1!.bonusActionUsed).toBe(true);
     expect(room.chat.some((m) => m.kind === 'text' && m.system?.code === 'automation.markMoved')).toBe(true);
   });
@@ -3471,6 +3550,54 @@ describe('token:update права', () => {
     expect(token.faction).toBe('neutral');
     expect(token.speed).toBe(DEFAULT_SPEED);
     expect(token.statblock).toBeUndefined();
+  });
+
+  it('ресайз не налезает на другой токен', () => {
+    const room = makeRoom(
+      [
+        makeToken('t1', { x: 25, y: 25 }),
+        makeToken('t2', { x: 75, y: 25 }),
+      ],
+      {}
+    );
+    const f = makeCtx(room, { dm: true });
+    registerTokenHandlers(f.ctx);
+    const [token, other] = room.scene.maps[0]!.tokens;
+
+    f.invoke('token:update', { mapId: 'm1', id: 't1', patch: { cells: 2 } });
+
+    const error = f.emitted.find((e) => e.event === 'chat:error')?.payload as { code?: string } | undefined;
+    expect(error?.code).toBe('tokenNoSpace');
+    expect(token!.cells).toBe(1);
+    expect(token!.w).toBe(50);
+    expect(other!.cells).toBe(1);
+  });
+
+  it('смена размера центрирует токен и двигает origin привязанной зоны', () => {
+    const zone = {
+      id: 'z1',
+      name: 'Aura',
+      sourceKey: 'TEST:Aura',
+      sourceId: 't1',
+      origin: { x: 75, y: 75 },
+      area: { shape: 'sphere' as const, size: 30 },
+      duration: { type: 'permanent' as const },
+      anchor: 'source' as const,
+      occupants: [],
+    };
+    const room = makeRoom([makeToken('t1', { x: 75, y: 75 })], {});
+    room.scene.maps[0]!.zones = [zone];
+    const f = makeCtx(room, { dm: true });
+    registerTokenHandlers(f.ctx);
+    const token = room.scene.maps[0]!.tokens[0]!;
+
+    f.invoke('token:update', { mapId: 'm1', id: 't1', patch: { cells: 2 } });
+
+    expect(token.w).toBe(100);
+    expect(token.h).toBe(100);
+    expect(token.x).toBe(100);
+    expect(token.y).toBe(100);
+    expect(room.scene.maps[0]!.zones[0]!.origin).toEqual({ x: 100, y: 100 });
   });
 
   it('DM меняет faction/speed/statblock', () => {

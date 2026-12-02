@@ -1,4 +1,5 @@
 import {
+  applyAttackAbilityOverride,
   hasCondition,
   hostileTokens as hostile,
   isIncapacitated,
@@ -37,8 +38,15 @@ export interface OpportunitySource {
 
 /** Melee-атаки текущего облика: в форме — статблок зверя (actorStats), иначе своё оружие. */
 function meleeWeapons(room: Room, token: Token): AttackEntry[] {
-  const hasSheet = !!sheetOfToken(room, token).sheet;
-  return actorStats(room, token).attacks.filter((a) => {
+  const { sheet } = sheetOfToken(room, token);
+  const stats = actorStats(room, token);
+  const hasSheet = !!sheet;
+  const context = {
+    abilities: stats.abilities ?? {},
+    classes: sheet?.classes ?? [],
+    ...(sheet?.choices ? { choices: sheet.choices } : {}),
+  };
+  return stats.attacks.map((a) => applyAttackAbilityOverride(a, token.effects, context)).filter((a) => {
     if (!a.hit) return false;
     // «Без дистанции» — атаки статблоков (укус и т.п.); у персонажа такую запись
     // (например, добавленный вручную кантрип-«выстрел») в OA не предлагаем.

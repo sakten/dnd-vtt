@@ -1,6 +1,7 @@
 import {
   actionSlotAvailable,
   actionTargeting,
+  applyAttackAbilityOverride,
   applyWeaponOverrides,
   automationForAction,
   casterStats,
@@ -44,6 +45,7 @@ import {
   weaponMastery,
   withAdvantage,
   withRollParts,
+  type AbilityKey,
   type ActionCost,
   type ActionDef,
   type AreaSpec,
@@ -220,20 +222,36 @@ function retargetMark(
   for (const mod of mark.modifiers) {
     if (mod.filter?.targetId) mod.filter = { ...mod.filter, targetId: newTarget.id };
   }
-  // Чип метки: снять со старой цели, повесить на новую.
+  // Чип метки: снять со старой цели, повесить на новую с тем же выбором характеристики.
+  const oldChip = marked?.effects.find(
+    (e) => e.mark === true && e.sourceKey === mark.sourceKey && e.sourceId === mark.sourceId
+  );
   if (marked && marked.id !== newTarget.id) {
     for (const chip of marked.effects.filter(
-      (e) => e.sourceKey === mark.sourceKey && e.sourceId === mark.sourceId && !e.modifiers.length
+      (e) => e.mark === true && e.sourceKey === mark.sourceKey && e.sourceId === mark.sourceId
     )) {
       ctx.manager.removeEffect(room, marked, chip.id);
     }
     ctx.emitToken(room, 'token:update', mapId, marked);
   }
+  const chipModifiers = oldChip
+    ? oldChip.modifiers.map(({ id: _id, ...mod }) => mod)
+    : mark.variant
+      ? [{ target: 'check' as const, mode: 'disadvantage' as const, filter: { ability: mark.variant as AbilityKey } }]
+      : [];
   applyEffectTo(ctx, room, {
     sourceKey: mark.sourceKey ?? def.key,
     sourceId: mark.sourceId ?? token.id,
     mapId,
-    effectDef: { name: mark.name, duration: { type: 'concentration' }, concentration: true, to: 'targets', modifiers: [], mark: true },
+    effectDef: {
+      name: mark.name,
+      duration: { type: 'concentration' },
+      concentration: true,
+      to: 'targets',
+      variant: mark.variant,
+      modifiers: chipModifiers,
+      mark: true,
+    },
     target: newTarget,
   });
   ctx.emitToken(room, 'token:update', mapId, token);
@@ -805,7 +823,13 @@ export function registerActionHandlers(ctx: ConnCtx) {
         const agileParry = agileParryEligible(ctx, room, mapId, token, sheet, action.id, offhand);
         const offTurn = manager.turnStateFor(room, mapId, token);
         const offRestrictions = restrictionsFor(token.conditions, token.effects);
-        let attackEntry = entry;
+        let attackEntry =
+          action.id === 'unarmedStrike'
+            ? applyAttackAbilityOverride(entry, token.effects, {
+                abilities: manager.abilitiesForToken(room, token) ?? {},
+                classes: sheet?.classes ?? [],
+              })
+            : entry;
         let offhandNick = false;
         if (cleave) {
           // Прорубающее: вторая цель в 5 фт от цели последнего попадания и в досягаемости,
@@ -836,11 +860,17 @@ export function registerActionHandlers(ctx: ConnCtx) {
             return;
           }
           const abilities = manager.abilitiesForToken(room, token) ?? {};
+          const weaponContext = { abilities, classes: sheet?.classes ?? [] };
           attackEntry = {
-            ...applyWeaponOverrides(
-              weaponAttackEntry(weapon, { abilities, classes: sheet?.classes ?? [] }, { offhand: true }),
+            ...applyAttackAbilityOverride(
+              applyWeaponOverrides(
+                weaponAttackEntry(weapon, weaponContext, { offhand: true }),
+                token.effects,
+                weaponContext,
+                { offhand: true }
+              ),
               token.effects,
-              { abilities, classes: sheet?.classes ?? [] },
+              weaponContext,
               { offhand: true }
             ),
             name: entry.name || weapon.name,
@@ -874,11 +904,17 @@ export function registerActionHandlers(ctx: ConnCtx) {
             }
           }
           const abilities = manager.abilitiesForToken(room, token) ?? {};
+          const weaponContext = { abilities, classes: sheet?.classes ?? [] };
           attackEntry = {
-            ...applyWeaponOverrides(
-              weaponAttackEntry(weapon, { abilities, classes: sheet?.classes ?? [] }, { offhand: true }),
+            ...applyAttackAbilityOverride(
+              applyWeaponOverrides(
+                weaponAttackEntry(weapon, weaponContext, { offhand: true }),
+                token.effects,
+                weaponContext,
+                { offhand: true }
+              ),
               token.effects,
-              { abilities, classes: sheet?.classes ?? [] },
+              weaponContext,
               { offhand: true }
             ),
             name: entry.name || weapon.name,

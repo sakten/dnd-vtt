@@ -66,12 +66,36 @@ describe('areaCells', () => {
     expect(new Set(areaCells({ shape: 'sphere', size: 20 }, origin, null, grid)).has('4,4')).toBe(false);
   });
 
-  it('конус: 53° от направления и не дальше длины', () => {
+  it('конус: шаблон 1-2-3 без клетки кастера', () => {
     const cells = new Set(areaCells({ shape: 'cone', size: 15 }, origin, east, grid));
-    expect(cells.has('0,0')).toBe(true);
-    expect(cells.has('2,0')).toBe(true);
+    expect(cells).toEqual(new Set(['1,0', '2,0', '2,1', '3,-1', '3,0', '3,1']));
+    // Клетка кастера и клетки дальше 15 фт не входят.
+    expect(cells.has('0,0')).toBe(false);
     expect(cells.has('4,0')).toBe(false);
     expect(cells.has('0,1')).toBe(false);
+  });
+
+  it('конус: курсор выбирает сторону второго ряда', () => {
+    const northish = new Set(areaCells({ shape: 'cone', size: 15 }, origin, { x: 100, y: 15 }, grid));
+    expect(northish).toEqual(new Set(['1,0', '2,-1', '2,0', '3,-1', '3,0', '3,1']));
+
+    const southish = new Set(areaCells({ shape: 'cone', size: 15 }, origin, { x: 100, y: 35 }, grid));
+    expect(southish).toEqual(new Set(['1,0', '2,0', '2,1', '3,-1', '3,0', '3,1']));
+  });
+
+  it('конус по диагонали: сплошной треугольник в пределах длины', () => {
+    const cells = new Set(areaCells({ shape: 'cone', size: 15 }, origin, { x: 100, y: 100 }, grid));
+    expect(cells).toEqual(new Set(['1,1', '1,2', '1,3', '2,1', '2,2', '3,1']));
+    // Ни одна клетка не выходит за 3 клетки (15 фт) по сеточной дистанции.
+    for (const key of cells) {
+      const [cx, cy] = key.split(',').map(Number);
+      expect(Math.max(Math.abs(cx ?? 0), Math.abs(cy ?? 0))).toBeLessThanOrEqual(3);
+    }
+  });
+
+  it('конус: ряды растут по 5 фт (30 фт — 1..6)', () => {
+    const cells = areaCells({ shape: 'cone', size: 30 }, origin, east, grid);
+    expect(cells).toHaveLength(21);
   });
 
   it('линия: длина и ширина 5 фт', () => {

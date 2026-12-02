@@ -153,13 +153,17 @@ export interface SightContext {
 export interface SeeOptions {
   ignoreAreas?: boolean;
   fogSight?: number;
+  /** Радиус подошвы зрителя в клетках: зрение считается от края модели. */
+  edgeCells?: number;
 }
 
-/** Зритель обзора: позиция и сенсы токена. */
+/** Зритель обзора: позиция, сенсы и размер подошвы в клетках (для зрения от края). */
 export interface Viewer {
   x: number;
   y: number;
   senses: Token['senses'];
+  /** Полный размер токена в клетках; отсутствует/1 — Medium. */
+  sizeCells?: number;
 }
 
 /** Входные данные для расчёта видимых клеток (вуаль, подсветка целей). */
@@ -348,11 +352,14 @@ function sensesForKind(senses: Sense[] | undefined, kind: LightAreaKind): Sense[
 export function visionRadiiCells(
   darkness: boolean,
   senses: Sense[] | undefined,
-  kind: LightAreaKind | null = null
+  kind: LightAreaKind | null = null,
+  edgeCells = 0
 ): (number | null)[] {
   if (!kind && !darkness) return [null];
   const allowed = kind ? sensesForKind(senses, kind) : senses ?? [];
-  const radii = allowed.map((s) => Math.floor(Math.max(0, s.range) / 5)).filter((r) => r > 0);
+  const radii = allowed
+    .map((s) => Math.floor(Math.max(0, s.range) / 5) + Math.max(0, edgeCells))
+    .filter((r) => r > 0);
   if (radii.length > 0) return radii;
   return kind === 'magical' || kind === 'obscured' || kind === 'opaque' ? [0] : [1];
 }
@@ -491,7 +498,9 @@ function pointVisible(
     if (manhattan <= fogSight) return true;
   }
   const distance = cellChebyshev(fromCell, targetCell);
-  const radii = opts.radiiFor ? opts.radiiFor(kind) : visionRadiiCells(ctx.darkness, senses, kind);
+  const radii = opts.radiiFor
+    ? opts.radiiFor(kind)
+    : visionRadiiCells(ctx.darkness, senses, kind, opts.edgeCells ?? 0);
   return radii.some((r) => r === null || distance <= r);
 }
 
@@ -534,7 +543,12 @@ export function unseenBetween(
  */
 export function enterableCell(sight: SightContext, viewers: Viewer[], center: Point): boolean {
   if (visionKindAt(sight, center) !== null) return true;
-  return viewers.some((v) => canSee({ x: v.x, y: v.y }, center, v.senses, sight, { ignoreAreas: true }));
+  return viewers.some((v) =>
+    canSee({ x: v.x, y: v.y }, center, v.senses, sight, {
+      ignoreAreas: true,
+      edgeCells: Math.max(0, (v.sizeCells ?? 1) / 2),
+    })
+  );
 }
 
 /** Зрители обзора: объединение всех токенов игроков либо только свои (флаг «Объединять обзор игроков»). */
@@ -542,14 +556,18 @@ export function visionViewers(tokens: Token[], merge: boolean, isOwn: (token: To
   const party = tokens.filter((t) => t.isPlayerToken);
   const own = party.filter(isOwn);
   const use = merge || own.length === 0 ? party : own;
-  const viewers = use.map((t) => ({ x: t.x, y: t.y, senses: tokenSenses(t) }));
+  const viewerOf = (t: Token): Viewer => {
+    const sizeCells = Math.max(1, Math.round(t.cells ?? 1));
+    return { x: t.x, y: t.y, senses: tokenSenses(t), ...(sizeCells > 1 ? { sizeCells } : {}) };
+  };
+  const viewers = use.map(viewerOf);
   // Find Familiar: обзор через фамильяра добавляется к своему (XPHB 2024 — своё зрение не теряется).
   for (const viewer of use) {
     for (const effect of viewer.effects ?? []) {
       if (!effect.viewFrom) continue;
       const source = tokens.find((t) => t.id === effect.viewFrom);
       if (!source || use.includes(source)) continue;
-      viewers.push({ x: source.x, y: source.y, senses: tokenSenses(source) });
+      viewers.push(viewerOf(source));
     }
   }
   return viewers;
@@ -580,11 +598,13 @@ export function visibleCells(input: VisionInput): Set<string> | null {
   const visible = new Set<string>();
   for (const viewer of viewers) {
     const viewerKind = visionKindAt(sight, { x: viewer.x, y: viewer.y });
+    // Зрение от края подошвы: половина размера токена в клетках.
+    const edgeCells = Math.max(0, (viewer.sizeCells ?? 1) / 2);
     const radiiByKind = new Map<LightAreaKind | null, (number | null)[]>();
     const radiiFor = (kind: LightAreaKind | null): (number | null)[] => {
       let radii = radiiByKind.get(kind);
       if (!radii) {
-        radii = visionRadiiCells(darkness, viewer.senses, kind);
+        radii = visionRadiiCells(darkness, viewer.senses, kind, edgeCells);
         radiiByKind.set(kind, radii);
       }
       return radii;
@@ -605,6 +625,7 @@ export function visibleCells(input: VisionInput): Set<string> | null {
           targetCell: { cx, cy },
           lit,
           radiiFor,
+          edgeCells,
           skipWalls: true,
         });
         if (seen) visible.add(key);

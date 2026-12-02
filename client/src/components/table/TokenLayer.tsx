@@ -35,6 +35,8 @@ interface Props {
   hidden: Set<string>;
   /** Токены, скрытые невидимостью от текущего зрителя. */
   invisibleHidden: Set<string>;
+  /** Токены вне обзора/в темноте для текущего зрителя (не рисуем — иначе виден ховер). */
+  visionHidden: Set<string>;
   /** Изгнанные (Banishment) для текущего зрителя: у не-DM скрыты, у DM — призрак. */
   banishedHidden: Set<string>;
   /** Скрыть все токены (карта ещё не расставлена: игрок не должен видеть ни карту, ни чужие токены). */
@@ -51,6 +53,7 @@ export default function TokenLayer({
   isDm,
   hidden,
   invisibleHidden,
+  visionHidden,
   banishedHidden,
   allHidden,
   dragGhost,
@@ -73,6 +76,7 @@ export default function TokenLayer({
           (tok) =>
             (isDm || !isCellHidden(fog, hidden, tok.x, tok.y)) &&
             !invisibleHidden.has(tok.id) &&
+            !visionHidden.has(tok.id) &&
             !banishedHidden.has(tok.id)
         )
         .map((tok) => (

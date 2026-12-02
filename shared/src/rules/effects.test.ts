@@ -222,6 +222,12 @@ describe('производные значения', () => {
     expect(modifiedValue(10, [haste], 'ac')).toBe(12);
     expect(modifiedValue(30, [haste, longstrider], 'speed')).toBe(80);
 
+    // Нижняя граница add (Пение клинка: +1 к AC даже при Инт ≤ 10).
+    const song = effect({ modifiers: [mod({ target: 'ac', mode: 'add', value: 'int', min: 1 })] });
+    expect(modifiedValue(10, [song], 'ac', {}, { int: 10 })).toBe(11);
+    expect(modifiedValue(10, [song], 'ac', {}, { int: 8 })).toBe(11);
+    expect(modifiedValue(10, [song], 'ac', {}, { int: 18 })).toBe(14);
+
     // Дробный множитель (Slow/Spirit Guardians): 0.5 не округляется до 1.
     const slow = effect({ modifiers: [mod({ target: 'speed', mode: 'multiply', value: 0.5 })] });
     expect(modifiedValue(30, [slow], 'speed')).toBe(15);
@@ -500,13 +506,25 @@ describe('каталог эффектов заклинаний', () => {
     expect(automationForSpell(spellByKey('XPHB:Fireball')).effects).toBeUndefined();
   });
 
-  it('Hex привязывает бонус урона к метке', () => {
+  it('Hex привязывает бонус урона к метке и помеху к проверкам выбранной характеристики', () => {
     const spell = spellByKey('XPHB:Hex');
-    const defs = automationForSpell(spell).effects;
+    expect(spell.automation.choices?.[0]).toMatchObject({
+      param: 'ability',
+      options: ['str', 'dex', 'con', 'int', 'wis', 'cha'],
+    });
+    const def = automationForSpell(spell, { variant: 'wis' });
+    const defs = def.effects;
     expect(defs?.[0]!.markTarget).toBe(true);
     expect(defs?.[0]!.to).toBe('self');
+    expect(defs?.[0]!.variant).toBe('wis');
     expect(defs![0]!.modifiers[0]!).toMatchObject({ target: 'damage', mode: 'add', value: '1d6necrotic' });
     expect(defs?.[1]!.to).toBe('targets');
+    expect(defs?.[1]!.variant).toBe('wis');
+    expect(defs?.[1]!.modifiers[0]).toMatchObject({
+      target: 'check',
+      mode: 'disadvantage',
+      filter: { ability: 'wis' },
+    });
   });
 
   it('Hold Person — паралич до успешного спасброска', () => {
@@ -614,6 +632,7 @@ describe('effectFieldsFromDef ↔ normalizeEffects (замок от потери
         { on: 'endOfTurn', turn: { damage: { dice: '5d4', types: ['acid'] } } },
       ],
       magicWeapon: true,
+      attackAbility: 'int',
       weaponOverride: { weapons: ['XPHB:Club'], dice: '1d10', damageType: 'force', abilityMod: 4 },
       shadowBlade: { dice: '3d8', inHand: false },
       immuneToSpeedReduction: true,

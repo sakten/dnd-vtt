@@ -1,4 +1,5 @@
 import {
+  isBanished,
   isIncapacitated,
   isRecord,
   movementBlocked,
@@ -7,7 +8,9 @@ import {
   normalizeSenses,
   normalizeStatblock,
   normalizeTokenFieldsPatch,
+  snapToGrid,
   statNumber,
+  tokenCells,
   type TokenStatblock,
 } from 'shared';
 import type { ConnCtx } from './context';
@@ -156,12 +159,42 @@ export function registerTokenHandlers(ctx: ConnCtx) {
           delete (fieldPatch as Record<string, unknown>).cells;
         }
       }
+      // Ресайз не должен налезать на чужие подошвы. Проверяем предложенную
+      // подошву до применения патча: при пересечении сервер отклоняет изменение,
+      // клиент откатывает оптимистичный ресайз.
+      const map = ctx.manager.findMap(room, mapId);
+      const nextCells = typeof fieldPatch.cells === 'number' ? fieldPatch.cells : undefined;
+      if (map && nextCells !== undefined) {
+        const size = map.grid.size || 50;
+        const w = nextCells * size;
+        const h = nextCells * size;
+        const x = map.grid.snap ? snapToGrid(token.x, map.grid.offsetX, size, nextCells) : token.x;
+        const y = map.grid.snap ? snapToGrid(token.y, map.grid.offsetY, size, nextCells) : token.y;
+        const occupied = new Set(
+          map.tokens
+            .filter((t) => t.id !== token.id && !isBanished(t))
+            .flatMap((t) => tokenCells(t, map.grid))
+        );
+        const footprint = tokenCells({ x, y, w, h }, map.grid);
+        if (footprint.some((key) => occupied.has(key))) {
+          fail(ctx, 'tokenNoSpace');
+          return;
+        }
+      }
       Object.assign(token, fieldPatch);
-      if (typeof patch.cells === 'number' && Number.isFinite(patch.cells)) {
-        const map = ctx.manager.findMap(room, mapId);
+      if (nextCells !== undefined) {
         const size = map?.grid.size ?? 50;
         token.w = token.cells * size;
         token.h = token.cells * size;
+        // Подошва другого размера центрируется по сетке: чётные размеры — по узлу,
+        // нечётные — по центру клетки. От этого зависит origin зрения/аур/FX.
+        if (map?.grid.snap) {
+          token.x = snapToGrid(token.x, map.grid.offsetX, size, token.cells);
+          token.y = snapToGrid(token.y, map.grid.offsetY, size, token.cells);
+        }
+        // Зоны/ауры с anchor:'source' переезжают за новым центром, состав аур обновляется.
+        handleMovementZones(ctx, room, mapId);
+        syncSurrounded(ctx, room, mapId);
       }
       if (typeof patch.scale === 'number' && Number.isFinite(patch.scale)) token.scale = patch.scale;
       if (typeof patch.rotation === 'number' && Number.isFinite(patch.rotation)) token.rotation = patch.rotation;

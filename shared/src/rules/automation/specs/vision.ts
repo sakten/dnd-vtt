@@ -70,6 +70,8 @@ export const VISION_SPECS: Record<string, AutomationSpec> = {
       origin: 'self',
       anchor: 'source',
       duration: CONCENTRATION,
+      // «Вы и ваши спутники»: аура не должна давать +10 врагам и нейтралам.
+      side: 'ally',
       aura: {
         effects: [
           {

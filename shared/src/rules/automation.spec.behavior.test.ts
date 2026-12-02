@@ -399,7 +399,7 @@ describe('поведение спеков (RAW, реальные данные)',
     expect(effect?.seesInvisible).toBe(true);
   });
 
-  it('Pass without Trace: аура 30 фт от кастера, +10 к Скрытности, концентрация', () => {
+  it('Pass without Trace: аура 30 фт от кастера, +10 к Скрытности только союзникам, концентрация', () => {
     const def = automationForSpell(find('XPHB:Pass without Trace'));
     expect(def.concentration).toBe(true);
     expect(def.zone).toMatchObject({
@@ -407,6 +407,7 @@ describe('поведение спеков (RAW, реальные данные)',
       anchor: 'source',
       area: { shape: 'sphere', size: 30 },
       duration: { type: 'concentration' },
+      side: 'ally',
     });
     expect(def.zone?.aura?.effects?.[0]?.modifiers).toEqual([
       { target: 'check', mode: 'add', value: 10, filter: { skill: 'stealth' } },

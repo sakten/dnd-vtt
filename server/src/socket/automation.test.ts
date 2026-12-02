@@ -713,11 +713,15 @@ describe('концентрация заклинаний с зонами', () => 
     expect(target.effects.some((e) => e.sourceKey === 'XPHB:Spirit Guardians')).toBe(false);
   });
 
-  it('Pass without Trace: аура +10 к Скрытности на всех в радиусе', () => {
+  it('Pass without Trace: аура +10 к Скрытности только союзникам в радиусе', () => {
     const { room, f } = setup();
     const map = room.scene.maps[0]!;
     const caster = map.tokens[0]!;
-    const target = map.tokens[1]!;
+    const ally = map.tokens[1]!;
+    caster.faction = 'ally';
+    ally.faction = 'ally';
+    const enemy = makeToken('t3', { x: 150, y: 150, faction: 'enemy' });
+    map.tokens.push(enemy);
 
     const passTrace = findSpell('XPHB:Pass without Trace')!;
     executeAutomation(f.ctx, {
@@ -730,9 +734,11 @@ describe('концентрация заклинаний с зонами', () => 
     });
 
     expect(map.zones?.map((z) => z.sourceKey)).toEqual(['XPHB:Pass without Trace']);
-    expect(target.effects.some((e) => e.sourceKey === 'XPHB:Pass without Trace' && !!e.zoneId)).toBe(true);
+    expect(ally.effects.some((e) => e.sourceKey === 'XPHB:Pass without Trace' && !!e.zoneId)).toBe(true);
     expect(caster.effects.some((e) => e.sourceKey === 'XPHB:Pass without Trace' && !!e.zoneId)).toBe(true);
-    expect(checkPartsForToken(room, target, { ability: 'dex', skill: 'stealth' })).toMatchObject({ flat: 10 });
+    expect(enemy.effects.some((e) => e.sourceKey === 'XPHB:Pass without Trace')).toBe(false);
+    expect(checkPartsForToken(room, ally, { ability: 'dex', skill: 'stealth' })).toMatchObject({ flat: 10 });
+    expect(checkPartsForToken(room, enemy, { ability: 'dex', skill: 'stealth' }).flat).toBe(0);
   });
 
   it('Aura of Purity: аура союзникам — сопротивление яду, иммунитет к отравлению, преимущество сейвов', () => {

@@ -137,6 +137,11 @@ describe('visionViewers', () => {
     expect(visionViewers(tokens, false, () => false)).toHaveLength(2);
   });
 
+  it('крупный токен передаёт размер для зрения от края', () => {
+    const big = { ...tokens[0]!, cells: 2 } as Token;
+    expect(visionViewers([big], true, ownOne)[0]).toMatchObject({ sizeCells: 2 });
+  });
+
   it('Find Familiar: обзор через фамильяра добавляется к своему', () => {
     const familiar = {
       id: 'fam',
@@ -214,6 +219,19 @@ describe('visibleCells', () => {
     expect(cells?.has('2,1')).toBe(true);
     expect(cells?.has('3,2')).toBe(true);
     expect(cells?.has('3,3')).toBe(false);
+  });
+
+  it('blindsight считается от края крупной модели', () => {
+    const senses: Sense[] = [{ type: 'blindsight', range: 10 }];
+    const small = visibleCells({ ...VISION_BASE, darkness: true, viewers: [viewer(25, 75, senses)] })!;
+    const large = visibleCells({
+      ...VISION_BASE,
+      darkness: true,
+      viewers: [{ ...viewer(25, 75, senses), sizeCells: 2 }],
+    })!;
+    // Третья клетка по прямой: Medium (радиус 2.5) не видит, Large (2 + 1) видит.
+    expect(small.has('3,1')).toBe(false);
+    expect(large.has('3,1')).toBe(true);
   });
 
   it('свет заклинаний делает клетку видимой в темноте', () => {

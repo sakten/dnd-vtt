@@ -1238,6 +1238,28 @@ describe('RoomManager эффекты', () => {
     expect(tk.effects).toHaveLength(0);
   });
 
+  it('tickEffects: endOfTurn timing:end снимается в конце текущего хода', () => {
+    const manager = setup();
+    const room = makeRoom();
+    const tk = token('t1', {
+      effects: [
+        {
+          id: 'ef1',
+          name: 'Tactical Shift',
+          duration: { type: 'endOfTurn', of: 'target', timing: 'end' },
+          sourceId: 't1',
+          modifiers: [],
+        },
+      ],
+    });
+    room.scene.maps[0]!.tokens = [tk];
+
+    expect(manager.tickEffects(room, tk, 'start').removed).not.toContain('Tactical Shift');
+    expect(tk.effects).toHaveLength(1);
+    expect(manager.tickEffects(room, tk, 'end').removed).toContain('Tactical Shift');
+    expect(tk.effects).toHaveLength(0);
+  });
+
   it('tickEffects: лимит «1 минута» гасит эффект на 10-м ходу носителя', () => {
     const manager = setup();
     const room = makeRoom();

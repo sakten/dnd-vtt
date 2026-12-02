@@ -234,6 +234,7 @@ function normalizeModifier(raw: unknown): Modifier | null {
     target: m.target as ModifierTarget,
     mode: m.mode as ModifierMode,
     value,
+    ...(typeof m.min === 'number' ? { min: clampInt(m.min, -999, 999, 0) } : {}),
     filter: normalizeModifierFilter(m.filter),
   };
 }
@@ -262,7 +263,13 @@ export function normalizeEffectDuration(raw: unknown): EffectDuration | null {
       ...(damage ? { damage } : {}),
     };
   }
-  if (d.type === 'endOfTurn') return { type: 'endOfTurn', of: d.of === 'target' ? 'target' : 'source' };
+  if (d.type === 'endOfTurn') {
+    return {
+      type: 'endOfTurn',
+      of: d.of === 'target' ? 'target' : 'source',
+      ...(d.timing === 'end' ? { timing: 'end' as const } : {}),
+    };
+  }
   if (d.type === 'concentration') return { type: 'concentration' };
   if (d.type === 'permanent') return { type: 'permanent' };
   return null;
@@ -377,6 +384,7 @@ export function normalizeEffects(raw: unknown): EffectInstance[] {
     if (e.consumeOnSourceAttack === true) effect.consumeOnSourceAttack = true;
     if (e.consumeOnSave === true) effect.consumeOnSave = true;
     if (e.magicWeapon === true) effect.magicWeapon = true;
+    if (isAbilityKey(e.attackAbility)) effect.attackAbility = e.attackAbility;
     if (e.weaponOverride && typeof e.weaponOverride === 'object') {
       const o = e.weaponOverride as { weapons?: unknown; dice?: unknown; damageType?: unknown; abilityMod?: unknown };
       const weapons = Array.isArray(o.weapons)

@@ -6,7 +6,7 @@ import { canControlTokenWith, characterNameOf, useIsDm } from './control';
 
 /** Подпись зрителя: позиция и сенсы — по ней стабилизируем identity массива. */
 function viewerSignature(v: Viewer): string {
-  return `${v.x},${v.y}:${(v.senses ?? []).map((s) => `${s.type}${s.range}`).join('+')}`;
+  return `${v.x},${v.y}:${v.sizeCells ?? 1}:${(v.senses ?? []).map((s) => `${s.type}${s.range}`).join('+')}`;
 }
 
 /** Зрители обзора текущего игрока (null у DM): свои токены либо объединение токенов игроков. */

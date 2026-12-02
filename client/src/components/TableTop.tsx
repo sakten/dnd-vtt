@@ -51,7 +51,7 @@ import { newId } from '../lib/id';
 import { fogRects as buildFogRects, type WorldPoint } from '../lib/fog';
 import { useMapCamera } from '../lib/useMapCamera';
 import { usePanKeys } from '../lib/usePanKeys';
-import { useInvisibilityView, useBanishView } from '../lib/visibility';
+import { useInvisibilityView, useBanishView, visionHiddenTokens } from '../lib/visibility';
 import { useFogBrush } from '../lib/useFogBrush';
 import { useAreaBrush } from '../lib/useAreaBrush';
 import { useDeploymentBrush } from '../lib/useDeploymentBrush';
@@ -523,6 +523,17 @@ export default function TableTop() {
     lightMap,
     optionalRules.fogSight,
   ]);
+
+  // Токены вне видимых клеток (тьма/стены): игрок не должен наводить на них курсор
+  // и узнавать имя — они не рисуются, пока не попадут в обзор.
+  const visionHidden = useMemo(() => {
+    if (!visionView || !activeMap) return new Set<string>();
+    return visionHiddenTokens(activeMap.tokens, visionView.base, {
+      size: grid.size || 50,
+      offsetX: grid.offsetX,
+      offsetY: grid.offsetY,
+    });
+  }, [visionView, activeMap, grid.size, grid.offsetX, grid.offsetY]);
 
   // Мульти-цель: подсветка существ, которых можно выбрать (дистанция, стены, туман, обзор).
   const eligibleTargets = useMemo(() => {
@@ -1018,6 +1029,7 @@ export default function TableTop() {
               isDm={isDm}
               hidden={hiddenSet}
               invisibleHidden={invisibility.hidden}
+              visionHidden={visionHidden}
               banishedHidden={banished}
               allHidden={deploymentPending}
               dragGhost={dragGhost}

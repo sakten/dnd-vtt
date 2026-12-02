@@ -177,6 +177,11 @@ export interface AutomationEffect {
   triggers?: TriggerInstance[];
   /** Оружейные атаки носителя считаются магическими (Magic Weapon). */
   magicWeapon?: boolean;
+  /**
+   * Броски атаки и урона оружием считаются от этой характеристики вместо
+   * Силы/Ловкости (Пение клинка: Интеллект).
+   */
+  attackAbility?: AbilityKey;
   /** Shillelagh: дубинка/посох в руке бьёт новой костью, типом и характеристикой. */
   weaponOverride?: WeaponOverride;
   /**
@@ -261,6 +266,7 @@ export function effectFieldsFromDef(def: AutomationEffect): Partial<EffectInstan
     breakRange: def.breakRange ? { feet: def.breakRange.feet, from: 'source' } : undefined,
     triggers: def.triggers ? cloneTriggers(def.triggers) : undefined,
     magicWeapon: def.magicWeapon,
+    attackAbility: def.attackAbility,
     weaponOverride: def.weaponOverride
       ? { ...def.weaponOverride, weapons: [...def.weaponOverride.weapons] }
       : undefined,

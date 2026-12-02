@@ -572,8 +572,12 @@ export function tickEffects(
       changed = true;
       if (effect.maxRounds <= 0) expire();
     }
-    if (!remove && d.type === 'endOfTurn' && phase === 'start' && (d.of === 'target' || effect.sourceId === token.id)) {
-      expire();
+    if (!remove && d.type === 'endOfTurn') {
+      const holderEnds =
+        d.timing === 'end'
+          ? phase === 'end'
+          : phase === 'start';
+      if (holderEnds && (d.of === 'target' || effect.sourceId === token.id)) expire();
     }
     // Compulsion: направление живёт до конца хода цели (движение ведёт мастер).
     if (phase === 'end' && effect.commandDirection) {
@@ -621,11 +625,12 @@ export function tickEffects(
       if (other === token) continue;
       const endingOther: EffectInstance[] = [];
       const keptOther = other.effects.filter((effect) => {
+        const d = effect.duration;
         if (
-          phase === 'start' &&
-          effect.duration.type === 'endOfTurn' &&
-          effect.duration.of === 'source' &&
-          effect.sourceId === token.id
+          d.type === 'endOfTurn' &&
+          d.of === 'source' &&
+          effect.sourceId === token.id &&
+          (d.timing === 'end' ? phase === 'end' : phase === 'start')
         ) {
           endingOther.push(effect);
           removed.push(effect.name);
@@ -806,7 +811,11 @@ function applyDownState(m: EffectsDeps, room: Room, token: Token, downed: boolea
   if (downed || dead) endEffectsOnConditions(m, room, token);
 }
 
-/** Снимает эффекты, привязанные к цели (Vex/метки): цель умерла — держать их больше не на чем. */
+/**
+ * Снимает эффекты, привязанные к цели (Vex и подобные одноразовые): цель умерла —
+ * держать их больше не на чем. Исключение — переносимые метки (Hex/Hunter's Mark):
+ * они остаются на источнике, чтобы сработало «Перенести метку».
+ */
 function clearEffectsTargeting(
   m: EffectsDeps,
   room: Room,
@@ -816,7 +825,11 @@ function clearEffectsTargeting(
   for (const map of room.scene.maps) {
     for (const token of map.tokens) {
       const ids = token.effects
-        .filter((effect) => effect.modifiers.some((mod) => mod.filter?.targetId === targetId))
+        .filter(
+          (effect) =>
+            !effect.actions?.some((action) => action.def?.retarget) &&
+            effect.modifiers.some((mod) => mod.filter?.targetId === targetId)
+        )
         .map((effect) => effect.id);
       for (const id of ids) {
         if (removeEffect(m, room, token, id) && !changed.some((c) => c.token === token)) {

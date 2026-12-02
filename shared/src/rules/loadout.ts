@@ -8,7 +8,15 @@ import { proficiencyBonus } from './classes';
 import { handAttackOf, rightGrip, type HandKey } from './hands';
 import { kenseiWeaponKeyOf } from './kensei';
 import { d20Expr } from './sheet';
-import { damageExpression, isMonkWeapon, weaponAttackEntry, weaponByKey, type WeaponContext, type WeaponDef } from './weapons';
+import {
+  damageExpression,
+  isMonkWeapon,
+  weaponAbilityMod,
+  weaponAttackEntry,
+  weaponByKey,
+  type WeaponContext,
+  type WeaponDef,
+} from './weapons';
 
 /** Контекст оружия из листа персонажа (характеристики, классы, выборы). */
 export function weaponContextOf(sheet?: CharacterSheet | null): WeaponContext {
@@ -98,6 +106,7 @@ export function loadoutOf(input: LoadoutInput): ActorLoadout {
   };
   const effects = input.effects ?? [];
   const hasOverrides = effects.some((e) => e.weaponOverride);
+  const attackAbility = effects.find((e) => e.attackAbility)?.attackAbility;
   const blades = effects.filter((e) => e.shadowBlade);
   // Монах: оружие монаха (2024) и кэнсэй-оружие основной руки — max(Сила, Ловкость) и кость боевых искусств.
   const monkLevel = context.classes.find((c) => c.className === 'monk')?.level ?? 0;
@@ -109,16 +118,21 @@ export function loadoutOf(input: LoadoutInput): ActorLoadout {
         !!attack.weaponKey &&
         (attack.weaponKey === kenseiKey || isMonkWeapon(weaponByKey(attack.weaponKey)))
     );
-  if (!hasOverrides && !blades.length && !hasMonk) return { attacks, hands: input.hands, context };
+  if (!hasOverrides && !blades.length && !hasMonk && !attackAbility) {
+    return { attacks, hands: input.hands, context };
+  }
   let mapped = hasMonk
     ? attacks.map((attack) => applyMonkWeapon(attack, attacks, input.hands, context, kenseiKey))
     : attacks;
   if (hasOverrides) mapped = mapped.map((attack) => applyWeaponOverrides(attack, effects, context));
   const extra = blades.flatMap((effect) => shadowBladeEntries(effect, context));
+  let result = extra.length ? [...mapped, ...extra] : mapped;
+  // Пение клинка (Bladework): атака и урон оружием — от Интеллекта.
+  if (attackAbility) result = result.map((attack) => applyAttackAbilityOverride(attack, effects, context));
   // Клинок тени занимает правую руку вместо оружия; после конца эффекта руки возвращаются.
   const activeBlade = blades.find((e) => e.shadowBlade?.inHand);
   const hands = activeBlade ? { ...input.hands, right: `${SHADOW_BLADE_PREFIX}${activeBlade.id}` } : input.hands;
-  return { attacks: extra.length ? [...mapped, ...extra] : mapped, hands, context };
+  return { attacks: result, hands, context };
 }
 
 /**
@@ -198,6 +212,78 @@ export function applyWeaponOverrides(
     };
   }
   return result;
+}
+
+/** Характеристика, которой сейчас считается попадание этим оружием (без подмены эффектом). */
+function hitAbilityMod(attack: AttackEntry, context: WeaponContext): number | undefined {
+  const str = abilityMod(context.abilities.str ?? 10);
+  const dex = abilityMod(context.abilities.dex ?? 10);
+  if (attack.kind === 'unarmed') {
+    const monk = context.classes.some((c) => c.className === 'monk' && c.level > 0);
+    return monk ? dex : str;
+  }
+  const weapon = attack.weaponKey ? weaponByKey(attack.weaponKey) : undefined;
+  if (!weapon) {
+    // Синтетический клинок тени бьёт лучшей из Силы/Ловкости.
+    return attack.id?.startsWith(SHADOW_BLADE_PREFIX) ? Math.max(str, dex) : undefined;
+  }
+  const monkLevel = context.classes.find((c) => c.className === 'monk')?.level ?? 0;
+  if (monkLevel > 0 && weapon.rangeType === 'melee' && isMonkWeapon(weapon)) return Math.max(str, dex);
+  return weaponAbilityMod(weapon, context);
+}
+
+/** Подстановка числового модификатора вместо переменной str/dex в формуле. */
+function substituteAbility(expression: string, mod: number): string | null {
+  if (!/\b(?:str|dex)\b/i.test(expression)) return null;
+  return expression.replace(/([+-]?)\s*\b(?:str|dex)\b/gi, (_match, sign: string) => {
+    const value = sign === '-' ? -mod : mod;
+    return `${value >= 0 ? '+' : ''}${value}`;
+  });
+}
+
+/**
+ * Пение клинка: броски атаки и урона оружием — от указанной характеристики
+ * вместо Силы/Ловкости. Ручные/магические бонусы к формулам сохраняются;
+ * `offhand` — урон второй рукой (без модификатора, если он положительный).
+ */
+export function applyAttackAbilityOverride(
+  attack: AttackEntry,
+  effects: EffectInstance[] | undefined,
+  context: WeaponContext,
+  opts: { offhand?: boolean } = {}
+): AttackEntry {
+  const ability = effects?.find((e) => e.attackAbility)?.attackAbility;
+  if (!ability) return attack;
+  const oldMod = hitAbilityMod(attack, context);
+  if (oldMod === undefined) return attack;
+  const newMod = abilityMod(context.abilities[ability] ?? 10);
+  const oldDamageMod = opts.offhand ? Math.min(0, oldMod) : oldMod;
+  const newDamageMod = opts.offhand ? Math.min(0, newMod) : newMod;
+  let hit = attack.hit.trim();
+  let damage = attack.damage.trim();
+
+  // Формулы с переменной характеристики: подставляем числовой модификатор.
+  hit = substituteAbility(hit, newMod) ?? hit;
+  damage = substituteAbility(damage, newDamageMod) ?? damage;
+
+  // Формулы с готовыми числами: сдвигаем бонус на разницу характеристик.
+  if (hit === attack.hit.trim()) {
+    const literal = /^d20\s*([+-]\s*\d+)?$/i.exec(hit);
+    if (literal) {
+      const flat = literal[1] ? Number(literal[1].replace(/\s+/g, '')) : 0;
+      hit = d20Expr(flat - oldMod + newMod);
+    }
+  }
+  if (damage === attack.damage.trim()) {
+    const literal = /^((?:\d+)?d\d+)\s*([+-]\s*\d+)?$/i.exec(damage);
+    if (literal) {
+      const flat = literal[2] ? Number(literal[2].replace(/\s+/g, '')) : 0;
+      damage = damageExpression(literal[1]!, flat - oldDamageMod + newDamageMod);
+    }
+  }
+
+  if (hit === attack.hit && damage === attack.damage) return attack;
+  return { ...attack, hit, damage };
 }
 
 /** Оружие в руке из лоадаута (с учётом производных от эффектов). */

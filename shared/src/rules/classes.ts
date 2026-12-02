@@ -747,7 +747,7 @@ export const CLASSES: Record<string, ClassDef> = {
       bladesinging: {
         name: 'Пение клинков',
         source: 'TCE',
-        resources: [{ key: 'bladesong', name: 'Пение клинка', reset: always, max: pbUses }],
+        resources: [{ key: 'bladesong', name: 'Пение клинка', reset: always, max: intMax }],
       },
       scribes: {
         name: 'Орден писцов',

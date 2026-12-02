@@ -1,4 +1,4 @@
-import { clampCells, movementCost, type Token } from 'shared';
+import { clampCells, isBanished, movementCost, snapToGrid, tokenCells, type Token } from 'shared';
 import { t } from '../../i18n';
 import { patchCombatTurn, patchToken, removeTokenById, replaceToken, upsertToken } from '../../domain/scene';
 import { emitInMap } from '../helpers';
@@ -201,15 +201,32 @@ export const createTokenSlice: Slice<Pick<GameState, 'onTokenAdd' | 'onTokenUpda
       const mapId = viewMapId();
       if (!socket || !mapId) return;
       const local: Partial<Token> = { ...patch };
+      const map = activeMapOf(get());
+      const current = tokenById(map, id);
       if (typeof patch.cells === 'number') {
         const clamped = clampCells(patch.cells);
-        const size = activeGridOf(get()).size;
+        const grid = activeGridOf(get());
+        const size = grid.size;
         local.cells = clamped;
         local.w = clamped * size;
         local.h = clamped * size;
+        if (current && map) {
+          const x = grid.snap ? snapToGrid(current.x, grid.offsetX, size, clamped) : current.x;
+          const y = grid.snap ? snapToGrid(current.y, grid.offsetY, size, clamped) : current.y;
+          const occupied = new Set(
+            map.tokens
+              .filter((t) => t.id !== id && !isBanished(t))
+              .flatMap((t) => tokenCells(t, map.grid))
+          );
+          if (tokenCells({ x, y, w: clamped * size, h: clamped * size }, map.grid).some((key) => occupied.has(key))) {
+            get().onChatError(t('error.tokenNoSpace'));
+            return;
+          }
+          local.x = x;
+          local.y = y;
+        }
       }
       // Оптимистично применяем и откатываем, если сервер не подтвердил эхо-патчем.
-      const current = tokenById(activeMapOf(get()), id);
       const prev: Partial<Token> = {};
       if (current) {
         for (const key of Object.keys(local) as (keyof Token)[]) prev[key] = current[key] as never;

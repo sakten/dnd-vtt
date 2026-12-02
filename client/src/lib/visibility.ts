@@ -6,6 +6,8 @@ import {
   seesHidden,
   seesInvisible,
   sideMatches,
+  tokenCells,
+  type AreaGrid,
   type Token,
 } from 'shared';
 import { useGameStore } from '../store/useGameStore';
@@ -70,6 +72,24 @@ export function invisibilityViewFor(tokens: Token[], mine: Token[], isDm: boolea
     if (!mine.some((m) => sideMatches(m, token, 'ally'))) masked.add(token.id);
   }
   return { hidden, masked };
+}
+
+/**
+ * Токены вне видимых клеток (тьма/стены/закрытые двери): игроку их нельзя рисовать —
+ * иначе курсор/подсказка имени раскрывают, что там кто-то есть. `visible` — клетки
+ * из `visibleCells`; null/undefined — расчёта нет, ничего не скрываем.
+ */
+export function visionHiddenTokens(
+  tokens: Token[],
+  visible: Set<string> | null | undefined,
+  grid: AreaGrid
+): Set<string> {
+  const hidden = new Set<string>();
+  if (!visible) return hidden;
+  for (const token of tokens) {
+    if (!tokenCells(token, grid).some((key) => visible.has(key))) hidden.add(token.id);
+  }
+  return hidden;
 }
 
 /**

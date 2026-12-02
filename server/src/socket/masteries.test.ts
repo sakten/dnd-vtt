@@ -102,6 +102,7 @@ describe('мастерства оружия: Sap/Vex/Slow', () => {
     const { attacker, target, strike, f } = setup('vex');
     withRandom(0.99, () => strike());
     const vex = attacker.effects.find((e) => e.sourceKey === 'mastery:Vex');
+    expect(vex?.duration).toEqual({ type: 'endOfTurn', of: 'target' });
     expect(vex?.modifiers[0]?.filter).toMatchObject({ targetId: 't2', direction: 'self', weapon: true });
     expect(vex?.consumeOnAttackRoll).toBe(true);
     // Следующая атака (промах) идёт с преимуществом и сжигает метку, не накладывая заново.

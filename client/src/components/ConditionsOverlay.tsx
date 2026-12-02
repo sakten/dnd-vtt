@@ -45,7 +45,12 @@ export default function ConditionsOverlay() {
       tokenCells(t, gridSpec).some((key) => {
         const [cx, cy] = key.split(',').map(Number);
         const center = cellCenter(cx ?? 0, cy ?? 0, gridSpec);
-        return viewers.some((v) => canSee({ x: v.x, y: v.y }, center, v.senses, sight, { fogSight }));
+        return viewers.some((v) =>
+          canSee({ x: v.x, y: v.y }, center, v.senses, sight, {
+            fogSight,
+            edgeCells: Math.max(0, (v.sizeCells ?? 1) / 2),
+          })
+        );
       }));
 
   const tokens = (map?.tokens ?? []).filter((t) => t.conditions.length > 0 || t.effects.some((e) => !e.hidden));
