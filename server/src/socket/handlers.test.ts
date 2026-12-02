@@ -523,6 +523,79 @@ describe('action:use', () => {
     expect(room.scene.maps[0]!.tokens[1]!.hpCurrent).toBe(31);
   });
 
+  it('Shillelagh: мод — выбранная в листе характеристика заклинаний', () => {
+    const club: AttackEntry = {
+      id: 'club',
+      name: 'Дубинка',
+      hit: 'd20+2',
+      damage: '1d4',
+      damageType: 'bludgeoning',
+      rangeType: 'melee',
+      rangeNormal: 5,
+      rangeLong: 0,
+      weaponKey: 'XPHB:Club',
+    };
+    const room = makeRoom(
+      [
+        makeToken('t1', { libraryItemId: 'lib1', x: 100, y: 100, faction: 'ally' }),
+        makeToken('t2', { x: 100, y: 150, ac: '10', hpMax: '40', hpCurrent: 40, faction: 'enemy' }),
+      ],
+      { p1: 'lib1' }
+    );
+    room.sheets.p1 = {
+      ...casterSheet(),
+      classes: [{ className: 'druid', level: 1 }],
+      abilities: { str: 10, dex: 10, con: 10, int: 18, wis: 10, cha: 10 },
+      spellAbility: 'int',
+      attacks: [club],
+      hands: { right: 'club' },
+      spells: [{ key: 'XPHB:Shillelagh', className: 'druid' }],
+    };
+    room.resources.p1 = makeResources({
+      hp: { current: 30, max: 30, temp: 0, deathSuccesses: 0, deathFailures: 0 },
+    });
+    const f = makeCtx(room, { playerId: 'p1' });
+    registerSpellHandlers(f.ctx);
+
+    f.invoke('spell:cast', { mapId: 'm1', tokenId: 't1', spellKey: 'XPHB:Shillelagh' });
+
+    const caster = room.scene.maps[0]!.tokens[0]!;
+    const effect = caster.effects.find((e) => e.sourceKey === 'XPHB:Shillelagh');
+    expect(effect?.weaponOverride?.abilityMod).toBe(4);
+  });
+
+  it('Shillelagh: без выбора в листе — Мдр, а не характеристика класса', () => {
+    const club: AttackEntry = {
+      id: 'club',
+      name: 'Дубинка',
+      hit: 'd20+2',
+      damage: '1d4',
+      damageType: 'bludgeoning',
+      rangeType: 'melee',
+      rangeNormal: 5,
+      rangeLong: 0,
+      weaponKey: 'XPHB:Club',
+    };
+    const room = makeRoom([makeToken('t1', { libraryItemId: 'lib1', x: 100, y: 100 })], { p1: 'lib1' });
+    room.sheets.p1 = {
+      ...casterSheet(),
+      attacks: [club],
+      hands: { right: 'club' },
+      spells: [{ key: 'XPHB:Shillelagh', className: 'wizard' }],
+    };
+    room.resources.p1 = makeResources({
+      hp: { current: 30, max: 30, temp: 0, deathSuccesses: 0, deathFailures: 0 },
+    });
+    const f = makeCtx(room, { playerId: 'p1' });
+    registerSpellHandlers(f.ctx);
+
+    f.invoke('spell:cast', { mapId: 'm1', tokenId: 't1', spellKey: 'XPHB:Shillelagh' });
+
+    const caster = room.scene.maps[0]!.tokens[0]!;
+    const effect = caster.effects.find((e) => e.sourceKey === 'XPHB:Shillelagh');
+    expect(effect?.weaponOverride?.abilityMod).toBe(0);
+  });
+
   it('Shillelagh: без дубинки/посоха в руке — noClubOrStaff', () => {
     const room = makeRoom([makeToken('t1', { libraryItemId: 'lib1', x: 100, y: 100 })], { p1: 'lib1' });
     room.sheets.p1 = {

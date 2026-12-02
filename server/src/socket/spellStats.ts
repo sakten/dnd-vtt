@@ -1,6 +1,7 @@
 import {
   abilityMod,
   casterStats,
+  casterStatsWithAbility,
   choiceSpellGrants,
   featSpellGrants,
   grantedSpells,
@@ -56,5 +57,9 @@ export function spellStatsFor(room: Room, token: Token, className?: string): Spe
 /** Боевые характеристики кастера для конкретного заклинания (класс из листа/выдач, иначе статблок). */
 export function casterStatsFor(room: Room, token: Token, spellKey: string): SpellStats | null {
   const { sheet } = sheetOfToken(room, token);
+  // Shillelagh: мод — основная характеристика заклинаний из листа, иначе Мдр.
+  if (sheet && spellKey === 'XPHB:Shillelagh') {
+    return casterStatsWithAbility(sheet, sheet.spellAbility ?? 'wis');
+  }
   return spellStatsFor(room, token, sheet ? spellClassFor(sheet, spellKey) : undefined);
 }

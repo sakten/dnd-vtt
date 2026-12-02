@@ -52,6 +52,37 @@ describe('Обольщающая магия: выбор эффекта', () => {
   });
 });
 
+describe('полёт: кнопки высоты', () => {
+  it('взлёт отправляет token:fly и спуск доступен только на высоте', () => {
+    const { socket, emitted } = fakeSocket();
+    const state = useGameStore.getState();
+    const token = {
+      ...state.scene.maps[0]!.tokens[0]!,
+      conditions: [{ key: 'flying' as const, name: 'Полёт', rounds: null }],
+      altitude: 0,
+    };
+    useGameStore.setState({
+      socket,
+      scene: makeScene([makeMap('m1', [token])], 'm1'),
+      selectedTokenId: 't1',
+    });
+    const { rerender } = render(<ActionPanel />);
+
+    const up = screen.getByRole('button', { name: 'Взлететь (15 фт движения)' });
+    expect(up.hasAttribute('disabled')).toBe(false);
+    expect(screen.getByRole('button', { name: 'Спуститься (15 фт движения)' }).hasAttribute('disabled')).toBe(true);
+
+    fireEvent.click(up);
+    expect(emitted.some((e) => e.event === 'token:fly')).toBe(true);
+
+    const highToken = { ...token, altitude: 15 };
+    useGameStore.setState({ scene: makeScene([makeMap('m1', [highToken])], 'm1') });
+    rerender(<ActionPanel />);
+    expect(screen.getByRole('button', { name: 'Взлететь (15 фт движения)' }).hasAttribute('disabled')).toBe(true);
+    expect(screen.getByRole('button', { name: 'Спуститься (15 фт движения)' }).hasAttribute('disabled')).toBe(false);
+  });
+});
+
 describe('бейдж атаки: меч или стрела', () => {
   it('у дальней атаки — стрела, у ближней — меч', () => {
     const sheet = useGameStore.getState().sheet!;

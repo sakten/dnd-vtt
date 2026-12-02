@@ -94,6 +94,13 @@ const shadowLabLoaders = import.meta.glob('./lab/ShadowBladeLab.tsx');
 const shadowLabLoader = shadowLabLoaders['./lab/ShadowBladeLab.tsx'];
 const ShadowBladeLab = shadowLabLoader ? lazy(shadowLabLoader as () => Promise<{ default: React.ComponentType }>) : null;
 
+// Тень токена «высоко/полёт» — маршрут `?token-shadow-lab`.
+const tokenShadowLoaders = import.meta.glob('./lab/TokenShadowLab.tsx');
+const tokenShadowLoader = tokenShadowLoaders['./lab/TokenShadowLab.tsx'];
+const TokenShadowLab = tokenShadowLoader
+  ? lazy(tokenShadowLoader as () => Promise<{ default: React.ComponentType }>)
+  : null;
+
 applyBranding();
 
 // Пересборка клиента меняет хэши чанков: старая вкладка может догрузить
@@ -126,6 +133,7 @@ const isRapierLab = params.has('rapier-lab');
 const isScimitarLab = params.has('scimitar-lab');
 const isGreatswordLab = params.has('greatsword-lab');
 const isShadowLab = params.has('shadow-lab');
+const isTokenShadowLab = params.has('token-shadow-lab');
 
 // В dev при полной перезагрузке модулей снимаем сокет и его слушатели (HMR-утечка).
 if (import.meta.hot) import.meta.hot.dispose(() => useGameStore.getState().disposeSocket());
@@ -206,6 +214,10 @@ void loadNames(getLocale()).finally(() => {
         ) : isShadowLab && ShadowBladeLab ? (
           <Suspense fallback={null}>
             <ShadowBladeLab />
+          </Suspense>
+        ) : isTokenShadowLab && TokenShadowLab ? (
+          <Suspense fallback={null}>
+            <TokenShadowLab />
           </Suspense>
         ) : (
           <App />

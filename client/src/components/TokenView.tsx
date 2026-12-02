@@ -1,5 +1,5 @@
 import { memo, useEffect, useRef, useState } from 'react';
-import { Group, Line, Rect, Circle, Image as KonvaImage } from 'react-konva';
+import { Group, Line, Rect, Circle, Text, Image as KonvaImage } from 'react-konva';
 import Konva from 'konva';
 import { hpBarHeight, hpBarLayout } from '../lib/hpBars';
 import {
@@ -27,6 +27,7 @@ import { tokenSeenByConditions } from '../lib/visibility';
 import { useMapLight } from '../lib/light';
 import { startWalkSession, walkAlreadyDone, walkFrame, walkedPoints } from '../lib/walk';
 import { useImage } from '../lib/useImage';
+import { t } from '../i18n';
 import { useCanControl, useIsDm } from '../lib/control';
 import { canDragToken, screenToWorld, tokenClickMode } from '../lib/tokenInteraction';
 import TokenWings from './TokenWings';
@@ -44,6 +45,11 @@ function TokenView({ token, ghost = false }: { token: Token; ghost?: boolean }) 
   const leapOffer = useGameStore((s) =>
     s.promptOffer?.kind === 'leap' && s.promptOffer.active ? s.promptOffer : null
   );
+  const elevation =
+    Math.round(token.elevation ?? 0) || (token.altitude === 15 ? 15 : 0);
+  const elevationText = elevation > 0 ? t('ui.token.elevationShort', { n: elevation }) : '';
+  // Ширина бейджа без измерения текста: шрифт 10 px, короткая строка «▲ 30 фт».
+  const elevationWidth = 12 + Math.ceil(elevationText.length * 6.1);
   const moveToken = useGameStore((s) => s.moveToken);
   const startTokenWalk = useGameStore((s) => s.startTokenWalk);
   const finishTokenWalk = useGameStore((s) => s.finishTokenWalk);
@@ -383,6 +389,36 @@ function TokenView({ token, ghost = false }: { token: Token; ghost?: boolean }) 
           <Rect x={-token.w / 2} y={-token.h / 2} width={token.w} height={token.h} fill="#3a4150" />
         )}
       </Group>
+      {elevation > 0 && (
+        <Group
+          listening={false}
+          x={token.w / 2 - elevationWidth}
+          y={-token.h / 2 - 22}
+        >
+          <Rect
+            width={elevationWidth}
+            height={17}
+            cornerRadius={9}
+            fill="#1c2638"
+            stroke="#6fccff"
+            strokeWidth={1 / token.scale}
+            shadowColor="#000000"
+            shadowBlur={4 / token.scale}
+            shadowOpacity={0.45}
+          />
+          <Text
+            text={elevationText}
+            width={elevationWidth}
+            height={17}
+            align="center"
+            verticalAlign="middle"
+            fontSize={10}
+            fontStyle="bold"
+            fill="#d6f2ff"
+            listening={false}
+          />
+        </Group>
+      )}
       {isActiveTurn && (
         <Group listening={false}>
           <Rect

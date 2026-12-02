@@ -440,3 +440,56 @@ describe('вложенные окна: реакции на бросок OA', () 
     }
   });
 });
+
+describe('���� � OA', () => {
+  it('���� � ����� ����������� OA ��������� �����', () => {
+    const { room, f } = setup();
+    const mover = makeToken('t2', {
+      name: '������',
+      x: 150,
+      y: 100,
+      ac: '10',
+      hpMax: '20',
+      hpCurrent: 20,
+      faction: 'enemy',
+      conditions: [{ key: 'flying', name: '����', rounds: null }],
+      altitude: 0,
+    });
+    room.scene.maps[0]!.tokens.push(mover);
+    const rand = vi.spyOn(Math, 'random').mockReturnValue(0.5);
+    let done = false;
+    try {
+      triggerOpportunityAttacks(f.ctx, room, 'm1', mover, [], () => {
+        done = true;
+      }, { takeoff: true });
+    } finally {
+      rand.mockRestore();
+    }
+    expect(done).toBe(true);
+    expect(mover.hpCurrent).toBeLessThan(20);
+    expect(room.scene.maps[0]!.combat.turns.e1!.reactionUsed).toBe(true);
+  });
+
+  it('������� ����� �� ����������� OA � �����', () => {
+    const { room, f } = setup();
+    const mover = makeToken('t2', {
+      name: '������',
+      x: 150,
+      y: 100,
+      ac: '10',
+      hpMax: '20',
+      hpCurrent: 20,
+      faction: 'enemy',
+      conditions: [{ key: 'flying', name: '����', rounds: null }],
+      altitude: 15,
+    });
+    room.scene.maps[0]!.tokens.push(mover);
+    let done = false;
+    triggerOpportunityAttacks(f.ctx, room, 'm1', mover, [], () => {
+      done = true;
+    }, { takeoff: true });
+    expect(done).toBe(true);
+    expect(mover.hpCurrent).toBe(20);
+    expect(room.scene.maps[0]!.combat.turns.e1!.reactionUsed).toBe(false);
+  });
+});

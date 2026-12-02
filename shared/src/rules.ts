@@ -17,6 +17,7 @@ export * from './rules/control';
 export * from './rules/effects';
 export * from './rules/featureAutomation';
 export * from './rules/features';
+export * from './rules/flight';
 export * from './rules/invocations';
 export * from './rules/movement';
 export * from './rules/monsterAbility';

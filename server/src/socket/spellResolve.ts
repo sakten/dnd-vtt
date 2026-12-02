@@ -1,4 +1,5 @@
 import {
+  altitudeDiffers,
   automationDamageTypes,
   automationForSpell,
   CAREFUL_SPELL_KEY,
@@ -11,6 +12,7 @@ import {
   metamagicRangeFeet,
   elementalAffinityBonus,
   HEIGHTENED_SPELL_KEY,
+  distanceWithAltitude,
   gridDistanceFeet,
   gridOfMap,
   handOf,
@@ -165,11 +167,14 @@ export function validateSpellCast(room: Room, input: SpellCastInput): ErrorPaylo
     if (!targets[0]) return { code: 'spellNoTarget' };
     const map = room.scene.maps.find((m) => m.id === input.mapId);
     const grid = gridOfMap(map, room.scene.grid);
-    const feet = gridDistanceFeet(caster, targets[0], grid.size);
+    const feet = distanceWithAltitude(gridDistanceFeet(caster, targets[0], grid.size), caster, targets[0]);
     // True Strike: на дальней дистанции — дальняя (метательная) запись того же оружия.
     const used = def.weaponAttack.anyWeapon ? spellWeaponEntry(loadout, feet) ?? held : held;
     // True Strike бьёт и дальним оружием; остальные клинки — только ближним.
     if (!def.weaponAttack.anyWeapon && used.rangeType !== 'melee') return { code: 'noHeldWeapon' };
+    if (used.rangeType === 'melee' && altitudeDiffers(caster, targets[0])) {
+      return { code: 'attackOutOfReach', params: { feet: Math.round(feet) } };
+    }
     // Пустые формулы оружия: атака не состоится — отказ до списания действия.
     if (!used.hit.trim() && !used.damage.trim()) return { code: 'weaponUnusable' };
     const maxFeet = def.weaponAttack.anyWeapon
@@ -406,7 +411,7 @@ export function validateSpellCast(room: Room, input: SpellCastInput): ErrorPaylo
     }
     for (const target of targets) {
       if (target.id === caster.id) continue;
-      const feet = gridDistanceFeet(caster, target, grid.size);
+      const feet = distanceWithAltitude(gridDistanceFeet(caster, target, grid.size), caster, target);
       if (feet > range) return { code: 'outOfRange', params: { feet: Math.round(feet) } };
       if (map && !tokenVisibleFrom(caster, target, wallsWithZones(map.walls, map.zones, grid), grid)) return { code: 'noClearPath' };
     }

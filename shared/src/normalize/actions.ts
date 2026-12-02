@@ -160,6 +160,7 @@ export function normalizeStatblock(raw: unknown): TokenStatblock | undefined {
     }
   }
   const statblock: TokenStatblock = { abilities };
+  if (s.fly === true) statblock.fly = true;
   if (Object.keys(saves).length) statblock.saves = saves;
   if (typeof s.creatureType === 'string') {
     const type = s.creatureType

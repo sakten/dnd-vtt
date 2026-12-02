@@ -76,6 +76,8 @@ describe('attackRange и досягаемость', () => {
     expect(attackRange(sword, 10, false, 10).outOfRange).toBe(false);
     expect(attackRange(sword, 15, false, 10).outOfRange).toBe(false);
     expect(attackRange(sword, 20, false, 10).outOfRange).toBe(true);
+    // Высоко ↔ земля: даже увеличенная досягаемость не помогает.
+    expect(attackRange(sword, 5, false, 10, true).outOfRange).toBe(true);
   });
 });
 
@@ -97,6 +99,7 @@ describe('resolveAbilityMods', () => {
     expect(resolveAbilityMods('d20+pb')).toBe('d20+2');
     expect(resolveAbilityMods('d20-pb', abilities, 3)).toBe('d20-3');
     expect(resolveAbilityMods('1d6+dex+pb', abilities, 3)).toBe('1d6+2+3');
+    expect(resolveAbilityMods('d20+pb', abilities, 'd6')).toBe('d20+d6');
   });
 
   it('неизвестные характеристики — модификатор 10', () => {

@@ -133,6 +133,8 @@ export interface ClientToServerEvents {
   /** Шаг похода по клетке: сервер обрабатывает вход/выход зон (без рассылки позиции). */
   'token:step': (payload: { mapId: string; id: string; x: number; y: number }) => void;
   'token:lock': (payload: { mapId: string; id: string; lock: boolean }) => void;
+  /** Изменить высоту полёта: вверх (0→15) или вниз (15→0), 15 фт движения в бою. */
+  'token:fly': (payload: { mapId: string; id: string; direction: 'up' | 'down' }) => void;
   'token:update': (payload: { mapId: string; id: string; patch: Partial<Token> }) => void;
   /** Быстрое изменение HP токена (только DM): delta>0 — лечение, <0 — урон. */
   'token:hp': (payload: { mapId: string; id: string; delta: number }) => void;

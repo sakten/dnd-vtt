@@ -16,6 +16,8 @@ interface PassportProps {
   onChange: Change;
   speed?: number;
   onSpeedChange?: (value: number) => void;
+  elevation?: number;
+  onElevationChange?: (value: number) => void;
   senses?: Sense[];
   onSensesChange?: (value: Sense[]) => void;
   /** Токен персонажа: статы приходят из листа — поля только для чтения. */
@@ -28,6 +30,8 @@ export function TokenPassportFields({
   onChange,
   speed,
   onSpeedChange,
+  elevation,
+  onElevationChange,
   senses,
   onSensesChange,
   readOnly,
@@ -67,6 +71,21 @@ export function TokenPassportFields({
           </Field>
         )}
       </div>
+      {elevation !== undefined && (
+        <Field label={t('ui.tokenFields.elevation')}>
+          <input
+            type="number"
+            min={0}
+            max={1000}
+            step={5}
+            value={elevation}
+            readOnly={!onElevationChange}
+            onChange={(e) =>
+              onElevationChange?.(Math.max(0, Math.min(1000, Math.round(Number(e.target.value) || 0))))
+            }
+          />
+        </Field>
+      )}
       {readOnly ? (
         (senses?.length ?? 0) > 0 && (
           <Field label={t('ui.tokenFields.senses')}>

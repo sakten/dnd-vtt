@@ -70,6 +70,14 @@ export function hydrateRoom(p: PersistedRoom): Room {
   const scene = normalizeScene(p.scene as Scene);
   dropOrphanZones(scene);
   dropOrphanZoneEffects(scene);
+  // Состояния без живого эффекта-источника — мусор от старых снимков/патчей.
+  // Особенно важно для `flying`: иначе токен «летает» без эффекта полёта.
+  for (const map of scene.maps) {
+    for (const token of map.tokens) {
+      const effectIds = new Set(token.effects.map((e) => e.id));
+      token.conditions = token.conditions.filter((c) => !c.effectId || effectIds.has(c.effectId));
+    }
+  }
   const controllers: Record<string, string> = {};
   if (isRecord(p.controllers)) {
     for (const [pid, lid] of Object.entries(p.controllers)) {

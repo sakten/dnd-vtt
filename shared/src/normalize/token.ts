@@ -37,6 +37,7 @@ export function normalizeToken(raw: unknown, opts: NormalizeEntityOptions = {}):
       typeof source.speed === 'number' && Number.isFinite(source.speed)
         ? Math.max(0, Math.round(source.speed))
         : DEFAULT_SPEED,
+    altitude: source.altitude === 15 ? 15 : 0,
     senses: normalizeSenses(source.senses),
     conditions: normalizeConditions(source.conditions),
     effects: normalizeEffects(source.effects),

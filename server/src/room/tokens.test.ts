@@ -34,10 +34,11 @@ describe('clearCharacterStats', () => {
 });
 
 describe('addToken: статы персонажа и монстра', () => {
-  it('монстру восприятие из шаблона, персонажу — пустое (истина в листе)', () => {
+  it('монстру восприятие и высота из шаблона, персонажу senses — пустые', () => {
     const senses = [{ type: 'darkvision' as const, range: 60 }];
-    const monster = addToken(deps, makeRoom(), 'm1', item({ senses }), 0, 0, '')!;
+    const monster = addToken(deps, makeRoom(), 'm1', item({ senses, elevation: 30 }), 0, 0, '')!;
     expect(monster.senses).toEqual(senses);
+    expect(monster.elevation).toBe(30);
 
     const character = addToken(
       deps,

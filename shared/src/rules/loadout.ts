@@ -7,7 +7,8 @@ import type { AttackEntry } from '../domain/token';
 import { proficiencyBonus } from './classes';
 import { handAttackOf, rightGrip, type HandKey } from './hands';
 import { kenseiWeaponKeyOf } from './kensei';
-import { d20Expr } from './sheet';
+import { d20Expr, d20WithBonus } from './sheet';
+import { sheetProficiencyExpr } from './spellLimits';
 import {
   damageExpression,
   isMonkWeapon,
@@ -24,6 +25,7 @@ export function weaponContextOf(sheet?: CharacterSheet | null): WeaponContext {
     abilities: sheet?.abilities ?? {},
     classes: sheet?.classes ?? [],
     ...(sheet?.choices ? { choices: sheet.choices } : {}),
+    ...(sheet ? { proficiency: sheetProficiencyExpr(sheet) } : {}),
   };
 }
 
@@ -42,6 +44,8 @@ export interface LoadoutInput {
   abilities?: Partial<Record<AbilityKey, number>>;
   classes?: ClassLevel[];
   choices?: FeatureChoice[];
+  /** Бонус владения из листа: число или кость (`d6`); нет — по уровням классов. */
+  proficiency?: string;
 }
 
 /** Префикс синтетических id атак Shadow Blade (`shadow:<effectId>[:thrown]`). */
@@ -64,12 +68,12 @@ function shadowBladeEntries(effect: EffectInstance, context: WeaponContext): Att
   const blade = effect.shadowBlade;
   if (!blade?.inHand) return [];
   const totalLevel = context.classes.reduce((acc, c) => acc + Math.max(1, c.level), 0);
-  const pb = proficiencyBonus(totalLevel || 1);
+  const pb = context.proficiency?.trim() || String(proficiencyBonus(totalLevel || 1));
   const mod = Math.max(abilityMod(context.abilities.str ?? 10), abilityMod(context.abilities.dex ?? 10));
   const melee: AttackEntry = {
     id: `${SHADOW_BLADE_PREFIX}${effect.id}`,
     name: 'Клинок тени',
-    hit: d20Expr(pb + mod),
+    hit: d20WithBonus(pb, mod),
     damage: damageExpression(blade.dice, mod),
     damageType: 'psychic',
     rangeType: 'melee',
@@ -103,6 +107,7 @@ export function loadoutOf(input: LoadoutInput): ActorLoadout {
     abilities: input.abilities ?? {},
     classes: input.classes ?? [],
     ...(input.choices ? { choices: input.choices } : {}),
+    ...(input.proficiency ? { proficiency: input.proficiency } : {}),
   };
   const effects = input.effects ?? [];
   const hasOverrides = effects.some((e) => e.weaponOverride);
@@ -202,11 +207,11 @@ export function applyWeaponOverrides(
     const o = override.weaponOverride;
     if (!o || !o.weapons.includes(attack.weaponKey)) continue;
     const totalLevel = context.classes.reduce((acc, c) => acc + Math.max(1, c.level), 0);
-    const pb = proficiencyBonus(totalLevel || 1);
+    const pb = context.proficiency?.trim() || String(proficiencyBonus(totalLevel || 1));
     const mod = opts.offhand ? Math.min(0, o.abilityMod) : o.abilityMod;
     result = {
       ...result,
-      hit: d20Expr(pb + o.abilityMod),
+      hit: d20WithBonus(pb, o.abilityMod),
       damage: damageExpression(o.dice, mod),
       damageType: o.damageType,
     };

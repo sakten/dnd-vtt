@@ -3,9 +3,11 @@ import {
   attackRange,
   attackRollParts,
   attackSubject,
+  altitudeDiffers,
   autoCrit,
-  characterLevel,
   collectAttackSources,
+  distanceWithAltitude,
+  isHigh,
   combineRollParts,
   critRangeFor,
   damageRollParts,
@@ -35,6 +37,7 @@ import {
   seesInvisible,
   seesHidden,
   shadowBladeEffectIdOf,
+  sheetProficiencyExpr,
   sightContextOf,
   sourcesCounts,
   takenDamageParts,
@@ -240,9 +243,8 @@ export function prepareWeaponAttack(
   const attackerControllerId = attacker ? controllerIdOfToken(room, attacker) : undefined;
   const attackerSheet = attackerControllerId ? room.sheets[attackerControllerId] : undefined;
   const critMin = attackerSheet ? critRangeFor(attackerSheet.classes) : 20;
-  const proficiency = attackerSheet
-    ? proficiencyBonus(characterLevel(attackerSheet.classes) || 1)
-    : 2;
+  // Бонус владения — из листа (число или кость), иначе по уровням классов.
+  const proficiency = attackerSheet ? sheetProficiencyExpr(attackerSheet) : String(proficiencyBonus(1));
   // Кэнсэй-оружие: атака оружием основной руки кэнсэя-монаха.
   const kenseiWeapon =
     !!attacker &&
@@ -275,12 +277,15 @@ export function prepareWeaponAttack(
     if (map) {
       const size = gridSizeOfMap(map);
       const grid = { size, offsetX: map.grid.offsetX, offsetY: map.grid.offsetY };
-      distanceFeet = gridDistanceFeet(attacker, target, size);
+      distanceFeet = distanceWithAltitude(gridDistanceFeet(attacker, target, size), attacker, target);
       if (!input.ignoreRange) {
         const adjacentEnemy = map.tokens.some(
-          (t) => t.id !== attacker.id && hostileTokens(attacker, t) && gridDistanceFeet(attacker, t, size) <= 5
+          (t) =>
+            t.id !== attacker.id &&
+            hostileTokens(attacker, t) &&
+            distanceWithAltitude(gridDistanceFeet(attacker, t, size), attacker, t) <= 5
         );
-        const range = attackRange(attack, distanceFeet, adjacentEnemy, reachBonus);
+        const range = attackRange(attack, distanceFeet, adjacentEnemy, reachBonus, altitudeDiffers(attacker, target));
         if (range.outOfRange) {
           return {
             error: range.error ?? { code: 'attackOutOfRange', params: { feet: Math.round(distanceFeet) } },
@@ -371,6 +376,8 @@ export function prepareWeaponAttack(
     effectContext: effectCtx,
     abilities,
     includeTarget: hasTarget,
+    attackerHigh: isHigh(attacker),
+    targetHigh: isHigh(target),
     unseenTarget,
     unseenAttacker,
     surrounded,

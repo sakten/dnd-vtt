@@ -8,6 +8,7 @@ import { registerDrawHandlers } from './socket/draw';
 import { registerLibraryHandlers } from './socket/library';
 import { registerCombatHandlers } from './socket/combat';
 import { registerTokenHandlers } from './socket/token';
+import { registerFlightHandlers } from './socket/flight';
 import { registerFormHandlers } from './socket/forms';
 import { registerChatHandlers } from './socket/chat';
 import { registerSheetHandlers } from './socket/sheet';
@@ -33,6 +34,7 @@ export function registerHandlers(ctx: ConnCtx) {
   registerLibraryHandlers(ctx);
   registerCombatHandlers(ctx);
   registerTokenHandlers(ctx);
+  registerFlightHandlers(ctx);
   registerFormHandlers(ctx);
   registerChatHandlers(ctx);
   registerSheetHandlers(ctx);

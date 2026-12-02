@@ -73,6 +73,35 @@ describe('hydrateRoom', () => {
     expect(token.statblock).toBeUndefined();
   });
 
+  it('снимает состояния без живого эффекта-источника', () => {
+    const scene = sceneWithMap({
+      tokens: [
+        {
+          id: 't1',
+          name: 'X',
+          conditions: [
+            { key: 'flying', name: 'Полёт', rounds: null, effectId: 'gone' },
+            { key: 'flying', name: 'Полёт', rounds: null, effectId: 'live' },
+            { key: 'prone', name: 'Лежит', rounds: null },
+          ],
+          effects: [
+            {
+              id: 'live',
+              name: 'Fly',
+              duration: { type: 'concentration' },
+              concentration: true,
+              modifiers: [],
+            },
+          ],
+        },
+      ],
+    });
+
+    const token = hydrateRoom(base({ scene })).scene.maps[0]!.tokens[0]!;
+    expect(token.conditions.map((c) => c.key)).toEqual(['flying', 'prone']);
+    expect(token.conditions[0]!.effectId).toBe('live');
+  });
+
   it('нормализует боевые поля токена (условия, эффекты, статблок)', () => {
     const scene = {
       maps: [

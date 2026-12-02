@@ -5,6 +5,7 @@ import {
   cantripsMax,
   maxSpellLevel,
   sheetProficiencyBonus,
+  sheetProficiencyExpr,
   spellAttackBonus,
   spellListClass,
   spellSaveDc,
@@ -102,6 +103,15 @@ describe('DC и атака', () => {  it('формулы', () => {
     expect(
       sheetProficiencyBonus(normalizeSheet({ proficiencyBonus: '', classes: [{ className: 'wizard', level: 9 }] }))
     ).toBe(4);
+  });
+
+  it('профишенси-выражение: число и кость из листа, иначе по уровню', () => {
+    expect(sheetProficiencyExpr(normalizeSheet({ proficiencyBonus: '4' }))).toBe('4');
+    expect(sheetProficiencyExpr(normalizeSheet({ proficiencyBonus: 'd6' }))).toBe('d6');
+    expect(sheetProficiencyExpr(normalizeSheet({ proficiencyBonus: '2d4' }))).toBe('2d4');
+    expect(
+      sheetProficiencyExpr(normalizeSheet({ proficiencyBonus: '', classes: [{ className: 'wizard', level: 9 }] }))
+    ).toBe('4');
   });
 });
 

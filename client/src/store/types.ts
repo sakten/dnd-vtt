@@ -235,6 +235,8 @@ export interface GameState {
   dragPath: FoundPath | null;
   setDragPath: (path: FoundPath | null) => void;
   lockToken: (id: string, lock: boolean) => void;
+  /** Изменить высоту полёта: вверх (0→15) или вниз (15→0). */
+  flyToken: (id: string, direction: 'up' | 'down') => void;
   setTokenFields: (id: string, patch: Partial<Token>) => void;
   /** Принять форму Wild Shape по ключу известной формы (сервер проверит права и ресурс). */
   shapeToken: (id: string, formKey: string) => void;

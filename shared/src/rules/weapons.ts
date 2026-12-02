@@ -4,7 +4,7 @@ import type { FeatureChoice } from '../domain/feature';
 import type { ClassLevel } from '../domain/sheet';
 import type { AttackEntry } from '../domain/token';
 import { martialArtsDie, proficiencyBonus } from './classes';
-import { d20Expr } from './sheet';
+import { d20Expr, d20WithBonus } from './sheet';
 
 /**
  * Справочник оружия 5e.tools (`npm run weapons`): кость урона, свойства и
@@ -135,6 +135,8 @@ export interface WeaponContext {
   classes: ClassLevel[];
   /** Выборы персонажа: фиты вроде Tavern Brawler меняют расчёт безоружного удара. */
   choices?: FeatureChoice[];
+  /** Бонус владения из листа: число или кость (`d6`); нет — по уровням классов. */
+  proficiency?: string;
 }
 
 function hitExpression(bonus: number): string {
@@ -171,7 +173,7 @@ export function weaponAttackEntry(
   opts: { offhand?: boolean; grip?: '1h' | '2h'; monkWeapon?: boolean } = {}
 ): AttackEntry {
   const totalLevel = ctx.classes.reduce((acc, entry) => acc + Math.max(1, entry.level), 0);
-  const pb = proficiencyBonus(totalLevel || 1);
+  const pb = ctx.proficiency?.trim() || String(proficiencyBonus(totalLevel || 1));
 
   if (weapon.unarmed) {
     const monkLevel = ctx.classes.find((c) => c.className === 'monk')?.level ?? 0;
@@ -180,7 +182,7 @@ export function weaponAttackEntry(
     return {
       name: weapon.name,
       kind: 'unarmed',
-      hit: hitExpression(pb + mod),
+      hit: d20WithBonus(pb, mod),
       damage: damageExpression(dice, mod),
       damageType: weapon.damageType,
       rangeType: 'melee',
@@ -205,7 +207,7 @@ export function weaponAttackEntry(
   if (monkWeapon) dice = `1d${martialArtsDie(monkLevel)}`;
   return {
     name: weapon.name,
-    hit: hitExpression(pb + mod),
+    hit: d20WithBonus(pb, mod),
     damage: damageExpression(dice, opts.offhand ? Math.min(0, mod) : mod),
     damageType: weapon.damageType,
     rangeType: weapon.rangeType,

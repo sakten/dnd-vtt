@@ -880,6 +880,7 @@ export function bestiaryTokenFields(entry: BestiaryEntry, opts: BestiarySpawnOpt
     senses: [...entry.senses],
     statblock: {
       abilities: entry.abilities,
+      ...(entry.fly ? { fly: true } : {}),
       ...(entry.cr ? { cr: entry.cr } : {}),
       ...(entryCreatureType(entry.type) ? { creatureType: entryCreatureType(entry.type) } : {}),
       ...(entry.saves ? { saves: entry.saves } : {}),

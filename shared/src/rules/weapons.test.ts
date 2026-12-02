@@ -24,6 +24,13 @@ describe('weaponAttackEntry', () => {
     expect(entry.rangeType).toBe('melee');
   });
 
+  it('бонус владения из листа: число и кость', () => {
+    const longsword = WEAPONS.find((w) => w.name === 'Longsword')!;
+    const base = { abilities, classes: [{ className: 'fighter' as const, level: 1 }] };
+    expect(weaponAttackEntry(longsword, { ...base, proficiency: '6' }).hit).toBe('d20+9');
+    expect(weaponAttackEntry(longsword, { ...base, proficiency: 'd6' }).hit).toBe('d20+d6+3');
+  });
+
   it('фехтовальное — лучшая из Силы/Ловкости', () => {
     const rapier = WEAPONS.find((w) => w.name === 'Rapier') ?? WEAPONS.find((w) => w.properties.includes('F'))!;
     const entry = weaponAttackEntry(rapier, { abilities, classes: [{ className: 'rogue', level: 1 }] });

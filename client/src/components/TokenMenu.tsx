@@ -63,6 +63,7 @@ export default function TokenMenu() {
   const [hpTemp, setHpTemp] = useState(0);
   const [hpAmount, setHpAmount] = useState(5);
   const [speed, setSpeed] = useState(DEFAULT_SPEED);
+  const [elevation, setElevation] = useState(0);
   const [senses, setSenses] = useState<Sense[]>([]);
   const [faction, setFaction] = useState<Faction>('neutral');
   const [visible, setVisible] = useState(true);
@@ -92,6 +93,7 @@ export default function TokenMenu() {
     setHpCurrent(token.hpCurrent ?? 0);
     setHpTemp(token.hpTemp ?? 0);
     setSpeed(token.speed ?? DEFAULT_SPEED);
+    setElevation(token.elevation ?? 0);
     setSenses(token.senses ?? []);
     setFaction(token.faction ?? 'neutral');
     setVisible(token.visible !== false);
@@ -140,6 +142,7 @@ export default function TokenMenu() {
       hpCurrent,
       hpTemp,
       conditions,
+      elevation,
       ...(isDm ? { speed, senses, faction, visible, statblock } : {}),
     };
     // В форме описание/подошва в черновике — витрина зверя: свои поля не перезаписываем.
@@ -204,6 +207,9 @@ export default function TokenMenu() {
                 {hpTemp > 0 && <em className="tm-temp">+{hpTemp}</em>}
               </span>
               <span>{t('ui.common.feet', { n: speed })}</span>
+              {(token.elevation ?? 0) > 0 || token.altitude === 15 ? (
+                <span>{t('ui.action.highAltitude')}</span>
+              ) : null}
             </div>
             <div className="tm-conds">
               <ConditionChips conditions={conditions} spellByKey={spellByKey} max={null} />
@@ -251,6 +257,8 @@ export default function TokenMenu() {
                 onChange={patchDraft}
                 speed={speed}
                 onSpeedChange={isDm && !isCharacter ? setSpeed : undefined}
+                elevation={elevation}
+                onElevationChange={isDm ? setElevation : undefined}
                 senses={senses}
                 onSensesChange={isDm && !isCharacter ? setSenses : undefined}
                 readOnly={isCharacter}
@@ -414,7 +422,12 @@ export default function TokenMenu() {
                             <button
                               type="button"
                               className="condition-remove"
-                              onClick={() => endConcentration(token.id)}
+                              onClick={() => {
+                                endConcentration(token.id);
+                                // Меню хранит черновик условий/высоты: после снятия
+                                // концентрации он устаревает и может вернуть полёт.
+                                close(null);
+                              }}
                               title={t('ui.tokenMenu.endConcentrationTitle')}
                             >
                               {t('ui.common.stop')}

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { bonusPart, d20Check, d20Expr, fmtMod } from './sheet';
+import { bonusPart, d20Check, d20Expr, d20WithBonus, fmtMod } from './sheet';
 
 describe('bonusPart', () => {
   it('числовое владение и экспертиза', () => {
@@ -25,6 +25,13 @@ describe('d20-формулы', () => {
     expect(fmtMod(0)).toBe('+0');
     expect(d20Expr(3)).toBe('d20+3');
     expect(d20Expr(-2)).toBe('d20-2');
+  });
+
+  it('d20WithBonus: число суммируется с модом, кость идёт отдельным термом', () => {
+    expect(d20WithBonus('3', 4)).toBe('d20+7');
+    expect(d20WithBonus('d6', 4)).toBe('d20+d6+4');
+    expect(d20WithBonus('2d4', -1)).toBe('d20+2d4-1');
+    expect(d20WithBonus('d6')).toBe('d20+d6');
   });
 
   it('d20Check: проверка и спасбросок с владением/экспертизой, в т.ч. костью', () => {

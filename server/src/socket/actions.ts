@@ -1,6 +1,7 @@
 import {
   actionSlotAvailable,
   actionTargeting,
+  altitudeDiffers,
   applyAttackAbilityOverride,
   applyWeaponOverrides,
   automationForAction,
@@ -10,6 +11,7 @@ import {
   combineRollMode,
   consumeSlotTurn,
   crossesWalls,
+  distanceWithAltitude,
   featureActionAutomation,
   findBaseAction,
   findUnarmedAttack,
@@ -34,6 +36,7 @@ import {
   rightGrip,
   rollDice,
   savedAgainst,
+  sheetProficiencyExpr,
   slotSpendable,
   tokenVisibleFrom,
   wallsWithZones,
@@ -777,7 +780,11 @@ export function registerActionHandlers(ctx: ConnCtx) {
             if (typeof id !== 'string') continue;
             const found = manager.findToken(room, mapId, id);
             if (!found) continue;
-            const feet = gridDistanceFeet(token, found, size);
+            if (action.ability.attack.rangeType === 'melee' && altitudeDiffers(token, found)) {
+              fail(ctx, 'attackOutOfReach', { feet: Math.round(gridDistanceFeet(token, found, size)) });
+              return;
+            }
+            const feet = distanceWithAltitude(gridDistanceFeet(token, found, size), token, found);
             if (range > 0 && feet > range) {
               fail(ctx, 'outOfRange', { feet: Math.round(feet) });
               return;
@@ -860,7 +867,11 @@ export function registerActionHandlers(ctx: ConnCtx) {
             return;
           }
           const abilities = manager.abilitiesForToken(room, token) ?? {};
-          const weaponContext = { abilities, classes: sheet?.classes ?? [] };
+          const weaponContext = {
+            abilities,
+            classes: sheet?.classes ?? [],
+            ...(sheet ? { proficiency: sheetProficiencyExpr(sheet) } : {}),
+          };
           attackEntry = {
             ...applyAttackAbilityOverride(
               applyWeaponOverrides(
@@ -904,7 +915,11 @@ export function registerActionHandlers(ctx: ConnCtx) {
             }
           }
           const abilities = manager.abilitiesForToken(room, token) ?? {};
-          const weaponContext = { abilities, classes: sheet?.classes ?? [] };
+          const weaponContext = {
+            abilities,
+            classes: sheet?.classes ?? [],
+            ...(sheet ? { proficiency: sheetProficiencyExpr(sheet) } : {}),
+          };
           attackEntry = {
             ...applyAttackAbilityOverride(
               applyWeaponOverrides(

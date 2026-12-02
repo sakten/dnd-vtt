@@ -545,6 +545,13 @@ export interface SpellStats {
   attack: number;
 }
 
+/** Боевые характеристики кастера от заданной характеристики (домашний выбор листа, Shillelagh). */
+export function casterStatsWithAbility(sheet: CharacterSheet, ability: AbilityKey): SpellStats {
+  const proficiency = sheetProficiencyBonus(sheet);
+  const mod = abilityMod(sheet.abilities[ability] ?? 10);
+  return { ability, mod, dc: 8 + proficiency + mod, attack: proficiency + mod };
+}
+
 /** Боевые характеристики кастера для класса заклинания (DC, атака); `feat:*` — заклинания фитов. */
 export function casterStats(sheet: CharacterSheet, className: string): SpellStats | null {
   const entry = sheet.classes.find((c) => c.className === className);
@@ -558,7 +565,5 @@ export function casterStats(sheet: CharacterSheet, className: string): SpellStat
       ? featSpellAbility(sheet, feat) ?? 'int'
       : spellcastingAbility(className, entry?.subclass));
   if (!ability) return null;
-  const proficiency = sheetProficiencyBonus(sheet);
-  const mod = abilityMod(sheet.abilities[ability] ?? 10);
-  return { ability, mod, dc: 8 + proficiency + mod, attack: proficiency + mod };
+  return casterStatsWithAbility(sheet, ability);
 }

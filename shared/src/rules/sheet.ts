@@ -30,6 +30,17 @@ export function d20Expr(mod: number): string {
   return `d20${fmtMod(mod)}`;
 }
 
+/**
+ * Формула d20 с бонусом владения из листа: число суммируется с модификатором,
+ * кость (`d6`, `2d4`) добавляется отдельным термом.
+ */
+export function d20WithBonus(bonus: string, mod = 0): string {
+  const trimmed = bonus.trim();
+  if (/^\d+$/.test(trimmed)) return d20Expr(Number(trimmed) + mod);
+  const part = bonusPart(trimmed, 1);
+  return `d20${part}${mod === 0 ? '' : fmtMod(mod)}`;
+}
+
 /** Формула проверки/спасброска: `d20±мод` + владение/экспертиза (`bonusPart`). */
 export function d20Check(mod: number, pb: string, level: SkillLevel | 0): string {
   return `d20${fmtMod(mod)}${bonusPart(pb, level)}`;

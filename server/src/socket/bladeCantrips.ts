@@ -1,4 +1,6 @@
 import {
+  altitudeDiffers,
+  distanceWithAltitude,
   gridOfMap,
   gridDistanceFeet,
   gripAdjustedDamage,
@@ -53,7 +55,9 @@ export function runBladeCantrip(ctx: ConnCtx, room: Room, input: SpellCastInput,
     ...weaponContextOf(sheet),
   });
   const map = ctx.manager.findMap(room, input.mapId);
-  const targetFeet = map ? gridDistanceFeet(input.caster, target, gridOfMap(map, room.scene.grid).size) : 0;
+  const targetFeet = map
+    ? distanceWithAltitude(gridDistanceFeet(input.caster, target, gridOfMap(map, room.scene.grid).size), input.caster, target)
+    : 0;
   const held = sheet
     ? spec.anyWeapon
       ? spellWeaponEntry(loadout, targetFeet)
@@ -63,14 +67,23 @@ export function runBladeCantrip(ctx: ConnCtx, room: Room, input: SpellCastInput,
     fail(ctx, 'noHeldWeapon');
     return;
   }
+  if (held.rangeType === 'melee' && altitudeDiffers(input.caster, target)) {
+    fail(ctx, 'attackOutOfReach', { feet: Math.round(targetFeet) });
+    return;
+  }
   if (!held.hit.trim() && !held.damage.trim()) {
     fail(ctx, 'weaponUnusable');
     return;
   }
   const weapon = held.weaponKey ? weaponByKey(held.weaponKey) : undefined;
   const grip = rightGrip(loadout.attacks, loadout.hands);
+  // Shillelagh уже подменил кость/тип/характеристику в лоадауте: пересборка
+  // атаки из каталожного оружия ниже затёрла бы эту подмену.
+  const overridden = (input.caster.effects ?? []).some(
+    (e) => !!held.weaponKey && !!e.weaponOverride?.weapons.includes(held.weaponKey)
+  );
   let base = held;
-  if (weapon && sheet) {
+  if (weapon && sheet && !overridden) {
     base = { ...held, damage: gripAdjustedDamage(held.damage, weapon, grip) };
     // True Strike: формулы листа — литералы (`d20+5`, `1d8+3`), поэтому атака/урон
     // пересобираются из оружия с заклинательной характеристикой вместо Силы/Ловкости.

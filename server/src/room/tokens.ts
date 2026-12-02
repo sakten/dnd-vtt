@@ -140,8 +140,9 @@ export function addToken(
     hpCurrent: character ? 0 : statNumber(fields.hpMax),
     hpTemp: 0,
     speed: DEFAULT_SPEED,
-    // Восприятие из шаблона библиотеки; у персонажа ниже его заменит лист.
+    // Восприятие и высота из шаблона библиотеки; у персонажа senses заменит лист.
     senses: fields.senses ?? [],
+    elevation: character ? 0 : fields.elevation ?? 0,
     id: randomUUID(),
     libraryItemId: item.id,
     x,

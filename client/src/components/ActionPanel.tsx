@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useRef, useState, type MouseEvent as ReactMouseEvent, type ReactNode } from 'react';
 import { createPortal } from 'react-dom';
-import { actionTargeting, BAIT_AND_SWITCH_ACTION, BASE_ACTIONS, abilityMod, automationForAction, CELESTIAL_REVELATION_ID, druidLevelOf, featureActionAutomation, featureChoiceOptions, hasMoonCircle, invocationActionCast, invocationAtWillSpells, isUnarmedAttack, knownMetamagic, LAY_ON_HANDS_ACTION, LAY_ON_HANDS_POISON_COST, legendaryOnly, masteryAccessible, QUICKENED_SPELL_KEY, raceActionAutomation, raceActionChoiceOptions, restrictionsFor, SHARPEN_THE_BLADE_ACTION, silencedByZones, SMITE_SPELLS, slotSpendable, SUBTLE_SPELL_KEY, weaponByKey, weaponHasProperty, weaponMastery, type ActionCost, type ActionDef, type AttackEntry, type Spell } from 'shared';
+import { actionTargeting, BAIT_AND_SWITCH_ACTION, BASE_ACTIONS, abilityMod, automationForAction, canFly, CELESTIAL_REVELATION_ID, druidLevelOf, featureActionAutomation, featureChoiceOptions, FLY_STEP_FEET, hasMoonCircle, invocationActionCast, invocationAtWillSpells, isHigh, isUnarmedAttack, knownMetamagic, LAY_ON_HANDS_ACTION, LAY_ON_HANDS_POISON_COST, legendaryOnly, masteryAccessible, QUICKENED_SPELL_KEY, raceActionAutomation, raceActionChoiceOptions, restrictionsFor, SHARPEN_THE_BLADE_ACTION, silencedByZones, SMITE_SPELLS, slotSpendable, SUBTLE_SPELL_KEY, weaponByKey, weaponHasProperty, weaponMastery, type ActionCost, type ActionDef, type AttackEntry, type Spell } from 'shared';
 import { useGameStore } from '../store/useGameStore';
 import { activeGridOf } from '../store/selectors';
 
@@ -140,6 +140,7 @@ export default function ActionPanel() {
   } | null>(null);
   const shapeToken = useGameStore((s) => s.shapeToken);
   const revertShape = useGameStore((s) => s.revertShape);
+  const flyToken = useGameStore((s) => s.flyToken);
   const [collapsed, setCollapsed] = useState(() => localStorage.getItem('vtt-action-panel') === 'collapsed');
   // Фильтр заклинаний панели по уровню (фокус/1–6); в бою долгие и manual скрываются.
   const [spellLevel, setSpellLevel] = useState<'all' | number>('all');
@@ -976,11 +977,38 @@ export default function ActionPanel() {
     ...renderButtons('bonus'),
     ...(canOffhand ? bonusOffhand.map(({ entry, index }) => offhandItem(entry, index, 'light')) : []),
   ];
+  const flyer = canFly(token);
+  const high = isHigh(token);
+  const flyLocked =
+    !controlled ||
+    incap ||
+    (combatActive && (!turn || moveLeft < FLY_STEP_FEET));
+  const flyItem = (direction: 'up' | 'down', disabled: boolean, label: string): PanelItem => ({
+    id: `fly:${direction}`,
+    node: (
+      <button
+        type="button"
+        className="ap-icon-btn"
+        data-tip={label}
+        aria-label={label}
+        disabled={disabled}
+        onClick={() => flyToken(token.id, direction)}
+      >
+        <span className="ap-icon ap-fly-icon">{direction === 'up' ? '↑' : '↓'}</span>
+      </button>
+    ),
+  });
   const otherItems = [
     ...featuresOther.map(featureItem),
     ...spellsOther.map(spellItem),
     ...(canOffhand ? nickWeapons.map(({ entry, index }) => offhandItem(entry, index, 'nick')) : []),
     ...(cleaveEntry ? [cleaveItem(cleaveEntry.entry, cleaveEntry.index)] : []),
+    ...(flyer
+      ? [
+          flyItem('up', flyLocked || high, t('ui.action.flyUp')),
+          flyItem('down', flyLocked || !high, t('ui.action.flyDown')),
+        ]
+      : []),
   ];
   const legendaryItems = legendaryAbilities.map(abilityItem);
   const levelItems = spellsOfLevel.map(spellItem);
@@ -998,6 +1026,7 @@ export default function ActionPanel() {
       )}
       <div className="ap-head">
         <span className="ap-token">{token.name}</span>
+        {high && <span className="ap-altitude">{t('ui.action.highAltitude')}</span>}
         {token.conditions.length > 0 && <ConditionChips conditions={token.conditions} spellByKey={spellByKey} />}
         {token.effects.some((e) => !e.hidden) && (
           <EffectChips effects={token.effects} spellByKey={spellByKey} tokenId={token.id} />

@@ -12,6 +12,7 @@ import {
   normalizeSheet,
   raceSkill,
   raceSpeed,
+  sheetProficiencyExpr,
   subclassList,
   type AbilityKey,
   type CharacterSheet,
@@ -340,7 +341,12 @@ export default function CharacterSheetModal({ open, onClose }: Props) {
           title={t('ui.sheet.weapons')}
           itemLabel={t('ui.sheet.weapon')}
           namePlaceholder={t('ui.sheet.weaponPlaceholder')}
-          weaponContext={{ abilities: draft.abilities, classes: draft.classes, choices: draft.choices }}
+          weaponContext={{
+            abilities: draft.abilities,
+            classes: draft.classes,
+            choices: draft.choices,
+            proficiency: sheetProficiencyExpr(draft),
+          }}
           onChange={(attacks) => setDraft((d) => (d ? { ...d, attacks } : d))}
         />
         <DamageDefensesForm

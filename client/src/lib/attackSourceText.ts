@@ -16,7 +16,10 @@ export function attackSourceLabel(source: AttackSource): string {
     case 'weapon':
       return t('ui.attackSources.heavy');
     case 'rule':
-      return t(source.key === 'shadowBlade' ? 'ui.attackSources.shadowBlade' : 'ui.attackSources.surrounded');
+      if (source.key === 'shadowBlade') return t('ui.attackSources.shadowBlade');
+      if (source.key === 'highGround') return t('ui.attackSources.highGround');
+      if (source.key === 'lowGround') return t('ui.attackSources.lowGround');
+      return t('ui.attackSources.surrounded');
     default:
       return t('ui.attackSources.explicit');
   }

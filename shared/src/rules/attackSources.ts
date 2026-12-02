@@ -41,6 +41,9 @@ export interface AttackSourceInput {
   surrounded?: boolean;
   /** Shadow Blade: цель в сумерках/темноте — преимущество клинка тени. */
   dusk?: boolean;
+  /** Полёт: атакующий высоко / цель высоко (преимущество/помеха только для ranged). */
+  attackerHigh?: boolean;
+  targetHigh?: boolean;
   /** Эффекты с контекстом: источники с именами; иначе — обезличенный `effectMode`. */
   attackerEffects?: EffectInstance[];
   targetEffects?: EffectInstance[];
@@ -81,6 +84,13 @@ export function collectAttackSources(input: AttackSourceInput): AttackSource[] {
   if (input.unseenAttacker) out.push({ side: 'advantage', kind: 'unseen', key: 'attacker' });
   if (input.surrounded) out.push({ side: 'advantage', kind: 'rule', key: 'surrounded' });
   if (input.dusk) out.push({ side: 'advantage', kind: 'rule', key: 'shadowBlade' });
+  if (rangeType === 'ranged') {
+    if (input.attackerHigh && !input.targetHigh) {
+      out.push({ side: 'advantage', kind: 'rule', key: 'highGround' });
+    } else if (!input.attackerHigh && input.targetHigh) {
+      out.push({ side: 'disadvantage', kind: 'rule', key: 'lowGround' });
+    }
+  }
 
   if (input.attackerEffects || input.targetEffects) {
     const ctx: ModifierContext = input.effectContext ?? {};

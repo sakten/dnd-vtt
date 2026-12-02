@@ -163,6 +163,21 @@ export default function StatblockForm({ value, onChange, readOnly }: Props) {
         </Field>
       </div>
 
+      <label className="checkbox-row">
+        <input
+          type="checkbox"
+          checked={sb.fly === true}
+          disabled={readOnly}
+          onChange={(e) => {
+            const next = { ...sb };
+            if (e.target.checked) next.fly = true;
+            else delete next.fly;
+            onChange(next);
+          }}
+        />
+        <span>{t('ui.statblock.fly')}</span>
+      </label>
+
       <div className="field-row">
         <Field label={t('ui.statblock.multiattack')}>
           <input

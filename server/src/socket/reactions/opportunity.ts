@@ -1,7 +1,9 @@
 import {
   applyAttackAbilityOverride,
+  gridDistanceFeet,
   hasCondition,
   hostileTokens as hostile,
+  isHigh,
   isIncapacitated,
   monsterAbilityAutomation,
   monsterStats,
@@ -99,6 +101,8 @@ export function executeOpportunityAttack(
 ): void {
   // Мёртвый/недееспособный реактор атаку по возможности не проводит.
   if (isIncapacitated(reactor.conditions) || hasCondition(reactor.conditions, 'dead')) return;
+  // Высоко ↔ земля ближний бой и OA невозможны; высокие между собой — можно.
+  if (isHigh(reactor) !== isHigh(mover)) return;
   const source = opportunitySources(ctx, room, reactor)[sourceIndex];
   if (!source) return;
   if (!ctx.manager.spendSlot(room, mapId, reactor, 'reaction')) return;
@@ -147,7 +151,8 @@ export function triggerOpportunityAttacks(
   mapId: string,
   mover: Token,
   path: { x: number; y: number }[],
-  onDone?: () => void
+  onDone?: () => void,
+  opts: { takeoff?: boolean } = {}
 ): void {
   const finish = () => {
     const currentRoom = ctx.getRoom();
@@ -159,7 +164,7 @@ export function triggerOpportunityAttacks(
     return;
   }
   const map = ctx.manager.findMap(room, mapId);
-  if (!map || path.length < 2) {
+  if (!map || (!opts.takeoff && path.length < 2)) {
     onDone?.();
     return;
   }
@@ -189,7 +194,14 @@ export function triggerOpportunityAttacks(
     if (attackUnseen(room, reactor, mover, map).unseenTarget) continue;
     if (restrictionsFor(reactor.conditions, reactor.effects).noOpportunityAttacks) continue;
     if (!reactionSlotFree(ctx.manager, room, mapId, reactor)) continue;
-    if (!pathLeavesReach(path, reactor, mover, size)) continue;
+    // Высоко ↔ земля не обмениваются OA; высокие между собой — обмениваются.
+    if (isHigh(reactor) !== isHigh(mover)) continue;
+    if (opts.takeoff) {
+      // Взлёт провоцирует OA только у наземных врагов в 5 фт.
+      if (gridDistanceFeet(reactor, mover, size) > 5) continue;
+    } else if (!pathLeavesReach(path, reactor, mover, size)) {
+      continue;
+    }
     const sources = opportunitySources(ctx, room, reactor);
     if (!sources.length) continue;
     // Авто-OA без окна: единственный вариант и нет оплачиваемых спец-реакций.

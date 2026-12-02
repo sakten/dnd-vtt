@@ -28,6 +28,9 @@ export interface AttackAdvantageInput {
   unseenTarget?: boolean;
   /** Цель не видит атакующего (RAW: преимущество; взаимно гасится с помехой). */
   unseenAttacker?: boolean;
+  /** Полёт: высокий атакующий/цель (только для ranged). */
+  attackerHigh?: boolean;
+  targetHigh?: boolean;
 }
 
 export interface AttackAdvantageResult {
@@ -64,15 +67,17 @@ const ABILITY_TOKENS = /([+-]?)(str|dex|con|int|wis|cha|pb|prof)\b/gi;
 export function resolveAbilityMods(
   expression: string,
   abilities?: Partial<Record<AbilityKey, number>>,
-  proficiency = 2
+  proficiency: number | string = 2
 ): string {
   const compact = expression.replace(/\s+/g, '');
   return compact.replace(ABILITY_TOKENS, (_match, sign: string, key: string) => {
     const token = key.toLowerCase();
-    const base =
-      token === 'pb' || token === 'prof'
-        ? Math.round(proficiency)
-        : abilityMod(abilities?.[token as AbilityKey] ?? 10);
+    if (token === 'pb' || token === 'prof') {
+      // Бонус владения может быть костью (`d6`) — подставляем выражение как есть.
+      const pb = typeof proficiency === 'string' ? proficiency.trim() || '2' : String(Math.round(proficiency));
+      return sign === '-' ? `-${pb}` : `+${pb}`;
+    }
+    const base = abilityMod(abilities?.[token as AbilityKey] ?? 10);
     const value = sign === '-' ? -base : base;
     return value >= 0 ? `+${value}` : `${value}`;
   });
@@ -196,11 +201,21 @@ export function attackRange(
   attack: Pick<AttackEntry, 'rangeType' | 'rangeNormal' | 'rangeLong'>,
   distanceFeet: number,
   adjacentEnemy: boolean,
-  reachBonus = 0
+  reachBonus = 0,
+  altitudesDiffer = false
 ): AttackRangeResult {
   const type = attack.rangeType ?? 'none';
   if (type === 'none') return { outOfRange: false, disadvantage: false, distanceFeet };
   if (type === 'melee') {
+    // Высоко ↔ земля: ближний бой невозможен даже с досягаемостью.
+    if (altitudesDiffer) {
+      return {
+        outOfRange: true,
+        disadvantage: false,
+        distanceFeet,
+        error: { code: 'attackOutOfReach', params: { feet: Math.round(distanceFeet) } },
+      };
+    }
     const reach = (attack.rangeNormal > 0 ? attack.rangeNormal : 5) + Math.max(0, reachBonus);
     if (distanceFeet > reach) {
       return {

@@ -70,6 +70,7 @@ describe('реестр полей', () => {
       'canInteract',
       'damageDefenses',
       'senses',
+      'elevation',
       'statblock',
       'summon',
       'shape',
@@ -100,6 +101,14 @@ describe('normalizeTokenFields', () => {
 
   it('имя предмета библиотеки — до 60 символов', () => {
     expect(normalizeTokenFields({ name: 'y'.repeat(80) }, 60).name).toHaveLength(60);
+  });
+
+  it('высота токена: целые футы в диапазоне 0–1000', () => {
+    expect(normalizeTokenFields({ elevation: 30 }).elevation).toBe(30);
+    expect(normalizeTokenFields({ elevation: -5 }).elevation).toBe(0);
+    expect(normalizeTokenFields({ elevation: 1200 }).elevation).toBe(1000);
+    expect(normalizeTokenFields({ elevation: 12.6 }).elevation).toBe(13);
+    expect(normalizeTokenFields({}).elevation).toBe(0);
   });
 
   it('восприятие шаблона: только известные типы, диапазон и лимит', () => {

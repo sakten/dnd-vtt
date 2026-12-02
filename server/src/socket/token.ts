@@ -229,12 +229,18 @@ export function registerTokenHandlers(ctx: ConnCtx) {
       }
       if (Array.isArray(patch.conditions)) {
         const hadDead = token.conditions.some((c) => c.key === 'dead');
-        const next = normalizeConditions(patch.conditions);
+        // Если эффекты меняются этим же патчем, иммунитет и живые состояния считаем
+        // по их новому набору.
+        const futureEffects = Array.isArray(patch.effects) ? normalizeEffects(patch.effects) : token.effects;
+        // Состояние с effectId обязано ссылаться на живой эффект: иначе устаревший
+        // клиентский черновик вернёт `flying` после снятия Fly и полёт не закончится.
+        const futureEffectIds = new Set(futureEffects.map((e) => e.id));
+        const next = normalizeConditions(patch.conditions).filter(
+          (c) => !c.effectId || futureEffectIds.has(c.effectId)
+        );
         // Иммунитет к состояниям (Heroism, Freedom of Movement, бестиарий) действует
         // и для ручной правки: новые иммунные состояния не добавляются, снятие — можно.
         const before = new Set(token.conditions.map((c) => c.key));
-        // Если эффекты меняются этим же патчем, иммунитет считаем по их новому набору.
-        const futureEffects = Array.isArray(patch.effects) ? normalizeEffects(patch.effects) : token.effects;
         const immune = tokenConditionImmunities(room, { ...token, effects: futureEffects });
         token.conditions = next.filter((c) => !immune.has(c.key) || before.has(c.key));
         // Недееспособность с панели условий снимает форму так же, как через эффекты (XPHB).

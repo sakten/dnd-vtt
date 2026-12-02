@@ -303,6 +303,50 @@ describe('Booming Blade, True Strike и Zephyr Strike', () => {
     expect(primary.hpCurrent).toBe(27); // d20 11 + Инт 6 = 17 ≥ 12; (1d10+3 = 9) + (1d6 = 4)
   });
 
+  it('True Strike + Shillelagh: кость d10 и силовой тип подмены сохраняются', () => {
+    const club: AttackEntry = {
+      id: 'club',
+      name: 'Дубинка',
+      hit: 'd20+2',
+      damage: '1d4',
+      damageType: 'bludgeoning',
+      rangeType: 'melee',
+      rangeNormal: 5,
+      rangeLong: 0,
+      weaponKey: 'XPHB:Club',
+    };
+    const { attacker, primary, room, f, input } = setupSpell('XPHB:True Strike', {
+      attacks: [club],
+      hands: { right: 'club' },
+      targetAc: '10',
+    });
+    // Бонус владения-кость из карточки должен попасть в бросок атаки.
+    room.sheets.p1!.proficiencyBonus = 'd6';
+    attacker.effects.push({
+      id: 'shillelagh',
+      name: 'Shillelagh',
+      sourceKey: 'XPHB:Shillelagh',
+      duration: { type: 'permanent' },
+      modifiers: [],
+      weaponOverride: {
+        weapons: ['XPHB:Club', 'XPHB:Quarterstaff'],
+        dice: 'd10',
+        damageType: 'force',
+        abilityMod: 3,
+      },
+    });
+    primary.damageDefenses = [{ id: 'd1', type: 'resistance', damageType: 'bludgeoning' }];
+    withRandom(0.5, () => resolveSpellCast(f.ctx, input));
+    const attack = f.emitted
+      .filter((e) => e.event === 'chat:message')
+      .map((e) => e.payload as { kind?: string; rollKind?: string; roll?: { expression?: string } })
+      .find((m) => m.kind === 'roll' && m.rollKind === 'attack');
+    expect(attack?.roll?.expression).toContain('d6');
+    // Подмена: 1d10 6 + Инт 3 = 9 силовым + 1d6 4 излучением → 40 − 13 = 27.
+    // Без подмены: 1d4 3 + 3 = 6 дробящего, сопротивление → 3, итого 33.
+    expect(primary.hpCurrent).toBe(27);
+  });
+
   it('валидация: пустые формулы оружия в правой руке — weaponUnusable (действие не тратится)', () => {
     const empty: AttackEntry = { ...SWORD, hit: '', damage: '' };
     const { room, input } = setupSpell('XPHB:True Strike', { attacks: [empty] });

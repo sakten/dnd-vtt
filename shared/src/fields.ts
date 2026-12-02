@@ -133,6 +133,14 @@ export const TOKEN_FIELD_SPECS: Record<keyof TokenFields, FieldSpec> = {
     patch: (raw, _prev, opts) =>
       opts.includeDm && Array.isArray(raw.senses) ? normalizeSenses(raw.senses) : undefined,
   },
+  elevation: {
+    full: (raw) => normalizeElevation(raw.elevation),
+    // Высота — состояние токена, а не стат листа: её может менять контролёр.
+    patch: (raw) =>
+      typeof raw.elevation === 'number' && Number.isFinite(raw.elevation)
+        ? normalizeElevation(raw.elevation)
+        : undefined,
+  },
   statblock: {
     full: (raw) => normalizeStatblock(raw.statblock),
     // Патч статблока — только DM (у токенов DM-ветка обрабатывает его отдельно).
@@ -186,6 +194,12 @@ function normalizeShape(value: unknown): TokenShape | undefined {
       : {}),
     ...(typeof raw.spellKey === 'string' && raw.spellKey ? { spellKey: raw.spellKey.slice(0, 80) } : {}),
   };
+}
+
+/** Высота токена: 0–1000 фт, целые футы; мусор — 0. */
+function normalizeElevation(value: unknown): number {
+  const n = Number(value);
+  return Number.isFinite(n) ? Math.max(0, Math.min(1000, Math.round(n))) : 0;
 }
 
 export function normalizeTokenFields(raw: Partial<TokenFields>, nameLimit = 40): TokenFields {

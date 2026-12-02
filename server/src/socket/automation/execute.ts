@@ -1,4 +1,5 @@
 import {
+  altitudeDiffers,
   areaContainsPoint,
   attackRollParts,
   autoCrit,
@@ -6,8 +7,10 @@ import {
   combineRollParts,
   d20Expr,
   damageRollParts,
+  distanceWithAltitude,
   exhaustionRollPenalty,
   gridDistanceFeet,
+  isHigh,
   gridOfMap,
   hasCondition,
   hostileTokens,
@@ -243,6 +246,11 @@ function runWeaponAttacks(run: AutomationRun, stats: SpellStats): boolean {
   // Число атак: у целевых заклинаний (Steel Wind Strike, `def.targets`) — одна атака
   // на выбранную цель; у снарядов (Eldritch Blast) — `count`, как раньше.
   const rays = def.targets ? Math.min(count, Math.max(1, targets.length)) : count;
+  // Высоко ↔ земля: melee-атаки заклинанием невозможны.
+  if (rangeType === 'melee' && targets.some((target) => altitudeDiffers(caster, target))) {
+    fail(ctx, 'attackOutOfReach', { feet: 15 });
+    return false;
+  }
 
   /** Конец последовательности: телепорт после атак (Steel Wind Strike). */
   let finished = false;
@@ -326,12 +334,17 @@ function runWeaponAttacks(run: AutomationRun, stats: SpellStats): boolean {
     const effectParts = attackRollParts(caster.effects, target.effects, effectCtx, abilities);
     // Состояния/невидимость и авто-крит — как в оружейной атаке (общие ядра attackResolve).
     const unseen = castMap ? attackUnseen(room, caster, target, castMap) : undefined;
-    const distance = castMap ? gridDistanceFeet(caster, target, gridSize) : 0;
+    const distance = castMap
+      ? distanceWithAltitude(gridDistanceFeet(caster, target, gridSize), caster, target)
+      : 0;
     // Дальнобойная атака заклинанием в упор: враг в соседней клетке — помеха (как у оружия).
     const adjacentEnemy =
       !!castMap &&
       castMap.tokens.some(
-        (t) => t.id !== caster.id && hostileTokens(caster, t) && gridDistanceFeet(caster, t, gridSize) <= 5
+        (t) =>
+          t.id !== caster.id &&
+          hostileTokens(caster, t) &&
+          distanceWithAltitude(gridDistanceFeet(caster, t, gridSize), caster, t) <= 5
       );
     // Опциональное правило «Окружение»: преимущество смежным врагам окружённой цели.
     const surrounded =
@@ -359,6 +372,8 @@ function runWeaponAttacks(run: AutomationRun, stats: SpellStats): boolean {
       effectContext: effectCtx,
       abilities,
       includeTarget: true,
+      attackerHigh: isHigh(caster),
+      targetHigh: isHigh(target),
       unseenTarget: unseen?.unseenTarget,
       unseenAttacker: unseen?.unseenAttacker,
       surrounded,

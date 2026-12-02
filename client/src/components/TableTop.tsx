@@ -3,15 +3,18 @@ import { Stage, Layer, Image as KonvaImage } from 'react-konva';
 import Konva from 'konva';
 import type { AttackSource, MapInfo, Wall, ZoneInstance } from 'shared';
 import {
+  altitudeDiffers,
   areaCellKey,
   areaCells,
   attackRange,
   cellNearTargetFeet,
   collectAttackSources,
   creatureTargetIssue,
+  distanceWithAltitude,
   gridDistanceFeet,
   hostileTokens,
   isBanished,
+  isHigh,
   isSurrounded,
   isThinWallSpell,
   lightLevelAt,
@@ -345,7 +348,7 @@ export default function TableTop() {
     const to = tokenById(activeMap, hoverTokenId);
     if (!from || !to || from.id === to.id) return null;
     const size = grid.size || 50;
-    const feet = gridDistanceFeet(from, to, size);
+    const feet = distanceWithAltitude(gridDistanceFeet(from, to, size), from, to);
     const attack = attackEntryOf(targeting, from, sheet, currentCharacterId);
     const spell = targeting.kind === 'spell' ? spellByKey.get(targeting.spellKey) : undefined;
     const rangeType = attackRangeTypeOf(targeting, from, sheet, currentCharacterId) ?? spell?.spellAttack ?? null;
@@ -361,9 +364,11 @@ export default function TableTop() {
         t.visible !== false &&
         !isBanished(t) &&
         hostileTokens(from, t) &&
-        gridDistanceFeet(from, t, size) <= 5
+        distanceWithAltitude(gridDistanceFeet(from, t, size), from, t) <= 5
     );
-    const range = attack ? attackRange(attack, feet, adjacentEnemy, modifiedValue(0, from.effects, 'reach')) : null;
+    const range = attack
+      ? attackRange(attack, feet, adjacentEnemy, modifiedValue(0, from.effects, 'reach'), altitudeDiffers(from, to))
+      : null;
     const sight = {
       ...sightContextOf(activeMap, { size, offsetX: grid.offsetX, offsetY: grid.offsetY }),
       light: lightMap,
@@ -393,6 +398,8 @@ export default function TableTop() {
       forcedDisadvantage: range?.disadvantage,
       forcedDisadvantageCode: range?.disadvantageCode,
       heavy,
+      attackerHigh: isHigh(from),
+      targetHigh: isHigh(to),
       unseenTarget: unseen.unseenTarget,
       unseenAttacker: unseen.unseenAttacker,
       surrounded,

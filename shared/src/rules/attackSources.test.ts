@@ -93,4 +93,15 @@ describe('collectAttackSources', () => {
     expect(collectAttackSources({ dusk: true })).toEqual([{ side: 'advantage', kind: 'rule', key: 'shadowBlade' }]);
     expect(collectAttackSources({ dusk: false })).toEqual([]);
   });
+
+  it('Полёт: высокий по земле — преимущество, земля по высокому — помеха, только ranged', () => {
+    expect(collectAttackSources({ rangeType: 'ranged', attackerHigh: true })).toEqual([
+      { side: 'advantage', kind: 'rule', key: 'highGround' },
+    ]);
+    expect(collectAttackSources({ rangeType: 'ranged', targetHigh: true })).toEqual([
+      { side: 'disadvantage', kind: 'rule', key: 'lowGround' },
+    ]);
+    expect(collectAttackSources({ rangeType: 'ranged', attackerHigh: true, targetHigh: true })).toEqual([]);
+    expect(collectAttackSources({ rangeType: 'melee', attackerHigh: true })).toEqual([]);
+  });
 });

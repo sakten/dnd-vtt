@@ -76,6 +76,11 @@ describe('Shillelagh (weaponOverride)', () => {
   it('вторая рука — урон без модификатора', () => {
     expect(applyWeaponOverrides(club, [shillelagh], ctx, { offhand: true }).damage).toBe('1d12');
   });
+
+  it('бонус владения-кость из листа попадает в формулу атаки', () => {
+    const dieCtx = { ...ctx, proficiency: 'd6' };
+    expect(applyWeaponOverrides(club, [shillelagh], dieCtx).hit).toBe('d20+d6+4');
+  });
 });
 
 describe('Пение клинка (attackAbility)', () => {

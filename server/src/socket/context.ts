@@ -21,6 +21,7 @@ import { actorStats, applyActorStats } from '../room/actor';
 import { gridSizeOfToken } from '../room/helpers';
 import { shapeName } from '../room/shape';
 import { rollConcentrationOnDamage, rollDamageSavesOnDamage } from './effects';
+import { settleAltitudes } from './fall';
 import { syncFeatureEffects } from './features';
 import { pushTextMessage } from './messages';
 import { syncSurrounded } from './surrounded';
@@ -160,6 +161,8 @@ export function createCtx(io: AppServer, socket: AppSocket, manager: RoomManager
           if (ctx.onError) ctx.onError(err, String(event));
           else console.error(`socket ${String(event)} error:`, err);
         } finally {
+          const room = ctx.getRoom();
+          if (room) settleAltitudes(ctx, room);
           persist();
         }
       }) as never);

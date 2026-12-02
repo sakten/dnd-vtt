@@ -120,11 +120,24 @@ export function spellAttackBonus(proficiency: number, abilityMod: number): numbe
   return proficiency + abilityMod;
 }
 
+/**
+ * Бонус владения из листа как выражение: число (`4`) или кость (`d6`, `2d4`).
+ * Пустое/некорректное значение заменяется бонусом по суммарному уровню.
+ */
+export function sheetProficiencyExpr(sheet: CharacterSheet): string {
+  const trimmed = (sheet.proficiencyBonus?.trim() ?? '').replace(/^\+/, '');
+  if (/^\d+$/.test(trimmed) || /^\d*d\d+$/i.test(trimmed)) return trimmed.toLowerCase();
+  const total = sheet.classes.reduce((acc, c) => acc + clampLevel(c.level), 0);
+  return String(proficiencyBonus(total));
+}
+
 /** Числовой профишенси-бонус листа: из строки, иначе — по суммарному уровню. */
 export function sheetProficiencyBonus(sheet: CharacterSheet): number {
-  const trimmed = sheet.proficiencyBonus?.trim() ?? '';
-  const n = Number(trimmed);
-  if (trimmed !== '' && Number.isFinite(n)) return Math.round(n);
+  const expr = sheetProficiencyExpr(sheet);
+  const n = Number(expr);
+  if (Number.isFinite(n)) return Math.round(n);
+  // Кость владения нельзя свести к числу для СЛ/пассивных значений — берём
+  // обычный бонус по суммарному уровню.
   const total = sheet.classes.reduce((acc, c) => acc + clampLevel(c.level), 0);
   return proficiencyBonus(total);
 }

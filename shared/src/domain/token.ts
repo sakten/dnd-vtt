@@ -24,6 +24,8 @@ export interface TokenFields {
   damageDefenses: DamageDefense[];
   /** Восприятие шаблона (тёмное/слепое/дьявольское зрение); у персонажей — из листа. */
   senses?: Sense[];
+  /** Высота над землёй, футы; 0 — на земле. */
+  elevation?: number;
   /** Статблок монстра: у токена и в библиотеке (раздаётся при выставлении). */
   statblock?: TokenStatblock;
   /** Метка призыва: с каким кастером связан срок жизни токена. */
@@ -92,6 +94,8 @@ export interface Token extends TokenFields {
   faction: Faction;
   /** Скорость в футах; у персонажей зеркалится из листа. */
   speed: number;
+  /** Высота полёта: 0 — на земле, 15 — высоко. Меняется только действиями полёта. */
+  altitude?: number;
   /** Восприятие (тёмное/слепое/дьявольское зрение); у персонажей зеркалится из листа. */
   senses: Sense[];
   conditions: ConditionInstance[];
@@ -103,6 +107,8 @@ export interface TokenStatblock {
   abilities: Record<AbilityKey, number>;
   /** Тип существа (бестиарий/редактор): aberration, fiend, undead… */
   creatureType?: string;
+  /** Может летать (бестиарий/редактор). */
+  fly?: boolean;
   /** Явные бонусы спасбросков; пусто — считаются из характеристик. */
   saves?: Partial<Record<AbilityKey, number>>;
   /** Иммунитеты к состояниям (бестиарий: конструкты и т.п.). */
