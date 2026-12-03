@@ -1,6 +1,6 @@
 import type { AppSocket } from '../net/socket';
 
-export { makeMap, makeScene, makeToken } from 'shared/testing';
+export { makeMap, makeResources, makeScene, makeToken } from 'shared/testing';
 
 export interface EmittedEvent {
   event: string;
