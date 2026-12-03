@@ -7,6 +7,7 @@ import {
   isBanished,
   isRecord,
   isThinWallSpell,
+  metamagicRangeFeet,
   pointCell,
   parseZoneTargetId,
   spellAreaOrigin,
@@ -14,20 +15,22 @@ import {
   spellCastDirection,
   spellHasArea,
   spellIsSelf,
-  spellRangeFeet,
   tokenVisibleFrom,
   tokensCrossingSegments,
   tokensNearFeet,
   wallsWithZones,
   zoneWallSegments,
+  type MetamagicCast,
   type Spell,
   type SpellStats,
   type Token,
-} from 'shared';import type { ConnCtx } from './context';
+} from 'shared';
+import type { ConnCtx } from './context';
 import { areaTokens } from './areaTokens';
 import { fail } from './errors';
 import type { SpellCastInput } from './spellResolve';
 import type { Room } from '../roomTypes';
+import { sheetOfToken } from '../room/helpers';
 
 const isPoint = (p: unknown): p is { x: number; y: number } =>
   isRecord(p) && Number.isFinite(p.x) && Number.isFinite(p.y);
@@ -57,6 +60,8 @@ export interface SpellCastParams {
   placements?: unknown;
   /** Телепорт с пассажиром (Dimension Door, Thunder Step). */
   passengerId?: string;
+  /** Метамагия учитывается уже при прицеливании: Distant Spell расширяет range. */
+  metamagic?: MetamagicCast;
   author: string;
 }
 
@@ -124,7 +129,11 @@ export function collectSpellCast(ctx: ConnCtx, params: SpellCastParams): SpellCa
       return undefined;
     }
     if (originKind === 'point') {
-      const range = spellRangeFeet(spell);
+      const range = metamagicRangeFeet(
+        spell,
+        sheetOfToken(room, caster).sheet?.invocations,
+        params.metamagic?.key
+      );
       const feet = (Math.hypot(originPt.x - caster.x, originPt.y - caster.y) / grid.size) * 5;
       if (range !== null && feet > range) {
         fail(ctx, 'outOfRange', { feet });

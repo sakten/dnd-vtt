@@ -287,6 +287,7 @@ export function registerSpellHandlers(ctx: ConnCtx) {
       condition,
       passengerId: typeof passengerId === 'string' && passengerId ? passengerId : undefined,
       placements,
+      metamagic,
       author: room.players.find((p) => p.id === ctx.playerId)?.name ?? '?',
     });
     if (!input) return;

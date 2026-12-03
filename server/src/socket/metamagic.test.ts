@@ -137,6 +137,36 @@ describe('метамагия при касте', () => {
     expect(spLeft(room)).toBe(9);
   });
 
+  it('Distant Spell: area-заклинание бьёт дальше базовой дистанции', () => {
+    const { room, f } = setup(['XPHB:Fireball'], 2100);
+    const slot = () => room.resources.p1!.spellSlots.find((s) => s.level === 3)!;
+
+    f.invoke('spell:cast', {
+      mapId: 'm1',
+      tokenId: 't1',
+      spellKey: 'XPHB:Fireball',
+      slotLevel: 3,
+      origin: { x: 2100, y: 100 },
+    });
+    expect((f.selfEvents('chat:error')[0]?.payload as { code?: string })?.code).toBe('outOfRange');
+    expect(slot().current).toBe(3);
+
+    withRandom(0.5, () =>
+      f.invoke('spell:cast', {
+        mapId: 'm1',
+        tokenId: 't1',
+        spellKey: 'XPHB:Fireball',
+        slotLevel: 3,
+        origin: { x: 2100, y: 100 },
+        metamagic: { key: DISTANT_SPELL_KEY },
+      })
+    );
+
+    expect(f.selfEvents('chat:error')).toHaveLength(1);
+    expect(slot().current).toBe(2);
+    expect(spLeft(room)).toBe(9);
+  });
+
   it('Transmuted Spell: меняет тип урона (огонь → холод)', () => {
     const { room, f, target } = setup();
     target.damageDefenses = [{ id: 'd1', type: 'resistance', damageType: 'fire' }];
