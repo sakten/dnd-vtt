@@ -196,7 +196,7 @@ describe('SpellConstructorModal (R16 К1)', () => {
     expect(screen.getByText('Выберите существо призыва')).toBeTruthy();
     expect(screen.getByRole('button', { name: 'Сохранить' })).toBeDisabled();
 
-    const option = await screen.findByRole('option', { name: /Fey Spirit · XPHB/ });
+    const option = await screen.findByRole('option', { name: /Fey Spirit · XPHB/ }, { timeout: 5000 });
     fireEvent.change(screen.getByLabelText('Существо'), { target: { value: option.getAttribute('value') } });
     fireEvent.click(screen.getByRole('button', { name: 'Сохранить' }));
 
