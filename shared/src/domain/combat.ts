@@ -82,6 +82,11 @@ export interface CombatState {
   round: number;
   /** Индекс активной записи в entries; -1 — ход не назначен. */
   currentIndex: number;
+  /**
+   * Монотонный номер смены активного хода. Клиент присылает его в endTurn,
+   * чтобы двойной клик не завершил два хода подряд; старые комнаты — 0.
+   */
+  turnSeq?: number;
   /** Состояние хода по id записи инициативы. */
   turns: Record<string, TurnState>;
   /** Прерывание хода (Мантия вдохновения): очередь ходов «только движение». */
@@ -96,5 +101,5 @@ export interface CombatState {
 }
 
 export function emptyCombatState(): CombatState {
-  return { active: false, entries: [], round: 0, currentIndex: -1, turns: {} };
+  return { active: false, entries: [], round: 0, currentIndex: -1, turnSeq: 0, turns: {} };
 }

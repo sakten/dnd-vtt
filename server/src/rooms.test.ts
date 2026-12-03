@@ -93,6 +93,23 @@ describe('RoomManager ход', () => {
     expect(combat.round).toBe(2);
   });
 
+  it('endTurn увеличивает turnSeq, даже если активный боец тот же', () => {
+    const manager = setup();
+    const room = makeRoom();
+    const combat = room.scene.maps[0]!.combat;
+    combat.active = true;
+    combat.entries = [entry('e1', 't1', 20)];
+    combat.round = 1;
+    combat.currentIndex = 0;
+    manager.beginTurn(room, 'm1', 'e1');
+    const before = combat.turnSeq ?? 0;
+
+    manager.endTurn(room, 'm1');
+
+    expect(combat.turnSeq).toBe(before + 1);
+    expect(combat.currentIndex).toBe(0);
+  });
+
   it('новый ход сбрасывает израсходованные ресурсы, сохраняя концентрацию', () => {
     const manager = setup();
     const room = makeRoom();

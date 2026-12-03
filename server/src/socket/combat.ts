@@ -84,12 +84,14 @@ export function registerCombatHandlers(ctx: ConnCtx) {
       syncCombat(room, payload.mapId);
     });
 
-    ctx.on('combat:endTurn', ({ mapId }) => {
+    ctx.on('combat:endTurn', ({ mapId, turnSeq }) => {
       const room = getRoom();
       if (blocked()) return;
       if (!room || typeof mapId !== 'string') return;
       const combat = manager.combatOf(room, mapId);
       if (!combat?.active || combat.currentIndex < 0) return;
+      // Двойной клик присылает тот же turnSeq: второй вызов уже не про этот ход.
+      if (turnSeq !== undefined && turnSeq !== (combat.turnSeq ?? 0)) return;
       const active = combat.entries[combat.currentIndex];
       if (!isDm()) {
         if (!ctx.playerId || !active?.tokenId) return;

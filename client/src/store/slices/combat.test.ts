@@ -53,7 +53,7 @@ describe('combat slice: эмиты', () => {
   it('ход: endTurn и setTurn', () => {
     const s = useGameStore.getState();
     s.endTurn();
-    expect(last('combat:endTurn')).toEqual({ mapId: 'm1' });
+    expect(last('combat:endTurn')).toEqual({ mapId: 'm1', turnSeq: 0 });
     s.setTurn('e1');
     expect(last('combat:setTurn')).toEqual({ mapId: 'm1', id: 'e1' });
   });

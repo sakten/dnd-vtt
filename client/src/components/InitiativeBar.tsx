@@ -25,6 +25,7 @@ export default function InitiativeBar() {
   const invisibility = useInvisibilityView();
   const scrollRef = useRef<HTMLDivElement>(null);
   const dragIdRef = useRef<string | null>(null);
+  const lastEndTurnAt = useRef(0);
   const [dragOverId, setDragOverId] = useState<string | null>(null);
   const activeId =
     combat.active && combat.currentIndex >= 0 ? combat.entries[combat.currentIndex]?.id ?? null : null;
@@ -63,6 +64,14 @@ export default function InitiativeBar() {
     if (!dragId || dragId === targetId) return;
     const toIndex = combat.entries.findIndex((e) => e.id === targetId);
     if (toIndex >= 0) moveCombatant(dragId, toIndex);
+  };
+
+  // Защита от даблклика: сервер тоже проверяет turnSeq, но лишний запрос не нужен.
+  const endTurnOnce = () => {
+    const now = Date.now();
+    if (now - lastEndTurnAt.current < 500) return;
+    lastEndTurnAt.current = now;
+    endTurn();
   };
 
   return (
@@ -109,7 +118,7 @@ export default function InitiativeBar() {
           className="initiative-end"
           disabled={!canEndTurn}
           title={canEndTurn ? t('ui.initiative.endTurn') : t('ui.initiative.endTurnTitle')}
-          onClick={endTurn}
+          onClick={endTurnOnce}
         >
           {t('ui.initiative.endTurn')}
         </button>

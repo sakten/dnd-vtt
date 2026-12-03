@@ -63,6 +63,35 @@ describe('combat:endTurn', () => {
     f.invoke('combat:endTurn', { mapId: 'm1' });
     expect(combatOf(room).currentIndex).toBe(1);
   });
+
+  it('повторный endTurn с тем же turnSeq не завершает второй ход', () => {
+    const room = makeRoom([makeToken('t1')], {});
+    const f = makeCtx(room, { dm: true });
+    registerCombatHandlers(f.ctx);
+    const combat = combatOf(room);
+    const seq = combat.turnSeq ?? 0;
+
+    f.invoke('combat:endTurn', { mapId: 'm1', turnSeq: seq });
+    expect(combat.round).toBe(2);
+    const after = combat.turnSeq;
+
+    f.invoke('combat:endTurn', { mapId: 'm1', turnSeq: seq });
+    expect(combat.round).toBe(2);
+    expect(combat.turnSeq).toBe(after);
+  });
+
+  it('endTurn с новым turnSeq завершает следующий ход', () => {
+    const room = makeRoom([makeToken('t1')], {});
+    const f = makeCtx(room, { dm: true });
+    registerCombatHandlers(f.ctx);
+    const combat = combatOf(room);
+    const seq = combat.turnSeq ?? 0;
+
+    f.invoke('combat:endTurn', { mapId: 'm1', turnSeq: seq });
+    f.invoke('combat:endTurn', { mapId: 'm1', turnSeq: combat.turnSeq });
+
+    expect(combat.round).toBe(3);
+  });
 });
 
 describe('combat:setTurn / setMovement', () => {

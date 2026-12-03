@@ -175,7 +175,14 @@ describe('normalizeCombatState', () => {
     expect(combat.entries).toHaveLength(1);
     expect(combat.round).toBe(0);
     expect(combat.currentIndex).toBe(-1);
+    expect(combat.turnSeq).toBe(0);
     expect(combat.turns).toEqual({});
+  });
+
+  it('сохраняет turnSeq и зажимает мусор', () => {
+    expect(normalizeCombatState({ turnSeq: 7 }).turnSeq).toBe(7);
+    expect(normalizeCombatState({ turnSeq: -5 }).turnSeq).toBe(0);
+    expect(normalizeCombatState({ turnSeq: 'x' }).turnSeq).toBe(0);
   });
 
   it('нормализует turns и зажимает currentIndex', () => {

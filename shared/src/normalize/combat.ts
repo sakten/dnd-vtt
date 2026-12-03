@@ -57,6 +57,7 @@ export function normalizeCombatState(raw: unknown): CombatState {
     entries,
     round: clampInt(c.round, 0, 100000, 0),
     currentIndex: entries.length ? clampInt(c.currentIndex, -1, entries.length - 1, -1) : -1,
+    turnSeq: clampInt(c.turnSeq, 0, 1_000_000_000, 0),
     turns,
     ...(moveQueue?.length ? { moveQueue } : {}),
     ...(typeof c.moveReturn === 'string' && c.moveReturn ? { moveReturn: c.moveReturn } : {}),

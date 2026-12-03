@@ -38,6 +38,16 @@ export function combatOf(room: Room, mapId: string): CombatState | null {
   return room.scene.maps.find((m) => m.id === mapId)?.combat ?? null;
 }
 
+/** Текущий номер хода; старые комнаты без поля считаются нулевыми. */
+export function combatTurnSeq(combat: CombatState): number {
+  return combat.turnSeq ?? 0;
+}
+
+/** Новая смена активного хода — инвалидирует запоздавшие endTurn. */
+function bumpTurnSeq(combat: CombatState) {
+  combat.turnSeq = combatTurnSeq(combat) + 1;
+}
+
 function initiativeBonusFor(room: Room, token: Token): string {
   return actorStats(room, token).initiativeBonus;
 }
@@ -159,6 +169,7 @@ export function startCombat(m: CombatDeps, room: Room, mapId: string) {
     entries,
     round: entries.length ? 1 : 0,
     currentIndex: entries.length ? 0 : -1,
+    turnSeq: combatTurnSeq(map.combat) + 1,
   };
   distributeLegendarySlots(room, map.combat);
   // Состояние хода — всем участникам сразу: панель/реакции должны видеть счётчики
@@ -170,14 +181,16 @@ export function startCombat(m: CombatDeps, room: Room, mapId: string) {
 export function endCombat(m: CombatDeps, room: Room, mapId: string) {
   const map = room.scene.maps.find((mm) => mm.id === mapId);
   if (!map) return;
-  map.combat = emptyCombatState();
+  const turnSeq = combatTurnSeq(map.combat);
+  map.combat = { ...emptyCombatState(), turnSeq };
   m.saveSoon(room);
 }
 
 export function clearCombat(m: CombatDeps, room: Room, mapId: string) {
   const map = room.scene.maps.find((mm) => mm.id === mapId);
   if (!map) return;
-  map.combat = { ...emptyCombatState(), active: true };
+  const turnSeq = combatTurnSeq(map.combat);
+  map.combat = { ...emptyCombatState(), active: true, turnSeq };
   m.saveSoon(room);
 }
 
@@ -273,6 +286,7 @@ export function advanceTurn(m: CombatDeps, room: Room, mapId: string, delta: num
   }
   combat.round = Math.max(1, combat.round);
   combat.currentIndex = idx;
+  bumpTurnSeq(combat);
   beginTurn(room, mapId, combat.entries[idx]!.id);
   m.saveSoon(room);
   return skipped;
@@ -291,6 +305,7 @@ export function setTurn(m: CombatDeps, room: Room, mapId: string, target: { id?:
   combat.moveReturn = null;
   combat.round = Math.max(1, combat.round);
   combat.currentIndex = idx;
+  bumpTurnSeq(combat);
   beginTurn(room, mapId, combat.entries[idx]!.id);
   m.saveSoon(room);
 }
@@ -301,6 +316,7 @@ export function beginMovementTurn(m: CombatDeps, room: Room, mapId: string, entr
   const idx = combat ? combat.entries.findIndex((e) => e.id === entryId) : -1;
   if (!combat || idx < 0) return;
   combat.currentIndex = idx;
+  bumpTurnSeq(combat);
   beginTurn(room, mapId, entryId);
   const turn = combat.turns[entryId];
   if (!turn) return;
@@ -321,7 +337,10 @@ export function setTurnPointer(m: CombatDeps, room: Room, mapId: string, entryId
   const combat = combatOf(room, mapId);
   const idx = combat ? combat.entries.findIndex((e) => e.id === entryId) : -1;
   if (!combat || idx < 0) return;
-  combat.currentIndex = idx;
+  if (combat.currentIndex !== idx) {
+    combat.currentIndex = idx;
+    bumpTurnSeq(combat);
+  }
   m.saveSoon(room);
 }
 
@@ -519,15 +538,18 @@ export function setMovement(m: CombatDeps, room: Room, mapId: string, tokenId: s
 }
 
 function restoreActive(combat: CombatState, entryId: string | undefined) {
+  const prevId = combat.entries[combat.currentIndex]?.id;
   if (entryId) {
     const idx = combat.entries.findIndex((e) => e.id === entryId);
     if (idx >= 0) {
       combat.currentIndex = idx;
+      if (combat.entries[idx]?.id !== prevId) bumpTurnSeq(combat);
       return;
     }
   }
   if (combat.entries.length === 0) combat.currentIndex = -1;
   else combat.currentIndex = Math.min(combat.entries.length - 1, Math.max(0, combat.currentIndex));
+  if (combat.entries[combat.currentIndex]?.id !== prevId) bumpTurnSeq(combat);
 }
 
 /**
@@ -537,10 +559,12 @@ function restoreActive(combat: CombatState, entryId: string | undefined) {
 export function ensureActiveTurn(room: Room, mapId: string) {
   const combat = combatOf(room, mapId);
   if (!combat || !combat.active || combat.entries.length === 0) return;
+  const prevId = combat.entries[combat.currentIndex]?.id;
   if (combat.currentIndex < 0 || combat.currentIndex >= combat.entries.length) {
     combat.currentIndex = 0;
     combat.round = Math.max(1, combat.round);
   }
+  if (combat.entries[combat.currentIndex]?.id !== prevId) bumpTurnSeq(combat);
   const entry = combat.entries[combat.currentIndex]!;
   if (!combat.turns[entry.id]) beginTurn(room, mapId, entry.id);
 }

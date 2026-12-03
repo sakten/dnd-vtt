@@ -108,7 +108,7 @@ export interface ClientToServerEvents {
   'combat:move': (payload: { mapId: string; id: string; toIndex: number }) => void;
   'combat:roll': (payload: { mapId: string; id?: string }) => void;
   'combat:clear': (payload: { mapId: string }) => void;
-  'combat:endTurn': (payload: { mapId: string }) => void;
+  'combat:endTurn': (payload: { mapId: string; turnSeq?: number }) => void;
   'combat:setTurn': (payload: { mapId: string; id?: string; index?: number }) => void;
   'combat:setMovement': (payload: {
     mapId: string;

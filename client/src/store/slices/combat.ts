@@ -24,7 +24,11 @@ export const createCombatSlice: Slice<Pick<GameState, 'onCombatUpdate' | 'startC
 
     clearCombat: () => emitInMap(get, 'combat:clear', {}),
 
-    endTurn: () => emitInMap(get, 'combat:endTurn', {}),
+    endTurn: () => {
+      const { viewMapId, scene } = get();
+      const combat = viewMapId ? scene.maps.find((map) => map.id === viewMapId)?.combat : undefined;
+      emitInMap(get, 'combat:endTurn', combat ? { turnSeq: combat.turnSeq ?? 0 } : {});
+    },
 
     setTurn: (id) => emitInMap(get, 'combat:setTurn', { id }),
   };
