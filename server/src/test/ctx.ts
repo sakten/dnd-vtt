@@ -91,6 +91,7 @@ export function makeConnCtx(room: Room, opts: TestCtxInit = {}): TestCtx {
   const emitted: RecordedEvent[] = [];
   const manager = new RoomManager();
   vi.spyOn(manager, 'saveSoon').mockImplementation(() => void 0);
+  vi.spyOn(manager, 'flushRoom').mockResolvedValue(undefined);
   (manager as unknown as { rooms: Map<string, Room> }).rooms.set(room.code, room);
 
   const self = makeFakeSocket('s:self', (e) => emitted.push(e));

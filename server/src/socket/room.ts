@@ -161,9 +161,11 @@ export function registerRoomHandlers(ctx: ConnCtx) {
           const p = r.players.find((x) => x.id === ctx.playerId);
           if (!p || p.socketId !== null) return;
           p.isConnected = false;
-          manager.saveSoon(r);
           ctx.notifyPlayers(r);
           systemMessage(r, { code: 'room.left', params: { name: p.name } });
+          // Последний игрок ушёл — не ждём debounce, пишем сессию сразу.
+          if (r.players.every((x) => !x.isConnected)) void manager.flushRoom(r.code);
+          else manager.saveSoon(r);
         }, LEAVE_GRACE_MS)
       );
     });

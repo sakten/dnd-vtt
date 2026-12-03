@@ -557,6 +557,16 @@ export class RoomManager {
     return this.repo.flush();
   }
 
+  /** Немедленно записать комнату и чат (например, после выхода последнего игрока). */
+  flushRoom(code: string) {
+    return this.repo.flushRoom(code);
+  }
+
+  /** Диагностика персистенции для `/api/health`. */
+  saveStatus() {
+    return this.repo.status();
+  }
+
   /** Включает/выключает режим тестов (права ведущего у всех игроков). */
   setTestMode(room: Room, enabled: boolean) {
     if (room.testMode === enabled) return;

@@ -89,7 +89,7 @@ const upload = multer({
   },
 });
 
-app.get('/api/health', (_req, res) => res.json({ ok: true }));
+app.get('/api/health', (_req, res) => res.json({ ok: true, save: manager.saveStatus() }));
 
 /** Картинка существа: файл из data/bestiary/<kind>/ (иконка 128, токен 256), иначе SVG. */
 app.get('/api/bestiary/:kind/:key', (req, res) => {

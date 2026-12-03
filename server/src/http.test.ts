@@ -33,7 +33,15 @@ describe('HTTP слой', () => {
   it('health отдаёт ok и security headers', async () => {
     const res = await request(app).get('/api/health');
     expect(res.status).toBe(200);
-    expect(res.body).toEqual({ ok: true });
+    expect(res.body).toMatchObject({
+      ok: true,
+      save: {
+        pendingRooms: expect.any(Number),
+        oldestPendingMs: expect.any(Number),
+        stale: expect.any(Boolean),
+      },
+    });
+    expect(res.body.save).toHaveProperty('lastWriteAgoMs');
     expect(res.headers['referrer-policy']).toBe('no-referrer');
     expect(res.headers['x-content-type-options']).toBe('nosniff');
   });

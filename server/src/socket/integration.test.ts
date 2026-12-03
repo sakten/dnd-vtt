@@ -58,4 +58,17 @@ describe('интеграция: отключение', () => {
     expect(room.players.find((p) => p.id === 'p1')!.isConnected).toBe(false);
     expect(room.chat.some((m) => m.kind === 'text' && m.system?.code === 'room.left')).toBe(true);
   });
+
+  it('последний игрок уходит — комната пишется сразу, без ожидания debounce', () => {
+    vi.useFakeTimers();
+    const room = makeRoom([makeToken('t1')], {});
+    room.players.push({ id: 'p1', name: 'P1', role: 'player', isConnected: true, socketId: 's:p1' });
+    const f = makeConnCtx(room, { playerId: 'p1', all: true });
+    const flush = vi.mocked(f.manager.flushRoom);
+
+    f.disconnect();
+    f.advance(LEAVE_GRACE_MS);
+
+    expect(flush).toHaveBeenCalledWith(room.code);
+  });
 });
