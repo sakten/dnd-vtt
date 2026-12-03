@@ -1,8 +1,8 @@
 # HANDOFF — сессия 03.12.2026
 
-База: `master`, коммит `839831a` (хэндоф 03.12). Код P1-08 — `7d6849f`, P1-10 — `0c3733c`, P1-05 residual — `60eb67f` в worktree; в `master` пока не влиты.
+База: `master`, коммит `f8d8e4a` (P1-08/P1-10/P1-05 + Node 22). P1-код влит в `master` и задеплоен на VPS; этот handoff — docs-only.
 Основная рабочая копия — `E:\MyProjects\DND_VTT`; локальный сервер на `:3001` работает.
-VPS `/opt/dnd-vtt` задеплоен на `c152e3e`, `systemd` active, health OK. Node на VPS обновлён до `v22.23.5` (npm `10.9.9`); x-ui, Caddy, PostgreSQL и fail2ban active. Детали VPS — локальный `DEPLOY.md`.
+VPS `/opt/dnd-vtt` задеплоен на `f8d8e4a`, `systemd` active, health OK. Node на VPS — `v22.23.5` (npm `10.9.9`); x-ui, Caddy, PostgreSQL и fail2ban active. Детали VPS — локальный `DEPLOY.md`.
 
 ## Что сделано по аудиту 02.12.2026
 
@@ -59,7 +59,11 @@ VPS `/opt/dnd-vtt` задеплоен на `c152e3e`, `systemd` active, health O
     - NodeSource `node_22.x`: `node v22.23.5`, `npm 10.9.9`; старый Node 20.20.2.
     - Бэкап данных перед апгрейдом: `/root/node-upgrade-2026-12-03/dnd-vtt-data-before-node22.tar.gz` (~134 МБ).
     - `npm ci` + `npm run build` на VPS; `dnd-vtt` active, health OK; `npm run audit:prod` — 0; `sharp` (webp) загружается.
-    - Код приложения не обновлялся: VPS остаётся на `c152e3e`.
+
+12. **Deploy P1-08/P1-10/P1-05** (`f8d8e4a`, 03.12.2026).
+    - `origin/master` `839831a..f8d8e4a`; VPS `git reset --hard origin/master`, `npm ci`, `npm run build`, `systemctl restart dnd-vtt`.
+    - Публичный HTTPS 200, bundle `index-DPCThCyK.js`, health `{ok:true,save:...}`, `npm run audit:prod` — 0.
+    - x-ui/Caddy/PostgreSQL/fail2ban active; `server/data` не трогался.
 
 **P1-09 не менялся** — по решению владельца текущее поведение intended.
 
@@ -68,14 +72,14 @@ VPS `/opt/dnd-vtt` задеплоен на `c152e3e`, `systemd` active, health O
 - Проверки P1-08/P1-10/P1-05: `test:deploy` 23/0, shared 1024, server 911, client 470; smoke 213/0 и e2e 132/0 — против сервера из этого worktree (`:3101`); `build` и `shots` — OK.
 - `npm run verify` одним прогоном на `:3001` упирается в сервер основной копии: persistence-проверки smoke смотрят не в тот `server/data`. Это ограничение среды, не кода; для worktree запускать сервер из него и передавать `VTT_URL`.
 - `npm run typecheck` — чисто; `npm run lint` — 0 ошибок (старый warning `client/src/lib/light.ts`); `docs:check` — OK.
-- Локально `:3001` отдаёт `assets/index-BiFXI674.js`; на VPS публичный бандл — `index-jJV9W-Yx.js` (lab-файлы gitignored, поэтому хеш отличается). В worktree после P1-05 собран `index-DPCThCyK.js`.
+- Локально `:3001` отдаёт старый `assets/index-BiFXI674.js`; на VPS после деплоя — `index-DPCThCyK.js` (совпал с worktree; lab-файлы gitignored).
 - VPS health: `{ok:true,save:...}`; `npm run audit:prod` на VPS — 0. Node 22.23.5, npm 10.9.9; `npm ci`/`build` прошли, `dnd-vtt` и x-ui/Caddy/PostgreSQL/fail2ban active.
 
 ## Открытые задачи
 
 1. P1-03/11/13 — принятые риски (две вкладки, fail-open admin, uploads) без пересмотра не трогаем.
 2. Строгий `rev`/`ifMatch` для остальных snapshot-панелей (token/effects/map) и dev-уязвимости — отдельные срезы при необходимости.
-3. VPS остаётся на `c152e3e`; P1-08 (`7d6849f`), P1-10 (`0c3733c`), P1-05 (`60eb67f`) и handoff-коммит не деплоились.
+3. VPS теперь на `f8d8e4a`; этот handoff-коммит — docs-only и на VPS не выкладывался.
 
 ## Грабли
 
