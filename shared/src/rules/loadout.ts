@@ -113,6 +113,10 @@ export function loadoutOf(input: LoadoutInput): ActorLoadout {
   const hasOverrides = effects.some((e) => e.weaponOverride);
   const attackAbility = effects.find((e) => e.attackAbility)?.attackAbility;
   const blades = effects.filter((e) => e.shadowBlade);
+  // Профишенси-бонус листа мог измениться после добавления оружия: авто-формулы
+  // пересобираем из текущего контекста, ручные — не трогаем.
+  const refreshAuto = (attack: AttackEntry): AttackEntry =>
+    applyAutoWeaponFields(attack, attacks, input.hands, context);
   // Монах: оружие монаха (2024) и кэнсэй-оружие основной руки — max(Сила, Ловкость) и кость боевых искусств.
   const monkLevel = context.classes.find((c) => c.className === 'monk')?.level ?? 0;
   const kenseiKey = kenseiWeaponKeyOf({ attacks, hands: input.hands, classes: input.classes });
@@ -123,21 +127,43 @@ export function loadoutOf(input: LoadoutInput): ActorLoadout {
         !!attack.weaponKey &&
         (attack.weaponKey === kenseiKey || isMonkWeapon(weaponByKey(attack.weaponKey)))
     );
-  if (!hasOverrides && !blades.length && !hasMonk && !attackAbility) {
+  const hasAuto = attacks.some((a) => a.manualHit === false || a.manualDamage === false);
+  if (!hasOverrides && !blades.length && !hasMonk && !attackAbility && !hasAuto) {
     return { attacks, hands: input.hands, context };
   }
-  let mapped = hasMonk
-    ? attacks.map((attack) => applyMonkWeapon(attack, attacks, input.hands, context, kenseiKey))
-    : attacks;
+  let mapped = hasAuto ? attacks.map(refreshAuto) : attacks;
+  // Монах — после авто-обновления: его кость/характеристика имеют приоритет.
+  if (hasMonk) mapped = mapped.map((attack) => applyMonkWeapon(attack, mapped, input.hands, context, kenseiKey));
   if (hasOverrides) mapped = mapped.map((attack) => applyWeaponOverrides(attack, effects, context));
   const extra = blades.flatMap((effect) => shadowBladeEntries(effect, context));
   let result = extra.length ? [...mapped, ...extra] : mapped;
-  // Пение клинка (Bladework): атака и урон оружием — от Интеллекта.
+  // Пение клинка (Bladework): атака и урон оружием — от заклинательной характеристики.
   if (attackAbility) result = result.map((attack) => applyAttackAbilityOverride(attack, effects, context));
   // Клинок тени занимает правую руку вместо оружия; после конца эффекта руки возвращаются.
   const activeBlade = blades.find((e) => e.shadowBlade?.inHand);
   const hands = activeBlade ? { ...input.hands, right: `${SHADOW_BLADE_PREFIX}${activeBlade.id}` } : input.hands;
   return { attacks: result, hands, context };
+}
+
+/**
+ * Авто-атака из списка оружия: пересобирает попадание/урон из текущего контекста
+ * (актуальный профишенси-бонус/характеристики), не трогая ручные формулы.
+ */
+function applyAutoWeaponFields(
+  attack: AttackEntry,
+  attacks: AttackEntry[],
+  hands: SheetHands | undefined,
+  context: WeaponContext
+): AttackEntry {
+  if (!attack.weaponKey || (attack.manualHit !== false && attack.manualDamage !== false)) return attack;
+  const weapon = weaponByKey(attack.weaponKey);
+  if (!weapon) return attack;
+  const grip = hands?.right === attack.id ? rightGrip(attacks, hands) : undefined;
+  const base = weaponAttackEntry(weapon, context, grip ? { grip } : {});
+  const hit = attack.manualHit === false ? base.hit : attack.hit;
+  const damage = attack.manualDamage === false ? base.damage : attack.damage;
+  if (hit === attack.hit && damage === attack.damage) return attack;
+  return { ...attack, hit, damage };
 }
 
 /**
@@ -248,7 +274,8 @@ function substituteAbility(expression: string, mod: number): string | null {
 
 /**
  * Пение клинка: броски атаки и урона оружием — от указанной характеристики
- * вместо Силы/Ловкости. Ручные/магические бонусы к формулам сохраняются;
+ * (заклинательной для Bladesong) вместо Силы/Ловкости. Ручные/магические бонусы
+ * к формулам сохраняются;
  * `offhand` — урон второй рукой (без модификатора, если он положительный).
  */
 export function applyAttackAbilityOverride(

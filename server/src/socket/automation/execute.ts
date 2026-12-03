@@ -195,6 +195,7 @@ function withEmpoweredDamage(
     roll,
     spellExpression: expression,
     abilities: run.abilities,
+    ability: run.stats?.ability,
     resume: (next, used) => {
       state.offered = true;
       if (used) state.used = true;
@@ -1095,6 +1096,7 @@ export function executeAutomation(ctx: ConnCtx, input: AutomationInput): { attac
     targets,
     author,
     abilities,
+    stats,
     proficiency,
     // Ученик жизни / Целитель-благословенный: бонус к лечению заклинанием с ячейкой.
     healing: !!def.heal,

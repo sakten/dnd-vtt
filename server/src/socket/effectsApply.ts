@@ -11,11 +11,13 @@ import {
 import {
   endsOn,
   isIncapacitated,
+  primarySpellcastingAbility,
   sheetProficiencyBonus,
   triggerOn,
 } from 'shared/rules';
 import { rollDice } from 'shared';
 import type { Room } from '../roomTypes';
+import { sheetOfToken } from '../room/helpers';
 import type { ConnCtx } from './context';
 import { pushRollMessage } from './messages';
 import { endShapeToken } from './shapeLifecycle';
@@ -99,6 +101,14 @@ export function applyEffectTo(ctx: ConnCtx, room: Room, args: ApplyEffectArgs): 
       params: { subject: `${effectDef.name} · ${target.name}` },
     });
   }
+  // Пение клинка: `attackAbility` берётся из заклинательной характеристики кастера
+  // (лист может выбрать не INT), а не из статического дефа.
+  const sourceToken = ctx.manager.findToken(room, mapId, sourceId);
+  const sourceSheet = sourceToken ? sheetOfToken(room, sourceToken).sheet : undefined;
+  const effectAttackAbility =
+    effectDef.attackAbilitySource === 'spellcasting' && sourceSheet
+      ? primarySpellcastingAbility(sourceSheet)
+      : effectDef.attackAbility;
   const effect: EffectInstance = {
     ...effectFieldsFromDef(effectDef),
     id: effectId,
@@ -106,6 +116,7 @@ export function applyEffectTo(ctx: ConnCtx, room: Room, args: ApplyEffectArgs): 
     sourceKey,
     sourceId,
     duration,
+    ...(effectAttackAbility ? { attackAbility: effectAttackAbility } : {}),
     ...(args.maxRounds ? { maxRounds: args.maxRounds } : {}),
     modifiers,
     zoneId,

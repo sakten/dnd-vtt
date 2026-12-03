@@ -184,6 +184,8 @@ export interface AutomationRun {
   targets: Token[];
   author: string;
   abilities: Partial<Record<AbilityKey, number>> | undefined;
+  /** Боевые характеристики каста: нужны метамагии (Empowered — заклинательная характеристика). */
+  stats: SpellStats | null;
   proficiency: number;
   healing: boolean;
   healMods: { bonus: number; selfHeal: boolean };

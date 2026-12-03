@@ -511,8 +511,10 @@ export const FEATURE_MECHANICS: Record<string, FeatureMechanicsSource> = {
           duration: { type: 'rounds', rounds: 10 },
           to: 'self',
           endsOnConditions: [...INCAPACITATING_CONDITIONS, 'dead'],
-          // Пение клинка: атаки оружием — от Интеллекта вместо Силы/Ловкости.
+          // Пение клинка: атаки оружием — от заклинательной характеристики кастера
+          // (у волшебника по умолчанию INT; лист может выбрать другую).
           attackAbility: 'int',
+          attackAbilitySource: 'spellcasting',
           modifiers: [
             { target: 'ac', mode: 'add', value: 'int', min: 1 },
             { target: 'speed', mode: 'add', value: 10 },

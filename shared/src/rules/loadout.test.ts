@@ -126,6 +126,33 @@ describe('Пение клинка (attackAbility)', () => {
     expect(attack.hit).toBe('d20+7');
     expect(attack.damage).toBe('1d8');
   });
+
+  it('авто-атака обновляет профишенси-бонус из листа до подмены на Интеллект', () => {
+    // Формула сохранена со старым ПБ (+2); в листе уже +4.
+    const auto: AttackEntry = { ...rapier, hit: 'd20+5', damage: '1d8+2', manualHit: false, manualDamage: false };
+    const attack = loadoutOf({
+      attacks: [auto],
+      effects: [bladesong],
+      ...ctx,
+      proficiency: '4',
+    }).attacks[0]!;
+    // base: d20+dex+pb(+7), урон 1d8+dex; затем Bladesong: +7 - dex + int = d20+8.
+    expect(attack.hit).toBe('d20+8');
+    expect(attack.damage).toBe('1d8+4');
+  });
+
+  it('ручная формула не сбрасывается авто-обновлением ПБ', () => {
+    const manual: AttackEntry = { ...rapier, hit: 'd20+9', damage: '1d8+5', manualHit: true, manualDamage: true };
+    const attack = loadoutOf({
+      attacks: [manual],
+      effects: [bladesong],
+      ...ctx,
+      proficiency: '4',
+    }).attacks[0]!;
+    // Ручные +9/+5 сохраняют магический бонус; Bladesong меняет только мод характеристики.
+    expect(attack.hit).toBe('d20+10');
+    expect(attack.damage).toBe('1d8+6');
+  });
 });
 
 describe('Shadow Blade (shadowBlade)', () => {

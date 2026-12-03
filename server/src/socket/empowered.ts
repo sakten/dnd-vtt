@@ -1,5 +1,6 @@
 import {
   abilityMod,
+  type AbilityKey,
   type DamageRerollDie,
   type DamageRerollPromptOffer,
   type PromptResponse,
@@ -67,13 +68,15 @@ export function offerEmpoweredDamage(
     roll: DiceRollResult;
     spellExpression: string;
     abilities: Partial<Record<string, number>> | undefined;
+    /** Заклинательная характеристика каста; без неё — Charisma (как раньше). */
+    ability?: AbilityKey;
     resume: (roll: DiceRollResult, used: boolean) => void;
   }
 ): boolean {
   if (!args.spellExpression) return false;
   const dice = spellDice(args.roll, args.spellExpression);
   if (!dice.length) return false;
-  const maxDice = Math.max(1, Math.min(dice.length, abilityMod(args.abilities?.cha ?? 10)));
+  const maxDice = Math.max(1, Math.min(dice.length, abilityMod(args.abilities?.[args.ability ?? 'cha'] ?? 10)));
   const offer = { dice, maxDice };
 
   return openSorceryPrompt(ctx, {

@@ -168,7 +168,10 @@ export function registerSpellHandlers(ctx: ConnCtx) {
           fail(ctx, 'metamagicNotApplicable');
           return;
         }
-        const limit = Math.max(1, abilityMod(sheet?.abilities.cha ?? 10));
+        // Careful Spell: число защищённых — модификатор заклинательной характеристики
+        // (выбранная в листе, иначе Charisma), а не всегда Charisma.
+        const careAbility = sheet?.spellAbility ?? 'cha';
+        const limit = Math.max(1, abilityMod(sheet?.abilities[careAbility] ?? 10));
         const protectedIds = [...new Set(metamagic.careful ?? [])].filter((id) => typeof id === 'string' && id);
         if (protectedIds.length > limit) {
           fail(ctx, 'metamagicNotApplicable');

@@ -746,10 +746,12 @@ export default function SpellFxOverlay({ mask }: { mask?: FxMask | null }) {
         clearPersistent();
       }
 
-      // Следующий эффект очереди: чужую карту, reduced-motion и протухшие просто пропускаем.
+      // Следующий эффект очереди: карту не в текущем просмотре, reduced-motion и протухшие
+      // просто пропускаем. Сверка с `viewMapId`, а не с активной картой комнаты: DM может
+      // смотреть (и кастовать) другую карту — эффект должен играть на ней.
       if (!active && state.fxQueue.length > 0) {
         const next = state.fxQueue[0]!;
-        if (next.mapId !== state.scene.activeMapId || reduced || fxStale(next, now)) {
+        if (next.mapId !== map?.id || reduced || fxStale(next, now)) {
           state.dequeueFx(next.id);
         } else if (now >= next.notBefore && viewport.w > 0 && viewport.h > 0) {
           const plan = buildFxPlan(next, activeGridOf(state));

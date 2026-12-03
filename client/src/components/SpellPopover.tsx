@@ -152,7 +152,10 @@ export default function SpellPopover({ spell, tokenId, onClose, abilityAction }:
   const flexPayload = flex ? { flex } : {};
 
   const mode: 'a' | 'd' | undefined = adv && !dis ? 'a' : dis && !adv ? 'd' : undefined;
-  const carefulLimit = sheetCaster && sheet ? Math.max(1, abilityMod(sheet.abilities.cha ?? 10)) : 1;
+  // Careful Spell: лимит от заклинательной характеристики листа (выбранная, иначе CHA).
+  const carefulAbility = sheet?.spellAbility ?? 'cha';
+  const carefulLimit =
+    sheetCaster && sheet ? Math.max(1, abilityMod(sheet.abilities[carefulAbility] ?? 10)) : 1;
   const carefulCandidates = (map?.tokens ?? []).filter(
     (token) => token.id !== tokenId && !!castToken && token.faction === castToken.faction
   );

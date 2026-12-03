@@ -291,6 +291,34 @@ describe('метамагия при касте', () => {
     expect(target.hpCurrent).toBeLessThan(100);
   });
 
+  it('Empowered Spell: maxDice от заклинательной характеристики каста, а не всегда Харизмы', () => {
+    const { room, f, caster, target } = setup();
+    room.sheets.p1!.choices = [...known, EMPOWERED_SPELL_KEY].map((key) => ({ kind: 'metamagic', key }));
+    // INT — выбранная характеристика каста; CHA намеренно низкая.
+    room.sheets.p1!.abilities = { ...room.sheets.p1!.abilities, int: 18, cha: 10 };
+    const def: AutomationDef = {
+      key: 'TEST:ManyDice',
+      name: 'Много кубов',
+      resolution: 'save',
+      save: { ability: 'dex', half: true },
+      damage: { dice: '5d6', types: ['fire'] },
+    };
+    withRandom(0.5, () =>
+      executeAutomation(f.ctx, {
+        caster,
+        mapId: 'm1',
+        def,
+        targets: [target],
+        stats: { ability: 'int', mod: 4, dc: 14, attack: 7 },
+        author: 'DM',
+        manual: { castLevel: 1 },
+      })
+    );
+    const offer = damageOffers(room)[0]!;
+    expect(offer.maxDice).toBe(4);
+    f.invoke('prompt:respond', { id: offer.id, response: { kind: 'damageReroll', dice: null } });
+  });
+
   it('до каста Empowered Spell отклоняется', () => {
     const { f } = setup();
     f.invoke('spell:cast', {
@@ -442,6 +470,25 @@ describe('метамагия при касте', () => {
     );
     expect(ally.hpCurrent).toBe(100);
     expect(target.hpCurrent).toBe(92);
+  });
+
+  it('Careful Spell: лимит защищённых от выбранной заклинательной характеристики', () => {
+    const { room, f } = setup(['XPHB:Fireball']);
+    room.sheets.p1!.spellAbility = 'int';
+    room.sheets.p1!.abilities = { ...room.sheets.p1!.abilities, int: 18, cha: 10 };
+    const ally1 = makeToken('t3', { faction: 'ally', x: 150, y: 150, hpMax: '100', hpCurrent: 100 });
+    const ally2 = makeToken('t4', { faction: 'ally', x: 200, y: 100, hpMax: '100', hpCurrent: 100 });
+    room.scene.maps[0]!.tokens.push(ally1, ally2);
+    f.invoke('spell:cast', {
+      mapId: 'm1',
+      tokenId: 't1',
+      spellKey: 'XPHB:Fireball',
+      slotLevel: 3,
+      origin: { x: 150, y: 100 },
+      metamagic: { key: CAREFUL_SPELL_KEY, careful: [ally1.id, ally2.id] },
+    });
+    const errors = f.selfEvents('chat:error').map((e) => (e.payload as { code?: string })?.code);
+    expect(errors).not.toContain('metamagicNotApplicable');
   });
 
   it('Twinned Spell: не подходит для заклинания без апкаста целей', () => {

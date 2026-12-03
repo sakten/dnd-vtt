@@ -344,6 +344,7 @@ describe('каталог черт (features.json)', () => {
     expect(def?.targeting).toEqual({ kind: 'self' });
     expect(effect?.duration).toEqual({ type: 'rounds', rounds: 10 });
     expect(effect?.attackAbility).toBe('int');
+    expect(effect?.attackAbilitySource).toBe('spellcasting');
     expect(effect?.modifiers).toEqual([
       { target: 'ac', mode: 'add', value: 'int', min: 1 },
       { target: 'speed', mode: 'add', value: 10 },

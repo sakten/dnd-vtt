@@ -184,9 +184,11 @@ export interface AutomationEffect {
   magicWeapon?: boolean;
   /**
    * Броски атаки и урона оружием считаются от этой характеристики вместо
-   * Силы/Ловкости (Пение клинка: Интеллект).
+   * Силы/Ловкости (Пение клинка: заклинательная характеристика).
    */
   attackAbility?: AbilityKey;
+  /** Источник `attackAbility`: `spellcasting` — заклинательная характеристика кастера. */
+  attackAbilitySource?: 'spellcasting';
   /** Shillelagh: дубинка/посох в руке бьёт новой костью, типом и характеристикой. */
   weaponOverride?: WeaponOverride;
   /**
