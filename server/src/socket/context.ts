@@ -149,12 +149,31 @@ export function createCtx(io: AppServer, socket: AppSocket, manager: RoomManager
     playerId: null,
     pendingLeaves,
     on: (event, handler) => {
-      socket.on(event, ((...args: unknown[]) => {
-        try {
-          (handler as unknown as (...a: unknown[]) => void)(...args);
-        } catch (err) {
+      socket.on(event, ((...rawArgs: unknown[]) => {
+        const maybeAck = rawArgs[rawArgs.length - 1];
+        const hasAck = typeof maybeAck === 'function';
+        const args = hasAck ? rawArgs.slice(0, -1) : rawArgs;
+        let settled = false;
+        const ack = hasAck
+          ? (res: unknown): void => {
+              if (settled) return;
+              settled = true;
+              (maybeAck as (res: unknown) => void)(res);
+            }
+          : undefined;
+        const report = (err: unknown): void => {
           if (ctx.onError) ctx.onError(err, String(event));
           else console.error(`socket ${String(event)} error:`, err);
+          // Ack-контракт: даже исключение в хендлере не оставляет клиента без ответа.
+          ack?.({ error: { code: 'badRequest' } });
+        };
+        try {
+          const result = (handler as unknown as (...a: unknown[]) => unknown)(...(ack ? [...args, ack] : args));
+          if (result && typeof (result as Promise<unknown>).then === 'function') {
+            void (result as Promise<unknown>).catch(report);
+          }
+        } catch (err) {
+          report(err);
         } finally {
           const room = ctx.getRoom();
           if (room) settleAltitudes(ctx, room);

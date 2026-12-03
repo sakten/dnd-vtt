@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { CharacterSheet } from 'shared/domain';
-import { makeConnCtx } from '../test/ctx';
+import { makeConnCtx, takeHandlerErrors } from '../test/ctx';
 import { makeResources, makeRoom, makeToken } from '../test/fixtures';
 
 function sheet(): CharacterSheet {
@@ -31,6 +31,22 @@ function setup() {
   room.scene.maps[0]!.tokens.push(token);
   return { room, token };
 }
+
+describe('ack-обёртка', () => {
+  it('исключение в хендлере не оставляет ack без ответа', () => {
+    takeHandlerErrors();
+    const f = makeConnCtx(makeRoom(), { dm: true });
+    f.ctx.on('room:create', () => {
+      throw new Error('boom');
+    });
+    const replies: unknown[] = [];
+
+    f.invoke('room:create', { name: 'A', clientId: 'dm' }, (res) => replies.push(res));
+
+    expect(replies).toEqual([{ error: { code: 'badRequest' } }]);
+    expect(takeHandlerErrors().map((e) => e.event)).toEqual(['room:create']);
+  });
+});
 
 describe('visibleToken: статы персонажа', () => {
   it('DM видит resolved-статы из листа и ресурсов', () => {

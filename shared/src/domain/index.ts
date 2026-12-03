@@ -7,6 +7,7 @@ export * from './combat';
 export * from './core';
 export * from './damage';
 export * from './effects';
+export * from './errors';
 export * from './feature';
 export * from './fx';
 export * from './invocation';

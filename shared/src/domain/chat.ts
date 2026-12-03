@@ -1,5 +1,6 @@
 import type { DiceRollResult } from '../dice';
 import type { DamageDefenseType } from './damage';
+import type { ErrorCode } from './errors';
 
 /** Структурная системная метка: код + параметры; текст рендерит клиент (i18n). */
 export interface SystemText {
@@ -20,7 +21,7 @@ export type RollKind = 'attack' | 'damage' | 'heal' | 'save' | 'check' | 'death'
 
 /** Структурная ошибка сервера: код + параметры; текст рендерит клиент (i18n). */
 export interface ErrorPayload {
-  code: string;
+  code: ErrorCode;
   params?: Record<string, string | number>;
 }
 

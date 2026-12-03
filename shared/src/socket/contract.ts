@@ -9,6 +9,15 @@ import type { FogState, GridSettings, LightArea, MapInfo, MapLight, VisionSettin
 import type { CharacterSheet, PlayerResources } from '../domain/sheet';
 import type { LibraryItem, Token, TokenFields } from '../domain/token';
 
+/** Ошибка ack-ответа: единый контракт для всех клиентских запросов. */
+export type AckError = { error: ErrorPayload };
+
+/** Успешный ack: `ok: true` плюс данные конкретного события. */
+export type Ack<T = Record<never, never>> = (res: ({ ok: true } & T) | AckError) => void;
+
+/** Ack со своим успешным payload без обязательного `ok` (admin:list). */
+export type AckList<T> = (res: T | AckError) => void;
+
 export interface ServerToClientEvents {
   'room:joined': (payload: {
     room: RoomState;
@@ -69,11 +78,11 @@ export interface ServerToClientEvents {
 export interface ClientToServerEvents {
   'room:create': (
     payload: { name: string; clientId: string; adminToken?: string; roomName?: string; test?: boolean },
-    cb: (res: { ok: true } | { error: ErrorPayload }) => void
+    cb: Ack
   ) => void;
   'room:join': (
     payload: { code: string; name: string; clientId: string },
-    cb: (res: { ok: true } | { error: ErrorPayload }) => void
+    cb: Ack
   ) => void;
   /** Смена настроек комнаты (режим тестов, опциональные правила); сервер проверяет реального DM. */
   'room:settings': (payload: { testMode?: boolean; optionalRules?: Partial<OptionalRules> }) => void;
@@ -227,7 +236,7 @@ export interface ClientToServerEvents {
   'resources:patch': (payload: { base: PlayerResources; resources: PlayerResources; baseRev: number }) => void;
   'player:setCharacter': (
     payload: { libraryItemId: string | null },
-    cb: (res: { ok: true } | { error: ErrorPayload }) => void
+    cb: Ack
   ) => void;
   'resources:hitDie': (payload: { die?: number }) => void;
   'resources:deathSave': (payload?: { expression?: string }) => void;
@@ -237,30 +246,28 @@ export interface ClientToServerEvents {
   'resources:arcaneRecovery': (payload: { slots: { level: number; count: number }[] }) => void;
   'admin:list': (
     payload: { adminToken: string },
-    cb: (
-      res: { rooms: { code: string; name: string; players: number; maps: number; test?: boolean }[] } | { error: ErrorPayload }
-    ) => void
+    cb: AckList<{ rooms: { code: string; name: string; players: number; maps: number; test?: boolean }[] }>
   ) => void;
   'admin:create': (
     payload: { adminToken: string; name: string; clientId: string; roomName?: string; test?: boolean },
-    cb: (res: { code: string } | { error: ErrorPayload }) => void
+    cb: Ack<{ code: string }>
   ) => void;
   'admin:join': (
     payload: { adminToken: string; code: string; clientId: string; name: string },
-    cb: (res: { ok: true } | { error: ErrorPayload }) => void
+    cb: Ack
   ) => void;
   'admin:delete': (
     payload: { adminToken: string; code: string },
-    cb: (res: { ok: true } | { error: ErrorPayload }) => void
+    cb: Ack
   ) => void;
   'admin:rename': (
     payload: { adminToken: string; code: string; name: string },
-    cb: (res: { ok: true } | { error: ErrorPayload }) => void
+    cb: Ack
   ) => void;
   /** Записать отложенные сохранения комнат на диск (смоук/админ). */
   'admin:flush': (
     payload: { adminToken: string },
-    cb: (res: { ok: true } | { error: ErrorPayload }) => void
+    cb: Ack
   ) => void;
   'ping': () => void;
 }

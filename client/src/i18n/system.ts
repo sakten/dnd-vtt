@@ -1,4 +1,4 @@
-import type { SystemText } from 'shared/domain';
+import type { ErrorCode, SystemText } from 'shared/domain';
 import { t, type MessageKey } from './index';
 import { errorText } from './errors';
 import { conditionLabel, damageLabel } from './domain';
@@ -9,7 +9,7 @@ export function systemText(message: { system?: SystemText; text?: string }): str
   if (!system) return message.text ?? '';
   const params: Record<string, string | number> = { ...system.params };
   if (params.error !== undefined) {
-    params.error = errorText({ code: String(params.error), params });
+    params.error = errorText({ code: String(params.error) as ErrorCode, params });
   }
   if (params.condition !== undefined) {
     const fallback = params.label !== undefined ? String(params.label) : undefined;

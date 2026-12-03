@@ -39,7 +39,7 @@ export function registerAdminHandlers(ctx: ConnCtx) {
       ctx.playerId = ownerId;
       socket.join(room.code);
       emitJoined(room, ownerId);
-      cb({ code: room.code });
+      cb({ ok: true, code: room.code });
     });
 
     ctx.on('admin:join', ({ adminToken, code, clientId, name }, cb) => {

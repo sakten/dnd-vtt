@@ -35,7 +35,7 @@ describe('chat slice', () => {
   });
 
   it('показывает ошибку чата и снимает её через 5 секунд', () => {
-    useGameStore.getState().onChatError({ code: 'error.noActions' });
+    useGameStore.getState().onChatError({ code: 'noActions' });
     expect(useGameStore.getState().chatError).toBeTruthy();
     vi.advanceTimersByTime(4999);
     expect(useGameStore.getState().chatError).toBeTruthy();
