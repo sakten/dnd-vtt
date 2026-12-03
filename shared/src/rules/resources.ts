@@ -280,8 +280,8 @@ export function mergeResourcesDraft(
   };
   const spellSlots = mergeKeyed(
     current.spellSlots,
-    base.spellSlots,
-    draft.spellSlots,
+    base.spellSlots ?? current.spellSlots,
+    draft.spellSlots ?? current.spellSlots,
     (slot) => String(slot.level),
     (before, after, slot) => ({
       ...slot,
@@ -290,8 +290,8 @@ export function mergeResourcesDraft(
   );
   const hitDice = mergeKeyed(
     current.hitDice,
-    base.hitDice,
-    draft.hitDice,
+    base.hitDice ?? current.hitDice,
+    draft.hitDice ?? current.hitDice,
     (die) => String(die.die),
     (before, after, die) => ({
       ...die,
@@ -300,8 +300,8 @@ export function mergeResourcesDraft(
   );
   const resources = mergeKeyed(
     current.resources,
-    base.resources,
-    draft.resources,
+    base.resources ?? current.resources,
+    draft.resources ?? current.resources,
     (item) => item.id,
     (before, after, item) => {
       if (before && !after) return undefined;

@@ -440,6 +440,17 @@ describe('mergeResourcesDraft', () => {
     expect(mergeResourcesDraft(current, base, draft).hp.current).toBe(20);
   });
 
+  it('неполный draft не удаляет ресурсы', () => {
+    const item = { id: 'a', name: 'A', current: 1, max: 2, reset: 'long' as const };
+    const base = emptyResources();
+    base.resources = [item];
+    const current = structuredClone(base);
+    const draft = structuredClone(base);
+    delete (draft as Partial<typeof draft>).resources;
+
+    expect(mergeResourcesDraft(current, base, draft).resources).toEqual([item]);
+  });
+
   it('ресурсы: серверные значения сохраняются, добавления и удаления применяются', () => {
     const item = (id: string, current: number, max = 2) => ({
       id,
