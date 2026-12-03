@@ -15,14 +15,20 @@
 
 | ID | Что | Комментарий |
 |---|---|---|
-| **P2-09** | `Room` / `RoomView` / `PersistedRoom`, разгрузка `roomTypes.ts` | Логичный enabler для P2-08; отдельный type/DTO-срез |
 | **P2-10** | Type-only циклы домена/компилятора automation | Частично задет P2-02; отдельно не закрывался |
 | **P2-11** | Client `lib`/`store` → components | Низкий риск, чистота клиентских слоёв |
 | **P2-12** | UI-хабы `TableTop`/`ActionPanel`/`TableScreen` | Maintainability/churn, без прямого риска |
 
 ## Сделано (не требует возврата)
 
-P2-02, P2-03, P2-04a, P2-04b, P2-05a, P2-06a, P2-06b. Детали и коммиты — в `HANDOFF.md`.
+P2-02, P2-03, P2-04a, P2-04b, P2-05a, P2-06a, P2-06b, P2-09. Детали и коммиты — в `HANDOFF.md`.
+
+## Деплой
+
+- **Отложен 03.12.2026.** `ping 94.177.201.53` — OK, но TCP-порты 22/80/443/3001/8443 — timeout; SSH не доходит до ключа. Похоже на firewall/fail2ban или сеть провайдера.
+- `master` = `75dea76`, запушен в `origin/master`; P2-09 (`1448e7a`) — в worktree до merge.
+- VPS остаётся на `2dd2d5d`.
+- После восстановления доступа: merge P2-09, push, затем `git fetch && git reset --hard origin/master && npm ci && npm run build && systemctl restart dnd-vtt`, проверить health/public HTTPS.
 
 ## Перед деплоем
 

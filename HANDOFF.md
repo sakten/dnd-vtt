@@ -1,10 +1,10 @@
 # HANDOFF — сессия 03.12.2026
 
-База: `master`, коммит `b6ab58a` (P1 + Node 22 + dev-зависимости + P2-01a/B1/B2/B2c1/B2c2/B2c3). P1 задеплоен на VPS; P2-рефакторинг влит в `master`, но на VPS не выкладывался. Срезы P2-02 (`5b05d85`), P2-04a (`8b9efea`), P2-05a (`170e2fc`), P2-04b (`e7f497f`), P2-03 (`7d5cd20`), P2-06a (`c4880f7`) и P2-06b (`9073186`) сделаны в worktree и в `master` пока не влиты.
+База: `master`, коммит `75dea76` (P1 + Node 22 + P2-01a/B1/B2/B2c1/B2c2/B2c3 + P2-02/P2-03/P2-04a/P2-04b/P2-05a/P2-06a/P2-06b). Запушен в `origin/master`. P2-09 (`1448e7a`) сделан в worktree и пока не влит.
 Основная рабочая копия — `E:\MyProjects\DND_VTT`; локальный сервер на `:3001` работает.
-VPS `/opt/dnd-vtt` задеплоен на `2dd2d5d`, `systemd` active, health OK; ядро `6.1.0-57-amd64`. Node на VPS — `v22.23.5` (npm `10.9.9`); x-ui, Caddy, PostgreSQL и fail2ban active. Детали VPS — локальный `DEPLOY.md`.
+VPS `/opt/dnd-vtt` остаётся на `2dd2d5d`; деплой 03.12 не выполнен: ICMP OK, но TCP-порты 22/80/443/3001/8443 недоступны с текущей машины. `systemd`/Caddy на VPS не проверялись. Детали доступа — локальный `DEPLOY.md`.
 
-Итог сессии: P1 закрыт и задеплоен; P2-01 смягчён — runtime-SCC 41 → 23. Затем закрыты P2-02 (domain больше не зависит от rules), P2-04a (compiler API в `shared/automation`), P2-05a (серверные импорты через `shared/domain`/`shared/rules`; root-импорты сервера 152 → 50 файлов), P2-04b (клиент/скрипты на subpath; root больше не экспортирует rules/compiler; root-импорты 335 → 95 файлов), P2-03 (границы слоёв + graph-check) и P2-06a/b (ErrorCode в shared, ack-контракт и разведение имён событий). P2-рефакторинг в `master` до `b6ab58a`; новые срезы в worktree, на VPS не выложены. Следующая сессия: runtime-схемы P2-06 или деплой P2 / P2-01b.
+Итог сессии: P1 закрыт и задеплоен; P2-01 смягчён — runtime-SCC 41 → 23. Затем закрыты P2-02 (domain больше не зависит от rules), P2-04a (compiler API в `shared/automation`), P2-05a (серверные импорты через `shared/domain`/`shared/rules`; root-импорты сервера 152 → 50 файлов), P2-04b (клиент/скрипты на subpath; root больше не экспортирует rules/compiler; root-импорты 335 → 95 файлов), P2-03 (границы слоёв + graph-check), P2-06a/b (ErrorCode в shared, ack-контракт и разведение имён событий) и P2-09 (`RoomView` + явный `PersistedRoom`). P2-рефакторинг в `master` до `75dea76`; P2-09 — в worktree. Деплой на VPS не выполнен из-за TCP-недоступности; следующая сессия: P2-06c/P2-01b или повтор деплоя, когда VPS оживёт.
 
 ## Что сделано по аудиту 02.12.2026
 
@@ -138,13 +138,19 @@ VPS `/opt/dnd-vtt` задеплоен на `2dd2d5d`, `systemd` active, health O
     - Обновлены сервер, клиент, smoke/e2e, тесты; e2e читает `VTT_URL`.
     - `check:quiet`, smoke 213/0 и e2e 132/0 зелёные.
 
+26. **P2-09 — RoomView и явный PersistedRoom** (`1448e7a`, worktree).
+    - `RoomView` добавлен в `shared/domain/room.ts`; контракт `room:joined` использует его.
+    - `PersistedRoom` вынесен в `server/src/room/state.ts` как явный интерфейс (без `Omit<Room>`); `roomTypes.ts` — только runtime `Room`/`RoomPlayer`.
+    - `toPersistedRoom` рядом с persisted-типом; тест проверяет отсутствие `socketId`/`isConnected` и глубокий снимок.
+    - `check:quiet`, full `verify` (test:deploy 25/0, smoke 213/0, e2e 132/0, shots) зелёные.
+
 **P1-09 не менялся** — по решению владельца текущее поведение intended.
 
 ## Проверки
 
 - Проверки P1-08/P1-10/P1-05/P2-01a/B1-B2/B2c1/B2c2: `test:deploy` 23/0, shared 1024, server 913, client 470; smoke 213/0 и e2e 132/0 — против сервера из этого worktree (`:3101`); `build` и `shots` — OK.
 - B2c3: `check:quiet` (shared 1024, server 913, client 470; typecheck/lint/docs), smoke 213/0 на `:3101`; точечные attackResolve/automation/triggers/opportunity/spellReactions — 153/153.
-- P2-02/P2-04a/P2-05a/P2-04b/P2-03/P2-06a/P2-06b: `check:quiet` (shared 1024, server 914, client 470; typecheck/lint/docs), `test:deploy` 25/0, `build`, typecheck скриптов, smoke 213/0 и e2e 132/0 на `:3101`; lint — 0 ошибок (старый warning `client/src/lib/light.ts`).
+- P2-02/P2-04a/P2-05a/P2-04b/P2-03/P2-06a/P2-06b/P2-09: `check:quiet` (shared 1024, server 915, client 470; typecheck/lint/docs), `test:deploy` 25/0, `build`, typecheck скриптов, smoke 213/0 и e2e 132/0 на `:3101`, shots — OK; lint — 0 ошибок (старый warning `client/src/lib/light.ts`).
 - `npm run verify` одним прогоном на `:3001` упирается в сервер основной копии: persistence-проверки smoke смотрят не в тот `server/data`. Это ограничение среды, не кода; для worktree запускать сервер из него и передавать `VTT_URL`.
 - `npm run typecheck` — чисто; `npm run lint` — 0 ошибок (старый warning `client/src/lib/light.ts`); `docs:check` — OK.
 - Локально `:3001` отдаёт старый `assets/index-BiFXI674.js`; на VPS после деплоя — `index-572HGiyQ.js` (совпал с worktree; lab-файлы gitignored).
@@ -155,9 +161,9 @@ VPS `/opt/dnd-vtt` задеплоен на `2dd2d5d`, `systemd` active, health O
 1. P1-03/11/13 — принятые риски (две вкладки, fail-open admin, uploads) без пересмотра не трогаем.
 2. P2-01b — остаточный SCC 23 (боевое ядро). Следующие кандидаты: automation math и reaction kinds (чистое разделение, без сокращения графа), `handlers → dispel` и `zones → damage` (реальные мосты, нужен callback/порт); полный B3 (ports/runtime) — отдельное решение.
 3. P2-06 — остаток: runtime-схемы/валидация входящих payload (ack-обёртка закрывает только исключения и ack-зависания).
-4. Деплой P2-рефакторинга на VPS — после явного «деплоим?»; перед этим влить срезы в `master` и прогнать полный `verify`.
+4. Деплой P2-рефакторинга на VPS — отложен: ICMP OK, TCP (22/80/443/3001/8443) не отвечает. Вернуться, когда VPS будет доступен; перед деплоем влить P2-09 и проверить, что `master` = `origin/master`.
 5. Строгий `rev`/`ifMatch` для остальных snapshot-панелей (token/effects/map) — отдельный срез при необходимости.
-6. VPS остаётся на `2dd2d5d`; P2-01a/B1/B2/B2c1/B2c2/B2c3 влиты в `master` (`b6ab58a`), но не деплоились. P2-02/P2-04a/P2-05a/P2-04b/P2-03/P2-06a/b — в worktree, не влиты.
+6. VPS остаётся на `2dd2d5d`; `master` — `75dea76` + P2-09 (`1448e7a`) после merge. P2-06b меняет C2S-имена: после деплоя нужен reload всех вкладок.
 
 ## Грабли
 
