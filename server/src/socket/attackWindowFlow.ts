@@ -1,7 +1,7 @@
 import { resolveAttack } from 'shared';
 import type { ConnCtx } from './context';
 import type { Room } from '../roomTypes';
-import { mergeDamageMods, type WeaponDamageMods } from './attackResolve';
+import { mergeDamageMods, type WeaponDamageMods } from '../room/attackMath';
 import type { ReactionOfferInput } from './reactions/queue';
 import { openAttackHitWindows, openAttackMissWindows, type AttackWindowPlan } from './reactions/windows';
 

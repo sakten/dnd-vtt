@@ -13,7 +13,7 @@ import {
 import type { Room } from '../../roomTypes';
 import type { ConnCtx } from '../context';
 import { withinFeet } from '../../rooms';
-import { mergeDamageMods, type WeaponDamageMods } from '../attackResolve';
+import { mergeDamageMods, type WeaponDamageMods } from '../../room/attackMath';
 import { applyBonusDieChoices, applyCombatInspirationChoices, bonusDieOptions } from '../bonusDice';
 import {
   applyCounterAttack,

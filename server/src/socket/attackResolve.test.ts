@@ -2,7 +2,9 @@ import { describe, expect, it } from 'vitest';
 import { WEAPONS, hasTrigger, type AbilityKey } from 'shared';
 import { makeCombatRoom, makeToken } from '../test/fixtures';
 import { makeConnCtx } from '../test/ctx';
-import { attackDamageRoll, attackHitRoll, attackUnseen, prepareWeaponAttack, resolveWeaponAttack } from './attackResolve';
+import { attackDamageRoll, attackHitRoll } from '../room/attackMath';
+import { attackUnseen } from '../room/vision';
+import { prepareWeaponAttack, resolveWeaponAttack } from './attackResolve';
 
 /** Сид Math.random на время колбэка (броски детерминированы). */
 function withRandom(value: number, fn: () => void): void {

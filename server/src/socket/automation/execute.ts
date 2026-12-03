@@ -45,12 +45,8 @@ import { gridSizeOfMap, sheetOfToken } from '../../rooms';
 import { creatureTypeOf } from '../../room/actor';
 import { applyDamage, singleDamageType } from '../damage';
 import { consumeIncomingAttackEffects } from '../masteries';
-import {
-  attackDamageRoll,
-  attackHitRoll,
-  attackUnseen,
-  type WeaponDamageMods,
-} from '../attackResolve';
+import { attackDamageRoll, attackHitRoll, type WeaponDamageMods } from '../../room/attackMath';
+import { attackUnseen } from '../../room/vision';
 import { fail } from '../errors';
 import { removeConditionInstances } from '../effectsApply';
 import { applyForcedMovement } from '../force';

@@ -10,7 +10,7 @@ import {
 import type { Room } from '../../roomTypes';
 import { withinFeet } from '../../rooms';
 import type { ConnCtx } from '../context';
-import type { WeaponDamageMods } from '../attackResolve';
+import type { WeaponDamageMods } from '../../room/attackMath';
 import { pushRollMessage } from '../messages';
 import { classLevelOf, diceMax, reactionOfferAllowed } from './internal';
 

@@ -9,8 +9,8 @@ import {
   type AttackResolveInput,
   type AttackResolveResult,
   type WeaponAttackPlan,
-  type WeaponDamageMods,
 } from '../attackResolve';
+import type { WeaponDamageMods } from '../../room/attackMath';
 import { acAfterMods, createAttackWindowChain } from '../attackWindowFlow';
 import { applySmiteChoice, availableSmites, type SmiteOption } from '../smites';
 import { gateAttackOnTarget } from '../triggers';

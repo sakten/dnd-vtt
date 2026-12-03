@@ -19,7 +19,8 @@ import {
 } from 'shared';
 import type { ConnCtx } from './context';
 import type { Room } from '../roomTypes';
-import { attackDamageRoll, prepareWeaponAttack, rollPreparedAttack } from './attackResolve';
+import { attackDamageRoll } from '../room/attackMath';
+import { prepareWeaponAttack, rollPreparedAttack } from './attackResolve';
 import { fail } from './errors';
 import { pushRollMessage } from './messages';
 import { hitZoneSection } from './zones';

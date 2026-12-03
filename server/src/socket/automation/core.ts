@@ -26,7 +26,7 @@ import type { ConnCtx } from '../context';
 import type { Room } from '../../roomTypes';
 import { gridSizeOfMap, sheetOfToken } from '../../rooms';
 import { actorStats } from '../../room/actor';
-import type { WeaponDamageMods } from '../attackResolve';
+import type { WeaponDamageMods } from '../../room/attackMath';
 import { applyDamage } from '../damage';
 import { endConcentrationOf } from '../effects';
 import { applyEffectTo, removeConditionInstances, type ApplyEffectArgs } from '../effectsApply';

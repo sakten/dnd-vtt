@@ -23,7 +23,7 @@ import { actorStats } from '../../room/actor';
 import { shapeStatblock } from '../../room/shape';
 import { controllerIdOfToken, gridSizeOfMap, sheetOfToken } from '../../rooms';
 import { hasHpTracking } from '../damage';
-import { attackUnseen } from '../attackResolve';
+import { attackUnseen } from '../../room/vision';
 import { resolveWeaponAttackWithReactions } from './attack';
 import { isReactionPending, openReactionWindow, type ReactionOfferInput } from './queue';
 import { audienceOf, hasPayableSpecial, reactionSlotFree, type ReactionChoice } from './internal';

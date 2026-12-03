@@ -18,7 +18,7 @@ import { isDmViewer } from '../../room/roles';
 import type { ConnCtx } from '../context';
 import { findSpell } from '../../spells';
 import { controllerIdOfToken, hasResourceFor, sheetOfToken, withinFeet } from '../../rooms';
-import { attackUnseen } from '../attackResolve';
+import { attackUnseen } from '../../room/vision';
 
 export interface ReactionChoice {
   tokenId: string;

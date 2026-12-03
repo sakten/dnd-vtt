@@ -17,7 +17,7 @@ import { controllerIdOfToken } from '../room/helpers';
 import { actorStats } from '../room/actor';
 import { isDmViewer } from '../room/roles';
 import type { ConnCtx } from './context';
-import { attackSight } from './attackResolve';
+import { attackSight } from '../room/vision';
 import { openPrompt } from './prompts';
 
 /**

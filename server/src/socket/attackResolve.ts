@@ -14,10 +14,7 @@ import {
   DiceParseError,
   exhaustionRollPenalty,
   gridDistanceFeet,
-  gridOfMap,
   hostileTokens,
-  isCriticalFail,
-  isCriticalHit,
   isKenseiAttack,
   isSurrounded,
   isUnarmedAttack,
@@ -25,42 +22,35 @@ import {
   lightLevelAt,
   magicalDamageType,
   magicWeaponAttacks,
-  mapLightCells,
   modifiedValue,
   parseDiceExpression,
   proficiencyBonus,
   attackRollExpression,
   resolveAbilityMods,
   resolveAttack,
-  rollDice,
-  rollMode,
   seesInvisible,
   seesHidden,
   shadowBladeEffectIdOf,
   sheetProficiencyExpr,
-  sightContextOf,
   sourcesCounts,
   takenDamageParts,
   tokenVisibleFrom,
-  unseenBetween,
   wallsWithZones,
   weaponRolls,
   weaponHasProperty,
-  withAdvantage,
   withRollParts,
   type AbilityKey,
   type AttackEntry,
   type DiceRollResult,
   type ErrorPayload,
-  type MapInfo,
   type RollLabelParams,
-  type RollParts,
-  type SightContext,
   type Token,
 } from 'shared';
 import type { ConnCtx } from './context';
 import type { Room } from '../roomTypes';
 import { actorStats, creatureTypeOf } from '../room/actor';
+import { attackDamageRoll, attackHitRoll, type WeaponDamageMods } from '../room/attackMath';
+import { attackSight, attackUnseen } from '../room/vision';
 import { applyAttackRiders } from './attackRiders';
 import { applyDamage } from './damage';
 import { removeBrokenEffects } from './effectsApply';
@@ -113,71 +103,6 @@ export interface AttackResolveResult {
   crit?: boolean;
   hitRoll?: DiceRollResult;
   damageRoll?: DiceRollResult;
-}
-
-/** Контекст обзора карты со светом заклинаний (невидимость и свет у цели). */
-export function attackSight(room: Room, map: MapInfo): SightContext {
-  const grid = gridOfMap(map, room.scene.grid);
-  // Свет заклинаний (Light, Daylight, факелы-эффекты) — как в вуали: в «Темноте» он снимает невидимость.
-  return {
-    ...sightContextOf(map, grid),
-    light: mapLightCells(map.tokens, map.zones ?? [], grid, wallsWithZones(map.walls, map.zones, grid), undefined, map.lights),
-  };
-}
-
-/** Невидимость участников для adv/dis (одна карта): общий расчёт оружия и заклинаний. */
-export function attackUnseen(
-  room: Room,
-  attacker: Token,
-  target: Token,
-  map: MapInfo,
-  sight: SightContext = attackSight(room, map)
-): { unseenTarget: boolean; unseenAttacker: boolean } {
-  return unseenBetween(
-    attacker,
-    target,
-    actorStats(room, attacker).senses,
-    actorStats(room, target).senses,
-    sight
-  );
-}
-
-export interface AttackHitInput {
-  attackExpr: string;
-  advCount: number;
-  disCount: number;
-  penalty: number;
-  critMin: number;
-  /** AC цели; 0 — попадание не проверяется (нет учёта статов). */
-  targetAc: number;
-  /** Доп. авто-крит (условия цели + дистанция/тип атаки). */
-  autoCrit?: boolean;
-}
-
-export interface AttackHitResult {
-  hitRoll: DiceRollResult;
-  crit: boolean;
-  /** undefined — AC неизвестен, попадание не проверялось. */
-  hitSuccess: boolean | undefined;
-}
-
-/** Бросок атаки: преимущество → d20 → крит → проверка AC. Общий для оружия и заклинаний. */
-export function attackHitRoll(input: AttackHitInput): AttackHitResult {
-  const adv = rollMode(input.advCount, input.disCount);
-  const hitRoll = rollDice(withAdvantage(input.attackExpr, adv));
-  const crit = isCriticalHit(hitRoll, input.critMin) || input.autoCrit === true;
-  const hitSuccess =
-    input.targetAc > 0
-      ? resolveAttack(hitRoll.total + input.penalty, crit, isCriticalFail(hitRoll), input.targetAc)
-      : undefined;
-  return { hitRoll, crit, hitSuccess };
-}
-
-/** Бросок урона атаки: формула + кости эффектов; крит — удвоение костей. */
-export function attackDamageRoll(damageExpr: string, effectParts: RollParts | undefined, crit: boolean): DiceRollResult {
-  const expr =
-    effectParts && (effectParts.flat || effectParts.dice) ? withRollParts(damageExpr, effectParts) : damageExpr;
-  return rollDice(expr, Math.random, { doubleDice: crit });
 }
 
 /** Данные атаки, достаточные для отложенного нанесения урона (после окна реакций). */
@@ -538,47 +463,6 @@ export function rollWeaponAttack(ctx: ConnCtx, input: AttackResolveInput): Weapo
   if (error) return { result: { error } };
   if (!prep) return { result: {} };
   return rollPreparedAttack(ctx, prep);
-}
-
-/** Модификаторы урона от реакций (Uncanny Dodge, Parry). */
-export interface WeaponDamageMods {
-  /** Половина урона (Невероятное уклонение). */
-  halveDamage?: boolean;
-  /** Прибавка к AC при пересчёте попадания (Парирование и т.п.). */
-  extraAc?: number;
-  /** Снижение урона до применения (Щит духов и подобные). */
-  flatReduction?: number;
-  /** Прибавка к урону (Боевое вдохновение: кость в урон). */
-  extraDamage?: number;
-  /** Отражение атак монаха: после полного снижения можно перенаправить (окно). */
-  redirect?: { reactorId: string; mapId: string };
-  /** Выбранные в окне наездники атакующего (choiceOnHit). */
-  riders?: string[];
-  /** Смайт при попадании (Searing/Ensnaring): типизированные кости доп. урона. */
-  smiteDice?: string;
-  /** Замена урона оружия (Lightning Arrow): типизированные кости вместо формулы. */
-  replaceExpr?: string;
-  /** Тип урона замены (Lightning Arrow: электричество) — для метки и защит. */
-  replaceDamageType?: string;
-}
-
-/**
- * Суммирует модификаторы урона соседних окон реакций (Щит → Направленный удар → …):
- * `extraAc`/`flatReduction`/`extraDamage` складываются, половина урона — дизъюнкция.
- */
-export function mergeDamageMods(a: WeaponDamageMods, b: WeaponDamageMods): WeaponDamageMods {
-  const extraAc = (a.extraAc ?? 0) + (b.extraAc ?? 0);
-  const flatReduction = (a.flatReduction ?? 0) + (b.flatReduction ?? 0);
-  const extraDamage = (a.extraDamage ?? 0) + (b.extraDamage ?? 0);
-  return {
-    ...a,
-    ...b,
-    ...(a.halveDamage || b.halveDamage ? { halveDamage: true } : {}),
-    ...(extraAc ? { extraAc } : {}),
-    ...(flatReduction ? { flatReduction } : {}),
-    ...(extraDamage ? { extraDamage } : {}),
-    ...((b.redirect ?? a.redirect) ? { redirect: b.redirect ?? a.redirect } : {}),
-  };
 }
 
 export interface WeaponDamageResult {
