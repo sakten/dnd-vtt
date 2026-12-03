@@ -32,7 +32,7 @@ import type { FoundPath } from 'shared/rules';
 import type { ServerToClientEvents } from 'shared';
 import type { Lang } from '../i18n';
 import type { AppSocket } from '../net/socket';
-import type { DiceRollFace } from '../components/ThreeD20';
+import type { DiceRollFace } from '../domain/dice';
 import type {
   Interaction,
   MultiTargetState,

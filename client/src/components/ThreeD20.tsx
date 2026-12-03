@@ -1,5 +1,6 @@
 import { useEffect, useRef } from 'react';
 import * as THREE from 'three';
+import type { DiceRollFace } from '../domain/dice';
 import { createWebGLRenderer } from '../lib/webgl';
 
 const COLS = 5;
@@ -100,11 +101,6 @@ function buildGeometry(): BuiltGeometry {
 }
 
 /** Кубик в наборе: значение и признак «взятый» (при преимуществе/помехе). */
-export interface DiceRollFace {
-  value: number;
-  kept: boolean;
-}
-
 interface DieState {
   mesh: THREE.Mesh;
   material: THREE.MeshStandardMaterial;

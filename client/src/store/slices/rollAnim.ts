@@ -1,5 +1,5 @@
 import { emit } from '../helpers';
-import type { DiceRollFace } from '../../components/ThreeD20';
+import type { DiceRollFace } from '../../domain/dice';
 import type { GameState, Slice } from '../types';
 
 type RollAnimState = Pick<GameState, 'rollAnim' | 'onRollAnim' | 'setRollAnimChance' | 'clearRollAnim'>;

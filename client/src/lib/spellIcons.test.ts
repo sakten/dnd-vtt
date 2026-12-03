@@ -3,7 +3,7 @@ import { describe, expect, it, vi } from 'vitest';
 describe('loadSpellIcons', () => {
   it('грузит карту иконок один раз и кэширует её', async () => {
     vi.resetModules();
-    vi.doMock('../components/spellIcons', () => ({ SPELL_ICONS: { fireball: 'icon' } }));
+    vi.doMock('./spellIconsData', () => ({ SPELL_ICONS: { fireball: 'icon' } }));
     const { loadSpellIcons, spellIconsSync } = await import('./spellIcons');
 
     expect(spellIconsSync()).toBeNull();

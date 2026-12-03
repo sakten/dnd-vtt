@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import spellsData from 'shared/spellsData';
-import { SPELL_ICONS } from './spellIcons';
+import { SPELL_ICONS } from '../lib/spellIconsData';
 
 describe('иконки заклинаний (снимок)', () => {
   it('у каждого заклинания есть иконка', () => {

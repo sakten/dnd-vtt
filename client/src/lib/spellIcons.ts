@@ -6,7 +6,7 @@ let pending: Promise<Record<string, ReactNode>> | null = null;
 /** Ленивая загрузка рисованных иконок заклинаний (отдельный чанк), кэш на сессию. */
 export function loadSpellIcons(): Promise<Record<string, ReactNode>> {
   if (resolved) return Promise.resolve(resolved);
-  pending ??= import('../components/spellIcons').then((mod) => {
+  pending ??= import('./spellIconsData').then((mod) => {
     resolved = mod.SPELL_ICONS;
     return resolved;
   });
