@@ -71,11 +71,16 @@ VPS `/opt/dnd-vtt` задеплоен на `2dd2d5d`, `systemd` active, health O
     - `npm update`: vitest `4.1.12`, vite `6.4.6`, eslint `10.16`, puppeteer `25.19`, транзитивные фиксы; `npm audit` и `audit:prod` — 0 локально и на VPS.
     - VPS задеплоен на `2dd2d5d`, bundle `index-572HGiyQ.js`, публичный HTTPS 200; x-ui/Caddy/PostgreSQL/fail2ban active.
 
+14. **P2-01a — isDmViewer из context** (`162a653`, worktree).
+    - `server/src/room/roles.ts`: `isDmViewer` вынесен из `socket/context.ts`; обновлены `leaps`, `sorceryPrompt`, `reactions/queue`, `reactions/internal`.
+    - Runtime-SCC: было 41 (с `context`), стало 35 (без `context`). Остаточный 35-цикл — отдельный вопрос P2-01b.
+    - Тест `isDmViewer`; shared 1024, server 913, client 470, smoke 213/0.
+
 **P1-09 не менялся** — по решению владельца текущее поведение intended.
 
 ## Проверки
 
-- Проверки P1-08/P1-10/P1-05: `test:deploy` 23/0, shared 1024, server 911, client 470; smoke 213/0 и e2e 132/0 — против сервера из этого worktree (`:3101`); `build` и `shots` — OK.
+- Проверки P1-08/P1-10/P1-05/P2-01a: `test:deploy` 23/0, shared 1024, server 913, client 470; smoke 213/0 и e2e 132/0 — против сервера из этого worktree (`:3101`); `build` и `shots` — OK.
 - `npm run verify` одним прогоном на `:3001` упирается в сервер основной копии: persistence-проверки smoke смотрят не в тот `server/data`. Это ограничение среды, не кода; для worktree запускать сервер из него и передавать `VTT_URL`.
 - `npm run typecheck` — чисто; `npm run lint` — 0 ошибок (старый warning `client/src/lib/light.ts`); `docs:check` — OK.
 - Локально `:3001` отдаёт старый `assets/index-BiFXI674.js`; на VPS после деплоя — `index-572HGiyQ.js` (совпал с worktree; lab-файлы gitignored).
@@ -84,8 +89,9 @@ VPS `/opt/dnd-vtt` задеплоен на `2dd2d5d`, `systemd` active, health O
 ## Открытые задачи
 
 1. P1-03/11/13 — принятые риски (две вкладки, fail-open admin, uploads) без пересмотра не трогаем.
-2. Строгий `rev`/`ifMatch` для остальных snapshot-панелей (token/effects/map) — отдельный срез при необходимости.
-3. VPS теперь на `2dd2d5d`; этот handoff-коммит — docs-only и на VPS не выкладывался.
+2. P2-01b — решить, разрывать ли остаточный 35-модульный runtime-цикл; это отдельный крупный срез.
+3. Строгий `rev`/`ifMatch` для остальных snapshot-панелей (token/effects/map) — отдельный срез при необходимости.
+4. VPS теперь на `2dd2d5d`; P2-01a (`162a653`) и этот handoff-коммит не деплоились.
 
 ## Грабли
 
