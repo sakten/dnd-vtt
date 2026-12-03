@@ -1,6 +1,6 @@
 # HANDOFF — сессия 03.12.2026
 
-База: `master`, коммит `2dd2d5d` (P1-08/P1-10/P1-05 + Node 22 + dev-зависимости). Код влит в `master` и задеплоен на VPS; этот handoff — docs-only.
+База: `master`, коммит `a8eb1a3` (P1-08/P1-10/P1-05 + Node 22 + dev-зависимости + P2-01a/B1/B2). P1 задеплоен на VPS; P2-01a/B1/B2 влиты в `master`, но на VPS не выкладывались. Этот handoff — docs-only.
 Основная рабочая копия — `E:\MyProjects\DND_VTT`; локальный сервер на `:3001` работает.
 VPS `/opt/dnd-vtt` задеплоен на `2dd2d5d`, `systemd` active, health OK; ядро `6.1.0-57-amd64`. Node на VPS — `v22.23.5` (npm `10.9.9`); x-ui, Caddy, PostgreSQL и fail2ban active. Детали VPS — локальный `DEPLOY.md`.
 
@@ -71,12 +71,12 @@ VPS `/opt/dnd-vtt` задеплоен на `2dd2d5d`, `systemd` active, health O
     - `npm update`: vitest `4.1.12`, vite `6.4.6`, eslint `10.16`, puppeteer `25.19`, транзитивные фиксы; `npm audit` и `audit:prod` — 0 локально и на VPS.
     - VPS задеплоен на `2dd2d5d`, bundle `index-572HGiyQ.js`, публичный HTTPS 200; x-ui/Caddy/PostgreSQL/fail2ban active.
 
-14. **P2-01a — isDmViewer из context** (`162a653`, worktree).
+14. **P2-01a — isDmViewer из context** (`162a653`, master).
     - `server/src/room/roles.ts`: `isDmViewer` вынесен из `socket/context.ts`; обновлены `leaps`, `sorceryPrompt`, `reactions/queue`, `reactions/internal`.
     - Runtime-SCC: было 41 (с `context`), стало 35 (без `context`). Остаточный 35-цикл — отдельный вопрос P2-01b.
     - Тест `isDmViewer`; shared 1024, server 913, client 470, smoke 213/0.
 
-15. **P2-01b B1/B2 — постепенный разрыв цикла** (`19d7ec8`, worktree).
+15. **P2-01b B1/B2 — постепенный разрыв цикла** (`19d7ec8`, master).
     - B1: `playerScope` → `socket/scope.ts`, `isReactionPending` → `reactions/state.ts`, `LEAVE_GRACE_MS` → `socket/constants.ts`. Runtime-SCC: 35 → 31.
     - B2: `shapeLifecycle.ts` — shape-операции вынесены из `forms.ts`; `forms.ts` остался регистратором. `effects`, `effectsApply`, `tokenRemove`, `spellResolve`, `automation` больше не тянут `forms`.
     - B2 не уменьшил SCC (осталось 31): это разделение кода, а не разрыв рёбер. Для дальнейшего сокращения нужен B3 — ports/runtime.
@@ -97,7 +97,7 @@ VPS `/opt/dnd-vtt` задеплоен на `2dd2d5d`, `systemd` active, health O
 1. P1-03/11/13 — принятые риски (две вкладки, fail-open admin, uploads) без пересмотра не трогаем.
 2. P2-01b B3 — решить, делать ли ports/runtime для остаточного 31-модульного runtime-цикла; это крупный срез.
 3. Строгий `rev`/`ifMatch` для остальных snapshot-панелей (token/effects/map) — отдельный срез при необходимости.
-4. VPS теперь на `2dd2d5d`; P2-01a (`162a653`), B1/B2 (`19d7ec8`) и этот handoff-коммит не деплоились.
+4. VPS остаётся на `2dd2d5d`; P2-01a (`162a653`) и B1/B2 (`19d7ec8`) влиты в `master`, но не деплоились. Этот handoff-коммит — docs-only.
 
 ## Грабли
 
