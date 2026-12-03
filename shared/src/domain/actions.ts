@@ -1,37 +1,14 @@
+import type {
+  ActionCost,
+  ActionTargeting,
+  AutomationUtilityKind,
+  ConditionKey,
+  EffectDuration,
+} from './base';
 import type { AbilityKey } from './core';
-import type { ConditionKey, EffectDuration } from './effects';
-import type { AutomationUtility } from './automation';
 
-export type ActionCost =
-  | 'action'
-  | 'bonus'
-  | 'reaction'
-  | 'free'
-  | 'movement'
-  | 'legendary'
-  | 'lair'
-  | 'special';
+export type { ActionCost, ActionTargeting, AreaSpec, ConditionKey, EffectDuration } from './base';
 
-export interface AreaSpec {
-  shape: 'sphere' | 'cone' | 'cube' | 'line' | 'cylinder' | 'ring';
-  /** Размер в футах (для кольца — внешний радиус). */
-  size: number;
-  /** Ширина линии, футы. */
-  width?: number;
-  /** Кольцо: внутренний радиус безопасной зоны, футы (Wall of Thorns — круг). */
-  inner?: number;
-}
-
-export interface ActionTargeting {
-  kind: 'self' | 'creature' | 'point' | 'area';
-  /** Дистанция, футы. */
-  range?: number;
-  /** Максимум целей. */
-  targets?: number;
-  area?: AreaSpec;
-  /** Точка отсчёта дистанции для `creature`: кастер (по умолчанию) или точка каста (сила). */
-  from?: 'caster' | 'origin';
-}
 export interface MonsterAbilityAttack {
   rangeType: 'melee' | 'ranged';
   /** Бонус к попаданию; пусто — из статблока, затем +3. */
@@ -96,7 +73,7 @@ export interface ActionDef {
   /** Лимит перемещения зоны за действие, футы (Spiritual Weapon: 20). */
   moveFeet?: number;
   /** Вид механики выданного действия (Telekinesis: выбор цели и точки на клиенте). */
-  utilityKind?: AutomationUtility['kind'];
+  utilityKind?: AutomationUtilityKind;
   /** Лимит механики выданного действия, футы (Telekinesis: 30 — предел переноса). */
   utilityAmount?: number;
   /** Ключ иконки действия (`<ключ заклинания-источника>:<id действия>`); пусто — общий глиф. */

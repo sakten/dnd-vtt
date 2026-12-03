@@ -1,5 +1,10 @@
-import type { ActionCost, ActionTargeting, AreaSpec } from './actions';
-import type { BestiarySummonProfile } from './bestiary';
+import type {
+  ActionCost,
+  ActionTargeting,
+  AreaSpec,
+  AutomationUtilityKind,
+  BestiarySummonProfile,
+} from './base';
 import type { Sense } from './sense';
 import type { AbilityKey } from './core';
 import type {
@@ -508,48 +513,7 @@ export interface ShapeDef {
 }
 
 export interface AutomationUtility {
-  kind:
-    | 'extraAction'
-    | 'extraMovement'
-    | 'disengage'
-    | 'check'
-    | 'extraAttacks'
-    | 'weaponAttack'
-    | 'healPool'
-    | 'tempHp'
-    | 'patientDefense'
-    | 'stepOfTheWind'
-    | 'moveZone'
-    | 'teleport'
-    /** Scatter: до N целей, каждая — в свободную видимую точку в пределах `destinationFeet`. */
-    | 'scatter'
-    /** Помощь: разбудить цель — снять «сонные» эффекты (`wakeOnDamage`). */
-    | 'wake'
-    /** Revivify: вернуть мёртвую цель к жизни с 1 HP. */
-    | 'revive'
-    /** Shadow Blade: вернуть брошенный клинок тени в руку (бонусным действием). */
-    | 'recallWeapon'
-    /** Kensei's Shot: +1d4 (1d6 с 6 ур.) к урону дальнобойным кэнсэй-оружием до конца хода. */
-    | 'kenseisShot'
-    /** Sharpen the Blade: 1–3 ки — бонус к атаке и урону кэнсэй-оружия основной руки на 1 минуту. */
-    | 'sharpenBlade'
-    /** Spare the Dying: цель на 0 HP становится стабильной. */
-    | 'stabilize'
-    /** Lesser/Greater Restoration: снять одно состояние из `endConditions` (выбор при касте). */
-    | 'endCondition'
-    /** Compulsion: отметить направление над целями источника (механику ведёт мастер). */
-    | 'direction'
-    /**
-     * Telekinesis: выбранное существо на провале STR-спасброска перемещается в точку
-     * (`placements`, ≤ `amount` фт от него) и получает `restrained` до начала вашего
-     * следующего хода; предметы не двигаем (решение владельца).
-     */
-    | 'telekinesis'
-    /**
-     * Dispel Magic: заклинания цели уровнем ≤ круга ячейки (мин. 3) гаснут,
-     * для 4+ — проверка характеристики (СЛ 10 + уровень).
-     */
-    | 'dispel';
+  kind: AutomationUtilityKind;
   amount?: number;
   ability?: AbilityKey;
   /** Телекинез: максимальный размер двигаемого существа (`huge` — Huge и меньше). */

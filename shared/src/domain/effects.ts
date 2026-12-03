@@ -1,32 +1,12 @@
 import type { GrantedAction, LightSource, WeaponOverride } from './automation';
+import type { AttackRangeType, ConditionKey, EffectDuration } from './base';
 import type { AbilityKey, Faction } from './core';
 import type { Sense } from './sense';
-import type { AttackRangeType } from './token';
+
+export type { ConditionKey, EffectDuration } from './base';
 
 /** Направление принудительного движения (Compulsion: бонусное действие мастера). */
 export type DirectionKey = 'up' | 'down' | 'left' | 'right';
-
-export type ConditionKey =
-  | 'blinded'
-  | 'charmed'
-  | 'deafened'
-  | 'exhaustion'
-  | 'flying'
-  | 'frightened'
-  | 'grappled'
-  | 'hidden'
-  | 'incapacitated'
-  | 'invisible'
-  | 'paralyzed'
-  | 'petrified'
-  | 'poisoned'
-  | 'prone'
-  | 'restrained'
-  | 'stunned'
-  | 'unconscious'
-  | 'surrounded'
-  | 'dead'
-  | 'custom';
 
 export interface ConditionInstance {
   key: ConditionKey;
@@ -128,25 +108,6 @@ export interface Modifier {
   filter?: ModifierFilter;
 }
 
-export type EffectDuration =
-  | { type: 'rounds'; rounds: number }
-  | {
-      type: 'untilSave';
-      ability: AbilityKey;
-      dc: number;
-      timing: 'start' | 'end' | 'damage';
-      /** Урон при провале повторного спасброска (Immolation: 4d6 огнём, эффект остаётся). */
-      damage?: { dice: string; types: string[] };
-    }
-  /**
-   * `timing: 'start'` (по умолчанию) — до начала следующего хода носителя/источника;
-   * `timing: 'end'` — снимается в конце текущего хода (Tactical Shift).
-   */
-  | { type: 'endOfTurn'; of: 'source' | 'target'; timing?: 'start' | 'end' }
-  | { type: 'concentration' }
-  | { type: 'permanent' };
-
-/** Срабатывание эффекта в начале хода носителя (Heroism, Searing Smite, Ensnaring Strike). */
 export interface EffectTurnPayload {
   /** Временные HP в начале хода (Heroism; значение посчитано при касте). */
   tempHp?: number;

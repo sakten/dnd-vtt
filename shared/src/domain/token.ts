@@ -1,8 +1,11 @@
 import type { ActionDef } from './actions';
+import type { AttackRangeType, ConditionKey } from './base';
 import type { AbilityKey, Faction } from './core';
 import type { DamageDefense } from './damage';
-import type { ConditionInstance, ConditionKey, EffectInstance } from './effects';
+import type { ConditionInstance, EffectInstance } from './effects';
 import type { Sense } from './sense';
+
+export type { AttackRangeType } from './base';
 
 export interface TokenFields {
   name: string;
@@ -135,7 +138,7 @@ export interface TokenStatblock {
   actions?: ActionDef[];
 }
 
-export type AttackRangeType = 'melee' | 'ranged' | 'none';
+
 
 /** Категория размера токена: 1×1 — normal (T/S/M), 2×2 — large, 3×3/4×4 — huge. */
 export type CreatureSize = 'normal' | 'large' | 'huge';

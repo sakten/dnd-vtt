@@ -1,4 +1,4 @@
-import type { SpellDef } from './materialize';
+import type { SpellDef } from '../../domain/spell';
 import type { ChoiceSpec, ValueExpr } from './spec';
 
 /** Ссылка «выбор при касте» среди типов урона. */

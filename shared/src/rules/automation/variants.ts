@@ -1,24 +1,6 @@
+import type { MaterializedAutomation, SpellAuto } from '../../domain/spell';
 import type { ChoiceSpec } from './spec';
-import type { MaterializedAutomation, SpellAuto } from './materialize';
-
-export interface AutomationOptions {
-  /** Модификатор заклинательной характеристики кастера (Heroism: временные HP за ход). */
-  spellMod?: number;
-  /** Круг ячейки (по умолчанию — базовый круг заклинания). */
-  castLevel?: number;
-  /** Уровень персонажа для скейла кантрипов. */
-  characterLevel?: number;
-  /** Выбранные инвокации варлока (модификаторы Eldritch Blast). */
-  invocations?: string[];
-  /** Выбор варианта при касте (Dragon's Breath: тип урона выдоха). */
-  variant?: string;
-}
-
-/** Вариант заклинания, выбираемый при касте (Dragon's Breath: тип урона; Enhance Ability: характеристика; Eyebite: эффект). */
-export interface SpellVariantDef {
-  param: 'damageType' | 'ability' | 'effect' | 'skill' | 'command';
-  options: string[];
-}
+import type { SpellVariantDef } from './types';
 
 /** Отображение параметра выбора спека в параметр UI-варианта (mode/condition — к эффекту). */
 const VARIANT_PARAM: Record<ChoiceSpec['param'], SpellVariantDef['param']> = {

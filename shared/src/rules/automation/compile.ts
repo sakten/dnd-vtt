@@ -42,7 +42,7 @@ import type {
   ZoneSpec,
 } from './spec';
 import { AUTOMATION_SPECS } from './specs';
-import type { AutomationOptions } from './variants';
+import type { AutomationOptions } from './types';
 
 /** Контекст компиляции: заклинание + опции каста (R16, `AUTOMATION.md` §7). */
 export interface CompileInput {

@@ -9,5 +9,5 @@ export { generatedAutomation } from './rules/automation/generate';
 export { syncChoiceDamage } from './rules/automation/choices';
 export { materializeAutomation, materializeSpell } from './rules/automation/materialize';
 export { AUTOMATION_SPECS } from './rules/automation/specs';
-export type { AutomationOptions, SpellVariantDef } from './rules/automation/variants';
+export type { AutomationOptions, SpellVariantDef } from './rules/automation/types';
 export type * from './domain/automationSpec';

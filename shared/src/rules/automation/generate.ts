@@ -1,5 +1,5 @@
 import type { Spell } from '../spells';
-import type { MaterializedAutomation } from './materialize';
+import type { MaterializedAutomation } from '../../domain/spell';
 import type { ValueExpr } from './spec';
 
 /**

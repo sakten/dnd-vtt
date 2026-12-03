@@ -1,8 +1,10 @@
 import type { ActionDef } from './actions';
+import type { BestiarySummonProfile, ConditionKey } from './base';
 import type { AbilityKey } from './core';
-import type { ConditionKey } from './effects';
 import type { Sense } from './sense';
 import type { AttackEntry, TokenStatblock } from './token';
+
+export type { BestiarySummonProfile } from './base';
 
 /** Размер существа (5e.tools: T/S/M/L/H/G). */
 export type MonsterSize = 'T' | 'S' | 'M' | 'L' | 'H' | 'G';
@@ -11,22 +13,6 @@ export type MonsterSize = 'T' | 'S' | 'M' | 'L' | 'H' | 'G';
  * Профиль шаблона призыва (XPHB): что достраивается от круга ячейки и кастера
  * при спавне. Базовая запись (`ac`/`hpAverage`/`attacks`) — значения на `baseLevel`.
  */
-export interface BestiarySummonProfile {
-  /** Круг заклинания, на который рассчитаны HP (текст «above N»). */
-  baseLevel?: number;
-  /** HP: +N за каждый круг выше `baseLevel`. */
-  hpPerLevel?: number;
-  /** AC: +N за каждый круг выше `baseLevel`. */
-  acPerLevel?: number;
-  /** Атаки шаблона бьют модификатором атаки заклинанием кастера. */
-  spellAttack?: boolean;
-  /** Спасброски шаблона — СЛ заклинаний кастера. */
-  spellDc?: boolean;
-  /** Мультиатака = половина круга ячейки (округление вниз), как у Summon-*. */
-  multiattackHalfLevel?: boolean;
-}
-
-/** Сжатая запись бестиария: готовые к выставлению поля токена + мета для фильтров. */
 export interface BestiaryEntry {
   /** `XMM:Wolf` / `XPHB:Bestial Spirit`. */
   key: string;

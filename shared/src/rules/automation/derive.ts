@@ -4,10 +4,10 @@ import type { ClassLevel } from '../../domain/sheet';
 import { AUTOMATION_ACTIONS } from '../automationActions';
 import { invocationPatches } from '../invocations';
 import { monsterAbilityAutomation } from '../monsterAbility';
+import type { SpellAuto } from '../../domain/spell';
 import { applyPatch, compileSpec } from './compile';
-import type { SpellAuto } from './materialize';
 import { spellVariantDef } from './variants';
-import type { AutomationOptions } from './variants';
+import type { AutomationOptions } from './types';
 
 /**
  * Определение автоматизации заклинания (R16 шаг 4): каноническая запись несёт спек
