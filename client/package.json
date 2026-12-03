@@ -19,7 +19,7 @@
     "react-dom": "^18.3.1",
     "react-konva": "^18.2.10",
     "shared": "*",
-    "socket.io-client": "^4.8.1",
+    "socket.io-client": "^4.8.4",
     "three": "^0.186.0",
     "zustand": "^4.5.5"
   },
