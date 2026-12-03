@@ -1,10 +1,10 @@
 # HANDOFF — сессия 03.12.2026
 
-База: `master`, коммит `3d35caf` (P1-08/P1-10/P1-05 + Node 22 + dev-зависимости + P2-01a/B1/B2/B2c1/B2c2). P1 задеплоен на VPS; P2-рефакторинг влит в `master`, но на VPS не выкладывался. Этот handoff — docs-only.
+База: `master`, коммит `f9f99d0` (P1-08/P1-10/P1-05 + Node 22 + dev-зависимости + P2-01a/B1/B2/B2c1/B2c2). P1 задеплоен на VPS; P2-рефакторинг влит в `master`, но на VPS не выкладывался. Срез B2c3 (`46a0e7c`) сделан в worktree и в `master` пока не влит.
 Основная рабочая копия — `E:\MyProjects\DND_VTT`; локальный сервер на `:3001` работает.
 VPS `/opt/dnd-vtt` задеплоен на `2dd2d5d`, `systemd` active, health OK; ядро `6.1.0-57-amd64`. Node на VPS — `v22.23.5` (npm `10.9.9`); x-ui, Caddy, PostgreSQL и fail2ban active. Детали VPS — локальный `DEPLOY.md`.
 
-Итог сессии: P1 закрыт и задеплоен; P2-01 смягчён — runtime-SCC 41 → 25, `context`, `forms` и reaction-`internal` вне цикла. P2-рефакторинг в `master`, на VPS не выложен. Следующая сессия: решить деплой P2 или B3 (ports/runtime) для остаточного боевого ядра.
+Итог сессии: P1 закрыт и задеплоен; P2-01 смягчён — runtime-SCC 41 → 23, `context`, `forms`, reaction-`internal`, `hitByAttack` и `attackWindowFlow` вне цикла. P2-рефакторинг в `master` до `f9f99d0`, B2c3 — в worktree, на VPS не выложен. Следующая сессия: решить деплой P2 или B3 (ports/runtime) для остаточного боевого ядра.
 
 ## Что сделано по аудиту 02.12.2026
 
@@ -95,11 +95,18 @@ VPS `/opt/dnd-vtt` задеплоен на `2dd2d5d`, `systemd` active, health O
     - Runtime-SCC: 26 → 25. Оставшийся цикл — боевое ядро вокруг `damage/triggers/automation/reactions`.
     - shared 1024, server 913, client 470; smoke 213/0.
 
+18. **P2-01b B2c3 — hitByAttack и окна атаки** (`46a0e7c`, worktree).
+    - `fireHitByAttack` → `socket/triggerDamage.ts`; урон передаётся apply-callback, `socket/hitByAttack.ts` удалён.
+    - `createAttackWindowChain` слит в `socket/reactions/windows.ts`; `acAfterMods`/`totalAfterMissWindow` → `room/attackMath.ts`; `socket/attackWindowFlow.ts` удалён.
+    - Runtime-SCC: 25 → 23. `automationMath`, `acAfterMods`-как-отдельный-модуль и reaction kinds не давали сокращения графа; взяты реальные мосты.
+    - shared 1024, server 913, client 470; check:quiet, smoke 213/0; точечные attack/automation/triggers/reactions — 153/153.
+
 **P1-09 не менялся** — по решению владельца текущее поведение intended.
 
 ## Проверки
 
 - Проверки P1-08/P1-10/P1-05/P2-01a/B1-B2/B2c1/B2c2: `test:deploy` 23/0, shared 1024, server 913, client 470; smoke 213/0 и e2e 132/0 — против сервера из этого worktree (`:3101`); `build` и `shots` — OK.
+- B2c3: `check:quiet` (shared 1024, server 913, client 470; typecheck/lint/docs), smoke 213/0 на `:3101`; точечные attackResolve/automation/triggers/opportunity/spellReactions — 153/153.
 - `npm run verify` одним прогоном на `:3001` упирается в сервер основной копии: persistence-проверки smoke смотрят не в тот `server/data`. Это ограничение среды, не кода; для worktree запускать сервер из него и передавать `VTT_URL`.
 - `npm run typecheck` — чисто; `npm run lint` — 0 ошибок (старый warning `client/src/lib/light.ts`); `docs:check` — OK.
 - Локально `:3001` отдаёт старый `assets/index-BiFXI674.js`; на VPS после деплоя — `index-572HGiyQ.js` (совпал с worktree; lab-файлы gitignored).
@@ -108,9 +115,9 @@ VPS `/opt/dnd-vtt` задеплоен на `2dd2d5d`, `systemd` active, health O
 ## Открытые задачи
 
 1. P1-03/11/13 — принятые риски (две вкладки, fail-open admin, uploads) без пересмотра не трогаем.
-2. P2-01b — остаточный SCC 25 (боевое ядро). Следующие чистые кандидаты: automation math, `acAfterMods`, reaction kinds; полный B3 (ports/runtime) — отдельное решение.
+2. P2-01b — остаточный SCC 23 (боевое ядро). Следующие кандидаты: automation math и reaction kinds (чистое разделение, без сокращения графа), `handlers → dispel` и `zones → damage` (реальные мосты, нужен callback/порт); полный B3 (ports/runtime) — отдельное решение.
 3. Строгий `rev`/`ifMatch` для остальных snapshot-панелей (token/effects/map) — отдельный срез при необходимости.
-4. VPS остаётся на `2dd2d5d`; P2-01a (`162a653`), B1/B2 (`19d7ec8`), B2c1 (`93b44d5`) и B2c2 (`bde612e`) влиты в `master`, но не деплоились. Этот handoff-коммит — docs-only.
+4. VPS остаётся на `2dd2d5d`; P2-01a (`162a653`), B1/B2 (`19d7ec8`), B2c1 (`93b44d5`) и B2c2 (`bde612e`) влиты в `master` (`f9f99d0`), но не деплоились. B2c3 (`46a0e7c`) — в worktree, не влит.
 
 ## Грабли
 
@@ -123,6 +130,7 @@ VPS `/opt/dnd-vtt` задеплоен на `2dd2d5d`, `systemd` active, health O
 - **Зоны:** `expireZone` обязателен для естественного окончания; `removeZone` сам концентрацию не чистит.
 - **Экономика заклинаний:** предпроверка — `slotSpendable`, а не `actionSlotAvailable`; результат `spendSlot` обязателен (`spendTurnSlot`).
 - **Range/LOS:** save с `targeting.kind='creature'` и `useGrantedAction` проверяются через `validateCreatureTargets`; area-origin — через `validateAreaOrigin` от кастера.
+- **Триггерный урон:** `triggerDamage` не импортирует `damage`; `fireHitByAttack`/ответки принимают `applyDamage` колбэком. Не возвращать прямой импорт, иначе снова замыкается SCC.
 - **Distant Spell:** range area-точки проверяется уже в `collectSpellCast` через `metamagicRangeFeet`; не возвращать туда `spellRangeFeet`, иначе метамагия снова отклонится.
 - **Resources patch:** rev двигается только в `emitResources`; `sanitizeResources`/`syncResources`/`applyRest` обязаны его сохранять, иначе ревизия сбрасывается. Конфликты трёхстороннего merge решает сервер.
 - **Smoke/e2e в worktree:** сервер запускать из worktree (`PORT=3101`) и передавать `VTT_URL`; иначе проверки persistence/hash смотрят в основную копию и дают ложные провалы.
