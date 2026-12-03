@@ -1,10 +1,10 @@
 # HANDOFF — сессия 03.12.2026
 
-База: `master`, коммит `b6ab58a` (P1 + Node 22 + dev-зависимости + P2-01a/B1/B2/B2c1/B2c2/B2c3). P1 задеплоен на VPS; P2-рефакторинг влит в `master`, но на VPS не выкладывался. Срезы P2-02 (`5b05d85`), P2-04a (`8b9efea`), P2-05a (`170e2fc`), P2-04b (`e7f497f`) и P2-03 (`7d5cd20`) сделаны в worktree и в `master` пока не влиты.
+База: `master`, коммит `b6ab58a` (P1 + Node 22 + dev-зависимости + P2-01a/B1/B2/B2c1/B2c2/B2c3). P1 задеплоен на VPS; P2-рефакторинг влит в `master`, но на VPS не выкладывался. Срезы P2-02 (`5b05d85`), P2-04a (`8b9efea`), P2-05a (`170e2fc`), P2-04b (`e7f497f`), P2-03 (`7d5cd20`), P2-06a (`c4880f7`) и P2-06b (`9073186`) сделаны в worktree и в `master` пока не влиты.
 Основная рабочая копия — `E:\MyProjects\DND_VTT`; локальный сервер на `:3001` работает.
 VPS `/opt/dnd-vtt` задеплоен на `2dd2d5d`, `systemd` active, health OK; ядро `6.1.0-57-amd64`. Node на VPS — `v22.23.5` (npm `10.9.9`); x-ui, Caddy, PostgreSQL и fail2ban active. Детали VPS — локальный `DEPLOY.md`.
 
-Итог сессии: P1 закрыт и задеплоен; P2-01 смягчён — runtime-SCC 41 → 23. Затем закрыты P2-02 (domain больше не зависит от rules), P2-04a (compiler API в `shared/automation`), P2-05a (серверные импорты через `shared/domain`/`shared/rules`; root-импорты сервера 152 → 50 файлов), P2-04b (клиент/скрипты на subpath; root больше не экспортирует rules/compiler; root-импорты 335 → 95 файлов) и P2-03 (границы слоёв + graph-check в deploy-тестах). P2-рефакторинг в `master` до `b6ab58a`; новые срезы в worktree, на VPS не выложены. Следующая сессия: деплой P2 или P2-01b/B3 и контентный бэклог.
+Итог сессии: P1 закрыт и задеплоен; P2-01 смягчён — runtime-SCC 41 → 23. Затем закрыты P2-02 (domain больше не зависит от rules), P2-04a (compiler API в `shared/automation`), P2-05a (серверные импорты через `shared/domain`/`shared/rules`; root-импорты сервера 152 → 50 файлов), P2-04b (клиент/скрипты на subpath; root больше не экспортирует rules/compiler; root-импорты 335 → 95 файлов), P2-03 (границы слоёв + graph-check) и P2-06a/b (ErrorCode в shared, ack-контракт и разведение имён событий). P2-рефакторинг в `master` до `b6ab58a`; новые срезы в worktree, на VPS не выложены. Следующая сессия: runtime-схемы P2-06 или деплой P2 / P2-01b.
 
 ## Что сделано по аудиту 02.12.2026
 
@@ -128,13 +128,23 @@ VPS `/opt/dnd-vtt` задеплоен на `2dd2d5d`, `systemd` active, health O
     - `server/src/importBoundaries.deploy.test.ts` проверяет направления импортов и что root `shared` не экспортирует rules/compiler.
     - `test:deploy` (25/0), `check:quiet`, build и smoke 213/0 зелёные.
 
+24. **P2-06a — ErrorCode и ack-контракт** (`c4880f7`, worktree).
+    - `ErrorCode`/`ErrorParams`/`ActionIssue` → `shared/domain/errors.ts`; `ErrorPayload.code` типизирован.
+    - В контракте появились `Ack`/`AckList`; `ctx.on` теперь отвечает `{ error: { code: 'badRequest' } }` при исключении/async-ошибке, не отвечает дважды.
+    - Тест ack-обёртки; server 914, shared 1024, client 470; `test:deploy` 25/0.
+
+25. **P2-06b — имена событий по направлениям** (`9073186`, worktree).
+    - C2S: `room:settings:set`, `map:bring:request`, `library:patch`, `combat:entryUpdate`, `token:create`, `token:patch`; S2C-имена не менялись.
+    - Обновлены сервер, клиент, smoke/e2e, тесты; e2e читает `VTT_URL`.
+    - `check:quiet`, smoke 213/0 и e2e 132/0 зелёные.
+
 **P1-09 не менялся** — по решению владельца текущее поведение intended.
 
 ## Проверки
 
 - Проверки P1-08/P1-10/P1-05/P2-01a/B1-B2/B2c1/B2c2: `test:deploy` 23/0, shared 1024, server 913, client 470; smoke 213/0 и e2e 132/0 — против сервера из этого worktree (`:3101`); `build` и `shots` — OK.
 - B2c3: `check:quiet` (shared 1024, server 913, client 470; typecheck/lint/docs), smoke 213/0 на `:3101`; точечные attackResolve/automation/triggers/opportunity/spellReactions — 153/153.
-- P2-02/P2-04a/P2-05a/P2-04b/P2-03: `check:quiet` (shared 1024, server 913, client 470; typecheck/lint/docs), `test:deploy` 25/0, `build`, typecheck скриптов, smoke 213/0 на `:3101`; lint — 0 ошибок (старый warning `client/src/lib/light.ts`).
+- P2-02/P2-04a/P2-05a/P2-04b/P2-03/P2-06a/P2-06b: `check:quiet` (shared 1024, server 914, client 470; typecheck/lint/docs), `test:deploy` 25/0, `build`, typecheck скриптов, smoke 213/0 и e2e 132/0 на `:3101`; lint — 0 ошибок (старый warning `client/src/lib/light.ts`).
 - `npm run verify` одним прогоном на `:3001` упирается в сервер основной копии: persistence-проверки smoke смотрят не в тот `server/data`. Это ограничение среды, не кода; для worktree запускать сервер из него и передавать `VTT_URL`.
 - `npm run typecheck` — чисто; `npm run lint` — 0 ошибок (старый warning `client/src/lib/light.ts`); `docs:check` — OK.
 - Локально `:3001` отдаёт старый `assets/index-BiFXI674.js`; на VPS после деплоя — `index-572HGiyQ.js` (совпал с worktree; lab-файлы gitignored).
@@ -144,9 +154,10 @@ VPS `/opt/dnd-vtt` задеплоен на `2dd2d5d`, `systemd` active, health O
 
 1. P1-03/11/13 — принятые риски (две вкладки, fail-open admin, uploads) без пересмотра не трогаем.
 2. P2-01b — остаточный SCC 23 (боевое ядро). Следующие кандидаты: automation math и reaction kinds (чистое разделение, без сокращения графа), `handlers → dispel` и `zones → damage` (реальные мосты, нужен callback/порт); полный B3 (ports/runtime) — отдельное решение.
-3. Деплой P2-рефакторинга на VPS — после явного «деплоим?»; перед этим влить срезы в `master` и прогнать полный `verify`.
-4. Строгий `rev`/`ifMatch` для остальных snapshot-панелей (token/effects/map) — отдельный срез при необходимости.
-5. VPS остаётся на `2dd2d5d`; P2-01a/B1/B2/B2c1/B2c2/B2c3 влиты в `master` (`b6ab58a`), но не деплоились. P2-02/P2-04a/P2-05a/P2-04b/P2-03 — в worktree, не влиты.
+3. P2-06 — остаток: runtime-схемы/валидация входящих payload (ack-обёртка закрывает только исключения и ack-зависания).
+4. Деплой P2-рефакторинга на VPS — после явного «деплоим?»; перед этим влить срезы в `master` и прогнать полный `verify`.
+5. Строгий `rev`/`ifMatch` для остальных snapshot-панелей (token/effects/map) — отдельный срез при необходимости.
+6. VPS остаётся на `2dd2d5d`; P2-01a/B1/B2/B2c1/B2c2/B2c3 влиты в `master` (`b6ab58a`), но не деплоились. P2-02/P2-04a/P2-05a/P2-04b/P2-03/P2-06a/b — в worktree, не влиты.
 
 ## Грабли
 
@@ -162,6 +173,7 @@ VPS `/opt/dnd-vtt` задеплоен на `2dd2d5d`, `systemd` active, health O
 - **Триггерный урон:** `triggerDamage` не импортирует `damage`; `fireHitByAttack`/ответки принимают `applyDamage` колбэком. Не возвращать прямой импорт, иначе снова замыкается SCC.
 - **Shared API:** compiler/editor — только `shared/automation`; runtime rules — `shared/rules`; типы/состояние — `shared/domain`. Root `shared` — domain + contract + labels/dice/normalize/fields; rules и compiler из root убраны. `domain/automationSpec` в root не экспортируется (spec-типы — через `shared/automation`/`shared/domain`).
 - **Границы слоёв:** `shared/domain` не импортирует `rules`/`socket`; client не импортирует server/node; server — client/browser; e2e-скрипты — легальный browser+node. При добавлении импорта сначала проверить `test:deploy` graph-check.
+- **Socket-контракт:** C2S и S2C имена не должны совпадать; конфликтующие C2S — `room:settings:set`, `map:bring:request`, `library:patch`, `combat:entryUpdate`, `token:create`, `token:patch`. Ack-хендлер обязан ответить один раз; обёртка `ctx.on` страхует от исключений. `ErrorCode` — только в shared.
 - **Distant Spell:** range area-точки проверяется уже в `collectSpellCast` через `metamagicRangeFeet`; не возвращать туда `spellRangeFeet`, иначе метамагия снова отклонится.
 - **Resources patch:** rev двигается только в `emitResources`; `sanitizeResources`/`syncResources`/`applyRest` обязаны его сохранять, иначе ревизия сбрасывается. Конфликты трёхстороннего merge решает сервер.
 - **Smoke/e2e в worktree:** сервер запускать из worktree (`PORT=3101`) и передавать `VTT_URL`; иначе проверки persistence/hash смотрят в основную копию и дают ложные провалы.
