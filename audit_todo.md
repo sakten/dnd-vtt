@@ -10,23 +10,17 @@
 | **P2-07** | `protocolVersion`/capabilities | Отложено владельцем. После P2-06b C2S-имена изменились (`token:patch`, `room:settings:set`, …), старые вкладки без reload несовместимы | Handshake с версией/capabilities, отказ несовместимому join, принудительный reload |
 | **P2-08** | `schemaVersion`, миграции/quarantine, посекционная гидратация | Отложено владельцем; риск потери комнаты при битом `PersistedRoom` остаётся | Версия схемы + миграции + quarantine; затем P2-09 |
 | **P2-01b** | Остаточный runtime-SCC 23 (боевое ядро) | Отложено в пользу контракта/деплоя; тесты, smoke и e2e зелёные, текущего бага нет | `handlers → dispel`, `zones → damage`, затем решить по полному B3 (ports/runtime) |
-
-## Не начато, в очереди
-
-| ID | Что | Комментарий |
-|---|---|---|
-| **P2-10** | Type-only циклы домена/компилятора automation | Частично задет P2-02; отдельно не закрывался |
-| **P2-11** | Client `lib`/`store` → components | Низкий риск, чистота клиентских слоёв |
-| **P2-12** | UI-хабы `TableTop`/`ActionPanel`/`TableScreen` | Maintainability/churn, без прямого риска |
+| **P2-10** | Остаток type-only цикла `automation ↔ effects` | Compiler type-цикл закрыт, domain SCC 5 → 2; остались `GrantedAction`/`LightSource`/`WeaponOverride` vs типы effects | Вынести базовые части в `domain/base.ts` или разделить `AutomationDef` |
+| **P2-12** | Полный split ActionPanel/TableTop | Сделаны leaf MapSprite, helpers ActionPanel и `useTableHotkeys`; hub-компоненты всё ещё крупные | `lib/actionPanelItems.ts`, `useFeatureActivation`, `lib/table/clickIntent.ts` и т.п. |
 
 ## Сделано (не требует возврата)
 
-P2-02, P2-03, P2-04a, P2-04b, P2-05a, P2-06a, P2-06b, P2-09. Детали и коммиты — в `HANDOFF.md`.
+P2-02, P2-03, P2-04a, P2-04b, P2-05a, P2-06a, P2-06b, P2-09, P2-11. Детали и коммиты — в `HANDOFF.md`.
 
 ## Деплой
 
 - **Отложен 03.12.2026.** `ping 94.177.201.53` — OK, но TCP-порты 22/80/443/3001/8443 — timeout; SSH не доходит до ключа. Похоже на firewall/fail2ban или сеть провайдера.
-- `master` = `75dea76`, запушен в `origin/master`; P2-09 (`1448e7a`) — в worktree до merge.
+- `master` = `cb07a44`, запушен в `origin/master`; P2-10/11/12 (`bb79ef2`, `384283a`, `4332c69`) — в worktree до merge.
 - VPS остаётся на `2dd2d5d`.
 - После восстановления доступа: merge P2-09, push, затем `git fetch && git reset --hard origin/master && npm ci && npm run build && systemctl restart dnd-vtt`, проверить health/public HTTPS.
 
