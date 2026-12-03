@@ -1,9 +1,11 @@
+import { isOutboxOpen } from '../net/outbox';
 import type { StoreGet } from './types';
 
 const DEFAULT_TIMEOUT_MS = 4000;
 
 interface PendingMutation {
-  timer: ReturnType<typeof setTimeout>;
+  /** null — действие в офлайн-очереди: не откатываем, ждём `room:joined` и эхо. */
+  timer: ReturnType<typeof setTimeout> | null;
 }
 
 const pending = new Map<string, PendingMutation>();
@@ -20,6 +22,12 @@ export function beginOptimistic(
   timeoutMs = DEFAULT_TIMEOUT_MS
 ): void {
   settleOptimistic(key);
+  // Офлайн-действие не должно откатываться по таймауту: оно уйдёт из очереди
+  // после `room:joined`, а состояние подтвердит серверное эхо.
+  if (!isOutboxOpen() || get().socket?.connected === false) {
+    pending.set(key, { timer: null });
+    return;
+  }
   const timer = setTimeout(() => {
     pending.delete(key);
     rollback();
@@ -32,7 +40,7 @@ export function beginOptimistic(
 export function settleOptimistic(key: string): void {
   const p = pending.get(key);
   if (!p) return;
-  clearTimeout(p.timer);
+  if (p.timer) clearTimeout(p.timer);
   pending.delete(key);
 }
 
@@ -45,7 +53,9 @@ export function settleOptimisticPrefix(prefix: string): void {
 
 /** Сброс ожиданий (переподключение/смена комнаты) без откатов. */
 export function clearOptimistic(): void {
-  for (const p of pending.values()) clearTimeout(p.timer);
+  for (const p of pending.values()) {
+    if (p.timer) clearTimeout(p.timer);
+  }
   pending.clear();
 }
 

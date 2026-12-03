@@ -1,6 +1,7 @@
 import { beforeEach, describe, expect, it } from 'vitest';
 import { DEFAULT_GRID } from 'shared';
 import { fakeSocket, makeMap, makeToken, type EmittedEvent } from '../test/fixtures';
+import { clearOutbox, flushOutbox, outboxSize, queueEvent, setOutboxGate } from '../net/outbox';
 import { useGameStore } from './useGameStore';
 import { emitInMap } from './helpers';
 import { activeMapOf, characterTokenOf, tokenById } from './selectors';
@@ -11,6 +12,8 @@ let emitted: EmittedEvent[] = [];
 beforeEach(() => {
   const { socket, emitted: out } = fakeSocket();
   emitted = out;
+  setOutboxGate(false);
+  clearOutbox();
   useGameStore.setState({
     socket,
     viewMapId: 'm1',
@@ -32,6 +35,46 @@ describe('emitInMap', () => {
     useGameStore.setState({ viewMapId: null });
     emitInMap(useGameStore.getState, 'combat:start', {});
     expect(emitted).toHaveLength(0);
+  });
+});
+
+describe('офлайн-очередь', () => {
+  it('не шлёт до room:joined и досылает после открытия гейта', () => {
+    setOutboxGate(true);
+    emitInMap(useGameStore.getState, 'combat:start', {});
+    expect(emitted).toHaveLength(0);
+    expect(outboxSize()).toBe(1);
+
+    setOutboxGate(false);
+    flushOutbox(useGameStore.getState);
+    expect(emitted).toEqual([{ event: 'combat:start', payload: { mapId: 'm1' } }]);
+    expect(outboxSize()).toBe(0);
+  });
+
+  it('отключённый сокет тоже уходит в очередь', () => {
+    useGameStore.setState({ socket: fakeSocket(false).socket });
+    emitInMap(useGameStore.getState, 'combat:start', {});
+    expect(emitted).toHaveLength(0);
+    expect(outboxSize()).toBe(1);
+  });
+
+  it('flush не отправляет, пока гейт закрыт', () => {
+    setOutboxGate(true);
+    queueEvent('chat:send', 'привет');
+    flushOutbox(useGameStore.getState);
+    expect(emitted).toHaveLength(0);
+    expect(outboxSize()).toBe(1);
+  });
+
+  it('троттлинг-события в офлайне схлопываются по ключу', () => {
+    setOutboxGate(true);
+    queueEvent('fog:update', { n: 1 }, 'fog:m1');
+    queueEvent('fog:update', { n: 2 }, 'fog:m1');
+    expect(outboxSize()).toBe(1);
+
+    setOutboxGate(false);
+    flushOutbox(useGameStore.getState);
+    expect(emitted).toEqual([{ event: 'fog:update', payload: { n: 2 } }]);
   });
 });
 

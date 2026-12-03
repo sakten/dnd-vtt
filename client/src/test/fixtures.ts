@@ -78,9 +78,10 @@ export interface EmittedEvent {
   payload: unknown;
 }
 
-export function fakeSocket(): { socket: AppSocket; emitted: EmittedEvent[] } {
+export function fakeSocket(connected = true): { socket: AppSocket; emitted: EmittedEvent[] } {
   const emitted: EmittedEvent[] = [];
   const socket = {
+    connected,
     emit: (event: string, payload: unknown) => {
       emitted.push({ event, payload });
     },

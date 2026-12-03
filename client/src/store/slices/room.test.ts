@@ -2,6 +2,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { DEFAULT_GRID, type RoomState } from 'shared';
 import { fakeSocket, type EmittedEvent } from '../../test/fixtures';
 import type { AppSocket } from '../../net/socket';
+import { clearOutbox, isOutboxOpen, outboxSize, queueEvent, setOutboxGate } from '../../net/outbox';
 import { useGameStore } from '../useGameStore';
 
 let emitted: EmittedEvent[] = [];
@@ -9,6 +10,8 @@ let emitted: EmittedEvent[] = [];
 beforeEach(() => {
   const { socket, emitted: out } = fakeSocket();
   emitted = out;
+  setOutboxGate(false);
+  clearOutbox();
   useGameStore.setState({
     socket,
     socketDispose: null,
@@ -52,6 +55,41 @@ describe('room slice: подключение и режим тестов', () => 
     const state = useGameStore.getState();
     expect(state.role).toBe('player');
     expect(state.testMode).toBe(true);
+  });
+
+  it('onRoomJoined открывает гейт и досылает офлайн-очередь', () => {
+    setOutboxGate(true);
+    queueEvent('chat:send', 'привет');
+    const room: RoomState = {
+      code: 'ABCD',
+      name: 'Игра',
+      scene: { maps: [], activeMapId: null, grid: { ...DEFAULT_GRID } },
+      library: [],
+      players: [{ id: 'p1', name: 'A', role: 'player', isConnected: true }],
+      chat: [],
+      controllers: {},
+      customSpecs: [],
+      testMode: false,
+      optionalRules: { surrounded: false, fogSight: 0 },
+    };
+
+    useGameStore.getState().onRoomJoined({ room, selfId: 'p1', sheet: null, resources: null });
+
+    expect(last('chat:send')).toBe('привет');
+    expect(isOutboxOpen()).toBe(true);
+    expect(outboxSize()).toBe(0);
+  });
+
+  it('disconnect сохраняет очередь, закрытие комнаты — чистит', () => {
+    setOutboxGate(false);
+    queueEvent('chat:send', 'привет');
+
+    useGameStore.getState().onDisconnected();
+    expect(isOutboxOpen()).toBe(false);
+    expect(outboxSize()).toBe(1);
+
+    useGameStore.getState().onRoomClosed('Комната удалена');
+    expect(outboxSize()).toBe(0);
   });
 
   it('disposeSocket снимает мост, отключает сокет и чистит состояние', () => {

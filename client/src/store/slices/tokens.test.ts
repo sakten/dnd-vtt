@@ -1,6 +1,7 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { DEFAULT_GRID, emptyCombatState, emptyTurnState } from 'shared';
 import { fakeSocket, makeMap, makeToken, type EmittedEvent } from '../../test/fixtures';
+import { clearOutbox, setOutboxGate } from '../../net/outbox';
 import { useGameStore } from '../useGameStore';
 import { optimisticCount, clearOptimistic } from '../optimistic';
 
@@ -47,6 +48,8 @@ let emitted: EmittedEvent[] = [];
 beforeEach(() => {
   emitted = setupState();
   clearOptimistic();
+  clearOutbox();
+  setOutboxGate(false);
 });
 
 describe('tokens slice: передвижение', () => {
@@ -294,6 +297,25 @@ describe('оптимистичные мутации', () => {
       expect(token().x).toBe(777);
       expect(useGameStore.getState().chatError).toContain('токена');
     } finally {
+      clearOptimistic();
+      vi.useRealTimers();
+    }
+  });
+
+  it('офлайн-действие не откатывается по таймауту', () => {
+    vi.useFakeTimers();
+    try {
+      setOutboxGate(true);
+      useGameStore.getState().setTokenFields('t1', { x: 777 });
+      expect(token().x).toBe(777);
+      expect(optimisticCount()).toBe(1);
+
+      vi.advanceTimersByTime(5000);
+      expect(token().x).toBe(777);
+      expect(useGameStore.getState().chatError).toBeNull();
+    } finally {
+      setOutboxGate(false);
+      clearOutbox();
       clearOptimistic();
       vi.useRealTimers();
     }

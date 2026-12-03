@@ -1,4 +1,5 @@
 import { attachSocketBridge, joinRoomWithTimeout } from '../../net/bridge';
+import { clearOutbox, flushOutbox, setOutboxGate } from '../../net/outbox';
 import { createSocket } from '../../net/socket';
 import { newId } from '../../lib/id';
 import { emit } from '../helpers';
@@ -10,6 +11,8 @@ export const createRoomSlice: Slice<Pick<GameState, 'init' | 'disposeSocket' | '
   return {
     init: () => {
       if (get().socket) return;
+      // До подтверждения `room:joined` socket.io отправил бы буфер раньше join.
+      setOutboxGate(true);
       const socket = createSocket();
       const socketDispose = attachSocketBridge(socket, get);
       set({ socket, socketDispose });
@@ -19,18 +22,28 @@ export const createRoomSlice: Slice<Pick<GameState, 'init' | 'disposeSocket' | '
       const { socket, socketDispose } = get();
       socketDispose?.();
       socket?.disconnect();
+      setOutboxGate(true);
+      clearOutbox();
       set({ socket: null, socketDispose: null, connected: false });
     },
 
-    onConnected: () => set({ connected: true, connectError: false }),
+    onConnected: () => {
+      setOutboxGate(true);
+      set({ connected: true, connectError: false });
+    },
 
     onConnectError: () => set({ connectError: true }),
 
     onDisconnected: () => {
+      setOutboxGate(true);
       clearOptimistic();
       set({ connected: false, draggingTokenId: null, hoverTokenId: null });
     },
-    onJoinError: (joinError) => set({ joinError }),
+    onJoinError: (joinError) => {
+      setOutboxGate(true);
+      clearOutbox();
+      set({ joinError });
+    },
 
     onRoomJoined: ({ room, selfId, sheet, resources }) => {
       const player = room.players.find((p) => p.id === selfId);
@@ -54,6 +67,10 @@ export const createRoomSlice: Slice<Pick<GameState, 'init' | 'disposeSocket' | '
         chat: room.chat,
         joinError: null,
       });
+      // Снимок комнаты уже в сторе: можно досылать действия, накопленные
+      // до/во время переподключения.
+      setOutboxGate(false);
+      flushOutbox(get);
     },
 
     onRoomRenamed: ({ name }) => set({ roomName: name }),
@@ -83,6 +100,8 @@ export const createRoomSlice: Slice<Pick<GameState, 'init' | 'disposeSocket' | '
     },
 
     onRoomClosed: (joinError) => {
+      setOutboxGate(true);
+      clearOutbox();
       clearOptimistic();
       set({
         ...UI_RESET,
@@ -100,6 +119,8 @@ export const createRoomSlice: Slice<Pick<GameState, 'init' | 'disposeSocket' | '
     joinRoom: (code, name) => {
       const socket = get().socket;
       if (!socket) return;
+      setOutboxGate(true);
+      clearOutbox();
       const playerId = localStorage.getItem('vtt-player') ?? newId();
       localStorage.setItem('vtt-player', playerId);
       set({ joinError: null });
