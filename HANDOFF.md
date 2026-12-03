@@ -1,10 +1,10 @@
 # HANDOFF — сессия 03.12.2026
 
-База: `master`, коммит `cb07a44` (P1 + Node 22 + P2-03/P2-04a/b/P2-05a/P2-06a/b/P2-09). Запушен в `origin/master`. Срезы P2-10 (`bb79ef2`), P2-11 (`384283a`) и P2-12 (`4332c69`) сделаны в worktree и пока не влиты.
+База: `master`, коммит `40a1e54` (P1 + Node 22 + P2-03/P2-04a/b/P2-05a/P2-06a/b/P2-09/P2-10/P2-11/P2-12). Запушен в `origin/master`; рабочее дерево чистое (кроме локальных audit-правок в основной копии).
 Основная рабочая копия — `E:\MyProjects\DND_VTT`; локальный сервер на `:3001` работает.
 VPS `/opt/dnd-vtt` остаётся на `2dd2d5d`; деплой 03.12 не выполнен: ICMP OK, но TCP-порты 22/80/443/3001/8443 недоступны с текущей машины. `systemd`/Caddy на VPS не проверялись. Детали доступа — локальный `DEPLOY.md`.
 
-Итог сессии: P1 закрыт и задеплоен; P2-01 смягчён — runtime-SCC 41 → 23. Затем закрыты P2-02 (domain больше не зависит от rules), P2-04a (compiler API в `shared/automation`), P2-05a (серверные импорты через `shared/domain`/`shared/rules`; root-импорты сервера 152 → 50 файлов), P2-04b (клиент/скрипты на subpath; root больше не экспортирует rules/compiler; root-импорты 335 → 95 файлов), P2-03 (границы слоёв + graph-check), P2-06a/b (ErrorCode в shared, ack-контракт и разведение имён событий), P2-09 (`RoomView` + явный `PersistedRoom`), P2-10 (compiler type-цикл убран, domain SCC 5 → 2), P2-11 (lib/store без components) и P2-12 (leaf MapSprite/actionPanel helpers/useTableHotkeys). P2-рефакторинг в `master` до `cb07a44`; P2-10/11/12 — в worktree. Деплой на VPS не выполнен из-за TCP-недоступности; следующая сессия: остатки P2-10/P2-12, P2-06c/P2-01b или повтор деплоя.
+Итог сессии: P1 закрыт и задеплоен; P2-01 смягчён — runtime-SCC 41 → 23. Затем закрыты P2-02, P2-03, P2-04a/b, P2-05a, P2-06a/b, P2-09 и P2-11; P2-10 и P2-12 сделаны частично (compiler type-цикл убран, domain SCC 5 → 2; leaf-компоненты/hotkeys вынесены, hub-компоненты остались). Всё влито в `master` до `40a1e54` и запушено. Деплой на VPS не выполнен из-за TCP-недоступности; следующая сессия: остатки P2-10/P2-12, P2-06c/P2-01b или повтор деплоя.
 
 ## Что сделано по аудиту 02.12.2026
 
@@ -41,17 +41,17 @@ VPS `/opt/dnd-vtt` остаётся на `2dd2d5d`; деплой 03.12 не вы
    - `expireZone` гасит концентрацию при естественном окончании зоны (раунды/maxRounds/заряды/dealtLimit).
    - `clearEffectsForPlayer` делает `pruneConcentration` для снятых эффектов-целей.
 
-8. **P1-08 — экономика действий и range/LOS** (`7d6849f`, worktree).
+8. **P1-08 — экономика действий и range/LOS** (`7d6849f`, master).
    - `attackAvailable` учитывает `actionOrBonusOnly`: Slow после бонусного действия гасит атаку.
    - `spells.ts` проверяет `slotSpendable` и результат `spendSlot` через `spendTurnSlot`; при занятом слоте ячейка/ресурсы не тратятся.
    - `server/src/socket/targeting.ts`: `validateCreatureTargets`/`validateAreaOrigin` — дистанция, стены, высота для melee.
    - Проверка подключена к save-способностям с creature-target и к `useGrantedAction` (Magic Stone, Heat Metal, Eyebite, Holy Weapon burst и т.п.); area-origin считается от кастера.
 
-9. **P1-10 — Distant Spell для зон** (`0c3733c`, worktree).
+9. **P1-10 — Distant Spell для зон** (`0c3733c`, master).
    - `collectSpellCast` принимает `metamagic` и считает range через `metamagicRangeFeet` (с инвокациями) до проверки точки.
    - Fireball/Distant на 200 ft проходит; без метамагии та же точка по-прежнему `outOfRange`.
 
-10. **P1-05 residual — resources patch/rev** (`60eb67f` + `c156a81`, worktree).
+10. **P1-05 residual — resources patch/rev** (`60eb67f` + `c156a81`, master).
     - `PlayerResources.rev` растёт в `emitResources`; `resources:patch { base, resources, baseRev }`.
     - Сервер трёхсторонне мержит с текущим состоянием: неконфликтные правки применяются, конфликтные остаются серверными.
     - `ResourcesPanel` шлёт patch; legacy `resources:update` оставлен для старых вкладок, rev клиента не принимает.
@@ -95,65 +95,65 @@ VPS `/opt/dnd-vtt` остаётся на `2dd2d5d`; деплой 03.12 не вы
     - Runtime-SCC: 26 → 25. Оставшийся цикл — боевое ядро вокруг `damage/triggers/automation/reactions`.
     - shared 1024, server 913, client 470; smoke 213/0.
 
-18. **P2-01b B2c3 — hitByAttack и окна атаки** (`46a0e7c`, worktree).
+18. **P2-01b B2c3 — hitByAttack и окна атаки** (`46a0e7c`, master).
     - `fireHitByAttack` → `socket/triggerDamage.ts`; урон передаётся apply-callback, `socket/hitByAttack.ts` удалён.
     - `createAttackWindowChain` слит в `socket/reactions/windows.ts`; `acAfterMods`/`totalAfterMissWindow` → `room/attackMath.ts`; `socket/attackWindowFlow.ts` удалён.
     - Runtime-SCC: 25 → 23. `automationMath`, `acAfterMods`-как-отдельный-модуль и reaction kinds не давали сокращения графа; взяты реальные мосты.
     - shared 1024, server 913, client 470; check:quiet, smoke 213/0; точечные attack/automation/triggers/reactions — 153/153.
 
-19. **P2-02 — типы заклинаний в domain** (`5b05d85`, worktree).
+19. **P2-02 — типы заклинаний в domain** (`5b05d85`, master).
     - `Spell`/`SpellDef`/`SpellAuto`/`MaterializedAutomation`, automation spec, `WallDims`, `DamagePartRole` и `MetamagicCast` → `domain/*`.
     - rules-файлы оставлены type-re-export шимами; `domain/room` больше не импортирует rules.
     - Public root API не менялся; shared 1024, server 913, client 470; check:quiet и lint зелёные.
 
-20. **P2-04a — compiler API в `shared/automation`** (`8b9efea`, worktree).
+20. **P2-04a — compiler API в `shared/automation`** (`8b9efea`, master).
     - `compileSpec`/`validateSpec`/`resolveSpec`/`formatSpecIssues`, `materialize*`, `generatedAutomation`, `syncChoiceDamage`, `AUTOMATION_SPECS` и spec-типы вынесены из корневого `shared`.
     - Runtime `automationForSpell`/`automationForAction` остались в rules; `SpellDef`/`SpellAuto`/`MaterializedAutomation` — в domain.
     - Обновлены импорты server/client/scripts/tests; build и check:quiet зелёные.
 
-21. **P2-05a — subpath-импорты сервера** (`170e2fc`, worktree).
+21. **P2-05a — subpath-импорты сервера** (`170e2fc`, master).
     - Добавлены `shared/domain` (21 модуль) и `shared/rules`; 150 импортов в 149 серверных файлах разложены по domain/rules/root.
     - Файлов с root-импортом `shared`: 152 → 50 (без тестов 102 → 44); 143 файла используют `shared/domain`, 100 — `shared/rules`.
     - check:quiet, build и smoke 213/0 зелёные.
 
-22. **P2-04b — клиент/скрипты и ужатие root** (`e7f497f`, worktree).
+22. **P2-04b — клиент/скрипты и ужатие root** (`e7f497f`, master).
     - 168 клиентских импортов разложены по `shared/domain`/`shared/rules`; 8 импортов в скриптах переведены на subpath.
     - Из `shared/src/index.ts` убран `export * from './rules'`; root теперь domain + contract + labels/dice/normalize/fields. Compiler/spec-типы в root не вернулись.
     - Файлов с root-импортом: 335 → 95; client 175 → 37; server 50; scripts 8.
     - `check:quiet`, build, typecheck скриптов и smoke 213/0 зелёные.
 
-23. **P2-03 — границы слоёв и graph-check** (`7d5cd20`, worktree).
+23. **P2-03 — границы слоёв и graph-check** (`7d5cd20`, master).
     - ESLint globals разведены: shared — изоморфные, server — node, client — browser, scripts/e2e — browser+node.
     - Import-границы ловят относительные `**/server/**`/`**/client/**` и `node:*`; `shared/domain` не может импортировать `rules`/`socket`.
     - `server/src/importBoundaries.deploy.test.ts` проверяет направления импортов и что root `shared` не экспортирует rules/compiler.
     - `test:deploy` (25/0), `check:quiet`, build и smoke 213/0 зелёные.
 
-24. **P2-06a — ErrorCode и ack-контракт** (`c4880f7`, worktree).
+24. **P2-06a — ErrorCode и ack-контракт** (`c4880f7`, master).
     - `ErrorCode`/`ErrorParams`/`ActionIssue` → `shared/domain/errors.ts`; `ErrorPayload.code` типизирован.
     - В контракте появились `Ack`/`AckList`; `ctx.on` теперь отвечает `{ error: { code: 'badRequest' } }` при исключении/async-ошибке, не отвечает дважды.
     - Тест ack-обёртки; server 914, shared 1024, client 470; `test:deploy` 25/0.
 
-25. **P2-06b — имена событий по направлениям** (`9073186`, worktree).
+25. **P2-06b — имена событий по направлениям** (`9073186`, master).
     - C2S: `room:settings:set`, `map:bring:request`, `library:patch`, `combat:entryUpdate`, `token:create`, `token:patch`; S2C-имена не менялись.
     - Обновлены сервер, клиент, smoke/e2e, тесты; e2e читает `VTT_URL`.
     - `check:quiet`, smoke 213/0 и e2e 132/0 зелёные.
 
-26. **P2-09 — RoomView и явный PersistedRoom** (`1448e7a`, worktree).
+26. **P2-09 — RoomView и явный PersistedRoom** (`1448e7a`, master).
     - `RoomView` добавлен в `shared/domain/room.ts`; контракт `room:joined` использует его.
     - `PersistedRoom` вынесен в `server/src/room/state.ts` как явный интерфейс (без `Omit<Room>`); `roomTypes.ts` — только runtime `Room`/`RoomPlayer`.
     - `toPersistedRoom` рядом с persisted-типом; тест проверяет отсутствие `socketId`/`isConnected` и глубокий снимок.
     - `check:quiet`, full `verify` (test:deploy 25/0, smoke 213/0, e2e 132/0, shots) зелёные.
 
-27. **P2-10 — type-only циклы** (`bb79ef2`, worktree).
+27. **P2-10 — type-only циклы** (`bb79ef2`, master).
     - `AutomationOptions`/`SpellVariantDef` → `rules/automation/types.ts`; compiler type-цикл `variants ↔ materialize ↔ compile` убран.
     - `ActionCost`/`AreaSpec`/`ActionTargeting`/`ConditionKey`/`EffectDuration`/`AttackRangeType`/`BestiarySummonProfile`/`AutomationUtilityKind` → `domain/base.ts`.
     - Domain type-SCC: 5 → 2; остался type-only цикл `automation ↔ effects` (GrantedAction/LightSource/WeaponOverride vs effect types).
 
-28. **P2-11 — lib/store без components** (`384283a`, worktree).
+28. **P2-11 — lib/store без components** (`384283a`, master).
     - `DiceRollFace` → `client/src/domain/dice.ts`; `spellIcons.tsx` → `lib/spellIconsData.tsx`, загрузчик больше не импортирует `components`.
     - `rollAnimTiming`, `store/types`, `store/slices/rollAnim` переведены на domain-тип.
 
-29. **P2-12 — leaf-компоненты и hotkeys** (`4332c69`, worktree).
+29. **P2-12 — leaf-компоненты и hotkeys** (`4332c69`, master).
     - `MapSprite` → `components/table/MapSprite.tsx`.
     - Чистые helpers ActionPanel (`choiceLabel`, `featureIconId`, константы) → `lib/actionPanel.ts`.
     - Delete/Escape-логика `TableScreen` → `lib/useTableHotkeys.ts`.
@@ -169,7 +169,7 @@ VPS `/opt/dnd-vtt` остаётся на `2dd2d5d`; деплой 03.12 не вы
 - `npm run verify` одним прогоном на `:3001` упирается в сервер основной копии: persistence-проверки smoke смотрят не в тот `server/data`. Это ограничение среды, не кода; для worktree запускать сервер из него и передавать `VTT_URL`.
 - `npm run typecheck` — чисто; `npm run lint` — 0 ошибок (старый warning `client/src/lib/light.ts`); `docs:check` — OK.
 - Локально `:3001` отдаёт старый `assets/index-BiFXI674.js`; на VPS после деплоя — `index-572HGiyQ.js` (совпал с worktree; lab-файлы gitignored).
-- VPS health: `{ok:true,save:...}`; `npm run audit:prod` на VPS — 0. Node 22.23.5, npm 10.9.9; `npm ci`/`build` прошли, `dnd-vtt` и x-ui/Caddy/PostgreSQL/fail2ban active.
+- Последняя успешная проверка VPS (до 03.12): `{ok:true,save:...}`; `npm run audit:prod` — 0; Node 22.23.5, npm 10.9.9; `dnd-vtt` и x-ui/Caddy/PostgreSQL/fail2ban active. На момент завершения сессии TCP до VPS недоступен (см. `audit_todo.md`).
 
 ## Открытые задачи
 
@@ -178,8 +178,8 @@ VPS `/opt/dnd-vtt` остаётся на `2dd2d5d`; деплой 03.12 не вы
 3. P2-06 — остаток: runtime-схемы/валидация входящих payload (ack-обёртка закрывает только исключения и ack-зависания).
 4. P2-10 — остаток: type-only цикл `automation ↔ effects` (2 модуля); вынести GrantedAction/LightSource/WeaponOverride или их базовые части.
 5. P2-12 — остаток: полный split ActionPanel/TableTop на descriptors/hooks.
-6. Деплой P2-рефакторинга на VPS — отложен: ICMP OK, TCP (22/80/443/3001/8443) не отвечает. Вернуться, когда VPS будет доступен; перед деплоем влить P2-10/11/12 и проверить, что `master` = `origin/master`.
-7. VPS остаётся на `2dd2d5d`; `master` — `cb07a44`, P2-10/11/12 — в worktree. P2-06b меняет C2S-имена: после деплоя нужен reload всех вкладок.
+6. Деплой P2-рефакторинга на VPS — отложен: ICMP OK, TCP (22/80/443/3001/8443) не отвечает. Вернуться, когда VPS будет доступен; `master` уже `40a1e54` = `origin/master`.
+7. VPS остаётся на `2dd2d5d`; `master` — `40a1e54`. P2-06b меняет C2S-имена: после деплоя нужен reload всех вкладок.
 
 ## Грабли
 

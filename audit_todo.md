@@ -15,14 +15,14 @@
 
 ## Сделано (не требует возврата)
 
-P2-02, P2-03, P2-04a, P2-04b, P2-05a, P2-06a, P2-06b, P2-09, P2-11. Детали и коммиты — в `HANDOFF.md`.
+P2-02, P2-03, P2-04a, P2-04b, P2-05a, P2-06a, P2-06b, P2-09, P2-11; P2-10 и P2-12 — частично (остатки в таблице выше). Детали и коммиты — в `HANDOFF.md`.
 
 ## Деплой
 
 - **Отложен 03.12.2026.** `ping 94.177.201.53` — OK, но TCP-порты 22/80/443/3001/8443 — timeout; SSH не доходит до ключа. Похоже на firewall/fail2ban или сеть провайдера.
-- `master` = `cb07a44`, запушен в `origin/master`; P2-10/11/12 (`bb79ef2`, `384283a`, `4332c69`) — в worktree до merge.
+- `master` = `40a1e54`, запушен в `origin/master`; P2-10/11/12 (`bb79ef2`, `384283a`, `4332c69`) влиты.
 - VPS остаётся на `2dd2d5d`.
-- После восстановления доступа: merge P2-09, push, затем `git fetch && git reset --hard origin/master && npm ci && npm run build && systemctl restart dnd-vtt`, проверить health/public HTTPS.
+- После восстановления доступа: `git fetch origin && git reset --hard origin/master && npm ci && npm run build && systemctl restart dnd-vtt`, проверить health/public HTTPS.
 
 ## Перед деплоем
 
