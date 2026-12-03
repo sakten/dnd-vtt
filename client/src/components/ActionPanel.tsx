@@ -43,17 +43,17 @@ import {
 } from 'shared/rules';
 import { useGameStore } from '../store/useGameStore';
 import { activeGridOf } from '../store/selectors';
+import {
+  ATTACK_BADGED,
+  COL_ACTIONS_MIN,
+  COL_DEFAULT,
+  COL_MIN,
+  choiceLabel,
+  featureIconId,
+  type ColKind,
+} from '../lib/actionPanel';
 
 /** Подпись варианта черты: состояния — из i18n, варианты вида — из ключей откровения. */
-const choiceLabel = (actionId: string, option: string): string => {
-  if (actionId === BAIT_AND_SWITCH_ACTION) {
-    return option === 'self' ? t('ui.maneuvers.toSelf') : t('ui.maneuvers.toAlly');
-  }
-  if (actionId !== CELESTIAL_REVELATION_ID) return conditionLabel(option);
-  if (option === 'wings') return t('ui.race.revelation.wings');
-  if (option === 'radiance') return t('ui.race.revelation.radiance');
-  return t('ui.race.revelation.shroud');
-};
 import { aimOriginKind } from '../domain/interaction';
 import { spellDisplayName } from '../i18n/names';
 import {
@@ -73,7 +73,7 @@ import { useActionContext } from '../lib/useActionContext';
 import { useActiveMap } from '../store/hooks';
 import { spellMechanics } from '../lib/spellText';
 import { t } from '../i18n';
-import { baseActionLabel, conditionLabel, masteryLabel } from '../i18n/domain';
+import { baseActionLabel, masteryLabel } from '../i18n/domain';
 import { featureDisplayName } from '../i18n/names';
 import { useDragSize } from '../lib/useDragSize';
 import { orderByCustom, usePanelOrder } from '../lib/usePanelOrder';
@@ -91,15 +91,6 @@ import SpellPopover from './SpellPopover';
 import WeaponIcon from './WeaponIcon';
 
 /** Базовые действия, которые по правилам являются атаками (бейдж-меч). */
-const ATTACK_BADGED = new Set(['unarmedStrike', 'grapple', 'shove']);
-
-/** Ширины колонок нижней панели: одна иконная полоса по умолчанию, минимум и остаток для «Действий». */
-const COL_MIN = 92;
-const COL_DEFAULT = 92;
-const COL_ACTIONS_MIN = 200;
-type ColKind = 'bonus' | 'split' | 'other';
-
-/** Тултип иконки: рисуется порталом, чтобы не резался скроллом панели. */
 interface IconTipState {
   text: string;
   x: number;
@@ -123,20 +114,6 @@ function IconTip({ tip }: { tip: IconTipState }) {
 }
 
 /** Иконка классовой черты по ключу ресурса (fallback — искра). */
-function featureIconId(f: ActionDef): string {
-  const k = `${f.resourceKey ?? ''} ${f.id}`.toLowerCase();
-  if (k.includes('inspiration')) return 'inspiration';
-  if (k.includes('channeldivinity')) return 'channel';
-  if (k.includes('focus/')) return 'flurry';
-  if (k.includes('wildshape')) return 'beast';
-  if (k.includes('rage')) return 'rage';
-  if (k.includes('surge')) return 'surge';
-  if (k.includes('secondwind') || k.includes('layonhands') || k.includes('healing') || k.includes('balm')) return 'heal';
-  if (k.includes('ward') || k.includes('shield') || k.includes('defense') || k.includes('defences')) return 'shield';
-  if (k.includes('eye') || k.includes('omen') || k.includes('portent') || k.includes('third')) return 'eye';
-  if (k.includes('dice') || k.includes('maneuver') || k.includes('metamagic')) return 'dice';
-  return 'spark';
-}
 
 function Dots({ total, remaining, tone }: { total: number; remaining: number; tone: string }) {
   return (

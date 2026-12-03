@@ -1,7 +1,7 @@
 import { lazy, Suspense, useEffect, useMemo, useRef, useState } from 'react';
-import { Stage, Layer, Image as KonvaImage } from 'react-konva';
+import { Stage, Layer } from 'react-konva';
 import Konva from 'konva';
-import type { AttackSource, MapInfo, Wall, ZoneInstance } from 'shared/domain';
+import type { AttackSource, Wall, ZoneInstance } from 'shared/domain';
 import { snapToGrid } from 'shared/domain';
 import {
   altitudeDiffers,
@@ -46,8 +46,6 @@ import { useGameStore } from '../store/useGameStore';
 import { useActiveMap } from '../store/hooks';
 import { activeGridOf, activeMapOf, tokenById } from '../store/selectors';
 import { t } from '../i18n';
-import { useImage } from '../lib/useImage';
-import { thumbUrl, screenUrl } from '../lib/imageVariants';
 import { useVisionViewers } from '../lib/useVision';
 import { canControlWith, useIsDm } from '../lib/control';
 import { newId } from '../lib/id';
@@ -70,6 +68,7 @@ import ConditionsOverlay from './ConditionsOverlay';
 import AttackPreview, { type AttackPreviewData } from './AttackPreview';
 import TokenNameHint from './TokenNameHint';
 import { useSpellByKey } from '../lib/useSpells';
+import MapSprite from './table/MapSprite';
 import ObjectsLayer from './table/ObjectsLayer';
 import AimLayer from './table/AimLayer';
 import ZoneTargetLayer from './table/ZoneTargetLayer';
@@ -79,19 +78,6 @@ import VeilLayer from './table/VeilLayer';
 import { buildFxMask, type FxMask } from './spellFx/mask';
 
 const SpellFxOverlay = lazy(() => import('./spellFx/SpellFxOverlay'));
-
-function MapSprite({ map }: { map: MapInfo }) {
-  // Оригинал грузится фоном с повторами; пока он идёт, показываем лёгкое
-  // webp-превью до 4K, а до него — миниатюру из кэша панели карт (не растянутую
-  // предыдущую карту).
-  const image = useImage(map.url, undefined, { retries: 4 });
-  const screenSource = screenUrl(map.url);
-  const screen = useImage(screenSource === map.url ? undefined : screenSource, undefined, { retries: 2 });
-  const preview = useImage(thumbUrl(map.url));
-  const shown = image ?? screen ?? preview;
-  if (!shown) return null;
-  return <KonvaImage image={shown} width={map.width} height={map.height} listening={false} />;
-}
 
 export default function TableTop() {
   const containerRef = useRef<HTMLDivElement>(null);

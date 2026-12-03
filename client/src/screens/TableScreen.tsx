@@ -1,7 +1,5 @@
-import { useEffect } from 'react';
 import { useGameStore } from '../store/useGameStore';
-import { activeMapOf, tokenById } from '../store/selectors';
-import { canControlWith } from '../lib/control';
+import { useTableHotkeys } from '../lib/useTableHotkeys';
 import TableTop from '../components/TableTop';
 import Toolbar from '../components/Toolbar';
 import MapsPanel from '../components/MapsPanel';
@@ -28,8 +26,6 @@ import PromptHost from '../components/PromptHost';
 import ConditionChoicePrompt from '../components/ConditionChoicePrompt';
 import RollOverlay from '../components/RollOverlay';
 import CritOverlay from '../components/CritOverlay';
-import { wallsEscapeStep } from '../lib/wallDraw';
-
 export default function TableScreen() {
   const selected = useGameStore((s) => s.selectedTokenId);
   const setSelected = useGameStore((s) => s.setSelected);
@@ -50,36 +46,7 @@ export default function TableScreen() {
   const drawActive = useGameStore((s) => s.drawMode.active);
   const setDrawMode = useGameStore((s) => s.setDrawMode);
 
-  useEffect(() => {
-    const onKey = (e: KeyboardEvent) => {
-      const tag = (e.target as HTMLElement).tagName;
-      if (tag === 'INPUT' || tag === 'TEXTAREA') return;
-      if (e.key === 'Delete' && selected) {
-        const st = useGameStore.getState();
-        const token = tokenById(activeMapOf(st), selected);
-        if (token && canControlWith(st, token)) removeToken(selected);
-      }
-      if (e.key === 'Escape') {
-        const st = useGameStore.getState();
-        if (st.interaction) {
-          st.cancelInteraction();
-          return;
-        }
-        if (wallsEscapeStep(st.wallsMode) === 'finish-chain') {
-          st.setWallsMode({ start: null });
-          return;
-        }
-        setSelected(null);
-        if (st.fogMode.active) setFogMode({ active: false });
-        if (st.wallsMode.active) setWallsMode({ active: false });
-        if (st.lightMode.active) setLightMode({ active: false });
-        if (st.deploymentMode.active) setDeploymentMode({ active: false });
-        if (st.drawMode.active) setDrawMode({ active: false });
-      }
-    };
-    window.addEventListener('keydown', onKey);
-    return () => window.removeEventListener('keydown', onKey);
-  }, [selected, removeToken, setSelected, setFogMode, setWallsMode, setLightMode, setDeploymentMode, setDrawMode]);
+  useTableHotkeys(selected, { removeToken, setSelected, setFogMode, setWallsMode, setLightMode, setDeploymentMode, setDrawMode });
 
   return (
     <div className="table-screen" data-testid="table-screen">
