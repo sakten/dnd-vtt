@@ -12,7 +12,7 @@ import { withinFeet } from '../../rooms';
 import type { ConnCtx } from '../context';
 import type { WeaponDamageMods } from '../../room/attackMath';
 import { pushRollMessage } from '../messages';
-import { classLevelOf, diceMax, reactionOfferAllowed } from './internal';
+import { classLevelOf, diceMax, reactionOfferAllowed } from '../../room/reactionRules';
 
 /** Кость реакционной черты: фиксированная или по уровню класса. */
 export function reactionDieExpr(def: ReactionFeatureDef, room: Room, token: Token): string | undefined {
@@ -30,7 +30,7 @@ function inAttackReach(q: HitWindowQuery): boolean {
     return !q.def.rangeFeet || (!!q.attacker && withinFeet(q.room, q.reactor, q.attacker, q.def.rangeFeet));
   }
   if (!q.attacker) return false;
-  return reactionOfferAllowed(q.ctx, q.room, q.mapId, q.reactor, q.attacker, q.def.rangeFeet);
+  return reactionOfferAllowed(q.room, q.mapId, q.reactor, q.attacker, q.def.rangeFeet);
 }
 
 /** Условия окна попадания для черты (AC/итог броска уже посчитаны). */
@@ -94,7 +94,7 @@ const STRATEGIES: Partial<Record<ReactionFeatureDef['kind'], ReactionKindStrateg
       if (q.def.damageTypes?.length && (!q.damageType || !q.def.damageTypes.includes(q.damageType))) {
         return false;
       }
-      if (!q.self && !reactionOfferAllowed(q.ctx, q.room, q.mapId, q.reactor, q.protectedToken, q.def.rangeFeet)) {
+      if (!q.self && !reactionOfferAllowed(q.room, q.mapId, q.reactor, q.protectedToken, q.def.rangeFeet)) {
         return false;
       }
       return q.self || q.total > 0;
@@ -148,7 +148,7 @@ const STRATEGIES: Partial<Record<ReactionFeatureDef['kind'], ReactionKindStrateg
   acBonusAlly: {
     hitWindow: (q) => {
       if (q.self || q.total >= q.ac + (q.def.dice ? diceMax(q.def.dice) : 0)) return false;
-      return reactionOfferAllowed(q.ctx, q.room, q.mapId, q.reactor, q.protectedToken, q.def.rangeFeet);
+      return reactionOfferAllowed(q.room, q.mapId, q.reactor, q.protectedToken, q.def.rangeFeet);
     },
     hitMods: ({ ctx, room, reactor, def }) => {
       const roll = rollDice(def.dice ?? '1d8');

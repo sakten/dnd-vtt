@@ -2,7 +2,7 @@ import { rollDice, type ReactionOption, type Token } from 'shared';
 import type { Room } from '../roomTypes';
 import type { ConnCtx } from './context';
 import { pushRollMessage } from './messages';
-import type { ReactionChoice } from './reactions/internal';
+import type { ReactionChoice } from '../room/reactionRules';
 
 /**
  * Бардовское вдохновение: кости `EffectInstance.bonusDie` на токене.

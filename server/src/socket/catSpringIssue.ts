@@ -11,7 +11,7 @@ import {
 } from 'shared';
 import type { Room } from '../roomTypes';
 import type { SpellCastInput } from './spellResolve';
-import { teleportIssue } from './teleport';
+import { teleportIssue } from '../room/teleport';
 
 /** Проверка прыжка и цели Cat's Spring до списания ячейки/слота. */
 export function catSpringIssue(room: Room, input: SpellCastInput): ErrorPayload | undefined {

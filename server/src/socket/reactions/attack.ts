@@ -15,7 +15,7 @@ import { acAfterMods, createAttackWindowChain } from '../attackWindowFlow';
 import { applySmiteChoice, availableSmites, type SmiteOption } from '../smites';
 import { gateAttackOnTarget } from '../triggers';
 import { openReactionWindow, type ReactionOfferInput } from './queue';
-import { audienceOf, type ReactionChoice } from './internal';
+import { audienceOf, type ReactionChoice } from '../../room/reactionRules';
 import { applyAttackRollChoices, openRedirectWindow, preRollOffers } from './features';
 import { offerDamageReactions } from './windows';
 
@@ -124,7 +124,7 @@ function continueAfterRoll(
       offers: [
         {
           token: plan.attacker,
-          audience: audienceOf(ctx, currentRoom, plan.attackerMapId, plan.attacker),
+          audience: audienceOf(ctx.manager, currentRoom, plan.attackerMapId, plan.attacker),
           options: [
             ...riders.map((rider) => ({
               id: `rider:${rider.id}`,
@@ -175,7 +175,7 @@ function continueAfterRoll(
     return [
       {
         token: plan.attacker,
-        audience: audienceOf(ctx, room, plan.attackerMapId, plan.attacker),
+        audience: audienceOf(ctx.manager, room, plan.attackerMapId, plan.attacker),
         options: smiteReactionOptions(missSmites),
         apply: (choice: ReactionChoice): boolean => {
           if (choice.optionId) missSmiteChoice = choice.optionId;

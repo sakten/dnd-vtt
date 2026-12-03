@@ -26,7 +26,7 @@ import { hasHpTracking } from '../damage';
 import { attackUnseen } from '../../room/vision';
 import { resolveWeaponAttackWithReactions } from './attack';
 import { isReactionPending, openReactionWindow, type ReactionOfferInput } from './queue';
-import { audienceOf, hasPayableSpecial, reactionSlotFree, type ReactionChoice } from './internal';
+import { audienceOf, hasPayableSpecial, reactionSlotFree, type ReactionChoice } from '../../room/reactionRules';
 import { applyReactionChoice, reactionSpellOptions } from './spellReactions';
 
 /** Источник атаки по возможности: оружие/атаки текущего облика или melee-способность статблока. */
@@ -217,7 +217,7 @@ export function triggerOpportunityAttacks(
       })),
       ...reactionSpellOptions(room, reactor, 'leaveReach'),
     ];
-    offers.push({ token: reactor, audience: audienceOf(ctx, room, mapId, reactor), options });
+    offers.push({ token: reactor, audience: audienceOf(ctx.manager, room, mapId, reactor), options });
   }
   if (!offers.length) {
     onDone?.();

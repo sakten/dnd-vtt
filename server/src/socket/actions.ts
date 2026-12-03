@@ -82,7 +82,7 @@ import { findSpell } from '../spells';
 import { casterStatsFor, spellStatsFor } from './spellStats';
 import { collectSpellCast } from './spellTargeting';
 import { validateSpellCast } from './spellResolve';
-import { teleportIssue } from './teleport';
+import { teleportIssue } from '../room/teleport';
 
 /** Слот, которым будет оплачено действие: запрошенный, если доступен, иначе первый доступный. */
 function chooseSlot(turn: TurnState | null, costs: ActionCost[], requested?: ActionCost): ActionCost {

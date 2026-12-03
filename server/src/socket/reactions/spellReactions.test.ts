@@ -4,7 +4,7 @@ import bestiaryData from 'shared/bestiaryData';
 import { makeCombatRoom, makeResources, makeToken } from '../../test/fixtures';
 import { makeConnCtx } from '../../test/ctx';
 import { beginShape } from '../../room/shape';
-import { hasPayableSpecial } from './internal';
+import { hasPayableSpecial } from '../../room/reactionRules';
 import { applyReactionChoice, reactionSpellOptions } from './spellReactions';
 
 const WOLF = bestiaryData.entries.find((e) => e.key === 'XMM:Wolf')!;

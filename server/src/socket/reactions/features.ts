@@ -34,7 +34,7 @@ import {
   reactionOfferAllowed,
   reactionSlotFree,
   type ReactionChoice,
-} from './internal';
+} from '../../room/reactionRules';
 import { featureKind, reactionDieExpr } from './featureKinds';
 import { opportunityAttack } from './opportunity';
 
@@ -95,7 +95,7 @@ export function featureOffer(
 ): ReactionOfferInput {
   return {
     token,
-    audience: audienceOf(ctx, room, mapId, token),
+    audience: audienceOf(ctx.manager, room, mapId, token),
     options: defs.map((def) => featureOption(def, room, token)),
   };
 }
@@ -152,7 +152,7 @@ export function applyCounterAttack(
 ): void {
   if (!opponent) return;
   const id = choice.optionId?.startsWith('feature:') ? choice.optionId.slice('feature:'.length) : '';
-  const reactor = choiceToken(ctx, room, choice);
+  const reactor = choiceToken(ctx.manager, room, choice);
   if (!reactor) return;
   const def = findFeatureReaction(room, reactor, ['attackMiss', 'damage'], id);
   if (!def || featureKind(def)?.counterAttack !== true) return;
@@ -222,7 +222,7 @@ export function preRollOffers(ctx: ConnCtx, room: Room, prep: WeaponAttackPrep):
   if (!reactionSlotFree(ctx.manager, room, targetMapId, target)) return [];
   const features = availableFeatureReactions(room, target, 'attackRoll').filter(
     // RAW (Ослепляющая вспышка): существо в 30 футах, которое видишь.
-    (def) => featureKind(def)?.preRoll === true && reactionOfferAllowed(ctx, room, targetMapId, target, attacker, 30)
+    (def) => featureKind(def)?.preRoll === true && reactionOfferAllowed(room, targetMapId, target, attacker, 30)
   );
   if (!features.length) return [];
   return [featureOffer(ctx, room, targetMapId, target, features)];
@@ -255,7 +255,7 @@ export function openRedirectWindow(
     offers: [
       {
         token: monk,
-        audience: audienceOf(ctx, room, mapId, monk),
+        audience: audienceOf(ctx.manager, room, mapId, monk),
         options: [
           {
             id: 'feature:monk:deflectAttacks:redirect',
@@ -351,7 +351,7 @@ export function rollBonusOffers(
     if (!defs.length) continue;
     offers.push({
       token: helper,
-      audience: audienceOf(ctx, room, attackerMapId, helper),
+      audience: audienceOf(ctx.manager, room, attackerMapId, helper),
       options: defs.map((def) => ({
         ...featureOption(def, room, helper),
         ...(self ? { id: `feature:${def.id}:self`, name: `${def.name} (без реакции)` } : {}),

@@ -6,7 +6,7 @@ import type { ConnCtx } from '../context';
 import { findSpell } from '../../spells';
 import { controllerIdOfToken, hasResourceFor } from '../../rooms';
 import { setReactionPending } from './state';
-import { reactionSlotFree, spellPayable, type ReactionChoice } from './internal';
+import { reactionSlotFree, spellPayable, type ReactionChoice } from '../../room/reactionRules';
 
 /** Сколько ждём ответ на один оффер (мс). */
 export const REACTION_TIMEOUT_MS = 30_000;

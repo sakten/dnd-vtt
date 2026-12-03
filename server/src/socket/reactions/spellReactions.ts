@@ -39,7 +39,7 @@ import {
   reactionSlotFree,
   spellPayable,
   type ReactionChoice,
-} from './internal';
+} from '../../room/reactionRules';
 
 /** Применимые к триггеру оплачиваемые варианты-заклинания. */
 export function reactionSpellOptions(room: Room, token: Token, trigger: ReactionTriggerKind): ReactionOption[] {
@@ -200,7 +200,7 @@ export function applyWardReaction(
   choice: ReactionChoice,
   damage: { amount: number; damageType?: string }
 ): void {
-  const token = choiceToken(ctx, room, choice);
+  const token = choiceToken(ctx.manager, room, choice);
   const effect = token?.effects.find((e) => e.id === choice.optionId?.slice('ward:'.length));
   if (!token || !effect || !damage.damageType) return;
   const reaction = wardReactionOf(effect);
@@ -233,7 +233,7 @@ export function applyWardReaction(
  * следующего хода кастера (`endOfTurn`, `of: 'source'`).
  */
 export function applyFountReaction(ctx: ConnCtx, room: Room, choice: ReactionChoice, source: Token): void {
-  const token = choiceToken(ctx, room, choice);
+  const token = choiceToken(ctx.manager, room, choice);
   const effect = token?.effects.find((e) => e.id === choice.optionId?.slice('fount:'.length));
   if (!token || !effect) return;
   const reaction = saveConditionReactionOf(effect);
@@ -271,13 +271,13 @@ function counterspellOffers(ctx: ConnCtx, room: Room, input: SpellCastInput): Re
     if (isIncapacitated(reactor.conditions)) continue;
     if (!withinFeet(room, reactor, input.caster, COUNTERSPELL_RANGE_FEET)) continue;
     // RAW: Counterspell — по существу, которое видишь.
-    if (!reactionCanSee(ctx, room, map.id, reactor, input.caster)) continue;
+    if (!reactionCanSee(room, map.id, reactor, input.caster)) continue;
     if (!reactionSlotFree(ctx.manager, room, map.id, reactor)) continue;
     if (!knownSpellKeys(room, reactor).includes(COUNTERSPELL_KEY)) continue;
     if (!spellPayable(room, reactor, COUNTERSPELL_LEVEL, COUNTERSPELL_KEY)) continue;
     offers.push({
       token: reactor,
-      audience: audienceOf(ctx, room, map.id, reactor),
+      audience: audienceOf(ctx.manager, room, map.id, reactor),
       options: [{ id: `spell:${COUNTERSPELL_KEY}`, name: 'Counterspell', kind: 'spell', spellKey: COUNTERSPELL_KEY }],
     });
   }

@@ -9,7 +9,7 @@ import type { ConnCtx } from './context';
 import { sheetOfToken } from '../room/helpers';
 import { markUsedThisTurn, usedThisTurn } from './turnMarks';
 import { openReactionWindow } from './reactions/queue';
-import { audienceOf, type ReactionChoice } from './reactions/internal';
+import { audienceOf, type ReactionChoice } from '../room/reactionRules';
 
 /** Ключ метки «Fueled Spellfire уже использован в этом ходу». */
 const SPELLFIRE_MARK = 'feat:FRHoF:spellfireAdept';
@@ -125,7 +125,7 @@ export function offerSpellfire(args: {
     offers: [
       {
         token: caster,
-        audience: audienceOf(ctx, room, mapId, caster),
+        audience: audienceOf(ctx.manager, room, mapId, caster),
         options: options.map((count) => ({
           id: `spellfire:${count}`,
           name: `Питаемое пламя (${count} к.х.)`,

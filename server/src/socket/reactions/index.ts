@@ -6,7 +6,7 @@ export {
   registerReactionHandlers,
 } from './queue';
 export type { ReactionOfferInput } from './queue';
-export type { ReactionChoice } from './internal';
+export type { ReactionChoice } from '../../room/reactionRules';
 export { executeOpportunityAttack, triggerOpportunityAttacks } from './opportunity';
 export { resolveSpellCastWithReactions } from './spellReactions';
 export { resolveWeaponAttackWithReactions } from './attack';

@@ -52,8 +52,8 @@ import { catSpringIssue } from './catSpringIssue';
 import { runBladeCantrip } from './bladeCantrips';
 import { summonEntry, summonFormIssue, hasFreeSummonSpot } from './summons';
 import { polymorphMaxCr, shapePlacementIssue } from './shapeLifecycle';
-import { teleportIssue } from './teleport';
-import { dispellableEffects, zoneSpellLevel } from './dispel';
+import { teleportIssue } from '../room/teleport';
+import { dispellableEffects, zoneSpellLevel } from '../room/dispel';
 
 export interface SpellCastInput {
   caster: Token;

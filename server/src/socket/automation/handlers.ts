@@ -42,12 +42,14 @@ import { fail, type ErrorCode } from '../errors';
 import { removeConditionInstances } from '../effectsApply';
 import { pushRollMessage, pushSaveMessage } from '../messages';
 import { startMovementTurns } from '../moveTurns';
-import { executeTeleport, teleportIssue } from '../teleport';
-import { dispellableEffects, effectSpellLevel, endDispelledEffect, endDispelledZone, zoneSpellLevel } from '../dispel';
+import { teleportIssue } from '../../room/teleport';
+import { executeTeleport } from '../teleport';
+import { dispellableEffects, effectSpellLevel, zoneSpellLevel } from '../../room/dispel';
+import { endDispelledEffect, endDispelledZone } from '../dispel';
 import { maybeRollAnim } from '../rollAnim';
 import { handleMovementZones } from '../zones';
 import { syncSurrounded } from '../surrounded';
-import { audienceOf, type ReactionChoice } from '../reactions/internal';
+import { audienceOf, type ReactionChoice } from '../../room/reactionRules';
 import { openReactionWindow, type ReactionOfferInput } from '../reactions/queue';
 import {
   applyEffectLight,
@@ -103,7 +105,7 @@ export function openSaveInspiration(
   if (!failed.length) return false;
   const offers: ReactionOfferInput[] = failed.map((s) => ({
     token: s.target,
-    audience: audienceOf(ctx, room, mapId, s.target),
+    audience: audienceOf(ctx.manager, room, mapId, s.target),
     options: bonusDieOptions(s.target),
     apply: (choice: ReactionChoice): boolean => {
       const currentRoom = ctx.getRoom();

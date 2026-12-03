@@ -13,12 +13,12 @@ import {
   shapeAllowsSpellcast,
   type Token,
 } from 'shared';
-import type { Room } from '../../roomTypes';
-import { isDmViewer } from '../../room/roles';
-import type { ConnCtx } from '../context';
-import { findSpell } from '../../spells';
-import { controllerIdOfToken, hasResourceFor, sheetOfToken, withinFeet } from '../../rooms';
-import { attackUnseen } from '../../room/vision';
+import type { Room } from '../roomTypes';
+import type { RoomManager } from '../rooms';
+import { findSpell } from '../spells';
+import { controllerIdOfToken, hasResourceFor, sheetOfToken, withinFeet } from '../rooms';
+import { isDmViewer } from './roles';
+import { attackUnseen } from './vision';
 
 export interface ReactionChoice {
   tokenId: string;
@@ -27,20 +27,22 @@ export interface ReactionChoice {
 }
 
 /** Кто контролирует токен (игроки), иначе — все DM-зрители (в тестовом режиме все). */
-export function audienceOf(ctx: ConnCtx, room: Room, mapId: string, token: Token): string[] {
+export function audienceOf(
+  manager: Pick<RoomManager, 'playerControlsToken'>,
+  room: Room,
+  mapId: string,
+  token: Token
+): string[] {
   const byControl = room.players
-    .filter((p) => ctx.manager.playerControlsToken(room, mapId, p.id, token))
+    .filter((p) => manager.playerControlsToken(room, mapId, p.id, token))
     .map((p) => p.id);
   if (byControl.length) return byControl;
   return room.players.filter((p) => isDmViewer(room, p.id)).map((p) => p.id);
 }
 
-/**
- * Видит ли наблюдатель цель — гейт офферов реакций «по существу, которое видишь»:
- * стены/тьма/сенсы общим расчётом атак, плюс состояние «невидим» (без See Invisibility).
- */
-export function reactionCanSee(ctx: ConnCtx, room: Room, mapId: string, viewer: Token, target: Token): boolean {
-  const map = ctx.manager.findMap(room, mapId);
+/** Видит ли наблюдатель цель — гейт офферов реакций «по существу, которое видишь». */
+export function reactionCanSee(room: Room, mapId: string, viewer: Token, target: Token): boolean {
+  const map = room.scene.maps.find((m) => m.id === mapId);
   if (!map) return false;
   if (hasCondition(target.conditions, 'invisible') && !seesInvisible(viewer.effects)) return false;
   return !attackUnseen(room, viewer, target, map).unseenTarget;
@@ -48,7 +50,6 @@ export function reactionCanSee(ctx: ConnCtx, room: Room, mapId: string, viewer: 
 
 /** Гейт оффера реакции: в пределах `feet` (если задано) и цель видна наблюдателю. */
 export function reactionOfferAllowed(
-  ctx: ConnCtx,
   room: Room,
   mapId: string,
   viewer: Token,
@@ -56,10 +57,15 @@ export function reactionOfferAllowed(
   feet?: number
 ): boolean {
   if (feet !== undefined && !withinFeet(room, viewer, target, feet)) return false;
-  return reactionCanSee(ctx, room, mapId, viewer, target);
+  return reactionCanSee(room, mapId, viewer, target);
 }
 
-export function reactionSlotFree(manager: ConnCtx['manager'], room: Room, mapId: string, token: Token): boolean {
+export function reactionSlotFree(
+  manager: Pick<RoomManager, 'turnStateFor'>,
+  room: Room,
+  mapId: string,
+  token: Token
+): boolean {
   if (restrictionsFor(token.conditions, token.effects).noReactions) return false;
   const turn = manager.turnStateFor(room, mapId, token);
   return !turn || !turn.reactionUsed;
@@ -107,7 +113,12 @@ export function spellPayable(room: Room, token: Token, spellLevel: number, spell
 }
 
 /** Есть ли у токена оплачиваемый спец-вариант реакции (для решения «окно или авто-OA»). */
-export function hasPayableSpecial(manager: ConnCtx['manager'], room: Room, mapId: string, token: Token): boolean {
+export function hasPayableSpecial(
+  manager: Pick<RoomManager, 'turnStateFor'>,
+  room: Room,
+  mapId: string,
+  token: Token
+): boolean {
   if (!reactionSlotFree(manager, room, mapId, token)) return false;
   const { controllerId: cid, sheet } = sheetOfToken(room, token);
   // В форме зверя реакционных кастов нет (кроме Beast Spells, друид 18+) — остаются только черты.
@@ -118,8 +129,7 @@ export function hasPayableSpecial(manager: ConnCtx['manager'], room: Room, mapId
       if (trigger && spell && spellPayable(room, token, spell.level, key)) return true;
     }
   }
-  // Реакционные черты (Рипост, Парирование, Невероятное уклонение…) — тоже варианты:
-  // окно открываем, чтобы игрок мог отказаться от OA и сохранить реакцию.
+  // Реакционные черты (Рипост, Парирование, Невероятное уклонение…) — тоже варианты.
   if (!cid || !sheet) return false;
   return reactionFeatures(sheet.classes, sheet.race).some(
     (def) =>
@@ -130,8 +140,12 @@ export function hasPayableSpecial(manager: ConnCtx['manager'], room: Room, mapId
 }
 
 /** Токен, выбравший вариант в окне реакции. */
-export function choiceToken(ctx: ConnCtx, room: Room, choice: ReactionChoice): Token | null {
-  return ctx.manager.findToken(room, choice.mapId, choice.tokenId);
+export function choiceToken(
+  manager: Pick<RoomManager, 'findToken'>,
+  room: Room,
+  choice: ReactionChoice
+): Token | null {
+  return manager.findToken(room, choice.mapId, choice.tokenId);
 }
 
 export function classLevelOf(room: Room, token: Token, className: string): number {

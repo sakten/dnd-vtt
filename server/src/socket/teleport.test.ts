@@ -1,7 +1,8 @@
 import { describe, expect, it } from 'vitest';
 import { makeCombatRoom, makeToken } from '../test/fixtures';
 import { makeConnCtx } from '../test/ctx';
-import { executeTeleport, teleportIssue } from './teleport';
+import { executeTeleport } from './teleport';
+import { teleportIssue } from '../room/teleport';
 
 function setup() {
   const caster = makeToken('c', { x: 100, y: 100 });

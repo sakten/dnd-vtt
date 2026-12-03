@@ -30,8 +30,8 @@ import { applyDamage, singleDamageType } from './damage';
 import { areaTokens } from './areaTokens';
 import { pushSaveMessage } from './messages';
 import { applyEffectTo, removeZoneEffects } from './effectsApply';
-import { findSpell } from '../spells';
 import { actorStats, creatureTypeOf } from '../room/actor';
+import { effectSpellLevel, zoneSpellLevel } from '../room/dispel';
 import { syncSurrounded } from './surrounded';
 import { breakOutOfRangeEffects } from './effectsRange';
 
@@ -253,16 +253,6 @@ function expireZone(ctx: ConnCtx, room: Room, mapId: string, zone: ZoneInstance)
   if (zone.concentration && zone.sourceId) {
     ctx.emitChanged(room, ctx.manager.clearConcentration(room, zone.sourceId));
   }
-}
-
-/** Уровень заклинания-источника зоны (undefined — не заклинание/неизвестно). */
-function zoneSpellLevel(room: Room, zone: ZoneInstance): number | undefined {
-  return findSpell(zone.sourceKey, room)?.level;
-}
-
-/** Уровень заклинания-источника эффекта (undefined — не заклинание/неизвестно). */
-function effectSpellLevel(room: Room, effect: EffectInstance): number | undefined {
-  return effect.sourceKey ? findSpell(effect.sourceKey, room)?.level : undefined;
 }
 
 /**

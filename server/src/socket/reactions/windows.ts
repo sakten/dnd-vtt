@@ -27,7 +27,7 @@ import {
 } from './features';
 import { featureKind, type HitWindowQuery } from './featureKinds';
 import { applyDamage } from '../damage';
-import { audienceOf, reactionOfferAllowed, reactionSlotFree, type ReactionChoice } from './internal';
+import { audienceOf, reactionOfferAllowed, reactionSlotFree, type ReactionChoice } from '../../room/reactionRules';
 import { openReactionWindow, type ReactionOfferInput } from './queue';
 import { acBonusOf, applyFountReaction, applyReactionChoice, applyWardReaction, reactionSpellOptions } from './spellReactions';
 
@@ -116,7 +116,7 @@ export function offerDamageReactions(
   // Fount of Moonlight: вспышка по видимому существу в 60 фт, нанёсшему урон.
   const fount = target.effects.find((e) => {
     const reaction = saveConditionReactionOf(e);
-    return !!reaction && reactionOfferAllowed(ctx, room, mapId, target, source, reaction.feet);
+    return !!reaction && reactionOfferAllowed(room, mapId, target, source, reaction.feet);
   });
   const options: ReactionOption[] = [
     ...reactionSpellOptions(room, target, 'damage'),
@@ -143,7 +143,7 @@ export function offerDamageReactions(
       : []),
   ];
   if (!options.length) return;
-  const audience = audienceOf(ctx, room, mapId, target);
+  const audience = audienceOf(ctx.manager, room, mapId, target);
   if (!audience.length) return;
   openReactionWindow(ctx, room, {
     mapId,
@@ -199,7 +199,7 @@ export function openAttackMissWindows(
   if (features.length && reactionSlotFree(ctx.manager, room, targetMapId, target)) {
     offers.push({
       token: target,
-      audience: audienceOf(ctx, room, targetMapId, target),
+      audience: audienceOf(ctx.manager, room, targetMapId, target),
       options: features.map((def) => featureOption(def, room, target)),
       apply: (choice: ReactionChoice): boolean => {
         const currentRoom = ctx.getRoom();
@@ -224,7 +224,7 @@ export function openAttackMissWindows(
     if (dice.length) {
       offers.push({
         token: plan.attacker,
-        audience: audienceOf(ctx, room, plan.attackerMapId, plan.attacker),
+        audience: audienceOf(ctx.manager, room, plan.attackerMapId, plan.attacker),
         options: dice,
         apply: (choice: ReactionChoice): boolean => {
           const currentRoom = ctx.getRoom();
@@ -330,7 +330,7 @@ export function openAttackHitWindows(
     if (dice.length) {
       attackerOffers.push({
         token: plan.attacker,
-        audience: audienceOf(ctx, room, plan.attackerMapId, plan.attacker),
+        audience: audienceOf(ctx.manager, room, plan.attackerMapId, plan.attacker),
         options: dice,
       });
     }
@@ -356,7 +356,7 @@ export function openAttackHitWindows(
   if (options.length && reactionSlotFree(ctx.manager, room, targetMapId, target)) {
     offers.push({
       token: target,
-      audience: audienceOf(ctx, room, targetMapId, target),
+      audience: audienceOf(ctx.manager, room, targetMapId, target),
       options,
       apply: applyChoice,
     });

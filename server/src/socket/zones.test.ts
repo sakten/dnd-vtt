@@ -6,7 +6,7 @@ import { findSpell } from '../spells';
 import { applyWallPush, createZoneFromDef, handleMovementZones, hitZoneSection, removeZonesOfSource, shrinkZone, tickZones } from './zones';
 import { collectSpellCast } from './spellTargeting';
 import { validateSpellCast } from './spellResolve';
-import { teleportIssue } from './teleport';
+import { teleportIssue } from '../room/teleport';
 import { resolveZoneSectionAttack } from './zoneAttacks';
 import { executeAutomation } from './automation';
 
