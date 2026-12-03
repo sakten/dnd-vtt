@@ -19,6 +19,7 @@ import type { RoomManager } from '../rooms';
 import type { Room } from '../roomTypes';
 import { actorStats, applyActorStats } from '../room/actor';
 import { gridSizeOfToken } from '../room/helpers';
+import { isDmViewer } from '../room/roles';
 import { shapeName } from '../room/shape';
 import { rollConcentrationOnDamage, rollDamageSavesOnDamage } from './effects';
 import { settleAltitudes } from './fall';
@@ -30,14 +31,6 @@ export const LEAVE_GRACE_MS = 8000;
 
 export type AppSocket = Socket<ClientToServerEvents, ServerToClientEvents>;
 export type AppServer = SocketServer<ClientToServerEvents, ServerToClientEvents>;
-
-/** Права ведущего: реальная роль dm либо включённый режим тестов комнаты. */
-export function isDmViewer(room: Room, viewerId: string | null): boolean {
-  if (!viewerId) return false;
-  const viewer = room.players.find((p) => p.id === viewerId);
-  if (!viewer) return false;
-  return viewer.role === 'dm' || room.testMode === true;
-}
 
 interface ResolvedCacheEntry {
   view: Token;

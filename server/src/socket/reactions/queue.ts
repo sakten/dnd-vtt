@@ -1,7 +1,8 @@
 ﻿import { randomUUID } from 'node:crypto';
 import { type ReactionOffer, type ReactionOption, type ReactionTriggerKind, type Token } from 'shared';
 import type { Room } from '../../roomTypes';
-import { isDmViewer, type ConnCtx } from '../context';
+import { isDmViewer } from '../../room/roles';
+import type { ConnCtx } from '../context';
 import { findSpell } from '../../spells';
 import { controllerIdOfToken, hasResourceFor } from '../../rooms';
 import { reactionSlotFree, spellPayable, type ReactionChoice } from './internal';

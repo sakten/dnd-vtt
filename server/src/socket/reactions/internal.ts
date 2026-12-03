@@ -14,7 +14,8 @@ import {
   type Token,
 } from 'shared';
 import type { Room } from '../../roomTypes';
-import { isDmViewer, type ConnCtx } from '../context';
+import { isDmViewer } from '../../room/roles';
+import type { ConnCtx } from '../context';
 import { findSpell } from '../../spells';
 import { controllerIdOfToken, hasResourceFor, sheetOfToken, withinFeet } from '../../rooms';
 import { attackUnseen } from '../attackResolve';

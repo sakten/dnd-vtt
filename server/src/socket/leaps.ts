@@ -15,7 +15,8 @@ import {
 import type { Room } from '../roomTypes';
 import { controllerIdOfToken } from '../room/helpers';
 import { actorStats } from '../room/actor';
-import { isDmViewer, type ConnCtx } from './context';
+import { isDmViewer } from '../room/roles';
+import type { ConnCtx } from './context';
 import { attackSight } from './attackResolve';
 import { openPrompt } from './prompts';
 

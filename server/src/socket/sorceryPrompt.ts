@@ -1,7 +1,8 @@
 import type { PromptPayload, PromptResponse, Token } from 'shared';
 import type { Room } from '../roomTypes';
 import { controllerIdOfToken } from '../room/helpers';
-import { isDmViewer, type ConnCtx } from './context';
+import { isDmViewer } from '../room/roles';
+import type { ConnCtx } from './context';
 import { fail } from './errors';
 import { openPrompt } from './prompts';
 
