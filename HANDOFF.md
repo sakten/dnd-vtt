@@ -1,10 +1,10 @@
 # HANDOFF — сессия 03.12.2026
 
-База: `master`, коммит `40a1e54` (P1 + Node 22 + P2-03/P2-04a/b/P2-05a/P2-06a/b/P2-09/P2-10/P2-11/P2-12). Запушен в `origin/master`; рабочее дерево чистое (кроме локальных audit-правок в основной копии).
-Основная рабочая копия — `E:\MyProjects\DND_VTT`; локальный сервер на `:3001` работает.
-VPS `/opt/dnd-vtt` остаётся на `2dd2d5d`; деплой 03.12 не выполнен: ICMP OK, но TCP-порты 22/80/443/3001/8443 недоступны с текущей машины. `systemd`/Caddy на VPS не проверялись. Детали доступа — локальный `DEPLOY.md`.
+База: `master`, коммит `4d6c9d1` (P2-50a/b/c, P2-19, P2-16, P2-21), запушен в `origin/master`; рабочее дерево чистое, кроме локальных правок `audits/*.md`.
+Основная рабочая копия — `E:\MyProjects\DND_VTT`; локальный сервер на `:3001` работает на свежей сборке (`assets/index-DN-1dTBE.js`).
+VPS: владелец задеплоил `4d6c9d1`, прод работает по его проверке; с текущей машины TCP до VPS по-прежнему недоступен (22/8443 timeout), поэтому независимо health/игру не проверял.
 
-Итог сессии: P1 закрыт и задеплоен; P2-01 смягчён — runtime-SCC 41 → 23. Затем закрыты P2-02, P2-03, P2-04a/b, P2-05a, P2-06a/b, P2-09 и P2-11; P2-10 и P2-12 сделаны частично (compiler type-цикл убран, domain SCC 5 → 2; leaf-компоненты/hotkeys вынесены, hub-компоненты остались). Всё влито в `master` до `40a1e54` и запушено. Деплой на VPS не выполнен из-за TCP-недоступности; следующая сессия: остатки P2-10/P2-12, P2-06c/P2-01b или повтор деплоя.
+Итог вечерней сессии: P2-50a/b закрыты, P2-50c — частично (coverage 46.8% lines); P2-19 и P2-21 закрыты; P2-16 разложен на модули, но `registerActionHandlers` ещё ~197 строк. Финальный `npm run verify` зелёный.
 
 ## Что сделано по аудиту 02.12.2026
 
@@ -161,25 +161,55 @@ VPS `/opt/dnd-vtt` остаётся на `2dd2d5d`; деплой 03.12 не вы
 
 **P1-09 не менялся** — по решению владельца текущее поведение intended.
 
+## Сессия 03.12.2026 (вечер)
+
+30. **P2-50a — общий test-kit** (`d58ea74`).
+    - `shared/testing` (`makeToken/makeMap/makeScene/makeResources`), реэкспорт в `client/src/test/fixtures.ts` и `server/src/test/fixtures.ts`; дубль `makeToken` убран.
+
+31. **P2-50b — split handlers.test.ts** (`a7f83eb`).
+    - 8658 строк/231 тест → 13 файлов `server/src/socket/handlers/*.test.ts`; `action:use` разделён на features/granted/monster/attacks; helpers в `server/src/test/handlers.ts`.
+
+32. **P2-50c — покрытие панелей** (`878c5d7`, `3c7cc05`).
+    - Добавлены тесты `ResourcesPanel`, `ChatPanel`, `RollMenu`, `InitiativeBar`, `MapsPanel`, `Toolbar`, `WallsPanel`, `SpellsPanel` — 38 тестов.
+    - Client coverage: 38.6% → **46.8% lines** (components 25.3% → 35.4%). Остаток: `SpellPopover`-компонент, формы, крупные `automation.test.ts`/`rooms.test.ts`, mutation/parity.
+
+33. **P2-19 — SpellPopover** (`e671cdf`).
+    - `lib/castDelivery.ts`: чистый `pickCastDelivery` + `CastFacts`; 14 table-driven тестов, 100% lines / 79% branches.
+    - `SpellPopover` 718 → 557 строк, `submit` 188 → 36; 9 вызовов `automationForSpell` за рендер → 1 `useMemo`.
+
+34. **P2-16 — actions.ts** (`4ea2d84`, `4f1400c`).
+    - `server/src/socket/actions.ts` 1247 → 307 строк; вынесены `actions/{common,zone,granted,attack,spell,special}.ts`.
+    - `registerActionHandlers` пока ~197 строк: остались auth/lookup/turn/legendary/ability-validation; цель <100 не форсировали.
+
+35. **P2-21 — валидаторы каста** (`4d6c9d1`).
+    - `spellResolve.ts` 520 → 110 строк; `spell/validators/*` — 20 упорядоченных шагов, `HANDLED` для раннего успешного завершения.
+    - Порядок проверок зафиксирован тестом; публичный `validateSpellCast`/`SpellCastInput` реэкспортируется.
+
+36. **Стабильность тестов** (`553bb2d`).
+    - `SpellConstructorModal.test.tsx`: ожидание ленивого бестиария увеличено до 5 с (флейк на coverage/параллельном прогоне).
+
+37. **Деплой**.
+    - GitHub: `origin/master` = `4d6c9d1`; все коммиты запушены.
+    - Владелец задеплоил `4d6c9d1` и подтвердил, что прод работает. С текущей машины TCP до VPS (22/8443) не проходит, независимая проверка снаружи не выполнена.
+
 ## Проверки
 
-- Проверки P1-08/P1-10/P1-05/P2-01a/B1-B2/B2c1/B2c2: `test:deploy` 23/0, shared 1024, server 913, client 470; smoke 213/0 и e2e 132/0 — против сервера из этого worktree (`:3101`); `build` и `shots` — OK.
-- B2c3: `check:quiet` (shared 1024, server 913, client 470; typecheck/lint/docs), smoke 213/0 на `:3101`; точечные attackResolve/automation/triggers/opportunity/spellReactions — 153/153.
-- P2-02/P2-04a/P2-05a/P2-04b/P2-03/P2-06a/P2-06b/P2-09/P2-10/P2-11/P2-12: `check:quiet` (shared 1024, server 915, client 470; typecheck/lint/docs), `test:deploy` 25/0, `build`, typecheck скриптов, smoke 213/0 и e2e 132/0 на `:3101`, shots — OK; lint — 0 ошибок (старый warning `client/src/lib/light.ts`).
-- `npm run verify` одним прогоном на `:3001` упирается в сервер основной копии: persistence-проверки smoke смотрят не в тот `server/data`. Это ограничение среды, не кода; для worktree запускать сервер из него и передавать `VTT_URL`.
-- `npm run typecheck` — чисто; `npm run lint` — 0 ошибок (старый warning `client/src/lib/light.ts`); `docs:check` — OK.
-- Локально `:3001` отдаёт старый `assets/index-BiFXI674.js`; на VPS после деплоя — `index-572HGiyQ.js` (совпал с worktree; lab-файлы gitignored).
-- Последняя успешная проверка VPS (до 03.12): `{ok:true,save:...}`; `npm run audit:prod` — 0; Node 22.23.5, npm 10.9.9; `dnd-vtt` и x-ui/Caddy/PostgreSQL/fail2ban active. На момент завершения сессии TCP до VPS недоступен (см. `audit_todo.md`).
+- Финальный `npm run verify`: `test:deploy` 25/0, `check:quiet` shared 1024 / server **919** / client **522**, smoke 213/0, build, e2e 132/0, shots OK; typecheck/lint/docs зелёные (старый warning `client/src/lib/light.ts`).
+- P2-50c coverage: client **46.8% lines / 45.7% statements**, components **35.4%**; `castDelivery.ts` 100% lines / 79% branches; `SpellPopover.tsx` 0% (исполняемых строк 161 → 123).
+- P2-16: split-тесты handlers 231/231; `actions.ts` 307 строк, модули zone/granted/attack/spell/special.
+- P2-21: 4 unit-теста порядка/сентинела; полный server 919/919.
+- Локально `:3001` работает на `assets/index-DN-1dTBE.js`; `npm run audit:prod` — 0 (по прошлой проверке).
+- VPS: `4d6c9d1` по словам владельца; health/bundle снаружи не проверены из-за TCP-блокировки текущего IP.
 
 ## Открытые задачи
 
 1. P1-03/11/13 — принятые риски (две вкладки, fail-open admin, uploads) без пересмотра не трогаем.
-2. P2-01b — остаточный SCC 23 (боевое ядро). Следующие кандидаты: automation math и reaction kinds (чистое разделение, без сокращения графа), `handlers → dispel` и `zones → damage` (реальные мосты, нужен callback/порт); полный B3 (ports/runtime) — отдельное решение.
-3. P2-06 — остаток: runtime-схемы/валидация входящих payload (ack-обёртка закрывает только исключения и ack-зависания).
-4. P2-10 — остаток: type-only цикл `automation ↔ effects` (2 модуля); вынести GrantedAction/LightSource/WeaponOverride или их базовые части.
-5. P2-12 — остаток: полный split ActionPanel/TableTop на descriptors/hooks.
-6. Деплой P2-рефакторинга на VPS — отложен: ICMP OK, TCP (22/80/443/3001/8443) не отвечает. Вернуться, когда VPS будет доступен; `master` уже `40a1e54` = `origin/master`.
-7. VPS остаётся на `2dd2d5d`; `master` — `40a1e54`. P2-06b меняет C2S-имена: после деплоя нужен reload всех вкладок.
+2. P2-50c — остаток: coverage 46.8% lines / components 35.4%; крупные `automation.test.ts`/`rooms.test.ts` не разделены, mutation/parity не делались.
+3. P2-16 — остаток: `registerActionHandlers` ~197 строк; при желании вынести auth/lookup/turn/ability-validation.
+4. P2-51 — i18n: `RollMenu` hardcoded EN (`Attack/Save/Check/ROLL/Adv/Dis`), `fall.ts` отправляет `system.movement.fell` (клиент даёт `system.system.movement.fell`), `attackRiders` кладёт русские `subject` в EN-чат.
+5. P2-54 — ops: health `ok` не учитывает `save.stale`, фатальные ошибки только логируются, регулярных бэкапов/rollback нет.
+6. P2-01b/P2-06c/P2-07/P2-08/P2-10/P2-12 — остатки из `audit_todo.md`.
+7. Проверить VPS с доступной сети: health, `systemctl is-active dnd-vtt`, bundle и игру после деплоя `4d6c9d1`.
 
 ## Грабли
 
@@ -203,6 +233,10 @@ VPS `/opt/dnd-vtt` остаётся на `2dd2d5d`; деплой 03.12 не вы
 - **Dev deps:** полный `npm audit` закрывается `npm update` без мажоров; после смены lock гонять `npm ci` + `check:quiet`/e2e.
 - **Apt/kernel:** после `apt upgrade` с новым ядром нужен reboot; проверять `uname -r`, `reboot-required` и все сервисы.
 - **VPS:** деплой — только после явного «деплоим?»; детали доступа/деплоя — локальные `DEPLOY.md`/`AGENTS.md`.
+- **Валидаторы каста:** `SPELL_VALIDATORS` — контракт порядка; `HANDLED` означает «успешно и дальше не идти», обычный `undefined` — передать следующему. Не переставлять шаги без теста `validators.test.ts`.
+- **Cast delivery:** `pickCastDelivery` не трогает store; `SpellPopover` только исполняет возвращённый `type`. Порядок веток и payload — контракт.
+- **actions split:** `useAttackAction`/`useSpellAction`/`useSpecialAction` принимают явный input и не регистрируют `ctx.on`; `registerActionHandlers` остаётся точкой входа.
+- **Lazy bestiary:** ожидания опций в `SpellConstructorModal.test.tsx` держать с timeout ≥5 с, иначе coverage/параллельный прогон флейкует.
 - **Node на VPS:** после смены major нужен `npm ci` (нативные модули, `sharp`) и `npm run build`; сервис поднимается ~7 с, health проверять с retry, а не сразу после `start`.
 
 ## Быстрый старт

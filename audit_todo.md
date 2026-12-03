@@ -12,18 +12,19 @@
 | **P2-01b** | Остаточный runtime-SCC 23 (боевое ядро) | Отложено в пользу контракта/деплоя; тесты, smoke и e2e зелёные, текущего бага нет | `handlers → dispel`, `zones → damage`, затем решить по полному B3 (ports/runtime) |
 | **P2-10** | Остаток type-only цикла `automation ↔ effects` | Compiler type-цикл закрыт, domain SCC 5 → 2; остались `GrantedAction`/`LightSource`/`WeaponOverride` vs типы effects | Вынести базовые части в `domain/base.ts` или разделить `AutomationDef` |
 | **P2-12** | Полный split ActionPanel/TableTop | Сделаны leaf MapSprite, helpers ActionPanel и `useTableHotkeys`; hub-компоненты всё ещё крупные | `lib/actionPanelItems.ts`, `useFeatureActivation`, `lib/table/clickIntent.ts` и т.п. |
+| **P2-50c** | Client coverage 46.8% lines / components 35.4% | Панели Resources/Chat/RollMenu/Initiative/Maps/Toolbar/Walls/Spells покрыты; остались `SpellPopover`, формы, крупные `automation.test.ts`/`rooms.test.ts`; mutation/parity не делались | Добить до 50%+ по панелям/формам, затем решить по mutation/parity |
+| **P2-16** | `registerActionHandlers` ~197 строк | `actions.ts` разложен на common/zone/granted/attack/spell/special; остались auth/lookup/turn/legendary/ability-validation | Вынести orchestration в `actions/use.ts`/`prepare.ts`, если нужно <100 строк |
 
 ## Сделано (не требует возврата)
 
-P2-02, P2-03, P2-04a, P2-04b, P2-05a, P2-06a, P2-06b, P2-09, P2-11; P2-10 и P2-12 — частично (остатки в таблице выше). Детали и коммиты — в `HANDOFF.md`.
+P2-02, P2-03, P2-04a, P2-04b, P2-05a, P2-06a, P2-06b, P2-09, P2-11, P2-19, P2-21, P2-50a/b; P2-10, P2-12, P2-16, P2-50c — частично (остатки в таблице выше). Детали и коммиты — в `HANDOFF.md`.
 
 ## Деплой
 
-- **Отложен 03.12.2026.** `ping 94.177.201.53` — OK, но TCP-порты 22/80/443/3001/8443 — timeout; SSH не доходит до ключа. Похоже на firewall/fail2ban или сеть провайдера.
-- `master` = `40a1e54`, запушен в `origin/master`; P2-10/11/12 (`bb79ef2`, `384283a`, `4332c69`) влиты.
-- VPS остаётся на `2dd2d5d`.
-- После восстановления доступа: `git fetch origin && git reset --hard origin/master && npm ci && npm run build && systemctl restart dnd-vtt`, проверить health/public HTTPS.
+- **Выполнен владельцем 03.12.2026.** VPS `/opt/dnd-vtt` на `4d6c9d1`; прод работает по проверке владельца. GitHub `origin/master` = `4d6c9d1`.
+- С текущей машины TCP до VPS (22/8443 и остальные проверенные порты) — timeout, ICMP OK; независимо health/bundle/игру не проверял. Похоже на firewall/fail2ban или сеть провайдера.
+- Когда доступ с этой машины восстановится: `curl -k https://94.177.201.53.sslip.io:8443/api/health`, `systemctl is-active dnd-vtt`, сверить bundle и открыть игру.
 
-## Перед деплоем
+## После деплоя
 
-- P2-06b меняет C2S-имена событий: после выкладки всем открытым вкладкам нужен полный reload. P2-07 (protocol version) отложен, поэтому автоматического отказа/перезагрузки старых клиентов пока нет.
+- P2-06b уже на проде: открытым старым вкладкам нужен полный reload. P2-07 (protocol version) отложен, автоматического отказа/перезагрузки старых клиентов пока нет.
