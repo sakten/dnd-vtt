@@ -1,5 +1,5 @@
-import type { ActionCost, AreaSpec, Token, TurnState } from 'shared/domain';
-import { actionSlotAvailable } from 'shared/rules';
+import type { ActionCost, AreaSpec, AttackEntry, CharacterSheet, Token, TurnState } from 'shared/domain';
+import { actionSlotAvailable, findUnarmedAttack, unarmedStrikeEntry as computedUnarmedStrike } from 'shared/rules';
 import type { ConnCtx } from '../context';
 import { areaTokens } from '../areaTokens';
 import type { Scope } from '../guards';
@@ -42,4 +42,20 @@ export function actionTargets(
   }
   if (!targets.length && opts.selfWhenEmpty) targets.push(token);
   return targets;
+}
+
+/** Безоружный удар: явная атака из листа переопределяет расчёт, иначе — общие правила. */
+export function unarmedStrikeEntry(
+  ctx: ConnCtx,
+  room: Scope['room'],
+  token: Token,
+  sheet: CharacterSheet | undefined
+): AttackEntry {
+  const explicit = findUnarmedAttack(sheet?.attacks) ?? findUnarmedAttack(token.attacks);
+  const abilities = ctx.manager.abilitiesForToken(room, token) ?? {};
+  return computedUnarmedStrike(explicit, {
+    abilities,
+    classes: sheet?.classes ?? [],
+    choices: sheet?.choices,
+  });
 }
