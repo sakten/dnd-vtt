@@ -2,7 +2,7 @@ import type { Token } from 'shared';
 import type { Room } from '../roomTypes';
 import type { ConnCtx } from './context';
 import { clearViewsOfToken, removeSummonsOf, summonSourceIds } from './summons';
-import { endShapesOf } from './forms';
+import { endShapesOf } from './shapeLifecycle';
 import { removeZonesOfSource } from './zones';
 import { syncSurrounded } from './surrounded';
 

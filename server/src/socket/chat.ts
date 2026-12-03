@@ -1,5 +1,5 @@
 import type { ConnCtx } from './context';
-import { playerScope } from './guards';
+import { playerScope } from './scope';
 import { pushTextMessage } from './messages';
 
 export function registerChatHandlers(ctx: ConnCtx) {

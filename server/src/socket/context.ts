@@ -27,8 +27,6 @@ import { syncFeatureEffects } from './features';
 import { pushTextMessage } from './messages';
 import { syncSurrounded } from './surrounded';
 
-export const LEAVE_GRACE_MS = 8000;
-
 export type AppSocket = Socket<ClientToServerEvents, ServerToClientEvents>;
 export type AppServer = SocketServer<ClientToServerEvents, ServerToClientEvents>;
 

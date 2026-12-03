@@ -5,6 +5,7 @@ import { isDmViewer } from '../../room/roles';
 import type { ConnCtx } from '../context';
 import { findSpell } from '../../spells';
 import { controllerIdOfToken, hasResourceFor } from '../../rooms';
+import { setReactionPending } from './state';
 import { reactionSlotFree, spellPayable, type ReactionChoice } from './internal';
 
 /** Сколько ждём ответ на один оффер (мс). */
@@ -130,6 +131,10 @@ class ReactionQueue {
     return this.stack.length > 0 || this.waiting.length > 0;
   }
 
+  private syncPending(): void {
+    setReactionPending(this.roomCode, this.isPending);
+  }
+
   get current(): Pending | null {
     return this.top;
   }
@@ -164,16 +169,19 @@ class ReactionQueue {
     if (this.resolving && this.stack.includes(this.resolving)) {
       this.start(ctx, room, args, args.offers);
       this.pump();
+      this.syncPending();
       return true;
     }
     if (this.stack.length || this.waiting.length) {
       if (this.waiting.length >= MAX_WAITING) return false;
       this.waiting.push({ ctx, room, args });
+      this.syncPending();
       return true;
     }
     this.gone.clear();
     this.start(ctx, room, args, args.offers);
     this.pump();
+    this.syncPending();
     return true;
   }
 
@@ -221,6 +229,7 @@ class ReactionQueue {
           queues.delete(this.roomCode);
           this.gone.clear();
         }
+        this.syncPending();
         return;
       }
       if (window.cont !== null) {
@@ -230,6 +239,7 @@ class ReactionQueue {
         else this.complete(window);
         continue;
       }
+      this.syncPending();
       return;
     }
   }
@@ -440,9 +450,7 @@ function queueByOffer(offerId: string): ReactionQueue | null {
   return null;
 }
 
-export function isReactionPending(roomCode: string): boolean {
-  return queues.get(roomCode)?.isPending === true;
-}
+export { isReactionPending } from './state';
 
 /** Активные офферы комнаты (тесты/диагностика): только текущий. */
 export function pendingOffers(roomCode: string): ReactionOffer[] {

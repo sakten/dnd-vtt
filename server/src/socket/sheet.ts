@@ -11,7 +11,8 @@ import {
 import type { Room } from '../roomTypes';
 import type { ConnCtx } from './context';
 import { syncFeatureEffects } from './features';
-import { playerScope, rejectIfReaction } from './guards';
+import { rejectIfReaction } from './guards';
+import { playerScope } from './scope';
 
 export function registerSheetHandlers(ctx: ConnCtx) {
   const { socket, manager, emitChanged, classIdentity } = ctx;

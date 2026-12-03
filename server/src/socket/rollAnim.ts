@@ -1,7 +1,7 @@
 import { randomUUID } from 'node:crypto';
 import type { DiceRollResult } from 'shared';
 import type { ConnCtx } from './context';
-import { playerScope } from './guards';
+import { playerScope } from './scope';
 
 /** Личная настройка: шанс 0–100 показать анимацию d20 при своих атаках и проверках. */
 export function rollAnimChanceOf(ctx: ConnCtx, playerId: string | null): number {

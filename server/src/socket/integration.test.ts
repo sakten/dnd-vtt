@@ -2,7 +2,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import type { TokenFields } from 'shared';
 import { makeCombatRoom as makeRoom, makeToken } from '../test/fixtures';
 import { makeConnCtx } from '../test/ctx';
-import { LEAVE_GRACE_MS } from './context';
+import { LEAVE_GRACE_MS } from './constants';
 
 describe('интеграция: полное соединение', () => {
   it('room:create → map:add → library:add → token:add', () => {

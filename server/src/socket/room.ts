@@ -1,5 +1,6 @@
 import type { Token } from 'shared';
-import { LEAVE_GRACE_MS, type ConnCtx } from './context';
+import { LEAVE_GRACE_MS } from './constants';
+import type { ConnCtx } from './context';
 import { adminTokenOk } from './admin';
 import { asBool, asString, asTrimmedString } from './decode';
 import { clearSurrounded, syncSurrounded } from './surrounded';

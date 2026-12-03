@@ -15,9 +15,10 @@ import {
 } from 'shared';
 import type { ConnCtx } from './context';
 import { fail } from './errors';
-import { endShapeToken, endShapesOf } from './forms';
+import { endShapeToken, endShapesOf } from './shapeLifecycle';
 import { removeZonesOfSource } from './zones';
-import { playerScope, rejectIfReaction } from './guards';
+import { rejectIfReaction } from './guards';
+import { playerScope } from './scope';
 import { pushRollMessage } from './messages';
 
 export function registerResourceHandlers(ctx: ConnCtx) {

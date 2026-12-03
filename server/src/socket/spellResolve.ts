@@ -51,7 +51,7 @@ import { executeAutomation } from './automation';
 import { catSpringIssue } from './catSpringIssue';
 import { runBladeCantrip } from './bladeCantrips';
 import { summonEntry, summonFormIssue, hasFreeSummonSpot } from './summons';
-import { polymorphMaxCr, shapePlacementIssue } from './forms';
+import { polymorphMaxCr, shapePlacementIssue } from './shapeLifecycle';
 import { teleportIssue } from './teleport';
 import { dispellableEffects, zoneSpellLevel } from './dispel';
 

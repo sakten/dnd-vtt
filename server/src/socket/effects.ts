@@ -4,7 +4,7 @@ import type { ConnCtx } from './context';
 import { applyDamage, singleDamageType } from './damage';
 import { pushSaveMessage } from './messages';
 import { removeConcSummonsOf, summonSourceIds } from './summons';
-import { endShapesOf } from './forms';
+import { endShapesOf } from './shapeLifecycle';
 import { removeZonesOfSource } from './zones';
 
 /**

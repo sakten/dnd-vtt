@@ -47,7 +47,7 @@ import { resolveSpellCastWithReactions } from './reactions';
 import { gateAttackOnTarget } from './triggers';
 import { removeBrokenEffects } from './effectsApply';
 import { endConcentrationOf } from './effects';
-import { spellsInShapeAllowed } from './forms';
+import { spellsInShapeAllowed } from './shapeLifecycle';
 
 export function registerSpellHandlers(ctx: ConnCtx) {
   const { socket, manager, isDm, syncCombat, emitToken } = ctx;

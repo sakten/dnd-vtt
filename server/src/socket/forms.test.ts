@@ -6,7 +6,7 @@ import { makeConnCtx } from '../test/ctx';
 import { findSpell } from '../spells';
 import { beginShape, formOf, shapeAttacks, shapeName, shapeSpeed, shapeStatblock } from '../room/shape';
 import { applyEffectTo } from './effectsApply';
-import { applyPolymorphForm, spellsInShapeAllowed } from './forms';
+import { applyPolymorphForm, spellsInShapeAllowed } from './shapeLifecycle';
 import { spellStatsFor } from './spellStats';
 import { validateSpellCast } from './spellResolve';
 

@@ -15,10 +15,11 @@ import {
 } from 'shared';
 import type { ConnCtx } from './context';
 import { fail } from './errors';
-import { playerScope, rejectIfReaction, scopedToken } from './guards';
+import { rejectIfReaction, scopedToken } from './guards';
+import { playerScope } from './scope';
 import { actorStats } from '../room/actor';
 import { endEffectsOnConditions, finalizeRemovedEffects, tokenConditionImmunities } from '../room/effects';
-import { endShapeToken } from './forms';
+import { endShapeToken } from './shapeLifecycle';
 import { endConcentrationOf } from './effects';
 import { handleMovementZones } from './zones';
 import { handleWillingMoveEffects } from './willingMove';

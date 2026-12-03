@@ -16,7 +16,7 @@ import {
 import type { Room } from '../roomTypes';
 import type { ConnCtx } from './context';
 import { pushRollMessage } from './messages';
-import { endShapeToken } from './forms';
+import { endShapeToken } from './shapeLifecycle';
 
 export interface ApplyEffectArgs {
   sourceKey: string;

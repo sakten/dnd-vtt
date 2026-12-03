@@ -64,7 +64,7 @@ import { offerDamageReactions } from '../reactions/windows';
 import { openRedirectWindow } from '../reactions/features';
 import { maybeRollAnim } from '../rollAnim';
 import { runSummon, familiarCannotAttack } from '../summons';
-import { applyPolymorphForm } from '../forms';
+import { applyPolymorphForm } from '../shapeLifecycle';
 import { applyWallPush, createZoneFromDef } from '../zones';
 import { offerLeap } from '../leaps';
 import { offerEmpoweredDamage } from '../empowered';
