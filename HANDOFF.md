@@ -1,6 +1,6 @@
 # HANDOFF — сессия 03.12.2026
 
-База: `master`, коммит `839831a` (хэндоф 03.12). Код P1-08 — `7d6849f`, P1-10 — `0c3733c` в worktree; в `master` пока не влиты.
+База: `master`, коммит `839831a` (хэндоф 03.12). Код P1-08 — `7d6849f`, P1-10 — `0c3733c`, P1-05 residual — `60eb67f` в worktree; в `master` пока не влиты.
 Основная рабочая копия — `E:\MyProjects\DND_VTT`; локальный сервер на `:3001` работает.
 VPS `/opt/dnd-vtt` задеплоен на `c152e3e`, `systemd` active, health OK. Детали VPS — локальный `DEPLOY.md`.
 
@@ -49,23 +49,28 @@ VPS `/opt/dnd-vtt` задеплоен на `c152e3e`, `systemd` active, health O
    - `collectSpellCast` принимает `metamagic` и считает range через `metamagicRangeFeet` (с инвокациями) до проверки точки.
    - Fireball/Distant на 200 ft проходит; без метамагии та же точка по-прежнему `outOfRange`.
 
+10. **P1-05 residual — resources patch/rev** (`60eb67f`, worktree).
+    - `PlayerResources.rev` растёт в `emitResources`; `resources:patch { base, resources, baseRev }`.
+    - Сервер трёхсторонне мержит с текущим состоянием: неконфликтные правки применяются, конфликтные остаются серверными.
+    - `ResourcesPanel` шлёт patch; legacy `resources:update` оставлен для старых вкладок, rev клиента не принимает.
+    - Тесты: HP+ячейка, конфликт HP, добавление/удаление ресурсов, legacy rev.
+
 **P1-09 не менялся** — по решению владельца текущее поведение intended.
 
 ## Проверки
 
-- Проверки P1-08/P1-10: `test:deploy` 23/0, shared 1019, server 908, client 470; smoke 213/0 и e2e 132/0 — против сервера из этого worktree (`:3101`); `build` и `shots` — OK.
+- Проверки P1-08/P1-10/P1-05: `test:deploy` 23/0, shared 1023, server 911, client 470; smoke 213/0 и e2e 132/0 — против сервера из этого worktree (`:3101`); `build` и `shots` — OK.
 - `npm run verify` одним прогоном на `:3001` упирается в сервер основной копии: persistence-проверки smoke смотрят не в тот `server/data`. Это ограничение среды, не кода; для worktree запускать сервер из него и передавать `VTT_URL`.
 - `npm run typecheck` — чисто; `npm run lint` — 0 ошибок (старый warning `client/src/lib/light.ts`); `docs:check` — OK.
-- Локально `:3001` отдаёт `assets/index-BiFXI674.js`; на VPS публичный бандл — `index-jJV9W-Yx.js` (lab-файлы gitignored, поэтому хеш отличается). В worktree после P1-08 собран `index-CBgPyEyE.js`.
+- Локально `:3001` отдаёт `assets/index-BiFXI674.js`; на VPS публичный бандл — `index-jJV9W-Yx.js` (lab-файлы gitignored, поэтому хеш отличается). В worktree после P1-05 собран `index-DPCThCyK.js`.
 - VPS health: `{ok:true,save:...}`; `npm run audit:prod` на VPS — 0.
 
 ## Открытые задачи
 
 1. **VPS Node 20 → 22.** Сейчас v20.20.2, `engines` требуют >=22; `npm ci` даёт `EBADENGINE`, но сборка/сервер работают. Делать отдельным ops-шагом с проверкой 3x-ui и других сервисов.
 2. P1-03/11/13 — принятые риски (две вкладки, fail-open admin, uploads) без пересмотра не трогаем.
-3. Остаточный риск P1-05: `resources:update` всё ещё шлёт полный объект; офлайн-правка после чужого урона может его откатить — закрывается resources-patch/rev.
-4. Строгий `rev`/`ifMatch` и dev-уязвимости — отдельные срезы при необходимости.
-5. VPS остаётся на `c152e3e`; P1-08 (`7d6849f`), P1-10 (`0c3733c`) и handoff-коммит не деплоились.
+3. Строгий `rev`/`ifMatch` для остальных snapshot-панелей (token/effects/map) и dev-уязвимости — отдельные срезы при необходимости.
+4. VPS остаётся на `c152e3e`; P1-08 (`7d6849f`), P1-10 (`0c3733c`), P1-05 (`60eb67f`) и handoff-коммит не деплоились.
 
 ## Грабли
 
@@ -79,6 +84,7 @@ VPS `/opt/dnd-vtt` задеплоен на `c152e3e`, `systemd` active, health O
 - **Экономика заклинаний:** предпроверка — `slotSpendable`, а не `actionSlotAvailable`; результат `spendSlot` обязателен (`spendTurnSlot`).
 - **Range/LOS:** save с `targeting.kind='creature'` и `useGrantedAction` проверяются через `validateCreatureTargets`; area-origin — через `validateAreaOrigin` от кастера.
 - **Distant Spell:** range area-точки проверяется уже в `collectSpellCast` через `metamagicRangeFeet`; не возвращать туда `spellRangeFeet`, иначе метамагия снова отклонится.
+- **Resources patch:** rev двигается только в `emitResources`; `sanitizeResources`/`syncResources`/`applyRest` обязаны его сохранять, иначе ревизия сбрасывается. Конфликты трёхстороннего merge решает сервер.
 - **Smoke/e2e в worktree:** сервер запускать из worktree (`PORT=3101`) и передавать `VTT_URL`; иначе проверки persistence/hash смотрят в основную копию и дают ложные провалы.
 - **Deps:** `npm audit --omit=dev` — прод; `ws` в engine.io-client зафиксирован override `^8.23.1`; после `npm install` сверять `npm ls`.
 - **VPS:** деплой — только после явного «деплоим?»; детали доступа/деплоя — локальные `DEPLOY.md`/`AGENTS.md`.
