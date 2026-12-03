@@ -1,6 +1,5 @@
 import type { AreaSpec } from '../domain/actions';
 import type { AbilityKey } from '../domain/core';
-import type { ConditionKey } from '../domain/effects';
 import { DAMAGE_TYPES } from '../labels';
 import { conditionKeyOf } from './conditions';
 
@@ -9,144 +8,38 @@ import { conditionKeyOf } from './conditions';
  * чтобы их можно было покрыть тестами; скачивание и запись JSON — в `scripts/build-spells.ts`.
  */
 
-export type SpellSource = 'XPHB' | 'XGE' | 'TCE' | 'CBT' | 'GHLoE' | 'HB' | 'SGEHPP' | 'CUSTOM';
+import type {
+  Spell,
+  SpellComponents,
+  SpellDamage,
+  SpellDamagePart,
+  SpellDuration,
+  SpellRange,
+  SpellSchool,
+  SpellSource,
+  SpellTime,
+  SpellUpcast,
+  SpellUpcastTier,
+} from '../domain/spell';
+import type { DamagePartRole } from '../domain/damage';
+
+export type {
+  SpellSource,
+  SpellSchool,
+  SpellTime,
+  SpellDistance,
+  SpellRange,
+  SpellDuration,
+  SpellComponents,
+  SpellDamagePart,
+  SpellDamage,
+  Spell,
+  SpellUpcastTier,
+  SpellUpcast,
+} from '../domain/spell';
 
 /** Префикс ключей кастомных заклинаний комнаты (R16 срез 5): записи `room.customSpecs`. */
 export const CUSTOM_SPELL_PREFIX = 'CUSTOM:';
-export type SpellSchool =
-  | 'Abjuration'
-  | 'Conjuration'
-  | 'Divination'
-  | 'Enchantment'
-  | 'Evocation'
-  | 'Illusion'
-  | 'Necromancy'
-  | 'Transmutation';
-
-export interface SpellTime {
-  number: number;
-  unit: string;
-  condition?: string;
-}
-
-export interface SpellDistance {
-  type: string;
-  amount?: number;
-}
-
-export interface SpellRange {
-  type: string;
-  distance?: SpellDistance;
-}
-
-export interface SpellDuration {
-  type: string;
-  concentration?: boolean;
-  duration?: SpellDistance;
-  ends?: string[];
-}
-
-export interface SpellComponents {
-  v?: boolean;
-  s?: boolean;
-  m?: string | boolean;
-}
-
-export type DamagePartRole =
-  /** Основной урон применения; при нескольких `main` — составной (Flame Strike). */
-  | 'main'
-  /** Отдельный урон при успешном спасброске (Enervation: 2d8). */
-  | 'success'
-  /** Повтор: последующие ходы/действие/конец следующего хода (Witch Bolt, Melf's). */
-  | 'repeat'
-  /** Срабатывание по триггеру: вход/конец хода/движение/взрыв (Wall of Thorns, Ice Knife). */
-  | 'trigger'
-  /** Альтернатива вместо основного (Toll the Dead: 1d12 раненой цели; Spirit Guardians: некротика). */
-  | 'choice';
-
-export interface SpellDamagePart {
-  /** Кость урона части (без типа). */
-  dice: string;
-  /** Типы части из текста (`Radiant or Necrotic` → два — выбор при касте). */
-  types: string[];
-  /** Роль части — выбирается билдером по роли, не по индексу. */
-  role: DamagePartRole;
-}
-
-export interface SpellDamage {
-  dice: string[];
-  types: string[];
-  /** Части документа в порядке появления (`{@damage}` + тип рядом); нет — не выражены. */
-  parts?: SpellDamagePart[];
-}
-
-export interface Spell {
-  /** Уникальный ключ `источник:имя`. */
-  key: string;
-  name: string;
-  source: SpellSource;
-  level: number;
-  school: SpellSchool;
-  ritual?: boolean;
-  concentration?: boolean;
-  time: SpellTime[];
-  range: SpellRange;
-  components: SpellComponents;
-  duration: SpellDuration[];
-  /** Классы (наши ключи), у которых заклинание в списке. */
-  classes: string[];
-  damage?: SpellDamage;
-  save?: AbilityKey[];
-  spellAttack?: 'melee' | 'ranged';
-  /** Лечение: кости есть, а типа урона нет. */
-  healing?: boolean;
-  /** Успешный спасбросок даёт половину урона (иначе 0). */
-  saveHalf?: boolean;
-  /** Коды areaTags 5e.tools (ST, S, C, L, MT, …). */
-  area?: string[];
-  /** Геометрия области (Ф7): форма и размер в футах; у линии — ширина. */
-  areaSpec?: AreaSpec;
-  /** Накладываемые состояния (ключи каталога). */
-  conditions?: ConditionKey[];
-  /** SRD 5.2: контент под CC-BY (полный текст правил хранится; галка для фильтрации). */
-  srd?: boolean;
-  /** SRD — полный текст; не-SRD — одно предложение. */
-  description: string[];
-  higherLevel?: string[];
-  /** Числовой скейл апкаста (механика; не-SRD хранит только его, без текста). */
-  upcast?: SpellUpcast;
-  /** Скейл кантрипа по уровням персонажа 5/11/17 (механика). */
-  cantrip?: SpellUpcastTier[];
-  /** Базовое число атак/снарядов (Scorching Ray: 3, Magic Missile: 3), больше 1. */
-  attacks?: number;
-}
-
-/** Ступень апкаста/кантрипа: действует с круга (или уровня персонажа) `level`. */
-export interface SpellUpcastTier {
-  level: number;
-  dice?: string;
-  attack?: number;
-  /** Число лучей/снарядов с этой ступени (Eldritch Blast: 2/3/4). */
-  count?: number;
-}
-
-/**
- * Числовой скейл ячейки выше базовой (без текста — механика). Линейный вид:
- * за каждые `every` кругов выше `above` — +`dice`/`attack`/`flat`/`attacks`/`targets`;
- * либо `tiers` с фиксированных кругов (приоритетнее линейного).
- */
-export interface SpellUpcast {
-  above?: number;
-  every?: number;
-  dice?: string;
-  attack?: number;
-  /** Плоская прибавка за шаг (Armor of Agathys: +5 врем. HP и урона). */
-  flat?: number;
-  /** Доп. лучи/дротики/снаряды за шаг (Magic Missile, Scorching Ray). */
-  attacks?: number;
-  targets?: number;
-  tiers?: SpellUpcastTier[];
-}
 
 const ORD = '(?:st|nd|rd|th)';
 const NUMBER_WORDS: Record<string, number> = {

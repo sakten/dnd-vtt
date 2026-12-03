@@ -181,3 +181,18 @@ export interface Scene {
   /** Дефолтная сетка комнаты: с неё начинают новые карты и пустая комната. */
   grid: GridSettings;
 }
+
+/**
+ * Размеры стены (футы): линия `length × width` или кольцо между `innerRadius`
+ * и `outerRadius`. Параметры на заклинание — чтобы менять габариты без правки геометрии.
+ */
+export interface WallDims {
+  length: number;
+  width: number;
+  outerRadius: number;
+  innerRadius: number;
+  /** Тонкая стена (1 фт): сегменты по границам клеток, занимает не клетки (Wall of Ice). */
+  thin?: boolean;
+  /** Длина панели тонкой стены (футы, RAW — 10): панели ставятся цепочкой. */
+  panelFeet?: number;
+}

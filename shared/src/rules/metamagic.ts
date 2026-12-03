@@ -19,16 +19,6 @@ export const TWINNED_SPELL_KEY = 'XPHB:Twinned Spell';
 
 export const TRANSMUTABLE_DAMAGE_TYPES = ['acid', 'cold', 'fire', 'lightning', 'poison', 'thunder'] as const;
 
-export interface MetamagicCast {
-  key: string;
-  /** Transmuted Spell: новый тип урона. */
-  damageType?: string;
-  /** Seeking Spell: переброс промаха (можно вместе с другой опцией). */
-  seeking?: boolean;
-  /** Careful Spell: существа, автоматически проходящие спасбросок. */
-  careful?: string[];
-}
-
 export interface MetamagicDef {
   key: string;
   name: string;

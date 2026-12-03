@@ -212,3 +212,14 @@ export interface DamageRerollOffer {
 export function actionTargeting(action: Pick<ActionDef, 'targeting'>): ActionTargeting | undefined {
   return action.targeting;
 }
+
+/** Метамагия, применённая к касту (без привязки к конкретному заклинанию). */
+export interface MetamagicCast {
+  key: string;
+  /** Transmuted Spell: новый тип урона. */
+  damageType?: string;
+  /** Seeking Spell: переброс промаха (можно вместе с другой опцией). */
+  seeking?: boolean;
+  /** Careful Spell: существа, автоматически проходящие спасбросок. */
+  careful?: string[];
+}

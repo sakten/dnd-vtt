@@ -4,23 +4,9 @@ import { resolveSpec } from './compile';
 import { generatedAutomation } from './generate';
 import { AUTOMATION_SPECS } from './specs';
 import type { AutomationSpec, AutomationSpecCopy } from './spec';
+import type { MaterializedAutomation, SpellDef } from '../../domain/spell';
 
-/**
- * Механическая часть канонической записи (R16 шаг 4): спек без `key`/`name` —
- * они берутся из meta записи. Ссылки `{ ref: ... }`/`{ from: 'spell' }` остаются:
- * компилятор резолвит их из meta (`compileSpec(meta + automation)`).
- */
-export type MaterializedAutomation = Omit<AutomationSpec, 'key' | 'name'>;
-
-/**
- * Каноническая запись заклинания (R16 шаг 4): `SpellDef = meta + automation`.
- * Data-флаг `Spell.automation: 'full' | 'manual'` снят — его роль играет
- * наличие спека в записи (деривация из данных — только режим генерации `catalog`).
- */
-export type SpellDef = Spell & { automation: MaterializedAutomation };
-
-/** Носитель автоматизации для потребителей: запись или meta-объект (совместимость). */
-export type SpellAuto = Spell & { automation?: MaterializedAutomation };
+export type { MaterializedAutomation, SpellAuto, SpellDef } from '../../domain/spell';
 
 /**
  * Собирает каноническую запись заклинания из meta и спека `AUTOMATION_SPECS`.

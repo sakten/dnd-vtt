@@ -1,7 +1,7 @@
 import type { ChatMessage } from './chat';
 import type { Role } from './core';
 import type { DiceRollResult } from '../dice';
-import type { SpellDef } from '../rules/automation/materialize';
+import type { SpellDef } from './spell';
 import type { Scene } from './scene';
 import type { LibraryItem } from './token';
 

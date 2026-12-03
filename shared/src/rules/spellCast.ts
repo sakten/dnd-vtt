@@ -1,5 +1,6 @@
 import type { ActionCost, AreaSpec } from '../domain/actions';
 import { abilityMod, type AbilityKey } from '../domain/core';
+import type { WallDims } from '../domain/scene';
 import type { CharacterSheet, ClassLevel, PlayerResources } from '../domain/sheet';
 import type { Spell } from './spells';
 import { FEET_PER_CELL } from './areas';
@@ -227,22 +228,6 @@ const GRANTED_ACTION_AREA = new Set(["XPHB:Dragon's Breath"]);
 
 /** Заклинания-зоны без спасброска: прицел нужен для точки (Daylight). */
 const POINT_ZONE_SPELLS = new Set(['XPHB:Daylight', 'XPHB:Silence']);
-
-/**
- * Размеры стены (футы): линия `length × width` или кольцо между `innerRadius`
- * и `outerRadius` (внутри кольца — свободная середина). Параметры на заклинание —
- * чтобы менять габариты без правки геометрии.
- */
-export interface WallDims {
-  length: number;
-  width: number;
-  outerRadius: number;
-  innerRadius: number;
-  /** Тонкая стена (1 фт): сегменты по границам клеток, занимает не клетки (Wall of Ice). */
-  thin?: boolean;
-  /** Длина панели тонкой стены (футы, RAW — 10): панели ставятся цепочкой. */
-  panelFeet?: number;
-}
 
 export const WALL_DIMS: Record<string, WallDims> = {
   // Wall of Thorns: линия 60×5; круг — свободно 10 фт, стена 5 фт наружу (r15).

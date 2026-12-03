@@ -1,11 +1,10 @@
-import type { ActionCost, FlexCastMode, ReactionOffer } from '../domain/actions';
+import type { ActionCost, FlexCastMode, MetamagicCast, ReactionOffer } from '../domain/actions';
 import type { PromptOffer, PromptResponse } from '../domain/prompts';
 import type { ChatMessage, ErrorPayload, RollKind } from '../domain/chat';
 import type { SpellFxPayload } from '../domain/fx';
 import type { CombatState } from '../domain/combat';
 import type { Player, RollAnimPayload, RoomState, OptionalRules } from '../domain/room';
-import type { SpellDef } from '../rules/automation/materialize';
-import type { MetamagicCast } from '../rules/metamagic';
+import type { SpellDef } from '../domain/spell';
 import type { FogState, GridSettings, LightArea, MapInfo, MapLight, VisionSettings, Wall, DrawStroke, DeploymentSettings } from '../domain/scene';
 import type { CharacterSheet, PlayerResources } from '../domain/sheet';
 import type { LibraryItem, Token, TokenFields } from '../domain/token';
