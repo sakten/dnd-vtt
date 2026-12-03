@@ -2,7 +2,7 @@
 
 База: `master`, коммит `839831a` (хэндоф 03.12). Код P1-08 — `7d6849f`, P1-10 — `0c3733c`, P1-05 residual — `60eb67f` в worktree; в `master` пока не влиты.
 Основная рабочая копия — `E:\MyProjects\DND_VTT`; локальный сервер на `:3001` работает.
-VPS `/opt/dnd-vtt` задеплоен на `c152e3e`, `systemd` active, health OK. Детали VPS — локальный `DEPLOY.md`.
+VPS `/opt/dnd-vtt` задеплоен на `c152e3e`, `systemd` active, health OK. Node на VPS обновлён до `v22.23.5` (npm `10.9.9`); x-ui, Caddy, PostgreSQL и fail2ban active. Детали VPS — локальный `DEPLOY.md`.
 
 ## Что сделано по аудиту 02.12.2026
 
@@ -55,6 +55,12 @@ VPS `/opt/dnd-vtt` задеплоен на `c152e3e`, `systemd` active, health O
     - `ResourcesPanel` шлёт patch; legacy `resources:update` оставлен для старых вкладок, rev клиента не принимает.
     - Тесты: HP+ячейка, конфликт HP, добавление/удаление ресурсов, legacy rev.
 
+11. **VPS Node 20 → 22** (`03.12.2026`, только ops).
+    - NodeSource `node_22.x`: `node v22.23.5`, `npm 10.9.9`; старый Node 20.20.2.
+    - Бэкап данных перед апгрейдом: `/root/node-upgrade-2026-12-03/dnd-vtt-data-before-node22.tar.gz` (~134 МБ).
+    - `npm ci` + `npm run build` на VPS; `dnd-vtt` active, health OK; `npm run audit:prod` — 0; `sharp` (webp) загружается.
+    - Код приложения не обновлялся: VPS остаётся на `c152e3e`.
+
 **P1-09 не менялся** — по решению владельца текущее поведение intended.
 
 ## Проверки
@@ -63,14 +69,13 @@ VPS `/opt/dnd-vtt` задеплоен на `c152e3e`, `systemd` active, health O
 - `npm run verify` одним прогоном на `:3001` упирается в сервер основной копии: persistence-проверки smoke смотрят не в тот `server/data`. Это ограничение среды, не кода; для worktree запускать сервер из него и передавать `VTT_URL`.
 - `npm run typecheck` — чисто; `npm run lint` — 0 ошибок (старый warning `client/src/lib/light.ts`); `docs:check` — OK.
 - Локально `:3001` отдаёт `assets/index-BiFXI674.js`; на VPS публичный бандл — `index-jJV9W-Yx.js` (lab-файлы gitignored, поэтому хеш отличается). В worktree после P1-05 собран `index-DPCThCyK.js`.
-- VPS health: `{ok:true,save:...}`; `npm run audit:prod` на VPS — 0.
+- VPS health: `{ok:true,save:...}`; `npm run audit:prod` на VPS — 0. Node 22.23.5, npm 10.9.9; `npm ci`/`build` прошли, `dnd-vtt` и x-ui/Caddy/PostgreSQL/fail2ban active.
 
 ## Открытые задачи
 
-1. **VPS Node 20 → 22.** Сейчас v20.20.2, `engines` требуют >=22; `npm ci` даёт `EBADENGINE`, но сборка/сервер работают. Делать отдельным ops-шагом с проверкой 3x-ui и других сервисов.
-2. P1-03/11/13 — принятые риски (две вкладки, fail-open admin, uploads) без пересмотра не трогаем.
-3. Строгий `rev`/`ifMatch` для остальных snapshot-панелей (token/effects/map) и dev-уязвимости — отдельные срезы при необходимости.
-4. VPS остаётся на `c152e3e`; P1-08 (`7d6849f`), P1-10 (`0c3733c`), P1-05 (`60eb67f`) и handoff-коммит не деплоились.
+1. P1-03/11/13 — принятые риски (две вкладки, fail-open admin, uploads) без пересмотра не трогаем.
+2. Строгий `rev`/`ifMatch` для остальных snapshot-панелей (token/effects/map) и dev-уязвимости — отдельные срезы при необходимости.
+3. VPS остаётся на `c152e3e`; P1-08 (`7d6849f`), P1-10 (`0c3733c`), P1-05 (`60eb67f`) и handoff-коммит не деплоились.
 
 ## Грабли
 
@@ -88,6 +93,7 @@ VPS `/opt/dnd-vtt` задеплоен на `c152e3e`, `systemd` active, health O
 - **Smoke/e2e в worktree:** сервер запускать из worktree (`PORT=3101`) и передавать `VTT_URL`; иначе проверки persistence/hash смотрят в основную копию и дают ложные провалы.
 - **Deps:** `npm audit --omit=dev` — прод; `ws` в engine.io-client зафиксирован override `^8.23.1`; после `npm install` сверять `npm ls`.
 - **VPS:** деплой — только после явного «деплоим?»; детали доступа/деплоя — локальные `DEPLOY.md`/`AGENTS.md`.
+- **Node на VPS:** после смены major нужен `npm ci` (нативные модули, `sharp`) и `npm run build`; сервис поднимается ~7 с, health проверять с retry, а не сразу после `start`.
 
 ## Быстрый старт
 
