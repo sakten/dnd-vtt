@@ -5,6 +5,7 @@ import {
   triggerOn,
   type AutomationDef,
   type CharacterSheet,
+  type EffectInstance,
   type PlayerResources,
   type AttackEntry,
   type TokenStatblock,
@@ -146,6 +147,36 @@ describe('action:use', () => {
     const effect = room.scene.maps[0]!.tokens[0]!.effects.find((e) => e.sourceKey === 'feature:XPHB:tough#0');
     expect(effect?.modifiers[0]).toMatchObject({ target: 'maxHp', mode: 'add', value: 12 });
     expect(effect?.hidden).toBe(true);
+  });
+
+  it('Tough на двух токенах персонажа не удваивает максимум', () => {
+    const room = makeRoom(
+      [makeToken('t1', { libraryItemId: 'lib1' }), makeToken('t2', { libraryItemId: 'lib1' })],
+      { p1: 'lib1' }
+    );
+    const sheet: CharacterSheet = {
+      ...casterSheet(),
+      hpMax: '20',
+      classes: [{ className: 'fighter', level: 6 }],
+      spells: [],
+      choices: [{ kind: 'feat', key: 'XPHB:tough' }],
+    };
+    room.sheets.p1 = sheet;
+    room.resources.p1 = makeResources({
+      hp: { current: 20, max: 20, temp: 0, deathSuccesses: 0, deathFailures: 0 },
+    });
+    const f = makeCtx(room, { playerId: 'p1' });
+    registerSheetHandlers(f.ctx);
+
+    f.invoke('sheet:update', sheet);
+
+    expect(room.resources.p1!.hp.max).toBe(32);
+    expect(room.resources.p1!.hp.current).toBe(32);
+    expect(
+      room.scene.maps[0]!.tokens.every((token) =>
+        token.effects.some((effect) => effect.sourceKey === 'feature:XPHB:tough#0')
+      )
+    ).toBe(true);
   });
 
   it('Рывок тратит действие и добавляет передвижение', () => {
@@ -1352,6 +1383,49 @@ describe('action:use', () => {
     expect(error?.code).toBe('markTargetAlive');
     expect(mark.modifiers[0]?.filter?.targetId).toBe('t2');
     expect(combatOf(room).turns.e1!.bonusActionUsed).toBe(false);
+  });
+
+  it('Far Step снимает прошлую концентрацию Hex', () => {
+    const room = makePlainRoom({ controllers: { p1: 'lib1' } });
+    room.scene.maps[0]!.tokens.push(
+      makeToken('t1', { libraryItemId: 'lib1', x: 100, y: 100, faction: 'ally' }),
+      makeToken('t2', { x: 150, y: 100, hpMax: '30', hpCurrent: 30, faction: 'enemy' })
+    );
+    room.sheets.p1 = {
+      ...casterSheet(),
+      classes: [{ className: 'warlock', level: 9 }],
+      spells: [
+        { key: 'XPHB:Hex', className: 'warlock' },
+        { key: 'XGE:Far Step', className: 'warlock' },
+      ],
+      hpMax: '30',
+    };
+    room.resources.p1 = makeResources({
+      hp: { current: 30, max: 30, temp: 0, deathSuccesses: 0, deathFailures: 0 },
+      spellSlots: [
+        { level: 1, current: 1, max: 1 },
+        { level: 5, current: 1, max: 1 },
+      ],
+    });
+    const f = makeCtx(room, { playerId: 'p1' });
+    registerSpellHandlers(f.ctx);
+    const caster = room.scene.maps[0]!.tokens[0]!;
+    const target = room.scene.maps[0]!.tokens[1]!;
+
+    f.invoke('spell:cast', { mapId: 'm1', tokenId: 't1', spellKey: 'XPHB:Hex', slotLevel: 1, targetIds: ['t2'] });
+    expect(caster.effects.some((e) => e.sourceKey === 'XPHB:Hex' && e.concentration)).toBe(true);
+    expect(target.effects.some((e) => e.sourceKey === 'XPHB:Hex')).toBe(true);
+
+    f.invoke('spell:cast', {
+      mapId: 'm1',
+      tokenId: 't1',
+      spellKey: 'XGE:Far Step',
+      slotLevel: 5,
+      origin: { x: 25, y: 25 },
+    });
+    expect(caster.effects.some((e) => e.sourceKey === 'XPHB:Hex')).toBe(false);
+    expect(target.effects.some((e) => e.sourceKey === 'XPHB:Hex')).toBe(false);
+    expect(caster.effects.some((e) => e.sourceKey === 'XGE:Far Step' && e.concentration)).toBe(true);
   });
 
   it('Light: эффект-источник света вешается на цель', () => {
@@ -5473,6 +5547,62 @@ describe('spell:cast', () => {
     expect(target.hpMax).toBe('25');
     expect(target.hpCurrent).toBe(25);
     expect(target.effects).toHaveLength(1);
+  });
+
+  it('resources:update не затирает max HP от Aid', () => {
+    const room = makeRoom([makeToken('t1', { libraryItemId: 'lib1' })], { p1: 'lib1' });
+    room.sheets.p1 = { ...casterSheet(), hpMax: '20', classes: [{ className: 'cleric', level: 5 }], spells: [] };
+    room.resources.p1 = makeResources({
+      hp: { current: 20, max: 20, temp: 0, deathSuccesses: 0, deathFailures: 0 },
+    });
+    const token = room.scene.maps[0]!.tokens[0]!;
+    const aid: EffectInstance = {
+      id: 'aid',
+      name: 'Aid',
+      sourceKey: 'XPHB:Aid',
+      sourceId: 'caster',
+      duration: { type: 'permanent' },
+      modifiers: [{ id: 'm1', target: 'maxHp', mode: 'add', value: 5 }],
+    };
+    const f = makeCtx(room, { playerId: 'p1' });
+    registerResourceHandlers(f.ctx);
+    f.ctx.manager.applyEffect(room, token, aid);
+    expect(room.resources.p1!.hp.max).toBe(25);
+
+    const stale: PlayerResources = {
+      ...room.resources.p1!,
+      hp: { ...room.resources.p1!.hp, max: 20, current: 25 },
+    };
+    f.invoke('resources:update', stale);
+
+    expect(room.resources.p1!.hp.max).toBe(25);
+    expect(room.resources.p1!.hp.current).toBe(25);
+  });
+
+  it('Aid поднимает max/current, не трогая temp; долгий отдых возвращает базу', () => {
+    const room = makeRoom([makeToken('t1', { libraryItemId: 'lib1' })], { p1: 'lib1' });
+    room.sheets.p1 = { ...casterSheet(), hpMax: '20', classes: [{ className: 'cleric', level: 5 }], spells: [] };
+    room.resources.p1 = makeResources({
+      hp: { current: 15, max: 20, temp: 5, deathSuccesses: 0, deathFailures: 0 },
+    });
+    const token = room.scene.maps[0]!.tokens[0]!;
+    const f = makeCtx(room, { playerId: 'p1' });
+    registerResourceHandlers(f.ctx);
+
+    f.ctx.manager.applyEffect(room, token, {
+      id: 'aid',
+      name: 'Aid',
+      sourceKey: 'XPHB:Aid',
+      sourceId: 'caster',
+      duration: { type: 'permanent' },
+      modifiers: [{ id: 'm1', target: 'maxHp', mode: 'add', value: 5 }],
+    });
+    expect(room.resources.p1!.hp).toMatchObject({ max: 25, current: 20, temp: 5 });
+
+    f.invoke('resources:rest', { type: 'long' });
+
+    expect(room.resources.p1!.hp).toMatchObject({ max: 20, current: 20, temp: 0 });
+    expect(token.effects).toHaveLength(0);
   });
 
   it("Heroes' Feast: сопротивление яду, иммунитеты и 2к10 к максимуму HP", () => {

@@ -7,6 +7,7 @@ import {
   defaultFog,
   emptyCombatState,
   hasTrigger,
+  normalizeSheet,
   type ActionDef,
   type CharacterSheet,
   type EffectInstance,
@@ -1844,6 +1845,38 @@ describe('RoomManager эффекты', () => {
     expect(room.resources.p1!.hp.current).toBe(15);
   });
 
+  it('maxHp-эффект на двух токенах персонажа считается один раз', () => {
+    const manager = setup();
+    const sheet = normalizeSheet({ name: 'Иван', hpMax: '20', classes: [{ className: 'fighter', level: 5 }] });
+    const room = makeRoom({
+      controllers: { p1: 'lib1' },
+      resources: { p1: resources(20, 20) },
+      sheets: { p1: sheet },
+    });
+    const [a, b] = [token('t1', { libraryItemId: 'lib1' }), token('t2', { libraryItemId: 'lib1' })];
+    room.scene.maps[0]!.tokens = [a, b];
+    const aid: EffectInstance = {
+      id: 'aid',
+      name: 'Aid',
+      sourceKey: 'XPHB:Aid',
+      sourceId: 'caster',
+      duration: { type: 'permanent' },
+      modifiers: [{ id: 'm1', target: 'maxHp', mode: 'add', value: 5 }],
+    };
+
+    manager.applyEffect(room, a, aid);
+    expect(room.resources.p1!.hp.max).toBe(25);
+    manager.applyEffect(room, b, { ...aid });
+    expect(room.resources.p1!.hp.max).toBe(25);
+    expect(room.resources.p1!.hp.current).toBe(25);
+
+    manager.removeEffect(room, a, 'aid');
+    expect(room.resources.p1!.hp.max).toBe(25);
+    manager.removeEffect(room, b, 'aid');
+    expect(room.resources.p1!.hp.max).toBe(20);
+    expect(room.resources.p1!.hp.current).toBe(20);
+  });
+
   it('clearEffectsForPlayer снимает эффекты, состояния и концентрацию', () => {
     const manager = setup();
     const room = makeRoom({ controllers: { p1: 'lib1' }, resources: { p1: resources(20, 20) } });
@@ -1877,6 +1910,43 @@ describe('RoomManager эффекты', () => {
     expect(caster.conditions).toHaveLength(0);
     expect(ally.effects).toHaveLength(0);
     expect(room.resources.p1!.hp.max).toBe(20);
+  });
+
+  it('clearEffectsForPlayer гасит концентрацию источника снятого эффекта-цели', () => {
+    const manager = setup();
+    const room = makeRoom({ controllers: { p1: 'lib1', p2: 'lib2' } });
+    const caster = token('t1', { libraryItemId: 'lib1' });
+    const target = token('t2', { libraryItemId: 'lib2' });
+    room.scene.maps[0]!.tokens = [caster, target];
+    caster.effects = [
+      {
+        id: 'anchor',
+        name: 'Bless',
+        sourceKey: 'XPHB:Bless',
+        sourceId: 't1',
+        concentration: true,
+        anchor: true,
+        duration: { type: 'concentration' },
+        modifiers: [],
+      },
+    ];
+    target.effects = [
+      {
+        id: 'ef',
+        name: 'Bless',
+        sourceKey: 'XPHB:Bless',
+        sourceId: 't1',
+        concentration: true,
+        duration: { type: 'concentration' },
+        modifiers: [],
+      },
+    ];
+
+    const changed = manager.clearEffectsForPlayer(room, 'p2');
+
+    expect(target.effects).toHaveLength(0);
+    expect(caster.effects).toHaveLength(0);
+    expect(changed.map((c) => c.token.id)).toContain('t1');
   });
 });
 

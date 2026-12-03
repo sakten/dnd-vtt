@@ -23,6 +23,7 @@ import { hydrateRoom } from './roomNormalize';
 import * as Actor from './room/actor';
 import * as Combat from './room/combat';
 import * as Effects from './room/effects';
+import * as Hp from './room/hp';
 import * as Resources from './room/resources';
 import * as Tokens from './room/tokens';
 import { controllerIdOfToken, findTokenById, hasResourceFor, locateToken } from './room/helpers';
@@ -385,6 +386,15 @@ export class RoomManager {
 
   changeMaxHp(room: Room, token: Token, effect: EffectInstance, sign: 1 | -1) {
     Effects.changeMaxHp(this, room, token, effect, sign);
+  }
+
+  /** Серверный максимум HP персонажа: лист + уникальные maxHp-эффекты его токенов. */
+  characterMaxHp(room: Room, playerId: string) {
+    return Hp.characterMaxHp(room, playerId);
+  }
+
+  syncCharacterMaxHp(room: Room, playerId: string, opts: { heal?: boolean } = {}) {
+    return Hp.syncCharacterMaxHp(room, playerId, opts);
   }
 
   grantTempHp(room: Room, token: Token, amount: number) {

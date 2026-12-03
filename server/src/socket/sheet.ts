@@ -40,13 +40,17 @@ export function registerSheetHandlers(ctx: ConnCtx) {
     synced.hp = {
       ...synced.hp,
       max: hpMax,
-      current: prevRes ? Math.min(synced.hp.current, hpMax) : hpMax,
+      current: prevRes ? synced.hp.current : hpMax,
     };
     room.resources[playerId] = synced;
+    // Сначала учитываем уже висящие maxHp-эффекты (Aid и т.п.), затем
+    // добавляем/снимаем фичевые эффекты: иначе их бонус посчитается дважды.
+    manager.syncCharacterMaxHp(room, playerId);
     const changed = manager.characterTokens(room, playerId);
     for (const c of changed) {
       syncFeatureEffects(ctx, room, c.mapId, c.token, normalized.classes, normalized.choices, normalized.race);
     }
+    manager.syncCharacterMaxHp(room, playerId);
     socket.emit('sheet:update', { sheet: normalized });
     ctx.emitResources(room, playerId);
     emitChanged(room, changed);

@@ -188,9 +188,9 @@ function applyZonePayload(
     }
   }
   // Заряды кончились (Cordon of Arrows): стрелы истрачены — зона гаснет.
-  if (zone.charges !== undefined && zone.charges <= 0) removeZone(ctx, room, mapId, zone);
+  if (zone.charges !== undefined && zone.charges <= 0) expireZone(ctx, room, mapId, zone);
   // Guardian of Faith: нанеся суммарно 60 урона, страж исчезает.
-  if (zone.dealtLimit != null && (zone.dealtTotal ?? 0) >= zone.dealtLimit) removeZone(ctx, room, mapId, zone);
+  if (zone.dealtLimit != null && (zone.dealtTotal ?? 0) >= zone.dealtLimit) expireZone(ctx, room, mapId, zone);
   return changed;
 }
 
@@ -242,6 +242,17 @@ export function removeZone(ctx: ConnCtx, room: Room, mapId: string, zone: ZoneIn
   if (!map?.zones) return;
   for (const token of map.tokens) removeZoneEffects(ctx, room, mapId, token, zone.id);
   map.zones = map.zones.filter((z) => z.id !== zone.id);
+}
+
+/**
+ * Естественное окончание зоны (раунды/лимиты/заряды): вместе с зоной
+ * прекращается концентрация источника, иначе на кастере остаётся якорь.
+ */
+function expireZone(ctx: ConnCtx, room: Room, mapId: string, zone: ZoneInstance): void {
+  removeZone(ctx, room, mapId, zone);
+  if (zone.concentration && zone.sourceId) {
+    ctx.emitChanged(room, ctx.manager.clearConcentration(room, zone.sourceId));
+  }
 }
 
 /** Уровень заклинания-источника зоны (undefined — не заклинание/неизвестно). */
@@ -461,7 +472,7 @@ export function tickZones(ctx: ConnCtx, room: Room, mapId: string, token: Token,
       zone.duration.rounds -= 1;
       changed = true;
       if (zone.duration.rounds <= 0) {
-        removeZone(ctx, room, mapId, zone);
+        expireZone(ctx, room, mapId, zone);
         continue;
       }
     }
@@ -475,7 +486,7 @@ export function tickZones(ctx: ConnCtx, room: Room, mapId: string, token: Token,
       zone.maxRounds -= 1;
       changed = true;
       if (zone.maxRounds <= 0) {
-        removeZone(ctx, room, mapId, zone);
+        expireZone(ctx, room, mapId, zone);
         continue;
       }
     }

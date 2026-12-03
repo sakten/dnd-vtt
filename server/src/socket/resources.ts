@@ -4,7 +4,6 @@ import {
   applyRest,
   arcaneRecoveryBudget,
   deathSaveAdvantage,
-  effectiveCharacterMaxHp,
   isRecord,
   rollDice,
   sanitizeResources,
@@ -32,8 +31,10 @@ export function registerResourceHandlers(ctx: ConnCtx) {
       const sheet = room.sheets[playerId];
       const classes = sheet?.classes ?? [];
       const mods = sheet ? sheetMods(sheet.abilities) : sheetMods(DEFAULT_ABILITIES);
-      const hpMax = sheet ? effectiveCharacterMaxHp(sheet) : undefined;
+      // hp.max не берём у клиента: лист + агрегированные maxHp-эффекты.
+      const hpMax = sheet ? manager.characterMaxHp(room, playerId) : undefined;
       room.resources[playerId] = sanitizeResources(payload as PlayerResources, classes, mods, hpMax, sheet?.choices, sheet?.race);
+      if (sheet) manager.syncCharacterMaxHp(room, playerId);
       const changed = manager.characterTokens(room, playerId);
       ctx.emitResources(room, playerId);
       emitChanged(room, changed);

@@ -43,6 +43,7 @@ import type { Room } from '../roomTypes';
 import { actorStats, creatureTypeOf } from './actor';
 import { abilitiesForToken, syncTurnSpeed, turnStateFor } from './combat';
 import { controllerIdOfToken } from './helpers';
+import { syncCharacterMaxHp } from './hp';
 import { revertShape, shapeGrid } from './shape';
 
 /** Зависимости домена эффектов: сохранение и зеркалирование HP персонажа в токены. */
@@ -445,6 +446,14 @@ export function changeMaxHp(m: EffectsDeps, room: Room, token: Token, effect: Ef
   if (!bonus) return;
   const controllerId = controllerIdOfToken(room, token);
   const res = controllerId ? room.resources[controllerId] : undefined;
+  // У персонажа max HP — производное от листа и всех его maxHp-эффектов:
+  // пересчитываем целиком, чтобы один и тот же фит на двух токенах не удваивался.
+  if (controllerId && res && room.sheets[controllerId]) {
+    syncCharacterMaxHp(room, controllerId, { heal: sign > 0 });
+    m.characterTokens(room, controllerId);
+    return;
+  }
+  // Легаси-случай: контролёр без листа (старые/тестовые комнаты) — прежний инкремент.
   if (controllerId && res && res.hp.max > 0) {
     res.hp.max = Math.max(1, res.hp.max + sign * bonus);
     if (sign > 0 && bonus > 0) res.hp.current += bonus;
@@ -763,6 +772,14 @@ export function clearEffectsForPlayer(m: EffectsDeps, room: Room, playerId: stri
       const ending = [...token.effects];
       token.effects = [];
       finalizeRemovedEffects(m, room, token, ending);
+      // Эффекты-цели с концентрацией: если это была последняя цель, концентрация
+      // источника должна погаснуть, а не остаться висеть без эффектов.
+      for (const effect of ending) {
+        if (!effect.concentration || !effect.sourceId || !effect.sourceKey) continue;
+        for (const c of pruneConcentration(m, room, effect.sourceId, effect.sourceKey)) {
+          changed.set(c.token.id, c);
+        }
+      }
       changed.set(token.id, { mapId: map.id, token });
     }
   }

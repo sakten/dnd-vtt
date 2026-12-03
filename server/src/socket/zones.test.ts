@@ -57,6 +57,35 @@ describe('движок зон', () => {
     expect(aura?.conditions).toEqual(['blinded']);
   });
 
+  it('истечение зоны по раундам снимает концентрацию кастера', () => {
+    const { room, f } = setup();
+    const caster = room.scene.maps[0]!.tokens[0]!;
+    f.ctx.manager.applyEffect(room, caster, {
+      id: 'anchor',
+      name: 'Зона',
+      sourceKey: 'TEST:Zone',
+      sourceId: 't1',
+      concentration: true,
+      anchor: true,
+      duration: { type: 'concentration' },
+      modifiers: [],
+    });
+    const zone = createZoneFromDef(f.ctx, {
+      caster,
+      mapId: 'm1',
+      def: { ...zoneDef, concentration: true },
+      stats: { ability: 'wis', mod: 3, dc: 14, attack: 5 },
+      origin: { x: 250, y: 100 },
+    })!;
+    zone.duration = { type: 'rounds', rounds: 1 };
+    zone.maxRounds = 1;
+
+    tickZones(f.ctx, room, 'm1', caster, 'start');
+
+    expect(room.scene.maps[0]!.zones.some((z) => z.id === zone.id)).toBe(false);
+    expect(caster.effects.some((e) => e.concentration)).toBe(false);
+  });
+
   it('Guardian of Faith: нанеся суммарно 60 урона, зона исчезает', () => {
     const { room, f } = setup();
     const caster = room.scene.maps[0]!.tokens[0]!;

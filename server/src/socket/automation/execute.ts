@@ -972,6 +972,8 @@ export function executeAutomation(ctx: ConnCtx, input: AutomationInput): { attac
   const kind = dispatchKind(def, { hasStats: !!stats, hasExpression: !!expression });
 
   if (kind === 'utility') {
+    // Utility-концентрация (Far Step и подобные) тоже снимает прошлую концентрацию.
+    if (def.concentration) dropConcentration(ctx, room, caster);
     // Thunder Step: вспышка в покинутой точке — сразу после телепорта кастера/пассажира.
     const leavingBurst = def.utility?.kind === 'teleport' ? def.utility.fromBurst : undefined;
     const departure = leavingBurst ? { x: caster.x, y: caster.y, w: caster.w, h: caster.h } : null;
