@@ -1,4 +1,4 @@
-import type { Spell } from 'shared';
+import type { Spell } from 'shared/domain';
 
 /** Визуал заклинания: глиф, акцент (эффект) и цвет рамки (школа). */
 

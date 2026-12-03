@@ -1,7 +1,7 @@
 import { mkdirSync, writeFileSync } from 'node:fs';
 import { dirname, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { CLASSES, normalizeSpell, type RawSpell } from 'shared';
+import { CLASSES, normalizeSpell, type RawSpell } from 'shared/rules';
 
 /**
  * Сборка `shared/src/data/spells.json` из данных 5e.tools (Ф5).

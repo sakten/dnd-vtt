@@ -1,6 +1,12 @@
 import { describe, expect, it } from 'vitest';
 import spellsData from 'shared/spellsData';
-import { emptyResources, emptyTurnState, type Spell, type SpellDef, type Token } from 'shared';
+import {
+  emptyTurnState,
+  type Spell,
+  type SpellDef,
+  type Token,
+} from 'shared/domain';
+import { emptyResources } from 'shared/rules';
 import { AUTOMATION_SPECS, materializeSpell } from 'shared/automation';
 import {
   canSpendSlot,

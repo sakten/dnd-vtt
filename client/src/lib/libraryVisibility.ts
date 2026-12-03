@@ -1,4 +1,4 @@
-import type { LibraryItem } from 'shared';
+import type { LibraryItem } from 'shared/domain';
 import type { GameState } from '../store/types';
 import { characterNameOf, isDmWith } from './control';
 

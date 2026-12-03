@@ -1,6 +1,8 @@
 import { fireEvent, render, screen, within } from '@testing-library/react';
 import { beforeEach, describe, expect, it } from 'vitest';
-import { emptyResources, normalizeSheet, type AttackEntry } from 'shared';
+import { type AttackEntry } from 'shared/domain';
+import { emptyResources } from 'shared/rules';
+import { normalizeSheet } from 'shared';
 import { fakeSocket, makeMap, makeScene, makeToken } from '../test/fixtures';
 import { useGameStore } from '../store/useGameStore';
 import ActionPanel from './ActionPanel';

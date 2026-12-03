@@ -1,4 +1,4 @@
-import type { GridSettings, MapInfo, Token } from 'shared';
+import type { GridSettings, MapInfo, Token } from 'shared/domain';
 import { useGameStore } from './useGameStore';
 import { activeGridOf, activeMapOf, characterTokenOf, tokenById } from './selectors';
 

@@ -1,10 +1,6 @@
 import { useState } from 'react';
-import {
-  CONDITION_KEYS,
-  conditionName,
-  type ConditionInstance,
-  type ConditionKey,
-} from 'shared';
+import { type ConditionInstance, type ConditionKey } from 'shared/domain';
+import { CONDITION_KEYS, conditionName } from 'shared/rules';
 import ConditionIcon from './ConditionIcon';
 import { t } from '../i18n';
 import { conditionHint, conditionLabel } from '../i18n/domain';

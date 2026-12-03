@@ -1,5 +1,6 @@
 import { Line, Rect } from 'react-konva';
-import { areaCellsSpread, zoneWallSegments, type GridSettings, type Wall, type ZoneInstance } from 'shared';
+import { type GridSettings, type Wall, type ZoneInstance } from 'shared/domain';
+import { areaCellsSpread, zoneWallSegments } from 'shared/rules';
 
 interface Props {
   zones: ZoneInstance[];

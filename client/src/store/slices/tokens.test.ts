@@ -1,5 +1,5 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
-import { DEFAULT_GRID, emptyCombatState, emptyTurnState } from 'shared';
+import { DEFAULT_GRID, emptyCombatState, emptyTurnState } from 'shared/domain';
 import { fakeSocket, makeMap, makeToken, type EmittedEvent } from '../../test/fixtures';
 import { clearOutbox, setOutboxGate } from '../../net/outbox';
 import { useGameStore } from '../useGameStore';

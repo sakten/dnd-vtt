@@ -1,7 +1,8 @@
 import { mkdirSync, writeFileSync } from 'node:fs';
 import { dirname, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { collectText, type AbilityKey } from 'shared';
+import { type AbilityKey } from 'shared/domain';
+import { collectText } from 'shared/rules';
 
 /**
  * Сборка `shared/src/data/feats.json` из данных 5e.tools (R8.8, слой выборов).

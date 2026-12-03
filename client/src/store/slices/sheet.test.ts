@@ -1,5 +1,7 @@
 import { beforeEach, describe, expect, it } from 'vitest';
-import { emptyResources, normalizeSheet, type PlayerResources } from 'shared';
+import { type PlayerResources } from 'shared/domain';
+import { emptyResources } from 'shared/rules';
+import { normalizeSheet } from 'shared';
 import { fakeSocket, type EmittedEvent } from '../../test/fixtures';
 import { useGameStore } from '../useGameStore';
 

@@ -1,4 +1,4 @@
-import type { Wall } from 'shared';
+import type { Wall } from 'shared/domain';
 import { loadImageData, type ImageAnalysis } from './imageData';
 import { detectWalls, type WallDetectParams } from './wallDetect';
 

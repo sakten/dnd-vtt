@@ -1,6 +1,12 @@
 import { useMemo, useState } from 'react';
 import {
   abilityMod,
+  type CharacterSheet,
+  type ClassLevel,
+  type SheetSpell,
+  type Spell,
+} from 'shared/domain';
+import {
   casterClasses,
   casterLevelOf,
   cantripsMax,
@@ -19,11 +25,7 @@ import {
   sheetProficiencyBonus,
   spellcastingAbility,
   spellsMax,
-  type CharacterSheet,
-  type ClassLevel,
-  type SheetSpell,
-  type Spell,
-} from 'shared';
+} from 'shared/rules';
 import { useSpells } from '../lib/useSpells';
 import { t } from '../i18n';
 import { spellDisplayName } from '../i18n/names';

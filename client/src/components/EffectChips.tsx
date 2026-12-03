@@ -1,4 +1,5 @@
-import { CONDITION_KEYS, spellVariantDef, type AbilityKey, type EffectInstance, type Spell } from 'shared';
+import { type AbilityKey, type EffectInstance, type Spell } from 'shared/domain';
+import { CONDITION_KEYS, spellVariantDef } from 'shared/rules';
 import { t, type MessageKey } from '../i18n';
 import { abilityName, conditionLabel, damageLabel, effectDurationText, effectSummaryText, skillName } from '../i18n/domain';
 import ChipRow from './ChipRow';

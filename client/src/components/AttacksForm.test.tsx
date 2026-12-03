@@ -1,6 +1,8 @@
 import { fireEvent, render } from '@testing-library/react';
 import { describe, expect, it, vi } from 'vitest';
-import { emptyAttack, WEAPONS, type AttackEntry, type WeaponContext } from 'shared';
+import { type AttackEntry } from 'shared/domain';
+import { WEAPONS, type WeaponContext } from 'shared/rules';
+import { emptyAttack } from 'shared';
 import AttacksForm from './AttacksForm';
 
 const ctx: WeaponContext = { abilities: { str: 14, dex: 12 }, classes: [] };

@@ -1,4 +1,4 @@
-import type { Wall } from 'shared';
+import type { Wall } from 'shared/domain';
 
 export interface DoorGeometry {
   /** Петля — первая точка сегмента (x1,y1). */

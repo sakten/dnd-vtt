@@ -11,7 +11,7 @@ import {
   type Token,
   type VisionSettings,
   type Wall,
-} from 'shared';
+} from 'shared/domain';
 
 export function updateMap(scene: Scene, mapId: string, updater: (map: MapInfo) => MapInfo): Scene {
   const idx = scene.maps.findIndex((m) => m.id === mapId);

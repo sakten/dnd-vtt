@@ -1,14 +1,13 @@
 import {
   DEFAULT_SPEED,
-  mergeConditions,
-  valuesEqual,
   type ConditionInstance,
   type Faction,
   type Sense,
   type Token,
   type TokenFields,
   type TokenStatblock,
-} from 'shared';
+} from 'shared/domain';
+import { mergeConditions, valuesEqual } from 'shared/rules';
 
 /** Всё, что TokenMenu держит в локальном черновике. */
 export interface TokenMenuSnapshot {

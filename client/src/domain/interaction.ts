@@ -1,4 +1,20 @@
-import { cellCenter, nearestPointOnSegment, pointCell, snapWallAnchor, snapWallJoint, spellCastDirection, type ActionCost, type AreaSpec, type ConditionKey, type FlexCastMode, type MetamagicCast, type Token, type WallPushSide } from 'shared';
+import {
+  type ActionCost,
+  type AreaSpec,
+  type ConditionKey,
+  type FlexCastMode,
+  type MetamagicCast,
+  type Token,
+} from 'shared/domain';
+import {
+  cellCenter,
+  nearestPointOnSegment,
+  pointCell,
+  snapWallAnchor,
+  snapWallJoint,
+  spellCastDirection,
+  type WallPushSide,
+} from 'shared/rules';
 
 /** Точка в мировых координатах карты. */
 export interface Point {

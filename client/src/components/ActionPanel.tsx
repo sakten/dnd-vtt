@@ -1,6 +1,46 @@
 import { useCallback, useEffect, useRef, useState, type MouseEvent as ReactMouseEvent, type ReactNode } from 'react';
 import { createPortal } from 'react-dom';
-import { actionTargeting, BAIT_AND_SWITCH_ACTION, BASE_ACTIONS, abilityMod, automationForAction, canFly, CELESTIAL_REVELATION_ID, druidLevelOf, featureActionAutomation, featureChoiceOptions, FLY_STEP_FEET, hasMoonCircle, invocationActionCast, invocationAtWillSpells, isHigh, isUnarmedAttack, knownMetamagic, LAY_ON_HANDS_ACTION, LAY_ON_HANDS_POISON_COST, legendaryOnly, masteryAccessible, QUICKENED_SPELL_KEY, raceActionAutomation, raceActionChoiceOptions, restrictionsFor, SHARPEN_THE_BLADE_ACTION, silencedByZones, SMITE_SPELLS, slotSpendable, SUBTLE_SPELL_KEY, weaponByKey, weaponHasProperty, weaponMastery, type ActionCost, type ActionDef, type AttackEntry, type Spell } from 'shared';
+import {
+  actionTargeting,
+  abilityMod,
+  type ActionCost,
+  type ActionDef,
+  type AttackEntry,
+  type Spell,
+} from 'shared/domain';
+import {
+  BAIT_AND_SWITCH_ACTION,
+  BASE_ACTIONS,
+  automationForAction,
+  canFly,
+  CELESTIAL_REVELATION_ID,
+  druidLevelOf,
+  featureActionAutomation,
+  featureChoiceOptions,
+  FLY_STEP_FEET,
+  hasMoonCircle,
+  invocationActionCast,
+  invocationAtWillSpells,
+  isHigh,
+  isUnarmedAttack,
+  knownMetamagic,
+  LAY_ON_HANDS_ACTION,
+  LAY_ON_HANDS_POISON_COST,
+  legendaryOnly,
+  masteryAccessible,
+  QUICKENED_SPELL_KEY,
+  raceActionAutomation,
+  raceActionChoiceOptions,
+  restrictionsFor,
+  SHARPEN_THE_BLADE_ACTION,
+  silencedByZones,
+  SMITE_SPELLS,
+  slotSpendable,
+  SUBTLE_SPELL_KEY,
+  weaponByKey,
+  weaponHasProperty,
+  weaponMastery,
+} from 'shared/rules';
 import { useGameStore } from '../store/useGameStore';
 import { activeGridOf } from '../store/selectors';
 

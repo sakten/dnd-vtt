@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import type { Wall } from 'shared';
+import type { Wall } from 'shared/domain';
 import { doorGeometry, doorLeafEnd, doorLeaves, type DoorLeaf } from './doorRender';
 
 const door = (x1: number, y1: number, x2: number, y2: number, open = false): Wall => ({

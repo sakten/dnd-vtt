@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import type { SpellDef } from 'shared';
+import type { SpellDef } from 'shared/domain';
 import { useGameStore } from '../store/useGameStore';
 import { t } from '../i18n';
 import { blankRecord } from '../lib/spellConstructor';

@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import { areaCellKey, type Wall } from 'shared';
+import { type Wall } from 'shared/domain';
+import { areaCellKey } from 'shared/rules';
 import { visibleWallPieces, wallPointVisible } from './wallRender';
 
 const grid = { size: 50, offsetX: 0, offsetY: 0 };

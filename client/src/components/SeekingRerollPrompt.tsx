@@ -1,4 +1,4 @@
-import type { PromptOffer } from 'shared';
+import type { PromptOffer } from 'shared/domain';
 import { t } from '../i18n';
 import PromptFrame from './PromptFrame';
 

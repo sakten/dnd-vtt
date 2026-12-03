@@ -1,6 +1,6 @@
 import { fireEvent, render, screen } from '@testing-library/react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
-import { type LibraryItem } from 'shared';
+import { type LibraryItem } from 'shared/domain';
 import { fakeSocket, makeScene, type EmittedEvent } from '../test/fixtures';
 import { useGameStore } from '../store/useGameStore';
 import TokenPanel from './TokenPanel';

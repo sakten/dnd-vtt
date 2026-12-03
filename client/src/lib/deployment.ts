@@ -1,4 +1,4 @@
-import type { DeploymentArea, MapInfo } from 'shared';
+import type { DeploymentArea, MapInfo } from 'shared/domain';
 import { activeMapOf } from '../store/selectors';
 import type { GameState } from '../store/types';
 import { canAddLibraryItemWith, canControlTokenWith, characterNameOf, isDmWith } from './control';

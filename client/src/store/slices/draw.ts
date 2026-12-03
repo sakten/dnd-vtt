@@ -1,4 +1,4 @@
-import type { DrawStroke } from 'shared';
+import type { DrawStroke } from 'shared/domain';
 import type { MessageKey } from '../../i18n';
 import { newId } from '../../lib/id';
 import { emitInMap } from '../helpers';

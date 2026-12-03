@@ -1,5 +1,5 @@
 import { beforeEach, describe, expect, it } from 'vitest';
-import { DEFAULT_GRID, emptyCombatState } from 'shared';
+import { DEFAULT_GRID, emptyCombatState } from 'shared/domain';
 import { fakeSocket, makeMap, type EmittedEvent } from '../../test/fixtures';
 import { useGameStore } from '../useGameStore';
 

@@ -1,10 +1,6 @@
 import { useEffect, useMemo, useState } from 'react';
-import {
-  ARCANE_RECOVERY_MAX_SLOT_LEVEL,
-  arcaneRecoveryBudget,
-  type PlayerResources,
-  type ResourceItem,
-} from 'shared';
+import { type PlayerResources, type ResourceItem } from 'shared/domain';
+import { ARCANE_RECOVERY_MAX_SLOT_LEVEL, arcaneRecoveryBudget } from 'shared/rules';
 import { useGameStore } from '../store/useGameStore';
 import { t } from '../i18n';
 import { resourceLabel } from '../i18n/domain';

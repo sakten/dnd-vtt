@@ -1,7 +1,7 @@
 import { writeFileSync } from 'node:fs';
 import { dirname, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { stripTags } from 'shared';
+import { stripTags } from 'shared/rules';
 
 /**
  * Сборка `shared/src/data/races.json` из данных 5e.tools: все виды PHB 2024 (XPHB)

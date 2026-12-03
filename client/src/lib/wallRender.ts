@@ -1,4 +1,5 @@
-import { areaCellKey, type Wall } from 'shared';
+import { type Wall } from 'shared/domain';
+import { areaCellKey } from 'shared/rules';
 
 /** Сетка, по которой режем стены на участки (клетка + смещение). */
 export interface WallGrid {

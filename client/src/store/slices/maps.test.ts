@@ -1,5 +1,5 @@
 import { beforeEach, describe, expect, it } from 'vitest';
-import { DEFAULT_GRID, MAX_DEPLOYMENT_AREAS, MAX_FOG_CELLS, MAX_LIGHT_AREAS, MAX_MAP_LIGHTS, MAX_WALL_SEGMENTS } from 'shared';
+import { DEFAULT_GRID, MAX_DEPLOYMENT_AREAS, MAX_FOG_CELLS, MAX_LIGHT_AREAS, MAX_MAP_LIGHTS, MAX_WALL_SEGMENTS } from 'shared/domain';
 import { fakeSocket, makeScene, type EmittedEvent } from '../../test/fixtures';
 import { clearThrottled } from '../helpers';
 import { useGameStore } from '../useGameStore';

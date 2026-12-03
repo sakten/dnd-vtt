@@ -1,5 +1,6 @@
 import { render, screen } from '@testing-library/react';
-import { CONDITION_NAMES, type ConditionInstance } from 'shared';
+import { type ConditionInstance } from 'shared/domain';
+import { CONDITION_NAMES } from 'shared/rules';
 import { describe, expect, it } from 'vitest';
 import ConditionChips from './ConditionChips';
 

@@ -1,5 +1,5 @@
 import { useRef, useState } from 'react';
-import type { MapInfo } from 'shared';
+import type { MapInfo } from 'shared/domain';
 import { useGameStore } from '../store/useGameStore';
 import { fogCellsAround, fogCellsBetween, withFogCells, type RectPreview, type WorldPoint } from './fog';
 

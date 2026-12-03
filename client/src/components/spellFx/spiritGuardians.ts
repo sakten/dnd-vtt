@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import type { ZoneInstance } from 'shared';
+import type { ZoneInstance } from 'shared/domain';
 import { ghostTex, glowTex, ringTex, shadowTex, sparkTex } from './textures';
 
 /**

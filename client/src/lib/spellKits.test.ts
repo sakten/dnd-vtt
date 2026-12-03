@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { automationForSpell } from 'shared';
+import { automationForSpell } from 'shared/rules';
 import spellsData from 'shared/spellsData';
 import {
   KIT_DELIVERIES,

@@ -1,15 +1,12 @@
 import { useMemo, useState } from 'react';
+import { type AbilityKey, type AttackEntry } from 'shared/domain';
 import {
-  ABILITIES,
-  SKILLS,
-  attackIsActive,
   combineRollMode,
   loadoutOf,
   weaponContextOf,
   withRollParts,
-  type AbilityKey,
-  type AttackEntry,
-} from 'shared';
+} from 'shared/rules';
+import { ABILITIES, SKILLS, attackIsActive } from 'shared';
 import { useGameStore } from '../store/useGameStore';
 import { activeMapOf, characterTokenOf } from '../store/selectors';
 import { canControlWith } from '../lib/control';

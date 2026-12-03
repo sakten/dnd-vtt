@@ -1,5 +1,6 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
-import type { DiceRollResult, SpellFxPayload } from 'shared';
+import type { SpellFxPayload } from 'shared/domain';
+import type { DiceRollResult } from 'shared';
 import { useGameStore } from '../useGameStore';
 import { FX_STALE_MS, MAX_FX_QUEUE, fxStale } from './fx';
 

@@ -1,5 +1,6 @@
 import { useMemo, useState, type ReactNode } from 'react';
-import { CUSTOM_SPELL_PREFIX, type Spell } from 'shared';
+import { type Spell } from 'shared/domain';
+import { CUSTOM_SPELL_PREFIX } from 'shared/rules';
 import { spellLevelLabel, spellMechanicsShort, spellSchoolLabel } from '../lib/spellText';
 import { t } from '../i18n';
 import { spellDisplayName } from '../i18n/names';

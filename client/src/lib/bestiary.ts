@@ -1,4 +1,4 @@
-import type { BestiaryEntry } from 'shared';
+import type { BestiaryEntry } from 'shared/domain';
 
 let cache: BestiaryEntry[] | null = null;
 let pending: Promise<BestiaryEntry[]> | null = null;

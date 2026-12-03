@@ -1,11 +1,7 @@
 import type { ReactNode } from 'react';
-import {
-  CONDITION_KEYS,
-  DAMAGE_TYPES,
-  REACTIVE_TRIGGER_EVENTS,
-  type AbilityKey,
-  type ConditionKey,
-} from 'shared';
+import { REACTIVE_TRIGGER_EVENTS, type AbilityKey, type ConditionKey } from 'shared/domain';
+import { CONDITION_KEYS } from 'shared/rules';
+import { DAMAGE_TYPES } from 'shared';
 import type { EffectTriggerSpec, EffectTriggers, TriggerAction, ValueExpr } from 'shared/automation';
 import { t, type MessageKey } from '../i18n';
 import { abilityName, conditionLabel, damageLabel } from '../i18n/domain';

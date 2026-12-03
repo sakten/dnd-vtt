@@ -1,12 +1,10 @@
 import {
-  BASE_ACTIONS,
-  loadoutOf,
-  weaponContextOf,
   type AttackEntry,
   type AttackRangeType,
   type CharacterSheet,
   type Token,
-} from 'shared';
+} from 'shared/domain';
+import { BASE_ACTIONS, loadoutOf, weaponContextOf } from 'shared/rules';
 import type { TargetingState } from '../domain/interaction';
 
 /** Атаки актора для подписей прицеливания: лист контролёра или сам токен (производный лоадаут). */

@@ -1,5 +1,5 @@
 import { beforeEach, describe, expect, it } from 'vitest';
-import type { DrawStroke } from 'shared';
+import type { DrawStroke } from 'shared/domain';
 import { useGameStore } from '../useGameStore';
 import { MAX_STROKES, STROKE_TTL_MS } from './draw';
 

@@ -1,6 +1,6 @@
 ﻿import { useEffect, useRef } from 'react';
 import * as THREE from 'three';
-import type { MapInfo } from 'shared';
+import type { MapInfo } from 'shared/domain';
 import { useGameStore } from '../../store/useGameStore';
 import { fxStale } from '../../store/slices/fx';
 import { activeGridOf, activeMapOf, tokenById } from '../../store/selectors';

@@ -1,16 +1,14 @@
 import { useEffect, useRef, useState } from 'react';
 import {
   DEFAULT_SPEED,
-  druidLevelOf,
-  hasMoonCircle,
   statNumber,
-  valuesEqual,
   type ConditionInstance,
   type Faction,
   type Sense,
   type TokenFields,
   type TokenStatblock,
-} from 'shared';
+} from 'shared/domain';
+import { druidLevelOf, hasMoonCircle, valuesEqual } from 'shared/rules';
 import { useGameStore } from '../store/useGameStore';
 import { acBreakdownOf, acTipOf } from '../lib/ac';
 import { t, type MessageKey } from '../i18n';

@@ -1,5 +1,6 @@
 import { useMemo, useState } from 'react';
-import { ABILITIES, type AbilityKey, type Spell, type TokenStatblock } from 'shared';
+import { type AbilityKey, type Spell, type TokenStatblock } from 'shared/domain';
+import { ABILITIES } from 'shared';
 import { useSpells } from '../lib/useSpells';
 import { t } from '../i18n';
 import { spellDisplayName } from '../i18n/names';

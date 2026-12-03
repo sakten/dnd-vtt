@@ -1,7 +1,8 @@
 import { writeFileSync } from 'node:fs';
 import { dirname, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { collectText, firstSentence, type ManeuverEntry, type ManeuversData } from 'shared';
+import { type ManeuverEntry, type ManeuversData } from 'shared/domain';
+import { collectText, firstSentence } from 'shared/rules';
 
 /**
  * Сборка `shared/src/data/maneuvers.json` из 5e.tools (XPHB, 2024).

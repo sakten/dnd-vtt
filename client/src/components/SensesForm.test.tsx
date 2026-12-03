@@ -1,5 +1,5 @@
 import { fireEvent, render, screen } from '@testing-library/react';
-import { DEFAULT_SENSE_RANGES, MAX_SENSES, SENSE_TYPES, type Sense } from 'shared';
+import { DEFAULT_SENSE_RANGES, MAX_SENSES, SENSE_TYPES, type Sense } from 'shared/domain';
 import { describe, expect, it, vi } from 'vitest';
 import SensesForm from './SensesForm';
 

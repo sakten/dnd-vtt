@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import { normalizeSheet, type AttackEntry, type Wall } from 'shared';
+import { type AttackEntry, type Wall } from 'shared/domain';
+import { normalizeSheet } from 'shared';
 import { makeToken } from '../test/fixtures';
 import type { TargetingState } from '../domain/interaction';
 import { attackEntryOf, attackRangeTypeOf, attacksOf } from './tableAttacks';

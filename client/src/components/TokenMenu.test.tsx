@@ -1,6 +1,6 @@
 import { act, fireEvent, render, screen } from '@testing-library/react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
-import { DEFAULT_GRID } from 'shared';
+import { DEFAULT_GRID } from 'shared/domain';
 import { fakeSocket, makeMap, makeToken, type EmittedEvent } from '../test/fixtures';
 import { useGameStore } from '../store/useGameStore';
 import TokenMenu from './TokenMenu';

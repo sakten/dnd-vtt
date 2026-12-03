@@ -1,7 +1,8 @@
 import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { dirname, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { bestiaryEntryFromRaw, type BestiaryEntry, type RawBestiaryMonster } from 'shared';
+import { type BestiaryEntry, type RawBestiaryMonster } from 'shared/domain';
+import { bestiaryEntryFromRaw } from 'shared/rules';
 
 /**
  * Сборка `shared/src/data/bestiary.json` из данных 5e.tools (R8.9).

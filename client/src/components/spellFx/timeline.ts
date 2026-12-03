@@ -1,4 +1,5 @@
-import { cellCenter, pointCell, type AreaSpec, type SpellFxPayload } from 'shared';
+import { type AreaSpec, type SpellFxPayload } from 'shared/domain';
+import { cellCenter, pointCell } from 'shared/rules';
 import { ARCANE_COLOR, damageTypeColor } from '../../lib/damageColors';
 
 export interface WorldPoint {

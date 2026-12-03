@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import type { FogState } from 'shared';
+import type { FogState } from 'shared/domain';
 import { fogCellsAround, fogCellsBetween, fogRects, isCellHidden, withFogCells } from './fog';
 
 const fog = (hidden: string[] = []): FogState => ({ size: 50, offsetX: 0, offsetY: 0, hidden });

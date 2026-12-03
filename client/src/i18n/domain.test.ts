@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+import { type ClassLevel, type EffectInstance, type Modifier } from 'shared/domain';
 import {
   BASE_ACTIONS,
   CLASSES,
@@ -6,10 +7,7 @@ import {
   CONDITION_NAMES,
   WEAPONS,
   reactionFeatures,
-  type ClassLevel,
-  type EffectInstance,
-  type Modifier,
-} from 'shared';
+} from 'shared/rules';
 import { setLocale } from './index';
 import { ru } from './ru';
 import { en } from './en';

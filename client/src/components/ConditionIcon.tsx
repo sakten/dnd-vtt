@@ -1,4 +1,4 @@
-import type { ConditionKey } from 'shared';
+import type { ConditionKey } from 'shared/domain';
 
 /**
  * Линейные SVG-глифы состояний (viewBox 24×24, stroke=currentColor).

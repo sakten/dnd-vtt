@@ -1,25 +1,25 @@
 import { useEffect, useRef, useState } from 'react';
 import {
-  ABILITIES,
-  CLASS_LIST,
   DEFAULT_SPEED,
   MAX_CLASSES,
-  SKILLS,
   abilityMod,
-  classSaves,
-  computedMaxHp,
-  conditionImmunities,
-  normalizeSheet,
-  raceSkill,
-  raceSpeed,
-  sheetProficiencyExpr,
-  subclassList,
   type AbilityKey,
   type CharacterSheet,
   type ClassLevel,
   type RaceSelection,
   type SkillLevel,
-} from 'shared';
+} from 'shared/domain';
+import {
+  CLASS_LIST,
+  classSaves,
+  computedMaxHp,
+  conditionImmunities,
+  raceSkill,
+  raceSpeed,
+  sheetProficiencyExpr,
+  subclassList,
+} from 'shared/rules';
+import { ABILITIES, SKILLS, normalizeSheet } from 'shared';
 import { useGameStore } from '../store/useGameStore';
 import { useCharacterToken } from '../store/hooks';
 import { t } from '../i18n';

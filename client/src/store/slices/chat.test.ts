@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import type { TextMessage } from 'shared';
+import type { TextMessage } from 'shared/domain';
 import { fakeSocket, type EmittedEvent } from '../../test/fixtures';
 import { useGameStore } from '../useGameStore';
 

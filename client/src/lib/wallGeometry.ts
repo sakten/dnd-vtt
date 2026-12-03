@@ -1,4 +1,4 @@
-import type { Wall } from 'shared';
+import type { Wall } from 'shared/domain';
 
 /** Расстояние от точки до отрезка стены (для удаления правым кликом). */
 export function distToSegment(p: { x: number; y: number }, w: Wall): number {

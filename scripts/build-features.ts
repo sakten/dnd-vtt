@@ -1,7 +1,7 @@
 import { mkdirSync, writeFileSync } from 'node:fs';
 import { dirname, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { CLASSES, collectText, firstSentence } from 'shared';
+import { CLASSES, collectText, firstSentence } from 'shared/rules';
 
 /**
  * Сборка `shared/src/data/features.json` из данных 5e.tools (R8.8).

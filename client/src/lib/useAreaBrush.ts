@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { snapToGrid, type MapInfo } from 'shared';
+import { snapToGrid, type MapInfo } from 'shared/domain';
 import { useGameStore } from '../store/useGameStore';
 import { newId } from './id';
 import type { RectPreview, WorldPoint } from './fog';

@@ -1,4 +1,4 @@
-import type { RollMessage } from 'shared';
+import type { RollMessage } from 'shared/domain';
 
 /** Исход атаки/спасброска/проверки для галочки-крестика (в прочих бросках исхода нет). */
 export function rollOutcome(

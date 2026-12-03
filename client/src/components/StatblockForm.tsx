@@ -1,12 +1,11 @@
 import {
-  ABILITIES,
-  CREATURE_TYPES,
   DEFAULT_ABILITIES,
   abilityMod,
   type AbilityKey,
   type ActionDef,
   type TokenStatblock,
-} from 'shared';
+} from 'shared/domain';
+import { ABILITIES, CREATURE_TYPES } from 'shared';
 import { useState } from 'react';
 import { t } from '../i18n';
 import { abilityName, creatureTypeLabel } from '../i18n/domain';

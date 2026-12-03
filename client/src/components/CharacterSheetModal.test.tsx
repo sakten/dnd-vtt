@@ -1,6 +1,6 @@
 import { fireEvent, render, screen } from '@testing-library/react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
-import type { CharacterSheet } from 'shared';
+import type { CharacterSheet } from 'shared/domain';
 import { fakeSocket, makeMap, makeScene, makeToken, type EmittedEvent } from '../test/fixtures';
 import { useGameStore } from '../store/useGameStore';
 import { defaultSheet } from '../lib/sheet';

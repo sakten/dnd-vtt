@@ -1,4 +1,4 @@
-import type { Spell } from 'shared';
+import type { Spell } from 'shared/domain';
 
 let cache: Spell[] | null = null;
 let pending: Promise<Spell[]> | null = null;

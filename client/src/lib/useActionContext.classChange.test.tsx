@@ -1,6 +1,7 @@
 import { act, renderHook, waitFor } from '@testing-library/react';
 import { beforeEach, describe, expect, it } from 'vitest';
-import { emptyResources, normalizeSheet } from 'shared';
+import { emptyResources } from 'shared/rules';
+import { normalizeSheet } from 'shared';
 import { fakeSocket, makeMap, makeScene, makeToken } from '../test/fixtures';
 import { useGameStore } from '../store/useGameStore';
 import { useActionContext } from './useActionContext';

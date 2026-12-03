@@ -1,4 +1,5 @@
-import { clampCells, isBanished, movementCost, snapToGrid, tokenCells, type Token } from 'shared';
+import { clampCells, snapToGrid, type Token } from 'shared/domain';
+import { isBanished, movementCost, tokenCells } from 'shared/rules';
 import { t } from '../../i18n';
 import { patchCombatTurn, patchToken, removeTokenById, replaceToken, upsertToken } from '../../domain/scene';
 import { emitInMap } from '../helpers';

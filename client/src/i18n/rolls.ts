@@ -1,4 +1,4 @@
-import type { RollKind, RollLabelParams } from 'shared';
+import type { RollKind, RollLabelParams } from 'shared/domain';
 import { t, type MessageKey } from './index';
 import { damageLabel } from './domain';
 

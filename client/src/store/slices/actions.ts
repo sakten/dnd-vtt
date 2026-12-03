@@ -16,7 +16,7 @@ import {
   type AimState,
   type InteractionCommand,
 } from '../../domain/interaction';
-import { areaCellKey, crossesWalls, isBanished, passengerIssue, pointCell, teleportCellsNearTargets, wallsWithZones } from 'shared';
+import { areaCellKey, crossesWalls, isBanished, passengerIssue, pointCell, teleportCellsNearTargets, wallsWithZones } from 'shared/rules';
 import { emitInMap } from '../helpers';
 import { activeGridOf, activeMapOf, tokenById } from '../selectors';
 import type { GameState, Slice } from '../types';

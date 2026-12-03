@@ -1,5 +1,6 @@
 ﻿import { useEffect, useMemo, useState } from 'react';
-import { bestiaryIconPath, bestiaryTokenFields, type BestiaryEntry, type MonsterSize } from 'shared';
+import { type BestiaryEntry, type MonsterSize } from 'shared/domain';
+import { bestiaryIconPath, bestiaryTokenFields } from 'shared/rules';
 import Modal from './Modal';
 import { loadBestiary } from '../lib/bestiary';
 import { useIsDm } from '../lib/control';

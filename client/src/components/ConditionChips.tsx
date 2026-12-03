@@ -1,4 +1,4 @@
-import { type ConditionInstance, type Spell } from 'shared';
+import { type ConditionInstance, type Spell } from 'shared/domain';
 import { t } from '../i18n';
 import { conditionHint, conditionLabel } from '../i18n/domain';
 import ChipRow from './ChipRow';

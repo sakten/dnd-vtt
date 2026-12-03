@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react';
-import { CUSTOM_SPELL_PREFIX, spellAutomated, spellByDesign, type Spell } from 'shared';
+import { type Spell } from 'shared/domain';
+import { CUSTOM_SPELL_PREFIX, spellAutomated, spellByDesign } from 'shared/rules';
 import { t } from '../i18n';
 import { loadSpellIcons, spellIconsSync } from '../lib/spellIcons';
 import { spellVisual } from '../lib/spellIcon';

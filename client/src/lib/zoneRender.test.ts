@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import type { ZoneInstance } from 'shared';
+import type { ZoneInstance } from 'shared/domain';
 import { zoneColor, zoneStyle } from './zoneRender';
 
 function zone(patch: Partial<ZoneInstance>): ZoneInstance {

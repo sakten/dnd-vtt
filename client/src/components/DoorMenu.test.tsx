@@ -1,6 +1,6 @@
 import { fireEvent, render, screen } from '@testing-library/react';
 import { beforeEach, describe, expect, it } from 'vitest';
-import type { Wall } from 'shared';
+import type { Wall } from 'shared/domain';
 import { fakeSocket, makeMap, makeScene, makeToken, type EmittedEvent } from '../test/fixtures';
 import { useGameStore } from '../store/useGameStore';
 import DoorMenu from './DoorMenu';

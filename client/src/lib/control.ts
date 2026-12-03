@@ -1,4 +1,5 @@
-import { controlsToken, isCharacterToken, type LibraryItem, type Token } from 'shared';
+import { type LibraryItem, type Token } from 'shared/domain';
+import { controlsToken, isCharacterToken } from 'shared/rules';
 import { useGameStore } from '../store/useGameStore';
 import { activeMapOf, characterTokenOf, tokenById } from '../store/selectors';
 

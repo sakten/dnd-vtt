@@ -1,4 +1,4 @@
-import type { SpellFxPayload } from 'shared';
+import type { SpellFxPayload } from 'shared/domain';
 import { rollAnimMs } from '../../lib/rollAnimTiming';
 import type { FxCast, GameState, Slice } from '../types';
 

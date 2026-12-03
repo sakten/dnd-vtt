@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react';
-import { crValue, wildShapeFormIssue, wildShapeLimit, type BestiaryEntry } from 'shared';
+import { type BestiaryEntry } from 'shared/domain';
+import { crValue, wildShapeFormIssue, wildShapeLimit } from 'shared/rules';
 import { loadBestiary } from '../lib/bestiary';
 import { t } from '../i18n';
 

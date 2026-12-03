@@ -8,7 +8,7 @@ import {
   type MapInfo,
   type Scene,
   type Token,
-} from 'shared';
+} from 'shared/domain';
 import type { AppSocket } from '../net/socket';
 
 export function makeToken(id: string, overrides: Partial<Token> = {}): Token {

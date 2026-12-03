@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import type { EffectInstance } from 'shared';
+import type { EffectInstance } from 'shared/domain';
 import { acBreakdownOf } from './ac';
 
 const acEffect = (modifiers: EffectInstance['modifiers']): EffectInstance => ({

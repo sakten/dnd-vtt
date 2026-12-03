@@ -1,18 +1,18 @@
 import { useEffect, useMemo, useState } from 'react';
+import { type GridSettings } from 'shared/domain';
 import {
   isBanished,
   mapLightCells,
   mapLights,
   wallsWithZones,
-  type GridSettings,
   type LightLevel,
-} from 'shared';
+} from 'shared/rules';
 import { useGameStore } from '../store/useGameStore';
 import { useActiveMap } from '../store/hooks';
 import { activeGridOf } from '../store/selectors';
 
 // Источники света и расчёт клеток — общие с сервером (shared), ключи нужны LightLayer.
-export { mapLights, type MapLightSource } from 'shared';
+export { mapLights, type MapLightSource } from 'shared/rules';
 
 const EMPTY: Map<string, LightLevel> = new Map();
 /** Порог пересчёта при частых изменениях (драг): тени в полёте — косметика. */

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { CUSTOM_SPELL_PREFIX, automationForSpell } from 'shared';
+import { CUSTOM_SPELL_PREFIX, automationForSpell } from 'shared/rules';
 import spellsData from 'shared/spellsData';
 import {
   WIZARD_PROFILES,

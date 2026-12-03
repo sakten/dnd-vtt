@@ -1,7 +1,8 @@
 import { mkdirSync, writeFileSync } from 'node:fs';
 import { dirname, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { collectText, type InvocationEntry, type InvocationPrereq, type InvocationsData } from 'shared';
+import { type InvocationEntry, type InvocationPrereq, type InvocationsData } from 'shared/domain';
+import { collectText } from 'shared/rules';
 
 /**
  * Сборка `shared/src/data/invocations.json` из 5e.tools (XPHB, 2024).

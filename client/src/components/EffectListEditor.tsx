@@ -1,15 +1,15 @@
 import {
-  CONDITION_KEYS,
   DEFAULT_SENSE_RANGES,
   SENSE_TYPES,
-  SKILLS,
   type AbilityKey,
   type ConditionKey,
   type EffectDuration,
   type LightSource,
   type Restrictions,
   type Sense,
-} from 'shared';
+} from 'shared/domain';
+import { CONDITION_KEYS } from 'shared/rules';
+import { SKILLS } from 'shared';
 import type { EffectSpec, LoadoutSpec, UsesSpec, ValueExpr } from 'shared/automation';
 import { t, type MessageKey } from '../i18n';
 import { abilityName, conditionLabel, senseLabel, skillName } from '../i18n/domain';

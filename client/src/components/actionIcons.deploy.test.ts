@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import { automationForSpell, type AutomationDef, type Spell } from 'shared';
+import { type AutomationDef, type Spell } from 'shared/domain';
+import { automationForSpell } from 'shared/rules';
 import spellsData from 'shared/spellsData';
 import { ACTION_ICONS, ACTION_ICON_FALLBACKS } from './actionIcons';
 

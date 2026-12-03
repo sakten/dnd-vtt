@@ -1,5 +1,6 @@
 import { useCallback, useMemo, useRef } from 'react';
-import { isBanished, visionViewers, type Token, type Viewer } from 'shared';
+import { type Token } from 'shared/domain';
+import { isBanished, visionViewers, type Viewer } from 'shared/rules';
 import { useGameStore } from '../store/useGameStore';
 import { useActiveMap } from '../store/hooks';
 import { canControlTokenWith, characterNameOf, useIsDm } from './control';

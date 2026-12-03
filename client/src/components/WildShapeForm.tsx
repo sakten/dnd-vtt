@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useState } from 'react';
+import { type BestiaryEntry, type CharacterSheet } from 'shared/domain';
 import {
   crValue,
   druidLevelOf,
@@ -6,9 +7,7 @@ import {
   knownShapeLimit,
   wildShapeFormIssue,
   wildShapeLimit,
-  type BestiaryEntry,
-  type CharacterSheet,
-} from 'shared';
+} from 'shared/rules';
 import { loadBestiary } from '../lib/bestiary';
 import { t } from '../i18n';
 

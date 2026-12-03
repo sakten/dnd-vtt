@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+import { type ClassLevel, type RaceSelection } from 'shared/domain';
 import {
   ATTACK_RIDERS,
   CLASSES,
@@ -6,9 +7,7 @@ import {
   classFeatures,
   raceActions,
   raceChoiceDefs,
-  type ClassLevel,
-  type RaceSelection,
-} from 'shared';
+} from 'shared/rules';
 import { FEATURE_ICONS } from './featureIcons';
 
 /** Классы с уникальными иконками до 12 ур. (R8.8). */

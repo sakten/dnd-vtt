@@ -1,6 +1,6 @@
 import { renderHook } from '@testing-library/react';
 import { beforeEach, describe, expect, it } from 'vitest';
-import { emptyCombatState, emptyTurnState, type LibraryItem } from 'shared';
+import { emptyCombatState, emptyTurnState, type LibraryItem } from 'shared/domain';
 import { fakeSocket, makeMap, makeScene, makeToken } from '../test/fixtures';
 import { useGameStore } from '../store/useGameStore';
 import { useActionContext } from './useActionContext';

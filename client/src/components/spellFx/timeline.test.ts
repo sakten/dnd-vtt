@@ -1,5 +1,5 @@
 ﻿import { describe, expect, it } from 'vitest';
-import type { SpellFxPayload } from 'shared';
+import type { SpellFxPayload } from 'shared/domain';
 import { buildFxPlan, damageColor, type FxGrid } from './timeline';
 
 const GRID: FxGrid = { size: 50, offsetX: 0, offsetY: 0 };

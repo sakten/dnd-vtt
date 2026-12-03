@@ -8,7 +8,6 @@ import type {
   DeploymentSettings,
   ErrorPayload,
   FogState,
-  FoundPath,
   GridSettings,
   LibraryItem,
   LightArea,
@@ -22,14 +21,15 @@ import type {
   RollAnimPayload,
   RollKind,
   Scene,
-  ServerToClientEvents,
   SpellDef,
   SpellFxPayload,
   Token,
   TokenFields,
   VisionSettings,
   Wall,
-} from 'shared';
+} from 'shared/domain';
+import type { FoundPath } from 'shared/rules';
+import type { ServerToClientEvents } from 'shared';
 import type { Lang } from '../i18n';
 import type { AppSocket } from '../net/socket';
 import type { DiceRollFace } from '../components/ThreeD20';

@@ -1,6 +1,6 @@
 import { fireEvent, render, screen } from '@testing-library/react';
 import { describe, expect, it, vi } from 'vitest';
-import type { Spell } from 'shared';
+import type { Spell } from 'shared/domain';
 import SpellPicker from './SpellPicker';
 
 vi.mock('./SpellIcon', () => ({

@@ -1,4 +1,4 @@
-import { type LightAreaKind } from 'shared';
+import { type LightAreaKind } from 'shared/domain';
 import { t } from '../i18n';
 import { lightAreaLabel } from '../i18n/domain';
 import { useGameStore } from '../store/useGameStore';

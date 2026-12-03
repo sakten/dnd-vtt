@@ -1,5 +1,5 @@
 import type { DragEvent, RefObject } from 'react';
-import { snapToGrid } from 'shared';
+import { snapToGrid } from 'shared/domain';
 import { useGameStore } from '../store/useGameStore';
 import { activeGridOf } from '../store/selectors';
 import { t } from '../i18n';

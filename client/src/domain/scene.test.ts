@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { DEFAULT_GRID, emptyCombatState, emptyTurnState } from 'shared';
+import { DEFAULT_GRID, emptyCombatState, emptyTurnState } from 'shared/domain';
 import { makeMap, makeScene, makeToken } from '../test/fixtures';
 import {
   applyMapGrid,

@@ -1,4 +1,15 @@
 import {
+  type ActionCost,
+  type ActionDef,
+  type AutomationPayload,
+  type CharacterSheet,
+  type PlayerResources,
+  type Restrictions,
+  type Spell,
+  type Token,
+  type TurnState,
+} from 'shared/domain';
+import {
   attackAvailable,
   automationForSpell,
   castableLevels,
@@ -16,16 +27,7 @@ import {
   spellExtraTargets,
   spellHasArea,
   spellTargetKind,
-  type ActionCost,
-  type ActionDef,
-  type AutomationPayload,
-  type CharacterSheet,
-  type PlayerResources,
-  type Restrictions,
-  type Spell,
-  type Token,
-  type TurnState,
-} from 'shared';
+} from 'shared/rules';
 import { t, type MessageKey } from '../i18n';
 
 /** Секция панели для заклинания; 'other' — свободные/особые. */

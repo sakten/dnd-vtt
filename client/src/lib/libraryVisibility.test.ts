@@ -1,5 +1,5 @@
 import { beforeEach, describe, expect, it } from 'vitest';
-import type { LibraryItem } from 'shared';
+import type { LibraryItem } from 'shared/domain';
 import { fakeSocket, makeMap, makeScene, makeToken } from '../test/fixtures';
 import { useGameStore } from '../store/useGameStore';
 import { canSeeLibraryItemWith } from './libraryVisibility';

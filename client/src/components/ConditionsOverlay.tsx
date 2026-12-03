@@ -1,5 +1,11 @@
 import { useMemo } from 'react';
-import { canSee, cellCenter, sightContextOf, tokenCells, type Token } from 'shared';
+import { type Token } from 'shared/domain';
+import {
+  canSee,
+  cellCenter,
+  sightContextOf,
+  tokenCells,
+} from 'shared/rules';
 import { useGameStore } from '../store/useGameStore';
 import { useActiveGrid, useActiveMap } from '../store/hooks';
 import { useIsDm } from '../lib/control';

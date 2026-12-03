@@ -1,4 +1,4 @@
-import type { Wall, WallKind } from 'shared';
+import type { Wall, WallKind } from 'shared/domain';
 import { newId } from './id';
 
 export interface WallDetectParams {

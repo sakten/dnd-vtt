@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { type Player } from 'shared';
+import { type Player } from 'shared/domain';
 import { useGameStore } from '../store/useGameStore';
 import { t } from '../i18n';
 import { classLabel } from '../i18n/domain';

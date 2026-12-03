@@ -1,11 +1,5 @@
 import { useEffect, useMemo, useState } from 'react';
 import {
-  ABILITIES,
-  CLASSES,
-  CONDITION_KEYS,
-  CREATURE_TYPES,
-  DAMAGE_TYPES,
-  SKILLS,
   type AbilityKey,
   type ActionTargeting,
   type AreaSpec,
@@ -20,6 +14,13 @@ import {
   type SpellDuration,
   type SpellSchool,
   type SpellUpcast,
+} from 'shared/domain';
+import { CLASSES, CONDITION_KEYS } from 'shared/rules';
+import {
+  ABILITIES,
+  CREATURE_TYPES,
+  DAMAGE_TYPES,
+  SKILLS,
 } from 'shared';
 import type {
   ActionSpec,

@@ -1,4 +1,4 @@
-import { modifierModeAllowed } from 'shared';
+import { modifierModeAllowed } from 'shared/domain';
 import type { ModifierSpec, ValueExpr } from 'shared/automation';
 import { t, type MessageKey } from '../i18n';
 

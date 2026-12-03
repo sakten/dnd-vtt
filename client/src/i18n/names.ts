@@ -9,7 +9,7 @@ import {
   spellName,
   subscribeLocalizedText,
   weaponName,
-} from 'shared';
+} from 'shared/rules';
 import { getLocale } from './index';
 
 /** Отображаемое имя заклинания: оверлей текущего языка, иначе исходное (EN). */

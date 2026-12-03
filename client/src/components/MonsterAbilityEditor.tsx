@@ -1,10 +1,6 @@
 import { useState } from 'react';
 import {
-  ABILITIES,
   actionTargeting,
-  CONDITION_KEYS,
-  DAMAGE_TYPES,
-  MONSTER_ABILITIES,
   type AbilityKey,
   type ActionCost,
   type ActionDef,
@@ -14,7 +10,9 @@ import {
   type MonsterAbilityAttack,
   type MonsterAbilityDef,
   type MonsterAbilityEffect,
-} from 'shared';
+} from 'shared/domain';
+import { CONDITION_KEYS, MONSTER_ABILITIES } from 'shared/rules';
+import { ABILITIES, DAMAGE_TYPES } from 'shared';
 import { t, type MessageKey } from '../i18n';
 import { abilityName, conditionLabel, damageLabel } from '../i18n/domain';
 import { spellDisplayName } from '../i18n/names';

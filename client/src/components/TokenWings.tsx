@@ -1,6 +1,6 @@
 import { memo } from 'react';
 import { Circle, Group, Line } from 'react-konva';
-import type { Token } from 'shared';
+import type { Token } from 'shared/domain';
 
 type WingStyle = 'feather' | 'dragon' | 'arcane';
 

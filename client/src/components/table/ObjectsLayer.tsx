@@ -1,6 +1,6 @@
 import { useMemo } from 'react';
 import { Line, Rect, Group } from 'react-konva';
-import type { LightArea, MapInfo, Wall } from 'shared';
+import type { LightArea, MapInfo, Wall } from 'shared/domain';
 import DoorView from '../DoorView';
 import type { CellRect, RectPreview } from '../../lib/fog';
 import { visibleWallPieces, type WallGrid } from '../../lib/wallRender';

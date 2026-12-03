@@ -2,6 +2,7 @@ import { memo, useEffect, useRef, useState } from 'react';
 import { Group, Line, Rect, Circle, Text, Image as KonvaImage } from 'react-konva';
 import Konva from 'konva';
 import { hpBarHeight, hpBarLayout } from '../lib/hpBars';
+import { statNumber, type Token } from 'shared/domain';
 import {
   canSee,
   cellCenter,
@@ -13,12 +14,10 @@ import {
   planWalk,
   pointCell,
   sightContextOf,
-  statNumber,
   tokenSenses,
   visionKindAt,
   type FoundPath,
-  type Token,
-} from 'shared';
+} from 'shared/rules';
 import { useGameStore } from '../store/useGameStore';
 import { activeGridOf, activeMapOf } from '../store/selectors';
 import { tokenImageUrl } from '../lib/imageVariants';

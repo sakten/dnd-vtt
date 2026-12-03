@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
-import type { LibraryItem } from 'shared';
+import type { LibraryItem } from 'shared/domain';
 import { fakeSocket, type EmittedEvent } from '../../test/fixtures';
 import { clearOptimistic } from '../optimistic';
 import { useGameStore } from '../useGameStore';

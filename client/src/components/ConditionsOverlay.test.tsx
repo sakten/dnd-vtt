@@ -1,6 +1,6 @@
 import { render, screen } from '@testing-library/react';
 import { beforeEach, describe, expect, it } from 'vitest';
-import type { LightArea, MapInfo } from 'shared';
+import type { LightArea, MapInfo } from 'shared/domain';
 import { makeMap, makeScene, makeToken } from '../test/fixtures';
 import { useGameStore } from '../store/useGameStore';
 import ConditionsOverlay from './ConditionsOverlay';

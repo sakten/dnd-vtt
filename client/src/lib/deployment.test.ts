@@ -1,5 +1,5 @@
 import { beforeEach, describe, expect, it } from 'vitest';
-import { defaultDeployment, type LibraryItem } from 'shared';
+import { defaultDeployment, type LibraryItem } from 'shared/domain';
 import { fakeSocket, makeMap, makeScene, makeToken } from '../test/fixtures';
 import { useGameStore } from '../store/useGameStore';
 import { deploymentPendingOf, inDeploymentArea } from './deployment';

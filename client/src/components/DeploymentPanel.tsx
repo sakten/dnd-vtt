@@ -1,7 +1,7 @@
 import { useGameStore } from '../store/useGameStore';
 import { activeMapOf } from '../store/selectors';
 import { t } from '../i18n';
-import { DEFAULT_DEPLOYMENT } from 'shared';
+import { DEFAULT_DEPLOYMENT } from 'shared/domain';
 
 export default function DeploymentPanel() {
   const mode = useGameStore((s) => s.deploymentMode);

@@ -1,16 +1,17 @@
 import {
-  SKILLS,
   abilityMod,
+  type AbilityKey,
+  type CharacterSheet,
+  type Token,
+} from 'shared/domain';
+import {
   bonusPart,
   checkRollParts,
   d20Check,
   fmtMod,
-  normalizeSheet,
-  type AbilityKey,
-  type CharacterSheet,
   type RollParts,
-  type Token,
-} from 'shared';
+} from 'shared/rules';
+import { SKILLS, normalizeSheet } from 'shared';
 
 export { bonusPart };
 

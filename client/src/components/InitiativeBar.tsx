@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
-import { emptyCombatState } from 'shared';
+import { emptyCombatState } from 'shared/domain';
 import { useGameStore } from '../store/useGameStore';
 import { t } from '../i18n';
 import { activeMapOf } from '../store/selectors';

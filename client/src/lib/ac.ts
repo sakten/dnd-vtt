@@ -1,4 +1,10 @@
-import { DEFAULT_AC, modifiedValue, statNumber, type AbilityKey, type Token } from 'shared';
+import {
+  DEFAULT_AC,
+  statNumber,
+  type AbilityKey,
+  type Token,
+} from 'shared/domain';
+import { modifiedValue } from 'shared/rules';
 import { t } from '../i18n';
 
 export interface AcBreakdown {

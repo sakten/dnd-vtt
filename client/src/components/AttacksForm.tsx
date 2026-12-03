@@ -1,15 +1,13 @@
+import { MAX_ATTACKS, type AttackEntry } from 'shared/domain';
 import {
-  DAMAGE_TYPES,
-  MAX_ATTACKS,
   WEAPONS,
-  emptyAttack,
   isUnarmedAttack,
   weaponAttackEntries,
   weaponByKey,
-  type AttackEntry,
   type WeaponContext,
   type WeaponDef,
-} from 'shared';
+} from 'shared/rules';
+import { DAMAGE_TYPES, emptyAttack } from 'shared';
 import { t } from '../i18n';
 import { damageLabel, masteryLabel, weaponPropertyLabel } from '../i18n/domain';
 import { weaponDisplayName } from '../i18n/names';

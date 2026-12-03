@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import type { TokenFields } from 'shared';
-import { emptyAttacks, statsPaired } from 'shared';
+import type { TokenFields } from 'shared/domain';
+import { statsPaired } from 'shared/domain';
+import { emptyAttacks } from 'shared';
 import { useGameStore } from '../store/useGameStore';
 import { uploadImage } from '../lib/api';
 import { thumbUrl } from '../lib/imageVariants';

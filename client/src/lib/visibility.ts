@@ -1,4 +1,5 @@
 import { useMemo } from 'react';
+import { type Token } from 'shared/domain';
 import {
   gridDistanceFeet,
   hasCondition,
@@ -8,8 +9,7 @@ import {
   sideMatches,
   tokenCells,
   type AreaGrid,
-  type Token,
-} from 'shared';
+} from 'shared/rules';
 import { useGameStore } from '../store/useGameStore';
 import { useActiveMap } from '../store/hooks';
 import { canControlTokenWith, characterNameOf } from './control';

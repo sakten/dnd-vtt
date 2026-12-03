@@ -1,5 +1,6 @@
 import { Fragment, useCallback, useEffect, useRef, useState } from 'react';
-import { type ChatMessage, type DiceRollResult, type RollKind } from 'shared';
+import { type ChatMessage, type RollKind } from 'shared/domain';
+import { type DiceRollResult } from 'shared';
 import { rollMessageLabel } from '../i18n/rolls';
 import { systemText } from '../i18n/system';
 import { nextLang, t } from '../i18n';

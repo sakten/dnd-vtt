@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import type { GridSettings } from 'shared';
+import type { GridSettings } from 'shared/domain';
 import { useGameStore } from '../store/useGameStore';
 import { t } from '../i18n';
 import { activeGridOf, activeMapOf } from '../store/selectors';

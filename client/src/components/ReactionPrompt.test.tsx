@@ -1,6 +1,6 @@
 import { fireEvent, render, screen } from '@testing-library/react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
-import type { ReactionOffer } from 'shared';
+import type { ReactionOffer } from 'shared/domain';
 import { useGameStore } from '../store/useGameStore';
 import ReactionPrompt from './ReactionPrompt';
 

@@ -1,5 +1,11 @@
 import { useEffect, useMemo, useState } from 'react';
 import {
+  type AbilityKey,
+  type ClassLevel,
+  type FeatureChoice,
+  type Spell,
+} from 'shared/domain';
+import {
   ELEMENTAL_AFFINITY_KEY,
   ELEMENTAL_AFFINITY_TYPES,
   FEATS,
@@ -14,13 +20,9 @@ import {
   magicalDiscoveriesAvailable,
   magicalDiscoveriesSpells,
   maxSpellLevel,
-  type AbilityKey,
-  type ClassLevel,
   type FeatCategory,
   type FeatDef,
-  type FeatureChoice,
-  type Spell,
-} from 'shared';
+} from 'shared/rules';
 import { loadSpells } from '../lib/spells';
 import { getLocale, t, type MessageKey } from '../i18n';
 import { spellDisplayName, featDisplayName } from '../i18n/names';

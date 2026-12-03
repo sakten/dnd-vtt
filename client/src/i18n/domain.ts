@@ -1,16 +1,18 @@
 import {
-  CONDITION_DESCRIPTIONS,
-  effectDurationParts,
-  effectSummaryParts,
   type AbilityKey,
   type ConditionKey,
   type DamageDefenseType,
   type EffectDuration,
   type EffectInstance,
-  type EffectTextPart,
   type LightAreaKind,
   type SenseType,
-} from 'shared';
+} from 'shared/domain';
+import {
+  CONDITION_DESCRIPTIONS,
+  effectDurationParts,
+  effectSummaryParts,
+  type EffectTextPart,
+} from 'shared/rules';
 import { t, type MessageKey } from './index';
 
 function fromCatalog(key: string): string | undefined {

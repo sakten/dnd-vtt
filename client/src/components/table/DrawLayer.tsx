@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { Layer, Line, Rect } from 'react-konva';
 import type Konva from 'konva';
-import type { MapInfo } from 'shared';
+import type { MapInfo } from 'shared/domain';
 import { useGameStore } from '../../store/useGameStore';
 import { MAX_STROKE_POINTS } from '../../store/slices/draw';
 

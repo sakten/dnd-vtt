@@ -1,7 +1,4 @@
 import {
-  CUSTOM_SPELL_PREFIX,
-  automationForSpell,
-  parseDiceExpression,
   type AbilityKey,
   type AreaSpec,
   type MaterializedAutomation,
@@ -10,7 +7,9 @@ import {
   type SpellDef,
   type SpellUpcast,
   type SpellUpcastTier,
-} from 'shared';
+} from 'shared/domain';
+import { CUSTOM_SPELL_PREFIX, automationForSpell } from 'shared/rules';
+import { parseDiceExpression } from 'shared';
 import {
   generatedAutomation,
   syncChoiceDamage,

@@ -12,7 +12,7 @@ import {
   loadRaceText,
   loadSpellText,
   subscribeLocalizedText,
-} from 'shared';
+} from 'shared/rules';
 import { getLocale } from './index';
 
 /** Лениво догружает описания заклинаний текущего языка и перерисовывает при готовности. */

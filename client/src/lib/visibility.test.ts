@@ -1,5 +1,5 @@
 ﻿import { describe, expect, it } from 'vitest';
-import type { ConditionInstance, EffectInstance } from 'shared';
+import type { ConditionInstance, EffectInstance } from 'shared/domain';
 import { makeToken } from '../test/fixtures';
 import {
   invisibilityViewFor,

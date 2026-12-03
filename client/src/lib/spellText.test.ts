@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import spellsData from 'shared/spellsData';
-import type { Spell } from 'shared';
+import type { Spell } from 'shared/domain';
 import { setLocale } from '../i18n';
 import { spellLevelLabel, spellMechanics, spellSchoolLabel } from './spellText';
 

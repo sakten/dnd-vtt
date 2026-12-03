@@ -1,12 +1,11 @@
 import { useMemo, useState } from 'react';
+import { type CharacterSheet, type FeatureChoice } from 'shared/domain';
 import {
   METAMAGIC_OPTIONS,
   knownMetamagic,
   metamagicDef,
   metamagicLimit,
-  type CharacterSheet,
-  type FeatureChoice,
-} from 'shared';
+} from 'shared/rules';
 import { getLocale, t } from '../i18n';
 
 interface Props {

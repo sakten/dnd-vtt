@@ -1,4 +1,5 @@
-import { DAMAGE_TYPES, type DamageDefense } from 'shared';
+import { type DamageDefense } from 'shared/domain';
+import { DAMAGE_TYPES } from 'shared';
 import { t, type MessageKey } from '../i18n';
 import { damageLabel, defenseLabel } from '../i18n/domain';
 

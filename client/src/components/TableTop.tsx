@@ -1,7 +1,8 @@
 import { lazy, Suspense, useEffect, useMemo, useRef, useState } from 'react';
 import { Stage, Layer, Image as KonvaImage } from 'react-konva';
 import Konva from 'konva';
-import type { AttackSource, MapInfo, Wall, ZoneInstance } from 'shared';
+import type { AttackSource, MapInfo, Wall, ZoneInstance } from 'shared/domain';
+import { snapToGrid } from 'shared/domain';
 import {
   altitudeDiffers,
   areaCellKey,
@@ -27,7 +28,6 @@ import {
   segmentRectDistance,
   shadowBladeEffectIdOf,
   sightContextOf,
-  snapToGrid,
   sourcesMode,
   spreadCells,
   teleportCellsNearTargets,
@@ -41,7 +41,7 @@ import {
   zoneVisionKind,
   zoneTargetId,
   zoneWallSegments,
-} from 'shared';
+} from 'shared/rules';
 import { useGameStore } from '../store/useGameStore';
 import { useActiveMap } from '../store/hooks';
 import { activeGridOf, activeMapOf, tokenById } from '../store/selectors';

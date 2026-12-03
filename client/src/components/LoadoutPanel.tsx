@@ -1,19 +1,21 @@
 import { useState } from 'react';
 import {
-  HANDS_SHIELD,
-  attackIsActive,
-  handOf,
-  isTwoHandedAttack,
-  loadoutOf,
   statNumber,
-  weaponByKey,
-  weaponContextOf,
   type AttackEntry,
   type CharacterSheet,
   type PlayerResources,
   type SheetHands,
   type Token,
-} from 'shared';
+} from 'shared/domain';
+import {
+  HANDS_SHIELD,
+  handOf,
+  isTwoHandedAttack,
+  loadoutOf,
+  weaponByKey,
+  weaponContextOf,
+} from 'shared/rules';
+import { attackIsActive } from 'shared';
 import { t } from '../i18n';
 import { acBreakdownOf, acTipOf } from '../lib/ac';
 import { thumbUrl } from '../lib/imageVariants';

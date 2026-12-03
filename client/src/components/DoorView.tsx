@@ -1,7 +1,7 @@
 import { useEffect, useRef } from 'react';
 import { Circle, Group, Line, Rect } from 'react-konva';
 import Konva from 'konva';
-import type { Wall } from 'shared';
+import type { Wall } from 'shared/domain';
 import { doorGeometry, doorLeaves, type DoorLeaf } from '../lib/doorRender';
 
 const WOOD = '#8a5a2e';

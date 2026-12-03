@@ -1,6 +1,13 @@
 import { useMemo } from 'react';
 import {
-  attackIsActive,
+  type ActionCost,
+  type ActionDef,
+  type AttackEntry,
+  type Spell,
+  type Token,
+  type TurnState,
+} from 'shared/domain';
+import {
   attacksPerAction,
   casterClasses,
   choiceSpellGrants,
@@ -19,13 +26,8 @@ import {
   raceActions,
   raceSpellGrants,
   weaponContextOf,
-  type ActionCost,
-  type ActionDef,
-  type AttackEntry,
-  type Spell,
-  type Token,
-  type TurnState,
-} from 'shared';
+} from 'shared/rules';
+import { attackIsActive } from 'shared';
 import { useGameStore } from '../store/useGameStore';
 import { t } from '../i18n';
 import { useActiveMap } from '../store/hooks';

@@ -1,4 +1,4 @@
-import { MAX_DEPLOYMENT_AREAS, MAX_FOG_CELLS, MAX_LIGHT_AREAS, MAX_MAP_LIGHTS, MAX_WALL_SEGMENTS } from 'shared';
+import { MAX_DEPLOYMENT_AREAS, MAX_FOG_CELLS, MAX_LIGHT_AREAS, MAX_MAP_LIGHTS, MAX_WALL_SEGMENTS } from 'shared/domain';
 import { t } from '../../i18n';
 import { applyMapGrid, setDeployment, setFog, setLightAreas, setLights, setVision, setWalls, setZones, withMaps } from '../../domain/scene';
 import { activeMapOf } from '../selectors';

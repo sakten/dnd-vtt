@@ -1,4 +1,4 @@
-import type { SystemText } from 'shared';
+import type { SystemText } from 'shared/domain';
 import { t, type MessageKey } from './index';
 import { errorText } from './errors';
 import { conditionLabel, damageLabel } from './domain';

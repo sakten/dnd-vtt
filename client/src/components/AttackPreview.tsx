@@ -1,4 +1,4 @@
-import type { AttackSource } from 'shared';
+import type { AttackSource } from 'shared/domain';
 import { t } from '../i18n';
 import { attackSourceLabel } from '../lib/attackSourceText';
 

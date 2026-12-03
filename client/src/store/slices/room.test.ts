@@ -1,5 +1,5 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
-import { DEFAULT_GRID, type RoomState } from 'shared';
+import { DEFAULT_GRID, type RoomState } from 'shared/domain';
 import { fakeSocket, type EmittedEvent } from '../../test/fixtures';
 import type { AppSocket } from '../../net/socket';
 import { clearOutbox, isOutboxOpen, outboxSize, queueEvent, setOutboxGate } from '../../net/outbox';

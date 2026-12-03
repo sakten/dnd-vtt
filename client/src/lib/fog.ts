@@ -1,4 +1,5 @@
-import { areaCellKey, pointCell, type FogState } from 'shared';
+import { type FogState } from 'shared/domain';
+import { areaCellKey, pointCell } from 'shared/rules';
 
 export interface WorldPoint {
   x: number;

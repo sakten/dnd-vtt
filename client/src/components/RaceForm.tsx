@@ -3,6 +3,7 @@ import { damageLabel, skillName } from '../i18n/domain';
 import { raceDisplayName, spellDisplayName, useNames } from '../i18n/names';
 import { useRaceText } from '../i18n/useLocalizedText';
 import { useSpells } from '../lib/useSpells';
+import { type RaceSelection } from 'shared/domain';
 import {
   RACES,
   raceByKey,
@@ -11,8 +12,7 @@ import {
   raceResistances,
   raceSpeed,
   raceTraitTexts,
-  type RaceSelection,
-} from 'shared';
+} from 'shared/rules';
 
 interface Props {
   value?: RaceSelection;

@@ -1,5 +1,11 @@
 import { useEffect, useMemo, useState } from 'react';
 import {
+  type CharacterSheet,
+  type InvocationEntry,
+  type InvocationsData,
+  type Spell,
+} from 'shared/domain';
+import {
   choiceSpellGrants,
   featSpellGrants,
   grantedSpells,
@@ -8,11 +14,7 @@ import {
   invocationLimit,
   spellAutomated,
   warlockLevelOf,
-  type CharacterSheet,
-  type InvocationEntry,
-  type InvocationsData,
-  type Spell,
-} from 'shared';
+} from 'shared/rules';
 import { useSpells } from '../lib/useSpells';
 import { t } from '../i18n';
 

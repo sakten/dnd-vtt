@@ -1,4 +1,4 @@
-import { withAdvantage } from 'shared';
+import { withAdvantage } from 'shared/rules';
 
 /** Выражение с преимуществом/помехой: adv и dis взаимно гасятся, иначе добавляется a/d. */
 export function advantagedExpression(expression: string, adv: boolean, dis: boolean): string {

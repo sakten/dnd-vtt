@@ -1,15 +1,17 @@
 import { useEffect, useState } from 'react';
 import {
+  type CharacterSheet,
+  type FeatureChoice,
+  type ManeuverEntry,
+  type ManeuversData,
+} from 'shared/domain';
+import {
   battleMasterLevel,
   maneuverChoices,
   maneuverDescription,
   maneuverLimit,
   maneuverMeta,
-  type CharacterSheet,
-  type FeatureChoice,
-  type ManeuverEntry,
-  type ManeuversData,
-} from 'shared';
+} from 'shared/rules';
 import { getLocale, t } from '../i18n';
 import { maneuverDisplayName, useNames } from '../i18n/names';
 import { useManeuverText } from '../i18n/useLocalizedText';

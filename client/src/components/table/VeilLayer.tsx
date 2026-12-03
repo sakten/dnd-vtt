@@ -1,5 +1,5 @@
 import { Line, Rect, Shape, Text } from 'react-konva';
-import type { DeploymentArea, GridSettings, Wall, ZoneInstance } from 'shared';
+import type { DeploymentArea, GridSettings, Wall, ZoneInstance } from 'shared/domain';
 import ZoneLayer from '../ZoneLayer';
 import type { CellRect, WorldPoint } from '../../lib/fog';
 import { t } from '../../i18n';

@@ -1,6 +1,6 @@
 import { fireEvent, render, screen } from '@testing-library/react';
 import { describe, expect, it, vi } from 'vitest';
-import type { PromptOffer } from 'shared';
+import type { PromptOffer } from 'shared/domain';
 import LeapPrompt from './LeapPrompt';
 
 const offer: Extract<PromptOffer, { kind: 'leap' }> = {

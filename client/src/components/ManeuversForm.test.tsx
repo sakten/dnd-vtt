@@ -1,6 +1,7 @@
 import { fireEvent, render, screen } from '@testing-library/react';
 import { describe, expect, it, vi } from 'vitest';
-import { normalizeSheet, type FeatureChoice } from 'shared';
+import { type FeatureChoice } from 'shared/domain';
+import { normalizeSheet } from 'shared';
 import ManeuversForm from './ManeuversForm';
 
 function sheet(choices: FeatureChoice[] = []) {

@@ -1,6 +1,12 @@
 import { useEffect, useState } from 'react';
 import {
   abilityMod,
+  type AbilityKey,
+  type ActionCost,
+  type FlexCastMode,
+  type Spell,
+} from 'shared/domain';
+import {
   automationForSpell,
   CAREFUL_SPELL_KEY,
   CAT_SPRING_KEY,
@@ -36,11 +42,7 @@ import {
   isThinWallSpell,
   wallArea,
   wallMaxPanels,
-  type AbilityKey,
-  type ActionCost,
-  type FlexCastMode,
-  type Spell,
-} from 'shared';
+} from 'shared/rules';
 import { useGameStore } from '../store/useGameStore';
 import { useActiveMap } from '../store/hooks';
 import { spellDisplayName } from '../i18n/names';

@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState, type MouseEvent } from 'react';
 import { createPortal } from 'react-dom';
-import { spellDescription, spellHigherLevel, type Spell } from 'shared';
+import { type Spell } from 'shared/domain';
+import { spellDescription, spellHigherLevel } from 'shared/rules';
 import { getLocale, t } from '../i18n';
 import { spellDisplayName } from '../i18n/names';
 import { useSpellText } from '../i18n/useLocalizedText';

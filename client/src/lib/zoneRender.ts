@@ -1,4 +1,5 @@
-import { zoneVisionKind, type ZoneInstance } from 'shared';
+import { type ZoneInstance } from 'shared/domain';
+import { zoneVisionKind } from 'shared/rules';
 
 const COLORS = ['#8b5cf6', '#ef4444', '#22c55e', '#eab308', '#06b6d4', '#f97316'];
 

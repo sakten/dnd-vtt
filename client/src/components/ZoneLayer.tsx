@@ -1,5 +1,6 @@
 import { Circle, Group, Line, Rect, Shape, Text } from 'react-konva';
 import type Konva from 'konva';
+import { type GridSettings, type Wall, type ZoneInstance } from 'shared/domain';
 import {
   areaCellKey,
   areaCellsLit,
@@ -8,10 +9,7 @@ import {
   pointCell,
   zoneWallSectionMidpoint,
   zoneWallSegments,
-  type GridSettings,
-  type Wall,
-  type ZoneInstance,
-} from 'shared';
+} from 'shared/rules';
 import { zoneColor, zoneStyle, type ZoneStyle } from '../lib/zoneRender';
 import { drawZoneTexture } from '../lib/zoneTextures';
 

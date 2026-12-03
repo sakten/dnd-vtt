@@ -1,5 +1,11 @@
 import type { ReactNode } from 'react';
-import { emptyAttacks, statNumber, statsPaired, type Sense, type TokenFields } from 'shared';
+import {
+  statNumber,
+  statsPaired,
+  type Sense,
+  type TokenFields,
+} from 'shared/domain';
+import { emptyAttacks } from 'shared';
 import { t } from '../i18n';
 import { senseLabel } from '../i18n/domain';
 import { useIsDm } from '../lib/control';

@@ -1,5 +1,5 @@
 import { create } from 'zustand';
-import { DEFAULT_GRID } from 'shared';
+import { DEFAULT_GRID } from 'shared/domain';
 import type { GameState } from './types';
 import { createRoomSlice } from './slices/room';
 import { createMapSlice } from './slices/maps';

@@ -1,6 +1,6 @@
 import React, { Suspense, lazy } from 'react';
 import ReactDOM from 'react-dom/client';
-import { loadNames } from 'shared';
+import { loadNames } from 'shared/rules';
 import App from './App';
 import ErrorBoundary from './components/ErrorBoundary';
 import { getLocale } from './i18n';

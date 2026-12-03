@@ -1,5 +1,5 @@
 import { Circle, Group } from 'react-konva';
-import type { GridSettings, MapLight, Token, ZoneInstance } from 'shared';
+import type { GridSettings, MapLight, Token, ZoneInstance } from 'shared/domain';
 import { mapLights } from '../lib/light';
 
 /** `#rrggbb` → "r, g, b" для rgba-градиентов Konva. */

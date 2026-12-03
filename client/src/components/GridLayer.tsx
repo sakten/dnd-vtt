@@ -1,6 +1,6 @@
 import { useMemo } from 'react';
 import { Line } from 'react-konva';
-import type { GridSettings } from 'shared';
+import type { GridSettings } from 'shared/domain';
 import type { ViewState } from '../store/types';
 
 interface Props {

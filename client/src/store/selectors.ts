@@ -1,4 +1,4 @@
-import type { GridSettings, MapInfo, Token } from 'shared';
+import type { GridSettings, MapInfo, Token } from 'shared/domain';
 import type { GameState } from './types';
 
 /** Активная карта комнаты (по viewMapId). */

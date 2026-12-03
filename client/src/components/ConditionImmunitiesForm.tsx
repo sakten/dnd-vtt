@@ -1,4 +1,5 @@
-import { IMMUNITY_CONDITION_KEYS, type ConditionKey } from 'shared';
+import { type ConditionKey } from 'shared/domain';
+import { IMMUNITY_CONDITION_KEYS } from 'shared/rules';
 import { conditionLabel } from '../i18n/domain';
 import ConditionIcon from './ConditionIcon';
 

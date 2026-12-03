@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import { normalizeSheet, type Token } from 'shared';
+import { type Token } from 'shared/domain';
+import { normalizeSheet } from 'shared';
 import { checkEffectParts, defaultSheet } from './sheet';
 
 describe('defaultSheet', () => {

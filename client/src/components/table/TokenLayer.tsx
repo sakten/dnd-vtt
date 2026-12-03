@@ -1,5 +1,6 @@
 import { Group, Image as KonvaImage, Line, Rect, Text } from 'react-konva';
-import { isBanished, type MapInfo, type Token } from 'shared';
+import { type MapInfo, type Token } from 'shared/domain';
+import { isBanished } from 'shared/rules';
 import TokenView from '../TokenView';
 import { useImage } from '../../lib/useImage';
 import { tokenImageUrl } from '../../lib/imageVariants';

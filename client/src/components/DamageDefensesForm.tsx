@@ -1,4 +1,5 @@
-import { DAMAGE_TYPES, MAX_DEFENSES, type DamageDefense, type DamageDefenseType } from 'shared';
+import { MAX_DEFENSES, type DamageDefense, type DamageDefenseType } from 'shared/domain';
+import { DAMAGE_TYPES } from 'shared';
 import { t } from '../i18n';
 import { damageLabel, defenseLabel } from '../i18n/domain';
 import { newId } from '../lib/id';

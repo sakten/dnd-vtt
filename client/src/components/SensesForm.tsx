@@ -1,4 +1,4 @@
-import { DEFAULT_SENSE_RANGES, MAX_SENSES, SENSE_TYPES, type Sense, type SenseType } from 'shared';
+import { DEFAULT_SENSE_RANGES, MAX_SENSES, SENSE_TYPES, type Sense, type SenseType } from 'shared/domain';
 import { t } from '../i18n';
 import { senseLabel } from '../i18n/domain';
 import { Field } from './Field';

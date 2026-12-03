@@ -1,6 +1,6 @@
 import { Fragment } from 'react';
 import { Circle, Line, Rect, Text } from 'react-konva';
-import type { Token } from 'shared';
+import type { Token } from 'shared/domain';
 import type { CellRect, WorldPoint } from '../../lib/fog';
 
 interface Props {

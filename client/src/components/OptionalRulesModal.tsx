@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import type { OptionalRules } from 'shared';
+import type { OptionalRules } from 'shared/domain';
 import { useGameStore } from '../store/useGameStore';
 import { t } from '../i18n';
 import { CheckboxRow } from './Field';

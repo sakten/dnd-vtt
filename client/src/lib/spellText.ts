@@ -1,4 +1,12 @@
-import { automationForSpell, isHealingSpell, spellCastArea, spellDamageParts, spellTempHp, spellWeaponOverride, type Spell } from 'shared';
+import { type Spell } from 'shared/domain';
+import {
+  automationForSpell,
+  isHealingSpell,
+  spellCastArea,
+  spellDamageParts,
+  spellTempHp,
+  spellWeaponOverride,
+} from 'shared/rules';
 import { getLocale, t, type MessageKey } from '../i18n';
 import { abilityName, conditionLabel, damageLabel } from '../i18n/domain';
 

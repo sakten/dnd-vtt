@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useState } from 'react';
-import { automationOk, type Spell } from 'shared';
+import { type Spell } from 'shared/domain';
+import { automationOk } from 'shared/rules';
 import { useGameStore } from '../store/useGameStore';
 import { loadSpells } from './spells';
 
