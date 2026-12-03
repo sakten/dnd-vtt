@@ -1,64 +1,74 @@
-# HANDOFF — сессия 02.12.2026 (вечер)
+# HANDOFF — сессия 03.12.2026
 
-База: `master`, коммит `2049b90` — «docs: хэндоф сессии 02.12.2026».
-Основная рабочая копия — `E:\MyProjects\DND_VTT`; локальный сервер на `:3001`, клиент собран в `client/dist`. После правок сервер перезапущен.
+База: `master`, коммит `c152e3e` (запушен в `origin/master`).
+Основная рабочая копия — `E:\MyProjects\DND_VTT`; локальный сервер на `:3001` работает.
+VPS `/opt/dnd-vtt` задеплоен на `c152e3e`, `systemd` active, health OK. Детали VPS — локальный `DEPLOY.md`.
 
-## Что сделано
+## Что сделано по аудиту 02.12.2026
 
-1. **Реакционные касты без ячейки базового круга.**
-   - Shield/Absorb Elements/Hellish Rebuke в окне реакции берут низшую доступную ячейку (апкаст), а не пытаются молча списать базовый круг.
-   - Counterspell без ячейки 3 круга апкастится; порог отмены считается по фактически потраченному кругу.
-   - `server/src/socket/reactions/spellReactions.ts`; тесты в `spellReactions.test.ts`, `handlers.test.ts`.
+1. **P1-01 — сохранность комнаты** (`1bb2469`).
+   - `SAVE_MAX_AGE_MS = 30000` (`VTT_SAVE_MAX_AGE_MS`): max-age не сбрасывается событиями, в отличие от debounce.
+   - `flushRoom` после выхода последнего игрока; `/api/health` отдаёт `save` (`pendingRooms`, `oldestPendingMs`, `lastWriteAgoMs`, `stale`).
 
-2. **Зрение в шаблоне токена.**
-   - `TokenFields.senses?: Sense[]`; нормализация и DM-патч в `shared/src/fields.ts`.
-   - `addToken` переносит зрение из шаблона; у персонажей по-прежнему истина в листе.
-   - В свойствах шаблона (панель «Токены», двойной клик) у DM появился редактор зрения.
-   - Бестиарий при добавлении в библиотеку сразу кладёт `entry.senses` в шаблон.
-   - `TokenPanel.tsx`, `TokenFieldsForm.tsx`, `shared/src/domain/token.ts`, `fields.ts`, `rules/bestiary.ts`, `room/tokens.ts`.
+2. **P1-04 — идемпотентный endTurn** (`142fa1c`).
+   - `CombatState.turnSeq`; устаревший `turnSeq` в `combat:endTurn` игнорируется, двойной клик не пропускает ход.
+   - Клиент отправляет seq; в `InitiativeBar` 500-мс guard.
 
-3. **Spellfire Adept (Fueled Spellfire).**
-   - Окно выбора 1–2 костей хитов теперь открывается на этапе урона: для атаки — после попадания/окон реакций, для спасброска — после спасбросков и вдохновения. До броска атаки окна больше нет.
-   - Кости не кидаются отдельным роллом: добавляются в выражение урона как `NdXradiant` (`4d6 + 2d8radiant`), входят в общий бросок.
-   - Срабатывает только если заклинание реально наносит урон; при промахе кости не тратятся.
-   - Метамагия оплачивается один раз; Empowered/Seeking на Chromatic Orb-отскоке предлагаются снова, если ещё не использованы.
-   - `server/src/socket/spellfire.ts`, `automation/core.ts`, `automation/execute.ts`, `bladeCantrips.ts`, `spellResolve.ts`, `reactions/queue.ts`, `reactions/attack.ts`.
+3. **P1-02 — устаревшие формы** (`63e07b1`).
+   - `TokenMenu`: baseline при открытии, уходят только изменённые поля; HP — дельтами `token:hp`; условия мержатся three-way; `elevation` только DM.
+   - `ResourcesPanel`: updater применяется к последнему `resources` из стора.
+   - `CharacterSheetModal`: C2S `sheet:patch { sheet, base }`; сервер мержит изменённые ключи. Старый `sheet:update` оставлен для старых вкладок.
 
-4. **Chromatic Orb: отскок.**
-   - Отскок остаётся частью того же каста: без действия/ячейки/повторной метамагии.
-   - Фильтр: 30 фт от **предыдущей** цели; любые существа, кроме кастера и уже выбранных целей; мёртвые исключены, недееспособные/без сознания — нет.
-   - Полноценное зрение: `canSee` с сенсами, светом/тьмой/мглой, невидимостью и скрытностью; опция «Видимость в мгле» (`fogSight`) учитывается для выбора цели.
-   - UX: вместо модального списка — немодальная подсказка, валидные цели подсвечиваются на карте, выбор кликом по токену; отказ — кнопка, `Esc` или ПКМ.
-   - Цель перепроверяется при ответе (умерла/сдвинулась/стала невидимой — отскок отменяется).
-   - `server/src/socket/leaps.ts`, `automation/execute.ts`, `chromaticOrb.test.ts`; `LeapPrompt.tsx`, `TableTop.tsx`, `TokenView.tsx`, `reactions.css`, i18n.
+4. **P1-05 — офлайн-очередь** (`91f8479`).
+   - `client/src/net/outbox.ts`: гейт закрыт до `room:joined`; события копятся в очереди, throttled схлопываются по ключу, после join досылаются по порядку.
+   - Офлайн-оптимистичные действия не откатываются по таймауту; очередь чистится при закрытии комнаты/join error/dispose.
 
-5. **Seeking Spell.**
-   - Убрана галочка Seeking Spell из окна каста; Seeking и Empowered больше не выбираются до каста в выпадающем списке метамагии.
-   - При промахе заклинательной атаки сервер сам открывает окно Seeking, если персонаж знает метамагию и есть ОЧ; 1 ОЧ списывается только при перебросе.
-   - Работает на обычных кастах и на отскоке Chromatic Orb.
-   - `client/src/components/SpellPopover.tsx`, `server/src/socket/automation/execute.ts`, тесты `metamagic.test.ts`, `chromaticOrb.test.ts`.
+5. **P1-12 — prod-зависимости** (`85e87ff`).
+   - `express` 4.22.3, `multer` 2.5.0, `sharp` 0.35.6, `socket.io`/`socket.io-client` 4.8.4; `engine.io` 6.6.13, `engine.io-client` 6.6.8, `ws` 8.23.1, `body-parser` 1.20.9, `proxy-addr` 2.0.8, `qs` 6.17.1.
+   - Overrides: `body-parser`, `proxy-addr`, `qs`, `engine.io-client.ws`.
+   - `npm run audit:prod` = 0 (и локально, и на VPS). Полный `npm audit` считает dev (23) — не прод.
+   - Добавлен скрипт `npm run audit:prod`.
 
-6. **Guided Strike (расследование).**
-   - Production-код не менялся: окно собственной атаки не зависит от видимости; в тумане/тьме и по скрытым статам предлагается.
-   - Добавлен регрессионный тест «Guiding Bolt в упор в мгле по скрытым статам — окно и +10».
-   - Пользователь подтвердил, что вероятная причина отсутствия окна — возврат хода/ресурс, а не зрение.
+6. **P1-06 — max HP персонажа** (`c152e3e`).
+   - `server/src/room/hp.ts`: max HP = лист + уникальные `maxHp`-эффекты со всех токенов персонажа (дедуп по `sourceKey`).
+   - `resources:update` не доверяет клиентскому `hp.max`; `sheet:update` синхронизирует max до/после фичевых эффектов.
+   - Tough/Aid на двух токенах не удваиваются; Aid поднимает max/current, temp HP не трогает; отдых возвращает базу.
+
+7. **P1-07 — концентрация** (`c152e3e`).
+   - Utility-концентрация снимает прошлую (Far Step при Hex).
+   - `expireZone` гасит концентрацию при естественном окончании зоны (раунды/maxRounds/заряды/dealtLimit).
+   - `clearEffectsForPlayer` делает `pruneConcentration` для снятых эффектов-целей.
+
+**P1-09 не менялся** — по решению владельца текущее поведение intended.
 
 ## Проверки
 
-- `npm run test:quiet` — shared 1000, server 866, client 453, 0 падений.
-- `npm run typecheck` — чисто.
-- `npm run lint` — только старое предупреждение `client/src/lib/light.ts` (`react-hooks/exhaustive-deps`).
-- `npm run docs:check` — OK.
-- `npm run build` — клиент собран; сервер перезапущен.
+- `npm run verify` — зелёный: deploy 23/0, shared 1018, server 901, client 470, smoke 213/0, e2e 132/0, screenshots OK.
+- `npm run typecheck` — чисто; `npm run lint` — 0 ошибок (старый warning `client/src/lib/light.ts`); `docs:check` — OK.
+- Локально `:3001` отдаёт `assets/index-BiFXI674.js`; на VPS публичный бандл — `index-jJV9W-Yx.js` (lab-файлы gitignored, поэтому хеш отличается).
+- VPS health: `{ok:true,save:...}`; `npm run audit:prod` на VPS — 0.
 
-## Открытые нюансы
+## Открытые задачи
 
-- **Отскок Chromatic Orb:** окно немодальное. Другие действия в это время сервером отдельно не блокируются (как и раньше для prompt-окон); если нужно — добавить общий `isPromptPending` в guards.
-- **Кандидаты отскока:** сейчас это любые токены (нет флага «объект»), кроме кастера/мёртвых/уже выбранных; если появятся токены-объекты, нужен явный фильтр существ.
-- **Seeking:** `seekingOffered` по-прежнему даёт одно окно на каст (кроме сброса на отскоке Chromatic Orb). Если хочется предлагать при каждом промахе мультилуча до использования — снять этот флаг.
-- **Скрытность:** при выборе цели отскока `hidden` проверяется через `seesHidden`, невидимость — через `seesInvisible`; при расхождении с клиентской вуалью смотреть `leapCandidates`/`TokenLayer`.
-- **Spellfire:** кости хитов входят в выражение урона и удваиваются на крите вместе с остальными костями; если нужно иначе — выносить в отдельную часть.
-- **Удалённый хост:** правки применены в `E:\MyProjects\DND_VTT` и на локальном `:3001`; удалённый сервер (если используется) требует отдельного деплоя.
+1. **VPS Node 20 → 22.** Сейчас v20.20.2, `engines` требуют >=22; `npm ci` даёт `EBADENGINE`, но сборка/сервер работают. Делать отдельным ops-шагом с проверкой 3x-ui и других сервисов.
+2. **P1-08** — экономика действий и range/LOS для save/granted-способностей.
+3. **P1-10** — Distant Spell для зон: метамагия до `collectSpellCast`.
+4. P1-03/11/13 — принятые риски (две вкладки, fail-open admin, uploads) без пересмотра не трогаем.
+5. Остаточный риск P1-05: `resources:update` всё ещё шлёт полный объект; офлайн-правка после чужого урона может его откатить — закрывается resources-patch/rev.
+6. Строгий `rev`/`ifMatch` и dev-уязвимости — отдельные срезы при необходимости.
+7. VPS остаётся на `c152e3e`; этот handoff-коммит — docs-only и не деплоился.
+
+## Грабли
+
+- **Max-age:** не сбрасывается при `save()`; `remove` обязан отменять `maxAgeTimer`, иначе комната воскресает.
+- **turnSeq:** опционален для старых вкладок; при смене активного id (`restoreActive`) seq обязателен.
+- **P1-02 baseline:** при синхронизации неотредактированного поля сдвигать и baseline; HP current — только дельтами.
+- **sheet:patch:** отсутствие ключа в draft при наличии в base = удаление; merge по union ключей.
+- **Outbox:** гейт закрывается в `init`/`onConnected`/`onDisconnected`, открывается в `onRoomJoined`; очередь в памяти, reload её теряет.
+- **Max HP:** не возвращать инкрементальный `res.hp.max += bonus` для персонажей с листом — только `characterMaxHp`/`syncCharacterMaxHp`.
+- **Зоны:** `expireZone` обязателен для естественного окончания; `removeZone` сам концентрацию не чистит.
+- **Deps:** `npm audit --omit=dev` — прод; `ws` в engine.io-client зафиксирован override `^8.23.1`; после `npm install` сверять `npm ls`.
+- **VPS:** деплой — только после явного «деплоим?»; детали доступа/деплоя — локальные `DEPLOY.md`/`AGENTS.md`.
 
 ## Быстрый старт
 
@@ -68,4 +78,5 @@ npm run start:status
 npm run start:restart
 npm run build
 npm run test:quiet
+npm run audit:prod
 ```
