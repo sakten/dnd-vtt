@@ -87,11 +87,17 @@ VPS `/opt/dnd-vtt` задеплоен на `2dd2d5d`, `systemd` active, health O
     - Runtime-SCC: 31 → 26. `leaps`, `reactions/internal`, `reactions/opportunity`, `automation/execute` больше не тянут `attackResolve` за этими функциями.
     - shared 1024, server 913, client 470; smoke 213/0.
 
+17. **P2-01b B2c2 — teleport/dispel/reaction rules** (`bde612e`, worktree).
+    - `teleportIssue` → `room/teleport.ts`; запросы Dispel → `room/dispel.ts`; reaction queries/helpers → `room/reactionRules.ts`.
+    - `socket/reactions/internal.ts` удалён; `catSpringIssue` вышел из runtime-SCC.
+    - Runtime-SCC: 26 → 25. Оставшийся цикл — боевое ядро вокруг `damage/triggers/automation/reactions`.
+    - shared 1024, server 913, client 470; smoke 213/0.
+
 **P1-09 не менялся** — по решению владельца текущее поведение intended.
 
 ## Проверки
 
-- Проверки P1-08/P1-10/P1-05/P2-01a/B1-B2/B2c1: `test:deploy` 23/0, shared 1024, server 913, client 470; smoke 213/0 и e2e 132/0 — против сервера из этого worktree (`:3101`); `build` и `shots` — OK.
+- Проверки P1-08/P1-10/P1-05/P2-01a/B1-B2/B2c1/B2c2: `test:deploy` 23/0, shared 1024, server 913, client 470; smoke 213/0 и e2e 132/0 — против сервера из этого worktree (`:3101`); `build` и `shots` — OK.
 - `npm run verify` одним прогоном на `:3001` упирается в сервер основной копии: persistence-проверки smoke смотрят не в тот `server/data`. Это ограничение среды, не кода; для worktree запускать сервер из него и передавать `VTT_URL`.
 - `npm run typecheck` — чисто; `npm run lint` — 0 ошибок (старый warning `client/src/lib/light.ts`); `docs:check` — OK.
 - Локально `:3001` отдаёт старый `assets/index-BiFXI674.js`; на VPS после деплоя — `index-572HGiyQ.js` (совпал с worktree; lab-файлы gitignored).
@@ -100,9 +106,9 @@ VPS `/opt/dnd-vtt` задеплоен на `2dd2d5d`, `systemd` active, health O
 ## Открытые задачи
 
 1. P1-03/11/13 — принятые риски (две вкладки, fail-open admin, uploads) без пересмотра не трогаем.
-2. P2-01b — остаточный SCC 26. Следующие чистые кандидаты: `teleportIssue`, dispel-queries, reaction rules; полный B3 (ports/runtime) — отдельное решение.
+2. P2-01b — остаточный SCC 25 (боевое ядро). Следующие чистые кандидаты: automation math, `acAfterMods`, reaction kinds; полный B3 (ports/runtime) — отдельное решение.
 3. Строгий `rev`/`ifMatch` для остальных snapshot-панелей (token/effects/map) — отдельный срез при необходимости.
-4. VPS остаётся на `2dd2d5d`; P2-01a (`162a653`), B1/B2 (`19d7ec8`) и B2c1 (`93b44d5`) влиты/лежат в worktree, но не деплоились. Этот handoff-коммит — docs-only.
+4. VPS остаётся на `2dd2d5d`; P2-01a (`162a653`), B1/B2 (`19d7ec8`), B2c1 (`93b44d5`) и B2c2 (`bde612e`) влиты/лежат в worktree, но не деплоились. Этот handoff-коммит — docs-only.
 
 ## Грабли
 
