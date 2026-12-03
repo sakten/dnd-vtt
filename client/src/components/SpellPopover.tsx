@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import {
   abilityMod,
   type AbilityKey,
@@ -9,7 +9,6 @@ import {
 import {
   automationForSpell,
   CAREFUL_SPELL_KEY,
-  CAT_SPRING_KEY,
   CONDITION_KEYS,
   crValue,
   EMPOWERED_SPELL_KEY,
@@ -27,21 +26,15 @@ import {
   invocationCoversSpell,
   knownMetamagic,
   metamagicDef,
-  metamagicRangeFeet,
   SEEKING_SPELL_KEY,
   spellActionCost,
-  spellAreaOrigin,
   spellAutomated,
   spellByDesign,
-  spellCastAreaOverride,
   spellHasFlexUpcast,
   spellVariantDef,
   TRANSMUTABLE_DAMAGE_TYPES,
   TRANSMUTED_SPELL_KEY,
   TWINNED_SPELL_KEY,
-  isThinWallSpell,
-  wallArea,
-  wallMaxPanels,
 } from 'shared/rules';
 import { useGameStore } from '../store/useGameStore';
 import { useActiveMap } from '../store/hooks';
@@ -49,6 +42,13 @@ import { spellDisplayName } from '../i18n/names';
 import { abilityName, conditionLabel, damageLabel, skillName } from '../i18n/domain';
 import { tokenById } from '../store/selectors';
 import { actionCostText, castLevelsForSpell, featFreeCastKeys, spellCastInfo, type CasterInfo } from '../lib/actionRules';
+import {
+  castAreaForSpell,
+  pickCastDelivery,
+  type CastFacts,
+  type CastScatter,
+  type CastTeleport,
+} from '../lib/castDelivery';
 import { getLocale, t, type MessageKey } from '../i18n';
 import SpellIcon from './SpellIcon';
 
@@ -160,44 +160,15 @@ export default function SpellPopover({ spell, tokenId, onClose, abilityAction }:
     metamagicKey === TWINNED_SPELL_KEY && !!spell.upcast?.targets && spell.level > 0 ? 1 : 0;
   const twinnedMulti = twinnedExtra > 0 && !info.area && info.effectTargetCount > 0;
 
-  const summonDef = (() => {
-    const def = automationForSpell(spell, { castLevel: effectiveLevel });
-    return def.resolution === 'summon' ? def.summon : undefined;
-  })();
+  // Один compile на рендер: из него выводим все режимы каста и список форм.
+  const def = useMemo(
+    () => automationForSpell(spell, { castLevel: effectiveLevel }),
+    [spell, effectiveLevel]
+  );
+  const summonDef = def.resolution === 'summon' ? def.summon : undefined;
   const needForm = !!summonDef?.choices && !summonDef.creature;
-  // Misty Step и подобные: режим точки — выбор клетки телепорта в пределах дистанции.
-  const teleportDef = (() => {
-    const def = automationForSpell(spell, { castLevel: effectiveLevel });
-    return def.utility?.kind === 'teleport' ? def.utility : undefined;
-  })();
-  // Scatter/Telekinesis: цель(и), затем точка назначения; Telekinesis применяется сразу при касте.
-  const scatterDef = (() => {
-    const def = automationForSpell(spell, { castLevel: effectiveLevel });
-    return def.utility?.kind === 'scatter' || def.utility?.kind === 'telekinesis' ? def.utility : undefined;
-  })();
-  // Self-заклинание, выбирающее цель-существо (Eyebite): вместо каста «в себя» — клик по цели.
-  const targetCreatureDef = (() => {
-    const def = automationForSpell(spell, { castLevel: effectiveLevel });
-    return def.targeting?.kind === 'creature' ? def : undefined;
-  })();
   // Polymorph: форма-зверь выбирается в попапе, цель — кликом по токену.
-  const shapeDef = (() => {
-    const def = automationForSpell(spell, { castLevel: effectiveLevel });
-    return def.shape;
-  })();
-  // Steel Wind Strike: после выбора целей — прицел телепорта рядом одной из них.
-  const strikeTeleport = automationForSpell(spell, { castLevel: effectiveLevel }).teleportAfter;
-  const needBeast = !!shapeDef;
-  // Lesser/Greater Restoration: допустимые к снятию состояния; выбор — после клика по цели.
-  const endConditionDef = (() => {
-    const def = automationForSpell(spell, { castLevel: effectiveLevel });
-    return def.utility?.kind === 'endCondition' ? def.endConditions : undefined;
-  })();
-  // Dispel Magic: цель — существо или зона на карте (клик по клеткам зоны).
-  const dispelDef = (() => {
-    const def = automationForSpell(spell, { castLevel: effectiveLevel });
-    return def.utility?.kind === 'dispel';
-  })();
+  const needBeast = !!def.shape;
   // Вариант каста (Dragon's Breath: тип урона); значение по умолчанию — первый вариант.
   const variantDef = spellVariantDef(spell);
   // At-will инвокация «на себя» (Armor of Shadows): цель не выбирается.
@@ -207,13 +178,32 @@ export default function SpellPopover({ spell, tokenId, onClose, abilityAction }:
   const invocationAction = !!sheetCaster && !!sheet && invocationActionCast(sheet, spell.key);
   const pactChain = hasInvocation(sheet ?? {}, INVOCATION_PACT_KEYS.chain);
   // Зона заклинания (Moonbeam/Flaming Sphere/Faithful Hound): своя геометрия для прицела.
-  const zoneDef = automationForSpell(spell, { castLevel: effectiveLevel }).zone;
+  const zoneDef = def.zone;
   const [form, setForm] = useState('');
   const [forms, setForms] = useState<{ key: string; name: string }[] | null>(null);
   const [showCr0, setShowCr0] = useState(false);
   const [variant, setVariant] = useState(() => variantDef?.options[0] ?? '');
   // Геометрия каста: стена (вариант формы) / оверрайд (Call Lightning) / зона / данные.
-  const castArea = wallArea(spell.key, variant) ?? spellCastAreaOverride(spell) ?? zoneDef?.area ?? spell.areaSpec;
+  const castArea = castAreaForSpell(spell, variant, zoneDef);
+  const facts: CastFacts = {
+    summon: !!summonDef,
+    needForm,
+    teleport: def.utility?.kind === 'teleport' ? (def.utility as CastTeleport) : undefined,
+    scatter:
+      def.utility?.kind === 'scatter' || def.utility?.kind === 'telekinesis'
+        ? (def.utility as CastScatter)
+        : undefined,
+    targetCreature: def.targeting?.kind === 'creature',
+    shape: !!def.shape,
+    needBeast,
+    zone: zoneDef,
+    endConditions: def.utility?.kind === 'endCondition' ? def.endConditions : undefined,
+    dispel: def.utility?.kind === 'dispel',
+    selfOnlyAtWill,
+    strikeTeleport: def.teleportAfter,
+    twinnedExtra,
+    twinnedMulti,
+  };
   useEffect(() => {
     if (!needForm && !needBeast) return;
     let alive = true;
@@ -235,190 +225,39 @@ export default function SpellPopover({ spell, tokenId, onClose, abilityAction }:
   }, [needForm, needBeast, pactChain, showCr0, maxTargetCr]);
 
   const submit = () => {
-    if (!abilityAction && !info.canCast) return;
-    const common = abilityAction
-      ? { actionId: abilityAction.id, slot: abilityAction.slot }
-      : { spellKey: spell.key, slotLevel: info.slotLevel, ...flexPayload };
-    // Тонкая стена цепочкой (Wall of Ice, вариант «wall»): пошаговая постановка секций.
-    const chainWall = isThinWallSpell(spell.key) && variant !== 'ring';
-    // Cat's Spring (CBT): сначала цель, затем клетка прыжка; точка и цель — в placements.
-    if (spell.key === CAT_SPRING_KEY && !abilityAction) {
-      startScatter({
-        tokenId,
-        spellKey: spell.key,
-        slotLevel: info.slotLevel,
-        advantage: mode,
-        maxTargets: 1,
-        kind: 'catSpring',
-        destFeet: 10,
-        ...(variant ? { variant } : {}),
-        ...flexPayload,
-      });
-      return;
-    }
-    if (info.area && castArea) {
-      startAim({
-        tokenId,
-        ...common,
-        advantage: mode,
-        spec: castArea,
-        originKind: spellAreaOrigin(spell),
-        rangeFeet: metamagicRangeFeet(spell, undefined, metamagicKey || undefined),
-        ...(variant ? { variant } : {}),
-        ...metamagicPayload,
-        ...flexPayload,
-        ...(chainWall
-          ? { chain: true, wallMax: wallMaxPanels(spell.key) }
-          : {}),
-      });
-    } else if (info.multi || twinnedMulti) {
-      startMultiTarget({
-        tokenId,
-        ...common,
-        advantage: mode,
-        count: info.multiCount + twinnedExtra,
-        distinct: info.multiKind === 'targets' || twinnedMulti,
-        ...(variant ? { variant } : {}),
-        ...metamagicPayload,
-        ...flexPayload,
-        ...(strikeTeleport
-          ? { thenAim: { rangeFeet: null, feet: strikeTeleport.feet } }
-          : {}),
-      });
-    } else if (info.autoTargets) {
-      // Цели собирает сервер по радиусу (Beacon of Hope): клик по цели не нужен.
-      castSpell({
-        tokenId,
-        spellKey: spell.key,
-        slotLevel: info.slotLevel,
-        advantage: mode,
-        ...(variant ? { variant } : {}),
-        ...metamagicPayload,
-        ...flexPayload,
-      });
-    } else if (teleportDef) {
-      startAim({
-        tokenId,
-        ...common,
-        advantage: mode,
-        spec: { shape: 'sphere', size: 0 },
-        originKind: 'point',
-        rangeFeet: teleportDef.amount ?? 30,
-        summon: true,
-        ...(teleportDef.passenger ? { passenger: teleportDef.passenger } : {}),
-        ...(teleportDef.ignoreSight ? { ignoreSight: true } : {}),
-        ...metamagicPayload,
-        ...flexPayload,
-      });
-    } else if (scatterDef) {
-      const telekinesis = scatterDef.kind === 'telekinesis';
-      startScatter({
-        tokenId,
-        spellKey: spell.key,
-        slotLevel: info.slotLevel,
-        advantage: mode,
-        maxTargets: telekinesis ? 1 : scatterDef.targets ?? 5,
-        ...(telekinesis ? { kind: 'telekinesis', destFeet: scatterDef.amount ?? 30 } : {}),
-        ...flexPayload,
-      });
-    } else if (info.self && targetCreatureDef) {
-      startTargeting({
-        kind: 'spell',
-        tokenId,
-        spellKey: spell.key,
-        slotLevel: info.slotLevel,
-        advantage: mode,
-        label: spellDisplayName(spell),
-        ...(variant ? { variant } : {}),
-        ...metamagicPayload,
-        ...flexPayload,
-      });
-    } else if (info.self || selfOnlyAtWill) {
-      if (abilityAction) runAction(tokenId, abilityAction.id, { slot: abilityAction.slot });
-      else
-        castSpell({
-          tokenId,
-          spellKey: spell.key,
-          slotLevel: info.slotLevel,
-          advantage: mode,
-          ...(variant ? { variant } : {}),
-          ...(selfOnlyAtWill && !info.self ? { targetIds: [tokenId] } : {}),
-          ...metamagicPayload,
-          ...flexPayload,
-        });
-    } else if (summonDef) {
-      if (needForm && !form) return;
-      startAim({
-        tokenId,
-        ...common,
-        advantage: mode,
-        spec: { shape: 'sphere', size: 0 },
-        originKind: 'point',
-        rangeFeet: metamagicRangeFeet(spell, undefined, metamagicKey || undefined),
-        summon: true,
-        ...(needForm && form ? { summonKey: form } : {}),
-        ...metamagicPayload,
-        ...flexPayload,
-      });
-    } else if (zoneDef && zoneDef.origin === 'self') {
-      // Зона «в своей клетке» без прицела (Cordon of Arrows): каст сразу.
-      castSpell({
-        tokenId,
-        spellKey: spell.key,
-        slotLevel: info.slotLevel,
-        advantage: mode,
-        ...(variant ? { variant } : {}),
-        ...metamagicPayload,
-        ...flexPayload,
-      });
-    } else if (zoneDef && zoneDef.origin === 'point') {
-      // Зона от точки без режима области (Faithful Hound): прицел от кастера, радиус — зона.
-      startAim({
-        tokenId,
-        ...common,
-        advantage: mode,
-        spec: zoneDef.area,
-        originKind: 'point',
-        rangeFeet: metamagicRangeFeet(spell, undefined, metamagicKey || undefined),
-        ...(variant ? { variant } : {}),
-        ...metamagicPayload,
-        ...flexPayload,
-      });
-    } else if (shapeDef) {
-      if (needBeast && !form) return;
-      startTargeting({
-        kind: 'spell',
-        tokenId,
-        spellKey: spell.key,
-        slotLevel: info.slotLevel,
-        advantage: mode,
-        label: spellDisplayName(spell),
-        ...(form ? { summonKey: form } : {}),
-        ...metamagicPayload,
-        ...flexPayload,
-      });
-    } else if (abilityAction) {
-      startTargeting({
-        kind: 'action',
-        tokenId,
-        actionId: abilityAction.id,
-        slot: abilityAction.slot,
-        label: spellDisplayName(spell),
-      });
-    } else {
-      startTargeting({
-        kind: 'spell',
-        tokenId,
-        spellKey: spell.key,
-        slotLevel: info.slotLevel,
-        advantage: mode,
-        label: spellDisplayName(spell),
-        ...(variant ? { variant } : {}),
-        ...(endConditionDef ? { endConditionKeys: endConditionDef } : {}),
-        ...(dispelDef ? { zones: true } : {}),
-        ...metamagicPayload,
-        ...flexPayload,
-      });
+    const delivery = pickCastDelivery({
+      spell,
+      tokenId,
+      info,
+      mode,
+      variant,
+      form,
+      label: spellDisplayName(spell),
+      ...(abilityAction ? { abilityAction } : {}),
+      metamagicPayload,
+      flexPayload,
+      facts,
+    });
+    if (delivery.type === 'blocked') return;
+    switch (delivery.type) {
+      case 'cast':
+        castSpell(delivery.payload);
+        break;
+      case 'aim':
+        startAim(delivery.payload);
+        break;
+      case 'multi':
+        startMultiTarget(delivery.payload);
+        break;
+      case 'scatter':
+        startScatter(delivery.payload);
+        break;
+      case 'target':
+        startTargeting(delivery.payload);
+        break;
+      case 'runAction':
+        runAction(delivery.tokenId, delivery.actionId, { slot: delivery.slot });
+        break;
     }
     onClose();
   };
