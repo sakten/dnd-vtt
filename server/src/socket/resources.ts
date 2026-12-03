@@ -5,6 +5,7 @@ import {
   arcaneRecoveryBudget,
   deathSaveAdvantage,
   isRecord,
+  mergeResourcesDraft,
   rollDice,
   sanitizeResources,
   sheetMods,
@@ -33,7 +34,37 @@ export function registerResourceHandlers(ctx: ConnCtx) {
       const mods = sheet ? sheetMods(sheet.abilities) : sheetMods(DEFAULT_ABILITIES);
       // hp.max не берём у клиента: лист + агрегированные maxHp-эффекты.
       const hpMax = sheet ? manager.characterMaxHp(room, playerId) : undefined;
-      room.resources[playerId] = sanitizeResources(payload as PlayerResources, classes, mods, hpMax, sheet?.choices, sheet?.race);
+      const previous = room.resources[playerId];
+      const next = sanitizeResources(payload as PlayerResources, classes, mods, hpMax, sheet?.choices, sheet?.race);
+      // Старый full-update оставляем для старых вкладок, но ревизию не принимаем от клиента.
+      next.rev = previous?.rev ?? 0;
+      room.resources[playerId] = next;
+      if (sheet) manager.syncCharacterMaxHp(room, playerId);
+      const changed = manager.characterTokens(room, playerId);
+      ctx.emitResources(room, playerId);
+      emitChanged(room, changed);
+      ctx.notifyPlayers(room);
+    });
+
+    ctx.on('resources:patch', (payload) => {
+      const scope = playerScope(ctx);
+      if (!scope) return;
+      if (rejectIfReaction(ctx, true)) return;
+      const { room, playerId } = scope;
+      if (!isRecord(payload) || !isRecord(payload.base) || !isRecord(payload.resources)) return;
+      if (!Number.isFinite(Number(payload.baseRev))) return;
+      const current = room.resources[playerId];
+      if (!current) return;
+      const sheet = room.sheets[playerId];
+      const classes = sheet?.classes ?? [];
+      const mods = sheet ? sheetMods(sheet.abilities) : sheetMods(DEFAULT_ABILITIES);
+      const hpMax = sheet ? manager.characterMaxHp(room, playerId) : undefined;
+      const merged = mergeResourcesDraft(
+        current,
+        payload.base as unknown as PlayerResources,
+        payload.resources as unknown as PlayerResources
+      );
+      room.resources[playerId] = sanitizeResources(merged, classes, mods, hpMax, sheet?.choices, sheet?.race);
       if (sheet) manager.syncCharacterMaxHp(room, playerId);
       const changed = manager.characterTokens(room, playerId);
       ctx.emitResources(room, playerId);

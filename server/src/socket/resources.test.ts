@@ -36,6 +36,57 @@ function wizardResources(): PlayerResources {
   });
 }
 
+describe('resources:patch', () => {
+  function patchSetup() {
+    const room = makeRoom();
+    room.sheets.p1 = wizardSheet(8);
+    room.resources.p1 = wizardResources();
+    room.resources.p1.hp = { current: 30, max: 30, temp: 0, deathSuccesses: 0, deathFailures: 0 };
+    const f = makeConnCtx(room, { playerId: 'p1' });
+    registerResourceHandlers(f.ctx);
+    return { room, f };
+  }
+
+  it('сохраняет серверный урон и применяет правку ячейки', () => {
+    const { room, f } = patchSetup();
+    const base = structuredClone(room.resources.p1!);
+    room.resources.p1!.hp.current = 20;
+    const draft = structuredClone(base);
+    draft.spellSlots[0]!.current = 3;
+
+    f.invoke('resources:patch', { base, resources: draft, baseRev: base.rev ?? 0 });
+
+    expect(room.resources.p1!.hp.current).toBe(20);
+    expect(room.resources.p1!.spellSlots[0]!.current).toBe(3);
+    expect(room.resources.p1!.rev).toBe(1);
+  });
+
+  it('конфликт HP: серверный урон не откатывается', () => {
+    const { room, f } = patchSetup();
+    const base = structuredClone(room.resources.p1!);
+    room.resources.p1!.hp.current = 20;
+    const draft = structuredClone(base);
+    draft.hp.current = 25;
+
+    f.invoke('resources:patch', { base, resources: draft, baseRev: base.rev ?? 0 });
+
+    expect(room.resources.p1!.hp.current).toBe(20);
+  });
+
+  it('legacy resources:update не принимает rev клиента и двигает свою', () => {
+    const { room, f } = patchSetup();
+    room.resources.p1!.rev = 7;
+    const payload = structuredClone(room.resources.p1!);
+    payload.rev = 100;
+    payload.notes = 'новая заметка';
+
+    f.invoke('resources:update', payload);
+
+    expect(room.resources.p1!.notes).toBe('новая заметка');
+    expect(room.resources.p1!.rev).toBe(8);
+  });
+});
+
 describe('resources:arcaneRecovery', () => {
   it('возвращает выбранные ячейки в пределах бюджета и тратит ресурс', () => {
     const room = makeRoom();

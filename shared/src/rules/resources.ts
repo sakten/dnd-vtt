@@ -11,6 +11,7 @@ import {
   type ResourceDef,
 } from './classes';
 import { FEAT_CAST_PREFIX, featByKey, featHasFreeCast } from './feats';
+import { valuesEqual } from './formMerge';
 import { raceResourceDefs } from './races';
 
 interface AutoDef {
@@ -68,6 +69,7 @@ const clampCurrent = (current: number, max: number) => Math.min(max, Math.max(0,
 
 export function emptyResources(): PlayerResources {
   return {
+    rev: 0,
     hp: { current: 0, max: 0, temp: 0, deathSuccesses: 0, deathFailures: 0 },
     hitDice: [],
     spellSlots: [],
@@ -119,6 +121,7 @@ export function syncResources(
   }));
 
   return {
+    rev: prev.rev ?? 0,
     hp: prev.hp,
     hitDice,
     spellSlots,
@@ -208,12 +211,123 @@ export function sanitizeResources(
   };
 
   return {
+    rev: Math.max(0, finiteInt(input.rev)),
     hp,
     hitDice,
     spellSlots,
     pact: { current: clampCurrent(finiteInt(input.pact?.current, pact.count), pact.count), max: pact.count, level: pact.level },
     resources: [...autoResources, ...custom],
     notes: typeof input.notes === 'string' ? input.notes.slice(0, 4000) : '',
+  };
+}
+
+function mergeValue<T>(base: T | undefined, draft: T | undefined, current: T | undefined): T | undefined {
+  if (valuesEqual(base, draft)) return current;
+  if (valuesEqual(base, current)) return draft;
+  // Конфликт: серверное значение важнее офлайн-снимка.
+  return current;
+}
+
+function mergeKeyed<T>(
+  current: T[],
+  base: T[] | undefined,
+  draft: T[] | undefined,
+  keyOf: (item: T) => string,
+  mergeItem: (before: T | undefined, after: T | undefined, current: T) => T | undefined
+): T[] {
+  const baseBy = new Map((base ?? []).map((item) => [keyOf(item), item]));
+  const draftBy = new Map((draft ?? []).map((item) => [keyOf(item), item]));
+  const out: T[] = [];
+  const seen = new Set<string>();
+  for (const item of current) {
+    const key = keyOf(item);
+    seen.add(key);
+    const next = mergeItem(baseBy.get(key), draftBy.get(key), item);
+    if (next) out.push(next);
+  }
+  for (const item of draft ?? []) {
+    const key = keyOf(item);
+    if (seen.has(key) || baseBy.has(key)) continue;
+    out.push(item);
+  }
+  return out;
+}
+
+/**
+ * Три-сторонний merge ресурсов: к текущему серверному состоянию применяются
+ * только изменения игрока относительно `base`. Если поле меняли обе стороны,
+ * побеждает сервер — офлайн-правка не откатывает чужой урон/расход.
+ */
+export function mergeResourcesDraft(
+  current: PlayerResources,
+  base: PlayerResources,
+  draft: PlayerResources
+): PlayerResources {
+  const baseHp = base.hp ?? current.hp;
+  const draftHp = draft.hp ?? current.hp;
+  const stable = mergeValue(baseHp.stable, draftHp.stable, current.hp.stable);
+  const hp = {
+    current: mergeValue(baseHp.current, draftHp.current, current.hp.current) ?? current.hp.current,
+    max: mergeValue(baseHp.max, draftHp.max, current.hp.max) ?? current.hp.max,
+    temp: mergeValue(baseHp.temp, draftHp.temp, current.hp.temp) ?? current.hp.temp,
+    deathSuccesses:
+      mergeValue(baseHp.deathSuccesses, draftHp.deathSuccesses, current.hp.deathSuccesses) ??
+      current.hp.deathSuccesses,
+    deathFailures:
+      mergeValue(baseHp.deathFailures, draftHp.deathFailures, current.hp.deathFailures) ??
+      current.hp.deathFailures,
+    ...(stable === true ? { stable: true as const } : {}),
+  };
+  const spellSlots = mergeKeyed(
+    current.spellSlots,
+    base.spellSlots,
+    draft.spellSlots,
+    (slot) => String(slot.level),
+    (before, after, slot) => ({
+      ...slot,
+      current: mergeValue(before?.current, after?.current, slot.current) ?? slot.current,
+    })
+  );
+  const hitDice = mergeKeyed(
+    current.hitDice,
+    base.hitDice,
+    draft.hitDice,
+    (die) => String(die.die),
+    (before, after, die) => ({
+      ...die,
+      current: mergeValue(before?.current, after?.current, die.current) ?? die.current,
+    })
+  );
+  const resources = mergeKeyed(
+    current.resources,
+    base.resources,
+    draft.resources,
+    (item) => item.id,
+    (before, after, item) => {
+      if (before && !after) return undefined;
+      if (!before && after) return after;
+      const mine = before ?? item;
+      const theirs = after ?? item;
+      return {
+        ...item,
+        current: mergeValue(mine.current, theirs.current, item.current) ?? item.current,
+        max: mergeValue(mine.max, theirs.max, item.max) ?? item.max,
+        name: mergeValue(mine.name, theirs.name, item.name) ?? item.name,
+        reset: mergeValue(mine.reset, theirs.reset, item.reset) ?? item.reset,
+      };
+    }
+  );
+  const pactCurrent =
+    mergeValue(base.pact?.current, draft.pact?.current, current.pact.current) ?? current.pact.current;
+  const notes = mergeValue(base.notes, draft.notes, current.notes) ?? current.notes;
+  return {
+    rev: current.rev ?? 0,
+    hp,
+    hitDice,
+    spellSlots,
+    pact: { ...current.pact, current: pactCurrent },
+    resources,
+    notes,
   };
 }
 
@@ -237,6 +351,7 @@ export function applyRest(res: PlayerResources, type: 'short' | 'long'): PlayerR
   };
   const { stable: _stable, ...hpRest } = res.hp;
   return {
+    rev: res.rev ?? 0,
     hp:
       type === 'long'
         ? { ...hpRest, current: res.hp.max, temp: 0, deathSuccesses: 0, deathFailures: 0 }

@@ -24,6 +24,8 @@ export interface ResourceItem {
 }
 
 export interface PlayerResources {
+  /** Ревизия серверного состояния: растёт на каждом authoritative-изменении. */
+  rev?: number;
   hp: {
     current: number;
     max: number;

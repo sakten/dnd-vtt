@@ -20,9 +20,11 @@ describe('sheet slice', () => {
 
     useGameStore.getState().updateResources((res) => ({ ...res, notes: `new:${res.notes}` }));
 
-    const payload = last('resources:update') as PlayerResources;
-    expect(payload.notes).toBe('new:latest');
-    expect(payload.hp).toEqual(latest.hp);
+    const payload = last('resources:patch') as { base: PlayerResources; resources: PlayerResources; baseRev: number };
+    expect(payload.base).toEqual(latest);
+    expect(payload.resources.notes).toBe('new:latest');
+    expect(payload.resources.hp).toEqual(latest.hp);
+    expect(payload.baseRev).toBe(0);
     useGameStore.getState().onResourcesUpdate(latest);
   });
 

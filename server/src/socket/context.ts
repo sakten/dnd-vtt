@@ -257,7 +257,11 @@ export function createCtx(io: AppServer, socket: AppSocket, manager: RoomManager
     },
     emitResources: (room, playerId) => {
       const res = room.resources[playerId];
-      if (res) ctx.emitTo(room, playerId, 'resources:update', res);
+      if (!res) return;
+      // Любое authoritative-изменение двигает ревизию: клиентские patch-и
+      // сравнивают base и текущее состояние, чтобы не откатить чужие правки.
+      res.rev = (res.rev ?? 0) + 1;
+      ctx.emitTo(room, playerId, 'resources:update', res);
     },
     notifyPlayers: (room) => {
       ctx.broadcastAll('players:update', manager.toState(room).players);

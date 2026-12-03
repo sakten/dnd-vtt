@@ -13,6 +13,7 @@ import {
   emptyResources,
   gridDistanceFeet,
   hitDiceMaxes,
+  mergeResourcesDraft,
   pactMax,
   proficiencyBonus,
   resolveAttack,
@@ -411,6 +412,59 @@ describe('sanitizeResources', () => {
   });
 });
 
+describe('mergeResourcesDraft', () => {
+  it('сохраняет серверный HP и применяет правку ячейки', () => {
+    const base = emptyResources();
+    base.hp = { current: 30, max: 30, temp: 0, deathSuccesses: 0, deathFailures: 0 };
+    base.spellSlots = [{ level: 1, current: 2, max: 3 }];
+    const current = structuredClone(base);
+    current.rev = 5;
+    current.hp.current = 20;
+    const draft = structuredClone(base);
+    draft.spellSlots[0]!.current = 1;
+
+    const merged = mergeResourcesDraft(current, base, draft);
+    expect(merged.hp.current).toBe(20);
+    expect(merged.spellSlots[0]!.current).toBe(1);
+    expect(merged.rev).toBe(5);
+  });
+
+  it('конфликт HP: серверный урон не откатывается', () => {
+    const base = emptyResources();
+    base.hp = { current: 30, max: 30, temp: 0, deathSuccesses: 0, deathFailures: 0 };
+    const current = structuredClone(base);
+    current.hp.current = 20;
+    const draft = structuredClone(base);
+    draft.hp.current = 25;
+
+    expect(mergeResourcesDraft(current, base, draft).hp.current).toBe(20);
+  });
+
+  it('ресурсы: серверные значения сохраняются, добавления и удаления применяются', () => {
+    const item = (id: string, current: number, max = 2) => ({
+      id,
+      name: id,
+      current,
+      max,
+      reset: 'long' as const,
+    });
+    const base = emptyResources();
+    base.resources = [item('a', 1), item('b', 1)];
+    const current = structuredClone(base);
+    current.resources[0]!.current = 0;
+    current.resources.push(item('server', 2));
+    const draft = structuredClone(base);
+    draft.resources = [item('a', 1), item('client', 2)];
+
+    const merged = mergeResourcesDraft(current, base, draft);
+    expect(merged.resources.map((r) => [r.id, r.current])).toEqual([
+      ['a', 0],
+      ['server', 2],
+      ['client', 2],
+    ]);
+  });
+});
+
 describe('applyRest', () => {
   it('короткий отдых: short-ресурсы и pact, ячейки не трогает', () => {
     const res = emptyResources();
@@ -462,6 +516,14 @@ describe('applyRest', () => {
     expect(syncResources(res, [], mods(), 'soft').notes).toBe('про дракона');
     expect(applyRest(res, 'long').notes).toBe('про дракона');
     expect(sanitizeResources(res, [], mods()).notes).toBe('про дракона');
+  });
+
+  it('ревизия сохраняется при sync/sanitize/отдыхе', () => {
+    const res = emptyResources();
+    res.rev = 7;
+    expect(syncResources(res, [], mods(), 'soft').rev).toBe(7);
+    expect(sanitizeResources(res, [], mods()).rev).toBe(7);
+    expect(applyRest(res, 'long').rev).toBe(7);
   });
 });
 
