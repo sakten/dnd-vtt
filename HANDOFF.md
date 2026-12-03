@@ -1,6 +1,6 @@
 # HANDOFF — сессия 03.12.2026
 
-База: `master`, коммит `c152e3e` (запушен в `origin/master`).
+База: `master`, коммит `839831a` (хэндоф 03.12). Код P1-08 — `7d6849f` в worktree, в `master` пока не влит.
 Основная рабочая копия — `E:\MyProjects\DND_VTT`; локальный сервер на `:3001` работает.
 VPS `/opt/dnd-vtt` задеплоен на `c152e3e`, `systemd` active, health OK. Детали VPS — локальный `DEPLOY.md`.
 
@@ -39,24 +39,30 @@ VPS `/opt/dnd-vtt` задеплоен на `c152e3e`, `systemd` active, health O
    - `expireZone` гасит концентрацию при естественном окончании зоны (раунды/maxRounds/заряды/dealtLimit).
    - `clearEffectsForPlayer` делает `pruneConcentration` для снятых эффектов-целей.
 
+8. **P1-08 — экономика действий и range/LOS** (`7d6849f`, worktree).
+   - `attackAvailable` учитывает `actionOrBonusOnly`: Slow после бонусного действия гасит атаку.
+   - `spells.ts` проверяет `slotSpendable` и результат `spendSlot` через `spendTurnSlot`; при занятом слоте ячейка/ресурсы не тратятся.
+   - `server/src/socket/targeting.ts`: `validateCreatureTargets`/`validateAreaOrigin` — дистанция, стены, высота для melee.
+   - Проверка подключена к save-способностям с creature-target и к `useGrantedAction` (Magic Stone, Heat Metal, Eyebite, Holy Weapon burst и т.п.); area-origin считается от кастера.
+
 **P1-09 не менялся** — по решению владельца текущее поведение intended.
 
 ## Проверки
 
-- `npm run verify` — зелёный: deploy 23/0, shared 1018, server 901, client 470, smoke 213/0, e2e 132/0, screenshots OK.
+- Проверки P1-08: `test:deploy` 23/0, shared 1019, server 907, client 470; smoke 213/0 и e2e 132/0 — против сервера из этого worktree (`:3101`); `build` и `shots` — OK.
+- `npm run verify` одним прогоном на `:3001` упирается в сервер основной копии: persistence-проверки smoke смотрят не в тот `server/data`. Это ограничение среды, не кода; для worktree запускать сервер из него и передавать `VTT_URL`.
 - `npm run typecheck` — чисто; `npm run lint` — 0 ошибок (старый warning `client/src/lib/light.ts`); `docs:check` — OK.
-- Локально `:3001` отдаёт `assets/index-BiFXI674.js`; на VPS публичный бандл — `index-jJV9W-Yx.js` (lab-файлы gitignored, поэтому хеш отличается).
+- Локально `:3001` отдаёт `assets/index-BiFXI674.js`; на VPS публичный бандл — `index-jJV9W-Yx.js` (lab-файлы gitignored, поэтому хеш отличается). В worktree после P1-08 собран `index-CBgPyEyE.js`.
 - VPS health: `{ok:true,save:...}`; `npm run audit:prod` на VPS — 0.
 
 ## Открытые задачи
 
 1. **VPS Node 20 → 22.** Сейчас v20.20.2, `engines` требуют >=22; `npm ci` даёт `EBADENGINE`, но сборка/сервер работают. Делать отдельным ops-шагом с проверкой 3x-ui и других сервисов.
-2. **P1-08** — экономика действий и range/LOS для save/granted-способностей.
-3. **P1-10** — Distant Spell для зон: метамагия до `collectSpellCast`.
-4. P1-03/11/13 — принятые риски (две вкладки, fail-open admin, uploads) без пересмотра не трогаем.
-5. Остаточный риск P1-05: `resources:update` всё ещё шлёт полный объект; офлайн-правка после чужого урона может его откатить — закрывается resources-patch/rev.
-6. Строгий `rev`/`ifMatch` и dev-уязвимости — отдельные срезы при необходимости.
-7. VPS остаётся на `c152e3e`; этот handoff-коммит — docs-only и не деплоился.
+2. **P1-10** — Distant Spell для зон: метамагия до `collectSpellCast`.
+3. P1-03/11/13 — принятые риски (две вкладки, fail-open admin, uploads) без пересмотра не трогаем.
+4. Остаточный риск P1-05: `resources:update` всё ещё шлёт полный объект; офлайн-правка после чужого урона может его откатить — закрывается resources-patch/rev.
+5. Строгий `rev`/`ifMatch` и dev-уязвимости — отдельные срезы при необходимости.
+6. VPS остаётся на `c152e3e`; P1-08 (`7d6849f`) и handoff-коммит не деплоились.
 
 ## Грабли
 
@@ -67,6 +73,9 @@ VPS `/opt/dnd-vtt` задеплоен на `c152e3e`, `systemd` active, health O
 - **Outbox:** гейт закрывается в `init`/`onConnected`/`onDisconnected`, открывается в `onRoomJoined`; очередь в памяти, reload её теряет.
 - **Max HP:** не возвращать инкрементальный `res.hp.max += bonus` для персонажей с листом — только `characterMaxHp`/`syncCharacterMaxHp`.
 - **Зоны:** `expireZone` обязателен для естественного окончания; `removeZone` сам концентрацию не чистит.
+- **Экономика заклинаний:** предпроверка — `slotSpendable`, а не `actionSlotAvailable`; результат `spendSlot` обязателен (`spendTurnSlot`).
+- **Range/LOS:** save с `targeting.kind='creature'` и `useGrantedAction` проверяются через `validateCreatureTargets`; area-origin — через `validateAreaOrigin` от кастера.
+- **Smoke/e2e в worktree:** сервер запускать из worktree (`PORT=3101`) и передавать `VTT_URL`; иначе проверки persistence/hash смотрят в основную копию и дают ложные провалы.
 - **Deps:** `npm audit --omit=dev` — прод; `ws` в engine.io-client зафиксирован override `^8.23.1`; после `npm install` сверять `npm ls`.
 - **VPS:** деплой — только после явного «деплоим?»; детали доступа/деплоя — локальные `DEPLOY.md`/`AGENTS.md`.
 
