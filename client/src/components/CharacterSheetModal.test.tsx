@@ -20,7 +20,7 @@ beforeEach(() => {
 });
 
 describe('CharacterSheetModal', () => {
-  it('«Сохранить» отправляет sheet:update с черновиком и закрывает окно', () => {
+  it('«Сохранить» отправляет sheet:patch с черновиком и закрывает окно', () => {
     const onClose = vi.fn();
     render(<CharacterSheetModal open onClose={onClose} />);
 
@@ -28,9 +28,23 @@ describe('CharacterSheetModal', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Сохранить' }));
 
     expect(onClose).toHaveBeenCalledTimes(1);
-    const update = emitted.find((e) => e.event === 'sheet:update');
+    const update = emitted.find((e) => e.event === 'sheet:patch');
     expect(update).toBeTruthy();
-    expect((update!.payload as CharacterSheet).abilities.str).toBe(18);
+    expect((update!.payload as { sheet: CharacterSheet }).sheet.abilities.str).toBe(18);
+  });
+
+  it('отправляет base снимка, открытого до правок', () => {
+    render(<CharacterSheetModal open onClose={vi.fn()} />);
+
+    fireEvent.change(screen.getByLabelText('Имя персонажа'), { target: { value: 'Новое имя' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Сохранить' }));
+
+    const payload = emitted.find((e) => e.event === 'sheet:patch')!.payload as {
+      sheet: CharacterSheet;
+      base: CharacterSheet;
+    };
+    expect(payload.base.name).toBe('Тест');
+    expect(payload.sheet.name).toBe('Новое имя');
   });
 
   it('выбор вида сохраняет race и выставляет скорость вида', () => {
@@ -39,9 +53,9 @@ describe('CharacterSheetModal', () => {
     fireEvent.change(screen.getByRole('combobox', { name: 'Вид' }), { target: { value: 'XPHB:Goliath' } });
     fireEvent.click(screen.getByRole('button', { name: 'Сохранить' }));
 
-    const update = emitted.find((e) => e.event === 'sheet:update');
+    const update = emitted.find((e) => e.event === 'sheet:patch');
     expect(update).toBeTruthy();
-    const sheet = update!.payload as CharacterSheet;
+    const sheet = (update!.payload as { sheet: CharacterSheet }).sheet;
     expect(sheet.race).toEqual({ key: 'XPHB:Goliath' });
     expect(sheet.speed).toBe(35);
   });
@@ -55,8 +69,8 @@ describe('CharacterSheetModal', () => {
     );
     fireEvent.click(screen.getByRole('button', { name: 'Сохранить' }));
 
-    const update = emitted.find((e) => e.event === 'sheet:update');
-    expect((update!.payload as CharacterSheet).spellAbility).toBe('wis');
+    const update = emitted.find((e) => e.event === 'sheet:patch');
+    expect((update!.payload as { sheet: CharacterSheet }).sheet.spellAbility).toBe('wis');
   });
 
   it('Escape закрывает окно, не применяя черновик', () => {
@@ -67,7 +81,7 @@ describe('CharacterSheetModal', () => {
     fireEvent.keyDown(window, { key: 'Escape' });
 
     expect(onClose).toHaveBeenCalledTimes(1);
-    expect(emitted.some((e) => e.event === 'sheet:update')).toBe(false);
+    expect(emitted.some((e) => e.event === 'sheet:patch')).toBe(false);
     expect(useGameStore.getState().sheet?.abilities.str).not.toBe(20);
   });
 
@@ -76,7 +90,7 @@ describe('CharacterSheetModal', () => {
     expect(container.firstChild).toBeNull();
   });
 
-  it('поле «Попадание» атаки редактируется и уходит в sheet:update (кэнсэй-монах)', () => {
+  it('поле «Попадание» атаки редактируется и уходит в sheet:patch (кэнсэй-монах)', () => {
     useGameStore.setState({
       sheet: {
         ...defaultSheet(),
@@ -103,8 +117,8 @@ describe('CharacterSheetModal', () => {
     fireEvent.change(hit, { target: { value: 'd20+7' } });
     fireEvent.click(screen.getByRole('button', { name: 'Сохранить' }));
 
-    const update = emitted.find((e) => e.event === 'sheet:update');
-    const saved = (update!.payload as CharacterSheet).attacks[0]!;
+    const update = emitted.find((e) => e.event === 'sheet:patch');
+    const saved = (update!.payload as { sheet: CharacterSheet }).sheet.attacks[0]!;
     expect(saved.hit).toBe('d20+7');
     expect(saved.manualHit).toBe(true);
   });

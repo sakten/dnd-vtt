@@ -149,7 +149,9 @@ export default function ResourcesPanel() {
     sheet?.abilities ?? characterToken?.statblock?.abilities
   );
   const panelTitle = sheet?.name?.trim() ? sheet.name.trim().slice(0, 40) : t('ui.resources.title');
-  const change = (fn: (res: PlayerResources) => PlayerResources) => updateResources(fn(r));
+  // Применяем к последнему состоянию из стора, а не к `r` из замыкания рендера:
+  // иначе урон/отдых, пришедшие с сервера, откатываются следующим кликом.
+  const change = (fn: (res: PlayerResources) => PlayerResources) => updateResources(fn);
   const wizardLevel = sheet?.classes.find((c) => c.className === 'wizard')?.level ?? 0;
   const arcaneItem = r.resources.find((item) => item.key === 'wizard:arcaneRecovery');
   const arcaneBudget = wizardLevel > 0 ? arcaneRecoveryBudget(wizardLevel) : 0;
@@ -504,7 +506,8 @@ export default function ResourcesPanel() {
               value={notes}
               onChange={(e) => setNotes(e.target.value)}
               onBlur={() => {
-                if ((r.notes ?? '') !== notes) updateResources({ ...r, notes });
+                const latest = useGameStore.getState().resources;
+                if ((latest?.notes ?? '') !== notes) updateResources((res) => ({ ...res, notes }));
               }}
             />
           </div>

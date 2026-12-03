@@ -16,21 +16,21 @@ export const createSheetSlice: Slice<Pick<GameState, 'onSheetUpdate' | 'onResour
       if (playerId === get().selfId) set({ currentCharacterId: libraryItemId });
     },
 
-    setSheet: (sheet) => {
-      emit(get, 'sheet:update', sheet);
+    setSheet: (sheet, base) => {
+      emit(get, 'sheet:patch', { sheet, base });
     },
 
-    updateResources: (resources) => {
+    updateResources: (updater) => {
       const prev = get().resources;
+      if (!prev) return;
+      const resources = updater(prev);
       set({ resources });
-      if (prev) {
-        beginOptimistic(
-          get,
-          'resources:update',
-          () => set({ resources: prev }),
-          t('ui.store.resourcesRevert')
-        );
-      }
+      beginOptimistic(
+        get,
+        'resources:update',
+        () => set({ resources: prev }),
+        t('ui.store.resourcesRevert')
+      );
       emit(get, 'resources:update', resources);
     },
 

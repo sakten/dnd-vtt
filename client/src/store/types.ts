@@ -191,8 +191,8 @@ export interface GameState {
     attackIndex: number;
     advantage?: 'a' | 'd';
   }) => void;
-  setSheet: (sheet: CharacterSheet) => void;
-  updateResources: (resources: PlayerResources) => void;
+  setSheet: (sheet: CharacterSheet, base: CharacterSheet) => void;
+  updateResources: (updater: (resources: PlayerResources) => PlayerResources) => void;
   /** Отдых: восстановление и (для долгого) чистку эффектов считает сервер. */
   rest: (type: 'short' | 'long') => void;
   /** Магическое восстановление: сервер проверяет бюджет и возвращает ячейки. */

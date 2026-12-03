@@ -3717,6 +3717,30 @@ describe('token:update права', () => {
     expect(token.statblock).toBeUndefined();
   });
 
+  it('игрок не меняет elevation, DM — может', () => {
+    const room = makeRoom(
+      [
+        makeToken('t1', {
+          libraryItemId: 'lib1',
+          hpMax: '10',
+          hpCurrent: 10,
+          conditions: [{ key: 'flying', name: 'Летит', rounds: null }],
+        }),
+      ],
+      { p1: 'lib1' }
+    );
+    const token = room.scene.maps[0]!.tokens[0]!;
+    const player = makeCtx(room, { playerId: 'p1' });
+    registerTokenHandlers(player.ctx);
+    player.invoke('token:update', { mapId: 'm1', id: 't1', patch: { elevation: 15 } });
+    expect(token.elevation ?? 0).toBe(0);
+
+    const dm = makeCtx(room, { dm: true });
+    registerTokenHandlers(dm.ctx);
+    dm.invoke('token:update', { mapId: 'm1', id: 't1', patch: { elevation: 15 } });
+    expect(token.elevation).toBe(15);
+  });
+
   it('ресайз не налезает на другой токен', () => {
     const room = makeRoom(
       [

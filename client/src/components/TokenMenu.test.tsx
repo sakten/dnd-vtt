@@ -1,4 +1,4 @@
-import { fireEvent, render, screen } from '@testing-library/react';
+import { act, fireEvent, render, screen } from '@testing-library/react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { DEFAULT_GRID } from 'shared';
 import { fakeSocket, makeMap, makeToken, type EmittedEvent } from '../test/fixtures';
@@ -36,6 +36,53 @@ describe('TokenMenu', () => {
     const update = emitted.find((e) => e.event === 'token:update');
     expect(update?.payload).toMatchObject({ mapId: 'm1', id: 't1', patch: { name: 'Гоблин-2' } });
     expect(useGameStore.getState().tokenMenuId).toBeNull();
+  });
+
+  it('не отправляет устаревшие HP/высоту/условия, если их не правили', () => {
+    const map = makeMap('m1', [
+      makeToken('t1', { name: 'Гоблин', hpMax: '30', hpCurrent: 30, elevation: 15, conditions: [] }),
+    ]);
+    useGameStore.setState({
+      scene: { maps: [map], activeMapId: 'm1', grid: { ...DEFAULT_GRID } },
+      viewMapId: 'm1',
+      tokenMenuId: 't1',
+    });
+    render(<TokenMenu />);
+
+    // Пока меню открыто, сервер уронил токен и добавил состояние.
+    act(() => {
+      const state = useGameStore.getState();
+      const currentMap = state.scene.maps[0]!;
+      const current = currentMap.tokens[0]!;
+      useGameStore.setState({
+        scene: {
+          ...state.scene,
+          maps: [
+            {
+              ...currentMap,
+              tokens: [
+                {
+                  ...current,
+                  hpCurrent: 10,
+                  elevation: 0,
+                  conditions: [{ key: 'prone', name: 'Сбит с ног', rounds: null }],
+                },
+              ],
+            },
+          ],
+        },
+      });
+    });
+
+    fireEvent.change(screen.getByLabelText('Название'), { target: { value: 'Гоблин-2' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Готово' }));
+
+    const patch = (emitted.find((e) => e.event === 'token:update')?.payload as { patch: Record<string, unknown> })
+      .patch;
+    expect(patch).toMatchObject({ name: 'Гоблин-2' });
+    expect(patch).not.toHaveProperty('hpCurrent');
+    expect(patch).not.toHaveProperty('elevation');
+    expect(patch).not.toHaveProperty('conditions');
   });
 
   it('«Отпустить фамильяра» есть у призыва и удаляет токен', () => {

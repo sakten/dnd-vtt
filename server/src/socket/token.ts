@@ -151,6 +151,9 @@ export function registerTokenHandlers(ctx: ConnCtx) {
       const stats = actorStats(room, token);
       const legendaryBefore = legendarySignature(token.statblock);
       const fieldPatch = normalizeTokenFieldsPatch(patch, token);
+      // Высота меняется полётом (`token:fly`) или DM-инвариантом; игрок не может
+      // вернуть `elevation` устаревшим черновиком меню.
+      if (!isDm()) delete fieldPatch.elevation;
       if (stats.character) {
         for (const key of CHARACTER_DERIVED_FIELDS) delete (fieldPatch as Record<string, unknown>)[key];
         // Пока персонаж в форме, её витрина перекрывает эти поля: правки из меню не принимаем.

@@ -2,10 +2,13 @@ import {
   effectiveCharacterMaxHp,
   emptyResources,
   isRecord,
+  mergeSheetDraft,
   normalizeSheet,
   sheetMods,
   syncResources,
+  type CharacterSheet,
 } from 'shared';
+import type { Room } from '../roomTypes';
 import type { ConnCtx } from './context';
 import { syncFeatureEffects } from './features';
 import { playerScope, rejectIfReaction } from './guards';
@@ -13,46 +16,63 @@ import { playerScope, rejectIfReaction } from './guards';
 export function registerSheetHandlers(ctx: ConnCtx) {
   const { socket, manager, emitChanged, classIdentity } = ctx;
 
-    ctx.on('sheet:update', (sheet) => {
-      const scope = playerScope(ctx);
-      if (!scope) return;
-      if (rejectIfReaction(ctx, true)) return;
-      const { room, playerId } = scope;
-      if (!isRecord(sheet)) return;
-      const previous = room.sheets[playerId];
-      const normalized = normalizeSheet(sheet);
-      room.sheets[playerId] = normalized;
-      // Имя персонажа из карточки — то же, что имя игрока в чате/списке.
-      const charName = normalized.name.trim();
-      const selfPlayer = room.players.find((p) => p.id === playerId);
-      if (selfPlayer && charName && selfPlayer.name !== charName) {
-        selfPlayer.name = charName.slice(0, 30);
-      }
-      const mode = classIdentity(previous?.classes) === classIdentity(normalized.classes) ? 'soft' : 'full';
-      const prevRes = room.resources[playerId];
-      const synced = syncResources(
-        prevRes ?? emptyResources(),
-        normalized.classes,
-        sheetMods(normalized.abilities),
-        mode,
-        normalized.choices,
-        normalized.race
-      );
-      const hpMax = effectiveCharacterMaxHp(normalized);
-      synced.hp = {
-        ...synced.hp,
-        max: hpMax,
-        current: prevRes ? Math.min(synced.hp.current, hpMax) : hpMax,
-      };
-      room.resources[playerId] = synced;
-      const changed = manager.characterTokens(room, playerId);
-      for (const c of changed) {
-        syncFeatureEffects(ctx, room, c.mapId, c.token, normalized.classes, normalized.choices, normalized.race);
-      }
-      socket.emit('sheet:update', { sheet: normalized });
-      ctx.emitResources(room, playerId);
-      emitChanged(room, changed);
-      ctx.notifyPlayers(room);
-    });
+  /** Общая часть сохранения листа: имя, ресурсы, эффекты, рассылка. */
+  const applySheet = (room: Room, playerId: string, normalized: CharacterSheet) => {
+    const previous = room.sheets[playerId];
+    room.sheets[playerId] = normalized;
+    // Имя персонажа из листа — в имя игрока в списке комнаты.
+    const charName = normalized.name.trim();
+    const selfPlayer = room.players.find((p) => p.id === playerId);
+    if (selfPlayer && charName && selfPlayer.name !== charName) {
+      selfPlayer.name = charName.slice(0, 30);
+    }
+    const mode = classIdentity(previous?.classes) === classIdentity(normalized.classes) ? 'soft' : 'full';
+    const prevRes = room.resources[playerId];
+    const synced = syncResources(
+      prevRes ?? emptyResources(),
+      normalized.classes,
+      sheetMods(normalized.abilities),
+      mode,
+      normalized.choices,
+      normalized.race
+    );
+    const hpMax = effectiveCharacterMaxHp(normalized);
+    synced.hp = {
+      ...synced.hp,
+      max: hpMax,
+      current: prevRes ? Math.min(synced.hp.current, hpMax) : hpMax,
+    };
+    room.resources[playerId] = synced;
+    const changed = manager.characterTokens(room, playerId);
+    for (const c of changed) {
+      syncFeatureEffects(ctx, room, c.mapId, c.token, normalized.classes, normalized.choices, normalized.race);
+    }
+    socket.emit('sheet:update', { sheet: normalized });
+    ctx.emitResources(room, playerId);
+    emitChanged(room, changed);
+    ctx.notifyPlayers(room);
+  };
 
+  ctx.on('sheet:update', (sheet) => {
+    const scope = playerScope(ctx);
+    if (!scope) return;
+    if (rejectIfReaction(ctx, true)) return;
+    const { room, playerId } = scope;
+    if (!isRecord(sheet)) return;
+    applySheet(room, playerId, normalizeSheet(sheet));
+  });
+
+  ctx.on('sheet:patch', (payload) => {
+    const scope = playerScope(ctx);
+    if (!scope) return;
+    if (rejectIfReaction(ctx, true)) return;
+    const { room, playerId } = scope;
+    if (!isRecord(payload) || !isRecord(payload.sheet) || !isRecord(payload.base)) return;
+    const current = room.sheets[playerId] ?? normalizeSheet({});
+    applySheet(
+      room,
+      playerId,
+      mergeSheetDraft(current, payload.base as Partial<CharacterSheet>, payload.sheet as Partial<CharacterSheet>)
+    );
+  });
 }

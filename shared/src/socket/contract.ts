@@ -221,6 +221,8 @@ export interface ClientToServerEvents {
   /** DM принудительно пропускает все оставшиеся окна (для монстров/зависших). */
   'reaction:forceSkip': (payload: { id: string }) => void;
   'sheet:update': (sheet: CharacterSheet) => void;
+  /** Патч листа: сервер применяет только ключи, изменённые относительно `base`. */
+  'sheet:patch': (payload: { sheet: CharacterSheet; base: CharacterSheet }) => void;
   'resources:update': (resources: PlayerResources) => void;
   'player:setCharacter': (
     payload: { libraryItemId: string | null },

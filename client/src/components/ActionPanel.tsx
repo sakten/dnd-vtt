@@ -1263,7 +1263,7 @@ export default function ActionPanel() {
               const next = { ...sheet };
               if (hands) next.hands = hands;
               else delete next.hands;
-              setSheet(next);
+              setSheet(next, sheet);
             }}
           />
         )}

@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import {
   ABILITIES,
   CLASS_LIST,
@@ -47,6 +47,7 @@ export default function CharacterSheetModal({ open, onClose }: Props) {
   const stored = useGameStore((s) => s.sheet);
   const setSheet = useGameStore((s) => s.setSheet);
   const [draft, setDraft] = useState<CharacterSheet | null>(null);
+  const baseRef = useRef<CharacterSheet | null>(null);
   const [tab, setTab] = useState<'main' | 'spells' | 'talents'>('main');
   const characterToken = useCharacterToken();
   const immuneConditions = characterToken
@@ -66,7 +67,8 @@ export default function CharacterSheetModal({ open, onClose }: Props) {
       const me = players.find((p) => p.id === selfId);
       if (me?.name) base.name = me.name;
     }
-    setDraft(base);
+    baseRef.current = structuredClone(base);
+    setDraft(structuredClone(base));
     setTab('main');
     // eslint-disable-next-line react-hooks/exhaustive-deps -- сбрасываем черновик только при открытии
   }, [open]);
@@ -404,7 +406,7 @@ export default function CharacterSheetModal({ open, onClose }: Props) {
           <button
             className="primary"
             onClick={() => {
-              setSheet(draft);
+              if (baseRef.current) setSheet(draft, baseRef.current);
               onClose();
             }}
           >

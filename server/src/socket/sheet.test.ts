@@ -53,3 +53,34 @@ describe('sheet:update: смена класса', () => {
     expect(sent.sheet.invocations).toBeUndefined();
   });
 });
+
+describe('sheet:patch: merge с базой', () => {
+  it('применяет только изменённое поле, чужие правки сохраняет', () => {
+    const room = makeRoom({ controllers: { p1: 'lib1' } });
+    room.sheets.p1 = normalizeSheet({ name: 'Текущее', speed: 30, classes: [{ className: 'fighter', level: 5 }] });
+    room.resources.p1 = makeResources();
+    const f = makeConnCtx(room, { playerId: 'p1' });
+    registerSheetHandlers(f.ctx);
+
+    const base = normalizeSheet({ name: 'Старое', speed: 30, classes: [{ className: 'fighter', level: 5 }] });
+    const draft = normalizeSheet({ name: 'Старое', speed: 40, classes: [{ className: 'fighter', level: 5 }] });
+    f.invoke('sheet:patch', { base, sheet: draft });
+
+    expect(room.sheets.p1!.name).toBe('Текущее');
+    expect(room.sheets.p1!.speed).toBe(40);
+  });
+
+  it('удаляет опциональное поле, если в черновике его нет', () => {
+    const room = makeRoom({ controllers: { p1: 'lib1' } });
+    room.sheets.p1 = normalizeSheet({ name: 'Иван', race: { key: 'XPHB:Goliath' } });
+    room.resources.p1 = makeResources();
+    const f = makeConnCtx(room, { playerId: 'p1' });
+    registerSheetHandlers(f.ctx);
+
+    const base = normalizeSheet({ name: 'Иван', race: { key: 'XPHB:Goliath' } });
+    const draft = normalizeSheet({ name: 'Иван' });
+    f.invoke('sheet:patch', { base, sheet: draft });
+
+    expect(room.sheets.p1!.race).toBeUndefined();
+  });
+});

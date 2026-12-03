@@ -11,6 +11,7 @@ export * from './rules/conditions';
 export * from './rules/damageHooks';
 export * from './rules/draconic';
 export * from './rules/feats';
+export * from './rules/formMerge';
 export * from './rules/classes';
 export * from './rules/combat';
 export * from './rules/control';

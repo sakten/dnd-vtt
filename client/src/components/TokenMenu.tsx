@@ -1,13 +1,13 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import {
   DEFAULT_SPEED,
   druidLevelOf,
   hasMoonCircle,
   statNumber,
+  valuesEqual,
   type ConditionInstance,
   type Faction,
   type Sense,
-  type Token,
   type TokenFields,
   type TokenStatblock,
 } from 'shared';
@@ -18,6 +18,7 @@ import { effectDurationText, effectSummaryText } from '../i18n/domain';
 import { useMapToken } from '../store/hooks';
 import { useCanControlId, useIsDm } from '../lib/control';
 import { thumbUrl } from '../lib/imageVariants';
+import { tokenMenuPatch, tokenMenuSnapshot, type TokenMenuSnapshot } from '../lib/tokenMenuDraft';
 import { useSpellByKey } from '../lib/useSpells';
 import AttacksForm from './AttacksForm';
 import ConditionChips from './ConditionChips';
@@ -59,6 +60,8 @@ export default function TokenMenu() {
 
   const [tab, setTab] = useState<'main' | 'statblock' | 'spells'>('main');
   const [draft, setDraft] = useState<TokenFields | null>(null);
+  const baseRef = useRef<TokenMenuSnapshot | null>(null);
+  const hpManualRef = useRef(false);
   const [hpCurrent, setHpCurrent] = useState(0);
   const [hpTemp, setHpTemp] = useState(0);
   const [hpAmount, setHpAmount] = useState(5);
@@ -74,34 +77,82 @@ export default function TokenMenu() {
 
   useEffect(() => {
     if (!menuId || !token) return;
-    setDraft({
-      name: token.name,
-      description: token.description,
-      imageUrl: token.imageUrl,
-      initiativeBonus: token.initiativeBonus ?? '',
-      cells: token.cells,
-      round: token.round,
-      isPlayerToken: token.isPlayerToken,
-      owner: token.owner,
-      attacks: token.attacks,
-      ac: token.ac,
-      hpMax: token.hpMax,
-      showStats: token.showStats,
-      canInteract: token.canInteract ?? false,
-      damageDefenses: token.damageDefenses ?? [],
-    });
-    setHpCurrent(token.hpCurrent ?? 0);
-    setHpTemp(token.hpTemp ?? 0);
-    setSpeed(token.speed ?? DEFAULT_SPEED);
-    setElevation(token.elevation ?? 0);
-    setSenses(token.senses ?? []);
-    setFaction(token.faction ?? 'neutral');
-    setVisible(token.visible !== false);
-    setConditions(token.conditions ?? []);
-    setStatblock(token.statblock);
+    const snapshot = tokenMenuSnapshot(token);
+    baseRef.current = snapshot;
+    hpManualRef.current = false;
+    setDraft(structuredClone(snapshot.fields));
+    setHpCurrent(snapshot.hpCurrent);
+    setHpTemp(snapshot.hpTemp);
+    setSpeed(snapshot.speed);
+    setElevation(snapshot.elevation);
+    setSenses(structuredClone(snapshot.senses));
+    setFaction(snapshot.faction);
+    setVisible(snapshot.visible);
+    setConditions(structuredClone(snapshot.conditions));
+    setStatblock(snapshot.statblock ? structuredClone(snapshot.statblock) : undefined);
     setTab('main');
     // eslint-disable-next-line react-hooks/exhaustive-deps -- черновик инициализируется при открытии меню
   }, [menuId]);
+
+  // Пока меню открыто, неотредактированные поля следуют за свежим токеном:
+  // чужие HP/условия/высота не должны выглядеть как черновик игрока.
+  useEffect(() => {
+    const base = baseRef.current;
+    if (!menuId || !token || !base || !draft) return;
+    const latest = tokenMenuSnapshot(token);
+    const currentFields = draft as unknown as Record<string, unknown>;
+    const baseFields = base.fields as unknown as Record<string, unknown>;
+    const latestFields = latest.fields as unknown as Record<string, unknown>;
+    let draftChanged = false;
+    const nextDraft: Record<string, unknown> = { ...currentFields };
+    for (const key of Object.keys(currentFields)) {
+      if (valuesEqual(currentFields[key], baseFields[key]) && !valuesEqual(currentFields[key], latestFields[key])) {
+        nextDraft[key] = latestFields[key];
+        // Сдвигаем baseline вместе с синхронизированным полем: оно не «грязное».
+        baseFields[key] = latestFields[key];
+        draftChanged = true;
+      }
+    }
+    if (draftChanged) setDraft(nextDraft as unknown as TokenFields);
+
+    if (!hpManualRef.current && hpCurrent === base.hpCurrent && latest.hpCurrent !== hpCurrent) {
+      base.hpCurrent = latest.hpCurrent;
+      setHpCurrent(latest.hpCurrent);
+    }
+    if (hpTemp === base.hpTemp && latest.hpTemp !== hpTemp) {
+      base.hpTemp = latest.hpTemp;
+      setHpTemp(latest.hpTemp);
+    }
+    if (elevation === base.elevation && latest.elevation !== elevation) {
+      base.elevation = latest.elevation;
+      setElevation(latest.elevation);
+    }
+    if (speed === base.speed && latest.speed !== speed) {
+      base.speed = latest.speed;
+      setSpeed(latest.speed);
+    }
+    if (valuesEqual(senses, base.senses) && !valuesEqual(senses, latest.senses)) {
+      base.senses = structuredClone(latest.senses);
+      setSenses(structuredClone(latest.senses));
+    }
+    if (faction === base.faction && latest.faction !== faction) {
+      base.faction = latest.faction;
+      setFaction(latest.faction);
+    }
+    if (visible === base.visible && latest.visible !== visible) {
+      base.visible = latest.visible;
+      setVisible(latest.visible);
+    }
+    if (valuesEqual(conditions, base.conditions) && !valuesEqual(conditions, latest.conditions)) {
+      base.conditions = structuredClone(latest.conditions);
+      setConditions(structuredClone(latest.conditions));
+    }
+    if (valuesEqual(statblock, base.statblock) && !valuesEqual(statblock, latest.statblock)) {
+      base.statblock = latest.statblock ? structuredClone(latest.statblock) : undefined;
+      setStatblock(latest.statblock ? structuredClone(latest.statblock) : undefined);
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- синхронизация неотредактированных полей по token
+  }, [token]);
 
   // Сняли галку «кастер» — вкладка заклинаний исчезает, уходим на статблок.
   useEffect(() => {
@@ -130,36 +181,53 @@ export default function TokenMenu() {
   const hiddenEffects = (token.effects ?? []).filter((e) => e.hidden);
 
   const quickHp = (sign: 1 | -1) => {
-    const delta = sign * Math.max(0, Math.round(hpAmount));
-    if (!delta) return;
-    adjustTokenHp(token.id, delta);
-    setHpCurrent((c) => Math.max(0, Math.min(hpMax || c + delta, c + delta)));
+    const amount = sign * Math.max(0, Math.round(hpAmount));
+    if (!amount) return;
+    const next = Math.max(0, hpMax > 0 ? Math.min(hpMax, hpCurrent + amount) : hpCurrent + amount);
+    // Шлём разницу до свежего значения: это учитывает и ручную правку HP до нажатия,
+    // и несколько быстрых нажатий подряд.
+    const delta = Math.round(next) - Math.round(token.hpCurrent ?? 0);
+    if (delta) adjustTokenHp(token.id, delta);
+    setHpCurrent(next);
+    // Значение уже учтено дельтой: считаем его новым baseline.
+    hpManualRef.current = false;
+    if (baseRef.current) baseRef.current.hpCurrent = next;
   };
 
-  const persist = () => {
-    const patch: Partial<Token> = {
-      ...draft,
+  const persist = (updateBase: boolean) => {
+    const base = baseRef.current;
+    if (!base || !draft) return;
+    const current: TokenMenuSnapshot = {
+      fields: draft,
       hpCurrent,
       hpTemp,
-      conditions,
+      speed,
       elevation,
-      ...(isDm ? { speed, senses, faction, visible, statblock } : {}),
+      senses,
+      faction,
+      visible,
+      conditions,
+      statblock,
     };
-    // В форме описание/подошва в черновике — витрина зверя: свои поля не перезаписываем.
-    if (token.shape) {
-      delete patch.description;
-      delete patch.cells;
+    const { patch, hpDelta } = tokenMenuPatch(base, current, token, {
+      isDm,
+      hpManual: hpManualRef.current,
+    });
+    if (hpDelta) adjustTokenHp(token.id, hpDelta);
+    if (Object.keys(patch).length) setTokenFields(token.id, patch);
+    if (updateBase) {
+      baseRef.current = structuredClone(current);
+      hpManualRef.current = false;
     }
-    setTokenFields(token.id, patch);
   };
 
   const save = () => {
-    persist();
+    persist(false);
     close(null);
   };
 
   const saveStay = () => {
-    persist();
+    persist(true);
     setSaved(true);
     window.setTimeout(() => setSaved(false), 1500);
   };
@@ -323,7 +391,10 @@ export default function TokenMenu() {
                 value={draft}
                 onChange={patchDraft}
                 current={hpCurrent}
-                onCurrentChange={setHpCurrent}
+                onCurrentChange={(value) => {
+                  hpManualRef.current = true;
+                  setHpCurrent(value);
+                }}
                 temp={hpTemp}
                 onTempChange={setHpTemp}
                 currentMin={-999}
