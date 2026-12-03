@@ -1,7 +1,8 @@
 import type { CharacterSheet, EffectInstance, Scene } from 'shared/domain';
 import { isRecord, normalizeLibraryItem, normalizeScene, normalizeSheet } from 'shared';
 import { syncChoiceDamage } from 'shared/automation';
-import type { PersistedRoom, Room } from './roomTypes';
+import type { Room } from './roomTypes';
+import type { PersistedRoom } from './room/state';
 import { isCustomSpellDef } from './customSpells';
 import { clearCharacterStats } from './room/tokens';
 import { zoneAuraSpellKeys } from './spells';

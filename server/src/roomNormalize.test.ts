@@ -1,8 +1,8 @@
 import { describe, expect, it } from 'vitest';
 import { DEFAULT_GRID, DEFAULT_SPEED, defaultFog, emptyCombatState } from 'shared/domain';
 import type { CharacterSheet, Scene } from 'shared/domain';
-import type { PersistedRoom } from './roomTypes';
-import { toPersistedRoom } from './roomTypes';
+import type { PersistedRoom } from './room/state';
+import { toPersistedRoom } from './room/state';
 import { hydrateRoom } from './roomNormalize';
 
 function base(overrides: Partial<PersistedRoom> = {}): PersistedRoom {

@@ -2,7 +2,7 @@ import { mkdtemp, mkdir, readFile, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
-import type { PersistedRoom } from './roomTypes';
+import type { PersistedRoom } from './room/state';
 import { createRoomRepository, dirSize } from './store';
 
 describe('dirSize', () => {

@@ -3,7 +3,7 @@ import type { PromptOffer, PromptResponse } from '../domain/prompts';
 import type { ChatMessage, ErrorPayload, RollKind } from '../domain/chat';
 import type { SpellFxPayload } from '../domain/fx';
 import type { CombatState } from '../domain/combat';
-import type { Player, RollAnimPayload, RoomState, OptionalRules } from '../domain/room';
+import type { Player, RollAnimPayload, RoomView, OptionalRules } from '../domain/room';
 import type { SpellDef } from '../domain/spell';
 import type { FogState, GridSettings, LightArea, MapInfo, MapLight, VisionSettings, Wall, DrawStroke, DeploymentSettings } from '../domain/scene';
 import type { CharacterSheet, PlayerResources } from '../domain/sheet';
@@ -20,7 +20,7 @@ export type AckList<T> = (res: T | AckError) => void;
 
 export interface ServerToClientEvents {
   'room:joined': (payload: {
-    room: RoomState;
+    room: RoomView;
     selfId: string;
     sheet: CharacterSheet | null;
     resources: PlayerResources | null;

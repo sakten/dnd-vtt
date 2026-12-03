@@ -3,7 +3,7 @@ import { randomUUID } from 'node:crypto';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { CHAT_SAVE_DEBOUNCE_MS, SAVE_DEBOUNCE_MS, SAVE_MAX_AGE_MS } from './config';
-import type { PersistedRoom } from './roomTypes';
+import type { PersistedRoom } from './room/state';
 
 export const HERE = path.dirname(fileURLToPath(import.meta.url));
 

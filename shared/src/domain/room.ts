@@ -47,3 +47,9 @@ export interface RoomState {
   test?: boolean;
   optionalRules: OptionalRules;
 }
+
+/**
+ * Клиентский снимок комнаты. Серверные `sheets`/`resources`/`socketId`
+ * в него не входят; сейчас совпадает с `RoomState`, но имя фиксирует границу.
+ */
+export type RoomView = RoomState;
