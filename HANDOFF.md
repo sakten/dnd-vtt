@@ -1,8 +1,10 @@
 # HANDOFF — сессия 03.12.2026
 
-База: `master`, коммит `a8eb1a3` (P1-08/P1-10/P1-05 + Node 22 + dev-зависимости + P2-01a/B1/B2). P1 задеплоен на VPS; P2-01a/B1/B2 влиты в `master`, но на VPS не выкладывались. Этот handoff — docs-only.
+База: `master`, коммит `3d35caf` (P1-08/P1-10/P1-05 + Node 22 + dev-зависимости + P2-01a/B1/B2/B2c1/B2c2). P1 задеплоен на VPS; P2-рефакторинг влит в `master`, но на VPS не выкладывался. Этот handoff — docs-only.
 Основная рабочая копия — `E:\MyProjects\DND_VTT`; локальный сервер на `:3001` работает.
 VPS `/opt/dnd-vtt` задеплоен на `2dd2d5d`, `systemd` active, health OK; ядро `6.1.0-57-amd64`. Node на VPS — `v22.23.5` (npm `10.9.9`); x-ui, Caddy, PostgreSQL и fail2ban active. Детали VPS — локальный `DEPLOY.md`.
+
+Итог сессии: P1 закрыт и задеплоен; P2-01 смягчён — runtime-SCC 41 → 25, `context`, `forms` и reaction-`internal` вне цикла. P2-рефакторинг в `master`, на VPS не выложен. Следующая сессия: решить деплой P2 или B3 (ports/runtime) для остаточного боевого ядра.
 
 ## Что сделано по аудиту 02.12.2026
 
@@ -82,12 +84,12 @@ VPS `/opt/dnd-vtt` задеплоен на `2dd2d5d`, `systemd` active, health O
     - B2 не уменьшил SCC (осталось 31): это разделение кода, а не разрыв рёбер. Для дальнейшего сокращения нужен B3 — ports/runtime.
     - shared 1024, server 913, client 470; smoke 213/0.
 
-16. **P2-01b B2c1 — vision и attack math** (`93b44d5`, worktree).
+16. **P2-01b B2c1 — vision и attack math** (`93b44d5`, master).
     - `room/vision.ts`: `attackSight`/`attackUnseen`; `room/attackMath.ts`: `attackHitRoll`, `attackDamageRoll`, `mergeDamageMods`, `WeaponDamageMods`.
     - Runtime-SCC: 31 → 26. `leaps`, `reactions/internal`, `reactions/opportunity`, `automation/execute` больше не тянут `attackResolve` за этими функциями.
     - shared 1024, server 913, client 470; smoke 213/0.
 
-17. **P2-01b B2c2 — teleport/dispel/reaction rules** (`bde612e`, worktree).
+17. **P2-01b B2c2 — teleport/dispel/reaction rules** (`bde612e`, master).
     - `teleportIssue` → `room/teleport.ts`; запросы Dispel → `room/dispel.ts`; reaction queries/helpers → `room/reactionRules.ts`.
     - `socket/reactions/internal.ts` удалён; `catSpringIssue` вышел из runtime-SCC.
     - Runtime-SCC: 26 → 25. Оставшийся цикл — боевое ядро вокруг `damage/triggers/automation/reactions`.
@@ -108,7 +110,7 @@ VPS `/opt/dnd-vtt` задеплоен на `2dd2d5d`, `systemd` active, health O
 1. P1-03/11/13 — принятые риски (две вкладки, fail-open admin, uploads) без пересмотра не трогаем.
 2. P2-01b — остаточный SCC 25 (боевое ядро). Следующие чистые кандидаты: automation math, `acAfterMods`, reaction kinds; полный B3 (ports/runtime) — отдельное решение.
 3. Строгий `rev`/`ifMatch` для остальных snapshot-панелей (token/effects/map) — отдельный срез при необходимости.
-4. VPS остаётся на `2dd2d5d`; P2-01a (`162a653`), B1/B2 (`19d7ec8`), B2c1 (`93b44d5`) и B2c2 (`bde612e`) влиты/лежат в worktree, но не деплоились. Этот handoff-коммит — docs-only.
+4. VPS остаётся на `2dd2d5d`; P2-01a (`162a653`), B1/B2 (`19d7ec8`), B2c1 (`93b44d5`) и B2c2 (`bde612e`) влиты в `master`, но не деплоились. Этот handoff-коммит — docs-only.
 
 ## Грабли
 
