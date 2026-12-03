@@ -28,7 +28,7 @@ export const createLibrarySlice: Slice<Pick<GameState, 'onLibraryUpdate' | 'addL
           t('ui.store.libraryRevert')
         );
       }
-      emitThrottled(get, `lib:${id}`, 200, 'library:update', () => {
+      emitThrottled(get, `lib:${id}`, 200, 'library:patch', () => {
         const item = get().library.find((i) => i.id === id);
         return item ? { id, patch: item } : undefined;
       });

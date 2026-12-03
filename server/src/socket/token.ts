@@ -51,7 +51,7 @@ function legendarySignature(statblock: TokenStatblock | undefined): string {
 
 export function registerTokenHandlers(ctx: ConnCtx) {
   const { manager, isDm, broadcastAll, emitToken, emitChanged, syncCombat } = ctx;
-    ctx.on('token:add', (payload) => {
+    ctx.on('token:create', (payload) => {
       const scope = playerScope(ctx);
       if (!scope) return;
       if (rejectIfReaction(ctx)) return;
@@ -141,7 +141,7 @@ export function registerTokenHandlers(ctx: ConnCtx) {
       emitToken(room, 'token:update', mapId, token);
     });
 
-    ctx.on('token:update', ({ mapId, id, patch }) => {
+    ctx.on('token:patch', ({ mapId, id, patch }) => {
       if (!isRecord(patch)) return;
       if (rejectIfReaction(ctx)) return;
       const scope = scopedToken(ctx, mapId, id);

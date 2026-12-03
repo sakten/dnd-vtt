@@ -99,7 +99,7 @@ export async function spawnToken(S, { libraryItemId, x = 0, y = 0, mapId = S.map
   const emitter = by === 'dm' ? S.dm : S.player;
   const watcher = observe === 'dm' ? S.dm : S.player;
   const addP = eventOnce(watcher, 'token:add');
-  emitter.emit('token:add', { mapId, libraryItemId, x, y });
+  emitter.emit('token:create', { mapId, libraryItemId, x, y });
   return await addP;
 }
 

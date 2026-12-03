@@ -3,7 +3,7 @@ import { check, sleep } from '../lib/check.mjs';
 import { addLibrary, eventOnce, setCharacter, setSheet, spawnToken, waitFor, waitToken } from '../lib/smoke-helpers.mjs';
 
 // Новая концентрация снимает прежнюю зону (Spirit Guardians → Hunger of Hadar).
-S.dm.emit('map:bring', S.map1.id);
+S.dm.emit('map:bring:request', S.map1.id);
 await waitFor(() => S.lastBring && S.lastBring.activeMapId === S.map1.id);
 // Бой с прошлых сценариев не даст кастовать (действие — только в свой ход).
 S.dm.emit('combat:end', { mapId: S.map1.id });

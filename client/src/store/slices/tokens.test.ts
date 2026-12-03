@@ -241,7 +241,7 @@ describe('tokens slice: обновления', () => {
 
     expect(token().cells).toBe(4);
     expect(token().w).toBe(4 * DEFAULT_GRID.size);
-    const update = emitted.find((e) => e.event === 'token:update');
+    const update = emitted.find((e) => e.event === 'token:patch');
     expect(update?.payload).toMatchObject({ mapId: 'm1', id: 't1', patch: { cells: 4 } });
   });
 
@@ -264,7 +264,7 @@ describe('tokens slice: обновления', () => {
     useGameStore.getState().setTokenFields('t1', { cells: 2 });
 
     expect(token()).toMatchObject({ cells: 1, x: 25, y: 25, w: 50, h: 50 });
-    expect(emitted.some((e) => e.event === 'token:update')).toBe(false);
+    expect(emitted.some((e) => e.event === 'token:patch')).toBe(false);
   });
 
   it('setTokenFields при смене размера центрирует токен по сетке', () => {

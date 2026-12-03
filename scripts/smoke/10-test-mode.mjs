@@ -3,12 +3,12 @@ import { check, sleep } from '../lib/check.mjs';
 import { eventOnce, waitFor } from '../lib/smoke-helpers.mjs';
 
 // Карта 1 активна у всех после предыдущих сценариев.
-S.dm.emit('map:bring', S.map1.id);
+S.dm.emit('map:bring:request', S.map1.id);
 await waitFor(() => S.lastBring && S.lastBring.activeMapId === S.map1.id);
 
 // Реальный ведущий включает режим тестов.
 const enabledP = eventOnce(S.player, 'room:settings');
-S.dm.emit('room:settings', { testMode: true });
+S.dm.emit('room:settings:set', { testMode: true });
 const enabled = await enabledP;
 check(enabled.testMode === true, 'режим тестов включён и разослан игрокам');
 
@@ -25,14 +25,14 @@ check(
 const received = [];
 const onChange = (p) => received.push(p);
 S.player.on('room:settings', onChange);
-S.player.emit('room:settings', { testMode: false });
+S.player.emit('room:settings:set', { testMode: false });
 await sleep(300);
 S.player.off('room:settings', onChange);
 check(received.length === 0, 'игрок не может выключить режим тестов');
 
 // Ведущий выключает режим — права игрока откатываются.
 const disabledP = eventOnce(S.player, 'room:settings');
-S.dm.emit('room:settings', { testMode: false });
+S.dm.emit('room:settings:set', { testMode: false });
 const disabled = await disabledP;
 check(disabled.testMode === false, 'режим тестов выключен');
 

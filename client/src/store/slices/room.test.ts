@@ -139,10 +139,10 @@ describe('room slice: подключение и режим тестов', () => 
 
   it('команды комнаты шлют ожидаемые события', () => {
     useGameStore.getState().setRoomSettings(true);
-    expect(last('room:settings')).toEqual({ testMode: true });
+    expect(last('room:settings:set')).toEqual({ testMode: true });
 
     useGameStore.getState().setOptionalRules({ surrounded: true, fogSight: 0 });
-    expect(last('room:settings')).toEqual({ optionalRules: { surrounded: true, fogSight: 0 } });
+    expect(last('room:settings:set')).toEqual({ optionalRules: { surrounded: true, fogSight: 0 } });
 
     useGameStore.getState().removePlayer('p1');
     expect(last('player:remove')).toEqual({ id: 'p1' });

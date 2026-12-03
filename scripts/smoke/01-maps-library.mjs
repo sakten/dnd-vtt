@@ -20,7 +20,7 @@ check(
     S.lastLibrary[0].initiativeBonus === '+2',
   'библиотека общая: игрок получил токен от DM (со свойствами)'
 );
-S.player.emit('library:update', { id: S.lastLibrary[0].id, patch: { cells: 3 } });
+S.player.emit('library:patch', { id: S.lastLibrary[0].id, patch: { cells: 3 } });
 await waitFor(() => S.lastLibrary && S.lastLibrary[0]?.cells === 3);
 check(S.lastLibrary[0].cells === 3, 'игрок может менять свойства предмета в общей библиотеке');
 
@@ -115,7 +115,7 @@ const onForeignUpdate = (p) => {
 S.dm.on('token:remove', onForeignRemove);
 S.dm.on('token:update', onForeignUpdate);
 S.player.emit('token:remove', { mapId: S.map1.id, id: S.token.id });
-S.player.emit('token:update', { mapId: S.map1.id, id: S.token.id, patch: { name: 'hack', ac: '99', showStats: true } });
+S.player.emit('token:patch', { mapId: S.map1.id, id: S.token.id, patch: { name: 'hack', ac: '99', showStats: true } });
 S.player.emit('token:lock', { mapId: S.map1.id, id: S.token.id, lock: true });
 await sleep(400);
 S.dm.off('token:remove', onForeignRemove);
@@ -123,7 +123,7 @@ S.dm.off('token:update', onForeignUpdate);
 check(!foreignRemoved, 'игрок не удаляет чужой токен');
 check(!foreignUpdated, 'игрок не меняет и не лочит чужой токен');
 const ownStatP = waitToken(S, summonAdd.token.id, () => true, S.dm);
-S.player.emit('token:update', { mapId: S.map1.id, id: summonAdd.token.id, patch: { hpCurrent: 2, showStats: true } });
+S.player.emit('token:patch', { mapId: S.map1.id, id: summonAdd.token.id, patch: { hpCurrent: 2, showStats: true } });
 const ownStat = await ownStatP;
 check(ownStat.hpCurrent === 2, 'контролёр меняет HP своего призыва');
 check(ownStat.showStats !== true, 'showStats переключает только DM');
@@ -141,7 +141,7 @@ const onForeignAdd = (p) => {
   if (p.token.libraryItemId === statueItem) foreignAdded = true;
 };
 S.player.on('token:add', onForeignAdd);
-S.player.emit('token:add', { mapId: S.map1.id, libraryItemId: statueItem, x: 100, y: 100 });
+S.player.emit('token:create', { mapId: S.map1.id, libraryItemId: statueItem, x: 100, y: 100 });
 await sleep(400);
 S.player.off('token:add', onForeignAdd);
 check(!foreignAdded, 'игрок не ставит чужого NPC из библиотеки');
@@ -178,7 +178,7 @@ const statItem = await addLibrary(S, 'Стат-Предмет', {
 });
 const hiddenLib = S.lastLibrary.find((i) => i.id === statItem);
 check(hiddenLib?.ac === '' && hiddenLib?.hpMax === '', 'статы предмета скрыты от игрока без галки');
-S.dm.emit('library:update', { id: statItem, patch: { showStats: true } });
+S.dm.emit('library:patch', { id: statItem, patch: { showStats: true } });
 await waitFor(() => S.lastLibrary?.find((i) => i.id === statItem)?.showStats === true);
 await waitFor(() => S.lastLibrary?.find((i) => i.id === statItem)?.ac === '12');
 const revealedLib = S.lastLibrary.find((i) => i.id === statItem);
@@ -186,7 +186,7 @@ check(revealedLib?.ac === '12' && revealedLib?.hpMax === '30', 'галка showS
 S.dm.emit('library:remove', statItem);
 await waitFor(() => S.lastLibrary && !S.lastLibrary.some((i) => i.id === statItem));
 const hiddenUpdP = waitToken(S, targetAdd.token.id, () => true, S.player);
-S.dm.emit('token:update', { mapId: S.map1.id, id: targetAdd.token.id, patch: { name: 'Мишень-2' } });
+S.dm.emit('token:patch', { mapId: S.map1.id, id: targetAdd.token.id, patch: { name: 'Мишень-2' } });
 const hiddenUpd = await hiddenUpdP;
 check(hiddenUpd.ac === '' && hiddenUpd.hpMax === '', 'token:update не раскрывает скрытые статы игроку');
 const dmgMsgP = waitMsg(S.player, (m) => m.kind === 'roll' && m.rollKind === 'damage' && m.labelParams?.subject === 'Волк — Яд');
@@ -196,11 +196,11 @@ await dmgMsgP;
 const hpUpdate = await hpUpdateP;
 check(hpUpdate.hpCurrent < 20, `урон вычтен из HP цели (${hpUpdate.hpCurrent}/20)`);
 const revealP = waitToken(S, targetAdd.token.id, (t) => t.ac === '10' && t.hpMax === '20', S.player);
-S.dm.emit('token:update', { mapId: S.map1.id, id: targetAdd.token.id, patch: { showStats: true } });
+S.dm.emit('token:patch', { mapId: S.map1.id, id: targetAdd.token.id, patch: { showStats: true } });
 const revealed = await revealP;
 check(revealed.hpMax === '20', 'DM-галка раскрывает AC/HP игроку');
 const pairP = waitToken(S, targetAdd.token.id, () => true, S.dm);
-S.dm.emit('token:update', { mapId: S.map1.id, id: targetAdd.token.id, patch: { hpMax: '' } });
+S.dm.emit('token:patch', { mapId: S.map1.id, id: targetAdd.token.id, patch: { hpMax: '' } });
 const pairGuard = await pairP;
 check(pairGuard.hpMax === '20' && pairGuard.ac === '10', 'нельзя оставить Макс. ХП без AC (сервер игнорирует)');
 const targetRemoved = eventOnce(S.player, 'token:remove');

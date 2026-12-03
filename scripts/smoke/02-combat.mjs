@@ -6,11 +6,11 @@ await waitFor(() => S.lastMaps && S.lastMaps.maps.length === 2);
 const map2 = S.lastMaps.maps[1];
 check(S.lastMaps.activeMapId === map2.id, 'вторая карта стала активной по умолчанию для новичков');
 
-S.player.emit('map:bring', S.map1.id);
+S.player.emit('map:bring:request', S.map1.id);
 await sleep(600);
 check(S.lastBring === null, 'игрок не может переносить всех на карту');
 
-S.dm.emit('map:bring', S.map1.id);
+S.dm.emit('map:bring:request', S.map1.id);
 await waitFor(() => S.lastBring && S.lastBring.activeMapId === S.map1.id);
 
 const thirdItem = await addLibrary(S, 'Третий', {

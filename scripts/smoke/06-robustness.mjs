@@ -6,9 +6,9 @@ const socket = io(S.URL);
 await new Promise((r) => socket.once('connect', r));
 
 socket.emit('library:add', null);
-socket.emit('library:update', null);
-socket.emit('token:add', null);
-socket.emit('token:update', null);
+socket.emit('library:patch', null);
+socket.emit('token:create', null);
+socket.emit('token:patch', null);
 socket.emit('token:lock', null);
 socket.emit('token:remove', null);
 socket.emit('map:add', null);

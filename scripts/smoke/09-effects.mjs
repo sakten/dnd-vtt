@@ -3,7 +3,7 @@ import { check, sleep } from '../lib/check.mjs';
 import { eventOnce, waitFor, addLibrary, setCharacter, setSheet, spawnToken, waitToken } from '../lib/smoke-helpers.mjs';
 
 // Карта 1 активна у всех после предыдущих сценариев.
-S.dm.emit('map:bring', S.map1.id);
+S.dm.emit('map:bring:request', S.map1.id);
 await waitFor(() => S.lastBring && S.lastBring.activeMapId === S.map1.id);
 
 const withToken = (id, predicate) => waitToken(S, id, predicate, S.dm);
@@ -120,7 +120,7 @@ check(markMod?.filter?.targetId === ally.id, 'Hex на кастере привя
 
 // Снятие Aid возвращает максимум HP.
 const aidRemovedP = withToken(ally.id, (t) => !t.effects.some((e) => e.sourceKey === 'XPHB:Aid') && t.hpMax === '20');
-S.dm.emit('token:update', {
+S.dm.emit('token:patch', {
   mapId: S.map1.id,
   id: ally.id,
   patch: { effects: hexed.effects.filter((e) => e.sourceKey !== 'XPHB:Aid') },

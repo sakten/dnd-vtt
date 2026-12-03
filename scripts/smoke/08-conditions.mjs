@@ -3,7 +3,7 @@ import { check, sleep } from '../lib/check.mjs';
 import { eventOnce, waitFor, addLibrary, setCharacter, spawnToken, waitToken } from '../lib/smoke-helpers.mjs';
 
 // На карте 1 активен игрок; создаём его персонажа.
-S.dm.emit('map:bring', S.map1.id);
+S.dm.emit('map:bring:request', S.map1.id);
 await waitFor(() => S.lastBring && S.lastBring.activeMapId === S.map1.id);
 
 const patientItem = await addLibrary(S, 'Пациент', {
@@ -19,7 +19,7 @@ const patient = (await spawnToken(S, { libraryItemId: patientItem, x: 100, y: 10
 
 const withCondition = (id, predicate) => waitToken(S, id, predicate, S.dm);
 
-S.dm.emit('token:update', {
+S.dm.emit('token:patch', {
   mapId: S.map1.id,
   id: patient.id,
   patch: { conditions: [{ key: 'grappled', name: 'Схвачен', rounds: null }] },
@@ -32,7 +32,7 @@ S.player.emit('token:move', { mapId: S.map1.id, id: patient.id, x: 900, y: 900 }
 const moveErr = await moveErrP;
 check(moveErr?.code === 'immobile', 'состояние блокирует движение игрока');
 
-S.dm.emit('token:update', { mapId: S.map1.id, id: patient.id, patch: { conditions: [] } });
+S.dm.emit('token:patch', { mapId: S.map1.id, id: patient.id, patch: { conditions: [] } });
 await withCondition(patient.id, (t) => t.conditions.length === 0);
 check(true, 'состояние снято');
 
@@ -44,7 +44,7 @@ S.player.on('combat:update', (p) => {
 S.dm.emit('combat:start', { mapId: S.map1.id });
 await waitFor(() => combatState && combatState.active);
 const patientEntry = combatState.entries.find((e) => e.tokenId === patient.id);
-S.dm.emit('token:update', {
+S.dm.emit('token:patch', {
   mapId: S.map1.id,
   id: patient.id,
   patch: { conditions: [{ key: 'prone', name: 'Сбит с ног', rounds: 1 }] },

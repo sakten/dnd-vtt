@@ -59,7 +59,7 @@ export function registerCombatHandlers(ctx: ConnCtx) {
       syncCombat(room, mapId);
     });
 
-    ctx.on('combat:update', ({ mapId, id, patch }) => {
+    ctx.on('combat:entryUpdate', ({ mapId, id, patch }) => {
       const room = dmRoom();
       if (blocked()) return;
       if (!room || typeof mapId !== 'string' || typeof id !== 'string' || !isRecord(patch)) return;

@@ -52,7 +52,7 @@ const setup = await S.page.evaluate(async () => {
   const set = await new Promise((res) => socket.emit('player:setCharacter', { libraryItemId: item.id }, res));
   const mapId = window.__vtt.getState().viewMapId ?? window.__vtt.getState().scene.maps[0].id;
   const before = window.__vtt.getState().scene.maps.find((m) => m.id === mapId).tokens.length;
-  socket.emit('token:add', { mapId, libraryItemId: item.id, x: 250, y: 250 });
+  socket.emit('token:create', { mapId, libraryItemId: item.id, x: 250, y: 250 });
   await waitState(() => window.__vtt.getState().scene.maps.find((m) => m.id === mapId).tokens.length > before);
   const token = window.__vtt
     .getState()

@@ -33,7 +33,7 @@ describe('TokenMenu', () => {
     fireEvent.change(screen.getByLabelText('Название'), { target: { value: 'Гоблин-2' } });
     fireEvent.click(screen.getByRole('button', { name: 'Готово' }));
 
-    const update = emitted.find((e) => e.event === 'token:update');
+    const update = emitted.find((e) => e.event === 'token:patch');
     expect(update?.payload).toMatchObject({ mapId: 'm1', id: 't1', patch: { name: 'Гоблин-2' } });
     expect(useGameStore.getState().tokenMenuId).toBeNull();
   });
@@ -77,7 +77,7 @@ describe('TokenMenu', () => {
     fireEvent.change(screen.getByLabelText('Название'), { target: { value: 'Гоблин-2' } });
     fireEvent.click(screen.getByRole('button', { name: 'Готово' }));
 
-    const patch = (emitted.find((e) => e.event === 'token:update')?.payload as { patch: Record<string, unknown> })
+    const patch = (emitted.find((e) => e.event === 'token:patch')?.payload as { patch: Record<string, unknown> })
       .patch;
     expect(patch).toMatchObject({ name: 'Гоблин-2' });
     expect(patch).not.toHaveProperty('hpCurrent');
@@ -108,7 +108,7 @@ describe('TokenMenu', () => {
     fireEvent.change(screen.getByLabelText('Название'), { target: { value: 'Не сохранять' } });
     fireEvent.click(screen.getByRole('button', { name: 'Закрыть' }));
 
-    expect(emitted.some((e) => e.event === 'token:update')).toBe(false);
+    expect(emitted.some((e) => e.event === 'token:patch')).toBe(false);
     expect(useGameStore.getState().tokenMenuId).toBeNull();
   });
 
@@ -116,7 +116,7 @@ describe('TokenMenu', () => {
     render(<TokenMenu />);
 
     fireEvent.change(screen.getByLabelText('Текущее ХП'), { target: { value: '10' } });
-    expect(emitted.some((e) => e.event === 'token:update')).toBe(false);
+    expect(emitted.some((e) => e.event === 'token:patch')).toBe(false);
     expect(useGameStore.getState().scene.maps[0]!.tokens[0]!.hpCurrent).toBe(30);
   });
 

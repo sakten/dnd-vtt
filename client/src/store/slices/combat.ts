@@ -16,7 +16,7 @@ export const createCombatSlice: Slice<Pick<GameState, 'onCombatUpdate' | 'startC
 
     removeCombatant: (id) => emitInMap(get, 'combat:remove', { id }),
 
-    updateCombatant: (id, patch) => emitInMap(get, 'combat:update', { id, patch }),
+    updateCombatant: (id, patch) => emitInMap(get, 'combat:entryUpdate', { id, patch }),
 
     moveCombatant: (id, toIndex) => emitInMap(get, 'combat:move', { id, toIndex }),
 

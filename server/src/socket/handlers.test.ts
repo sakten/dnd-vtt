@@ -3774,7 +3774,7 @@ describe('token:update права', () => {
     registerTokenHandlers(f.ctx);
     const token = room.scene.maps[0]!.tokens[0]!;
 
-    f.invoke('token:update', {
+    f.invoke('token:patch', {
       mapId: 'm1',
       id: 't1',
       patch: {
@@ -3806,12 +3806,12 @@ describe('token:update права', () => {
     const token = room.scene.maps[0]!.tokens[0]!;
     const player = makeCtx(room, { playerId: 'p1' });
     registerTokenHandlers(player.ctx);
-    player.invoke('token:update', { mapId: 'm1', id: 't1', patch: { elevation: 15 } });
+    player.invoke('token:patch', { mapId: 'm1', id: 't1', patch: { elevation: 15 } });
     expect(token.elevation ?? 0).toBe(0);
 
     const dm = makeCtx(room, { dm: true });
     registerTokenHandlers(dm.ctx);
-    dm.invoke('token:update', { mapId: 'm1', id: 't1', patch: { elevation: 15 } });
+    dm.invoke('token:patch', { mapId: 'm1', id: 't1', patch: { elevation: 15 } });
     expect(token.elevation).toBe(15);
   });
 
@@ -3827,7 +3827,7 @@ describe('token:update права', () => {
     registerTokenHandlers(f.ctx);
     const [token, other] = room.scene.maps[0]!.tokens;
 
-    f.invoke('token:update', { mapId: 'm1', id: 't1', patch: { cells: 2 } });
+    f.invoke('token:patch', { mapId: 'm1', id: 't1', patch: { cells: 2 } });
 
     const error = f.emitted.find((e) => e.event === 'chat:error')?.payload as { code?: string } | undefined;
     expect(error?.code).toBe('tokenNoSpace');
@@ -3854,7 +3854,7 @@ describe('token:update права', () => {
     registerTokenHandlers(f.ctx);
     const token = room.scene.maps[0]!.tokens[0]!;
 
-    f.invoke('token:update', { mapId: 'm1', id: 't1', patch: { cells: 2 } });
+    f.invoke('token:patch', { mapId: 'm1', id: 't1', patch: { cells: 2 } });
 
     expect(token.w).toBe(100);
     expect(token.h).toBe(100);
@@ -3869,7 +3869,7 @@ describe('token:update права', () => {
     registerTokenHandlers(f.ctx);
     const token = room.scene.maps[0]!.tokens[0]!;
 
-    f.invoke('token:update', {
+    f.invoke('token:patch', {
       mapId: 'm1',
       id: 't1',
       patch: {
@@ -3905,14 +3905,14 @@ describe('token:update права', () => {
     registerTokenHandlers(f.ctx);
     const token = room.scene.maps[0]!.tokens[0]!;
 
-    f.invoke('token:update', {
+    f.invoke('token:patch', {
       mapId: 'm1',
       id: 't1',
       patch: { conditions: [{ key: 'frightened', name: 'Испуган' }] },
     });
     expect(token.conditions.some((c) => c.key === 'frightened')).toBe(false);
 
-    f.invoke('token:update', {
+    f.invoke('token:patch', {
       mapId: 'm1',
       id: 't1',
       patch: { conditions: [{ key: 'blinded', name: 'Ослеплён' }] },
@@ -3970,7 +3970,7 @@ describe('зоны и концентрация', () => {
     ).toBe(true);
 
     // Сняли якорь вручную (меню токена) — зона и её аура гаснут.
-    f.invoke('token:update', { mapId: 'm1', id: 't1', patch: { effects: [] } });
+    f.invoke('token:patch', { mapId: 'm1', id: 't1', patch: { effects: [] } });
     expect(room.scene.maps[0]!.zones).toHaveLength(0);
   });
 
@@ -7489,12 +7489,12 @@ describe('room:settings (режим тестов)', () => {
 
     const player = makeCtx(room, { playerId: 'p1' });
     registerRoomHandlers(player.ctx);
-    player.invoke('room:settings', { testMode: true });
+    player.invoke('room:settings:set', { testMode: true });
     expect(room.testMode).toBe(false);
 
     const dm = makeCtx(room, { playerId: 'dm', dm: true });
     registerRoomHandlers(dm.ctx);
-    dm.invoke('room:settings', { testMode: true });
+    dm.invoke('room:settings:set', { testMode: true });
     expect(room.testMode).toBe(true);
     expect(room.chat.some((m) => m.kind === 'text')).toBe(true);
   });
@@ -7532,7 +7532,7 @@ describe('room:settings (режим тестов)', () => {
     registerRoomHandlers(dm.ctx);
     registerActionHandlers(dm.ctx);
 
-    dm.invoke('room:settings', { optionalRules: { surrounded: true } });
+    dm.invoke('room:settings:set', { optionalRules: { surrounded: true } });
     const target = room.scene.maps[0]!.tokens[0]!;
     expect(room.optionalRules.surrounded).toBe(true);
     expect(target.conditions.some((c) => c.key === 'surrounded')).toBe(true);
@@ -7554,13 +7554,13 @@ describe('room:settings (режим тестов)', () => {
     dm.ctx.applyHp(room, 'm1', room.scene.maps[0]!.tokens[1]!, -30);
     expect(target.conditions.some((c) => c.sourceKey === 'rule:surrounded')).toBe(false);
 
-    dm.invoke('room:settings', { optionalRules: { surrounded: false } });
+    dm.invoke('room:settings:set', { optionalRules: { surrounded: false } });
     expect(room.optionalRules.surrounded).toBe(false);
     expect(target.conditions.some((c) => c.sourceKey === 'rule:surrounded')).toBe(false);
 
-    dm.invoke('room:settings', { optionalRules: { fogSight: 3 } });
+    dm.invoke('room:settings:set', { optionalRules: { fogSight: 3 } });
     expect(room.optionalRules.fogSight).toBe(3);
-    dm.invoke('room:settings', { optionalRules: { fogSight: 99 } });
+    dm.invoke('room:settings:set', { optionalRules: { fogSight: 99 } });
     expect(room.optionalRules.fogSight).toBe(10);
   });
 });
@@ -7804,7 +7804,7 @@ describe('отдых и удаление токена', () => {
     const f = makeCtx(room, { dm: true });
     registerTokenHandlers(f.ctx);
 
-    f.invoke('token:update', { mapId: 'm1', id: 't2', patch: { effects: [] } });
+    f.invoke('token:patch', { mapId: 'm1', id: 't2', patch: { effects: [] } });
 
     expect(caster.effects).toHaveLength(0);
     expect(combatOf(room).turns.e1!.concentrationId).toBeNull();
@@ -8028,7 +8028,7 @@ describe('библиотека и статблок', () => {
     const item = room.library[0]!;
     expect(item.statblock?.multiattack).toBe(2);
 
-    f.invoke('token:add', { mapId: 'm1', libraryItemId: item.id, x: 100, y: 100 });
+    f.invoke('token:create', { mapId: 'm1', libraryItemId: item.id, x: 100, y: 100 });
     expect(room.scene.maps[0]!.tokens[0]!.statblock?.multiattack).toBe(2);
     expect(room.scene.maps[0]!.tokens[0]!.hpCurrent).toBe(7); // полное HP при выставлении
   });
@@ -8056,8 +8056,8 @@ describe('библиотека и статблок', () => {
     f.invoke('library:add', { ...base, name: 'Герой', isPlayerToken: true });
     const [monster, hero] = room.library;
 
-    f.invoke('token:add', { mapId: 'm1', libraryItemId: monster!.id, x: 100, y: 100 });
-    f.invoke('token:add', { mapId: 'm1', libraryItemId: hero!.id, x: 200, y: 100 });
+    f.invoke('token:create', { mapId: 'm1', libraryItemId: monster!.id, x: 100, y: 100 });
+    f.invoke('token:create', { mapId: 'm1', libraryItemId: hero!.id, x: 200, y: 100 });
 
     const [monsterToken, heroToken] = room.scene.maps[0]!.tokens;
     expect(monsterToken!.faction).toBe('enemy');
@@ -8088,7 +8088,7 @@ describe('библиотека и статблок', () => {
 
     const player = makeCtx(room, { playerId: 'p1' });
     registerLibraryHandlers(player.ctx);
-    player.invoke('library:update', {
+    player.invoke('library:patch', {
       id: item.id,
       patch: {
         name: 'Новый гоблин',
@@ -8130,7 +8130,7 @@ describe('библиотека и статблок', () => {
     });
     const item = room.library[0]!;
 
-    dm.invoke('library:update', {
+    dm.invoke('library:patch', {
       id: item.id,
       patch: {
         owner: 'p1',
@@ -8171,7 +8171,7 @@ describe('библиотека и статблок', () => {
     const item = room.library[0]!;
     expect(item.createdBy).toBe('p1');
 
-    player.invoke('library:update', {
+    player.invoke('library:patch', {
       id: item.id,
       patch: { isPlayerToken: true, owner: 'p1', showStats: true },
     });
@@ -8205,7 +8205,7 @@ describe('библиотека и статблок', () => {
     });
     const item = room.library[0]!;
 
-    other.invoke('library:update', { id: item.id, patch: { isPlayerToken: true } });
+    other.invoke('library:patch', { id: item.id, patch: { isPlayerToken: true } });
 
     expect(item.isPlayerToken).toBe(false);
   });
@@ -8235,7 +8235,7 @@ describe('библиотека и статблок', () => {
     const item = room.library[0]!;
     delete item.createdBy;
 
-    player.invoke('library:update', { id: item.id, patch: { isPlayerToken: true } });
+    player.invoke('library:patch', { id: item.id, patch: { isPlayerToken: true } });
 
     expect(item.isPlayerToken).toBe(true);
     expect(item.createdBy).toBe('p1');
@@ -8266,9 +8266,9 @@ describe('библиотека и статблок', () => {
     });
     const item = room.library[0]!;
     delete item.createdBy;
-    dm.invoke('token:add', { mapId: 'm1', libraryItemId: item.id, x: 100, y: 100 });
+    dm.invoke('token:create', { mapId: 'm1', libraryItemId: item.id, x: 100, y: 100 });
 
-    player.invoke('library:update', { id: item.id, patch: { isPlayerToken: true } });
+    player.invoke('library:patch', { id: item.id, patch: { isPlayerToken: true } });
 
     expect(item.isPlayerToken).toBe(false);
   });
@@ -8301,7 +8301,7 @@ describe('библиотека и статблок', () => {
 
     const player = makeCtx(room, { playerId: 'p1' });
     registerTokenHandlers(player.ctx);
-    player.invoke('token:add', { mapId: 'm1', libraryItemId: item.id, x: 100, y: 100 });
+    player.invoke('token:create', { mapId: 'm1', libraryItemId: item.id, x: 100, y: 100 });
 
     const token = room.scene.maps[0]!.tokens[0]!;
     expect(token.hpMax).toBe(''); // у персонажа статы не хранятся в токене

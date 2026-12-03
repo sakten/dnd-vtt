@@ -85,7 +85,7 @@ export interface ClientToServerEvents {
     cb: Ack
   ) => void;
   /** Смена настроек комнаты (режим тестов, опциональные правила); сервер проверяет реального DM. */
-  'room:settings': (payload: { testMode?: boolean; optionalRules?: Partial<OptionalRules> }) => void;
+  'room:settings:set': (payload: { testMode?: boolean; optionalRules?: Partial<OptionalRules> }) => void;
   /** Импорт кастомного заклинания (только DM): JSON полной записи или копии `extends`+`patch`. */
   'custom:import': (payload: { json: string }) => void;
   /** Удаление кастомного заклинания комнаты (только DM). */
@@ -93,7 +93,7 @@ export interface ClientToServerEvents {
   'map:add': (payload: { name: string; url: string; width: number; height: number; grid?: GridSettings }) => void;
   'map:remove': (id: string) => void;
   'map:rename': (payload: { id: string; name: string }) => void;
-  'map:bring': (id: string) => void;
+  'map:bring:request': (id: string) => void;
   'fog:update': (payload: { mapId: string; fog: FogState }) => void;
   'walls:update': (payload: { mapId: string; walls: Wall[] }) => void;
   'vision:update': (payload: { mapId: string; vision: VisionSettings }) => void;
@@ -101,14 +101,14 @@ export interface ClientToServerEvents {
   'lights:update': (payload: { mapId: string; lights: MapLight[] }) => void;
   'deployment:update': (payload: { mapId: string; deployment: DeploymentSettings }) => void;
   'library:add': (payload: TokenFields) => void;
-  'library:update': (payload: { id: string; patch: Partial<LibraryItem> }) => void;
+  'library:patch': (payload: { id: string; patch: Partial<LibraryItem> }) => void;
   'library:remove': (id: string) => void;
   'combat:start': (payload: { mapId: string }) => void;
   'combat:end': (payload: { mapId: string }) => void;
   'combat:add': (payload: { mapId: string; tokenId: string }) => void;
   'combat:addMap': (payload: { mapId: string }) => void;
   'combat:remove': (payload: { mapId: string; id: string }) => void;
-  'combat:update': (payload: {
+  'combat:entryUpdate': (payload: {
     mapId: string;
     id: string;
     patch: { name?: string; initiative?: number; bonus?: string };
@@ -134,7 +134,7 @@ export interface ClientToServerEvents {
   /** Настройки двери (только DM): «только для ведущего» и Сл взлома. */
   'door:update': (payload: { mapId: string; wallId: string; patch: { dmOnly?: boolean; pickDc?: number } }) => void;
   'player:remove': (payload: { id: string }) => void;
-  'token:add': (payload: { mapId: string; libraryItemId: string; x: number; y: number }) => void;
+  'token:create': (payload: { mapId: string; libraryItemId: string; x: number; y: number }) => void;
   'token:move': (payload: { mapId: string; id: string; x: number; y: number }) => void;
   /** Начало похода токена по пути (анимация у всех; позицию фиксирует token:move). */
   'token:walk': (payload: { mapId: string; id: string; path: { x: number; y: number }[]; moveId?: string }) => void;
@@ -143,7 +143,7 @@ export interface ClientToServerEvents {
   'token:lock': (payload: { mapId: string; id: string; lock: boolean }) => void;
   /** Изменить высоту полёта: вверх (0→15) или вниз (15→0), 15 фт движения в бою. */
   'token:fly': (payload: { mapId: string; id: string; direction: 'up' | 'down' }) => void;
-  'token:update': (payload: { mapId: string; id: string; patch: Partial<Token> }) => void;
+  'token:patch': (payload: { mapId: string; id: string; patch: Partial<Token> }) => void;
   /** Быстрое изменение HP токена (только DM): delta>0 — лечение, <0 — урон. */
   'token:hp': (payload: { mapId: string; id: string; delta: number }) => void;
   'token:remove': (payload: { mapId: string; id: string }) => void;

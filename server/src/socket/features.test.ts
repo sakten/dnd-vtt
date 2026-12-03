@@ -136,7 +136,7 @@ describe('авто-окончание эффектов по состояниям
     const f = makeConnCtx(room, { dm: true });
     registerTokenHandlers(f.ctx);
 
-    f.invoke('token:update', {
+    f.invoke('token:patch', {
       mapId: 'm1',
       id: 't1',
       patch: { conditions: [{ key: 'incapacitated', name: 'Недееспособен', rounds: null }] },

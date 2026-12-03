@@ -81,7 +81,7 @@ export function registerRoomHandlers(ctx: ConnCtx) {
       broadcast('players:update', manager.toState(room).players);
     });
 
-    ctx.on('room:settings', ({ testMode, optionalRules }) => {
+    ctx.on('room:settings:set', ({ testMode, optionalRules }) => {
       const room = getRoom();
       if (!room) return;
       const me = ctx.playerId ? room.players.find((p) => p.id === ctx.playerId) : undefined;

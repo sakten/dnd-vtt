@@ -10,7 +10,7 @@ await joinAndAck(p3, (cb) =>
   p3.emit('room:join', { code: S.created.room.code, name: 'Игрок-16', clientId: 'smoke-p3' }, cb)
 );
 
-S.dm.emit('map:bring', S.map1.id);
+S.dm.emit('map:bring:request', S.map1.id);
 await waitFor(() => S.lastBring && S.lastBring.activeMapId === S.map1.id);
 
 const druidItem = await addLibrary(S, 'Друид-Тест', {

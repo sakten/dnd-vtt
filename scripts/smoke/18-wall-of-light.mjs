@@ -10,7 +10,7 @@ await joinAndAck(p5, (cb) =>
   p5.emit('room:join', { code: S.created.room.code, name: 'Игрок-18', clientId: 'smoke-p5' }, cb)
 );
 
-S.dm.emit('map:bring', S.map1.id);
+S.dm.emit('map:bring:request', S.map1.id);
 await waitFor(() => S.lastBring && S.lastBring.activeMapId === S.map1.id);
 S.dm.emit('combat:end', { mapId: S.map1.id });
 

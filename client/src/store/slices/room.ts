@@ -92,11 +92,11 @@ export const createRoomSlice: Slice<Pick<GameState, 'init' | 'disposeSocket' | '
     },
 
     setRoomSettings: (testMode) => {
-      emit(get, 'room:settings', { testMode });
+      emit(get, 'room:settings:set', { testMode });
     },
 
     setOptionalRules: (rules) => {
-      emit(get, 'room:settings', { optionalRules: rules });
+      emit(get, 'room:settings:set', { optionalRules: rules });
     },
 
     onRoomClosed: (joinError) => {

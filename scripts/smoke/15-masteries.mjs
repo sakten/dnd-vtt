@@ -10,7 +10,7 @@ await joinAndAck(p2, (cb) =>
   p2.emit('room:join', { code: S.created.room.code, name: 'Игрок-15', clientId: 'smoke-p2' }, cb)
 );
 
-S.dm.emit('map:bring', S.map1.id);
+S.dm.emit('map:bring:request', S.map1.id);
 await waitFor(() => S.lastBring && S.lastBring.activeMapId === S.map1.id);
 const prevGrid = S.map1.grid;
 // Сетка карты: размер в пикселях нужен для дистанций и размеров токенов (w/h).

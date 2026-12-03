@@ -58,7 +58,7 @@ describe('library slice', () => {
   it('updateLibraryItem сразу применяет патч и отправляет актуальную запись', () => {
     useGameStore.getState().updateLibraryItem('l1', { name: 'Изменён' });
     expect(useGameStore.getState().library.find((i) => i.id === 'l1')?.name).toBe('Изменён');
-    expect(last('library:update')).toEqual({
+    expect(last('library:patch')).toEqual({
       id: 'l1',
       patch: expect.objectContaining({ id: 'l1', name: 'Изменён' }),
     });

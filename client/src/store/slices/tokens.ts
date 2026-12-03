@@ -51,7 +51,7 @@ export const createTokenSlice: Slice<Pick<GameState, 'onTokenAdd' | 'onTokenUpda
     },
 
     addTokenAt: (libraryItemId, x, y) => {
-      emitInMap(get, 'token:add', { libraryItemId, x, y });
+      emitInMap(get, 'token:create', { libraryItemId, x, y });
     },
 
     removeToken: (id) => {
@@ -245,7 +245,7 @@ export const createTokenSlice: Slice<Pick<GameState, 'onTokenAdd' | 'onTokenUpda
           t('ui.store.tokenRevert')
         );
       }
-      emitInMap(get, 'token:update', { id, patch: local });
+      emitInMap(get, 'token:patch', { id, patch: local });
     },
 
     setSelected: (selectedTokenId) => set({ selectedTokenId }),

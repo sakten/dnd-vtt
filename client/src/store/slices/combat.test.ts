@@ -37,7 +37,7 @@ describe('combat slice: эмиты', () => {
     s.removeCombatant('e1');
     expect(last('combat:remove')).toEqual({ mapId: 'm1', id: 'e1' });
     s.updateCombatant('e1', { name: 'X' });
-    expect(last('combat:update')).toEqual({ mapId: 'm1', id: 'e1', patch: { name: 'X' } });
+    expect(last('combat:entryUpdate')).toEqual({ mapId: 'm1', id: 'e1', patch: { name: 'X' } });
     s.moveCombatant('e1', 2);
     expect(last('combat:move')).toEqual({ mapId: 'm1', id: 'e1', toIndex: 2 });
   });

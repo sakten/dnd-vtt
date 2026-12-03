@@ -4,7 +4,7 @@ import { addLibrary, eventOnce, setCharacter, setSheet, spawnToken, waitFor } fr
 
 // Формы (С5): витрина зверя через резолвер, отдельный пул HP, форма держится при пуле 0 (XPHB),
 // возврат бонусным действием, синхронизация подошвы (отечественная 1×1 ↔ 2×2) без потери своих полей.
-S.dm.emit('map:bring', S.map1.id);
+S.dm.emit('map:bring:request', S.map1.id);
 await waitFor(() => S.lastBring && S.lastBring.activeMapId === S.map1.id);
 S.player.emit('combat:end', { mapId: S.map1.id });
 

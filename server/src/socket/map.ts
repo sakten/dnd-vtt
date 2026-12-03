@@ -50,7 +50,7 @@ export function registerMapHandlers(ctx: ConnCtx) {
       broadcastMaps(room);
     });
 
-    ctx.on('map:bring', (id) => {
+    ctx.on('map:bring:request', (id) => {
       const room = dmRoom();
       const mapId = asString(id);
       if (!room || !mapId) return;

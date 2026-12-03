@@ -22,7 +22,7 @@ describe('интеграция: полное соединение', () => {
     expect(room.library).toHaveLength(1);
     const item = room.library[0]!;
 
-    f.invoke('token:add', { mapId, libraryItemId: item.id, x: 50, y: 50 });
+    f.invoke('token:create', { mapId, libraryItemId: item.id, x: 50, y: 50 });
     expect(room.scene.maps[0]!.tokens).toHaveLength(1);
   });
 

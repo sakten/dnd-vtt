@@ -4,7 +4,7 @@ import { addLibrary, eventOnce, setCharacter, setSheet, spawnToken, waitFor } fr
 
 // Призывы: спавн Summon Fey, скейл круга, фракция, гейт Pact of the Chain,
 // сброс концентрации снимает призыв, но не фамильяра.
-S.dm.emit('map:bring', S.map1.id);
+S.dm.emit('map:bring:request', S.map1.id);
 await waitFor(() => S.lastBring && S.lastBring.activeMapId === S.map1.id);
 S.player.emit('combat:end', { mapId: S.map1.id });
 

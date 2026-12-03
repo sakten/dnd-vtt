@@ -26,7 +26,7 @@ export function registerLibraryHandlers(ctx: ConnCtx) {
       broadcastLibrary(room);
     });
 
-    ctx.on('library:update', ({ id, patch }) => {
+    ctx.on('library:patch', ({ id, patch }) => {
       const room = getRoom();
       if (!room) return;
       if (rejectIfReaction(ctx)) return;

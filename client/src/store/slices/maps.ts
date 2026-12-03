@@ -59,7 +59,7 @@ export const createMapSlice: Slice<Pick<GameState, 'onMapsUpdate' | 'onMapBring'
     },
 
     bringMap: (id) => {
-      emit(get, 'map:bring', id);
+      emit(get, 'map:bring:request', id);
     },
 
     updateGrid: (patch, mapId) => {

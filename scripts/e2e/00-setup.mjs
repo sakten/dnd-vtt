@@ -27,7 +27,7 @@ const CHROME_CANDIDATES = [
 ].filter(Boolean);
 const CHROME = CHROME_CANDIDATES.find((candidate) => fs.existsSync(candidate));
 if (!CHROME) throw new Error(`Chrome не найден; задайте CHROME_PATH (проверено: ${CHROME_CANDIDATES.join(', ')})`);
-S.BASE = 'http://localhost:3001';
+S.BASE = process.env.VTT_URL ?? 'http://localhost:3001';
 S.OUT = path.resolve('artifacts/e2e');
 fs.mkdirSync(S.OUT, { recursive: true });
 // Отметка старта прогона — по ней `shots` отличает свежие скриншоты от старых.

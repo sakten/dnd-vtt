@@ -71,7 +71,7 @@ const setup = await S.page.evaluate(async () => {
   const before = window.__vtt.getState().scene.maps.find((m) => m.id === mapId).tokens.length;
   // Ставим токен в безопасную точку экрана (центр стола, не под панелями).
   const spot = { x: (720 - s0.view.x) / s0.view.scale, y: (320 - s0.view.y) / s0.view.scale };
-  socket.emit('token:add', { mapId, libraryItemId: item.id, x: spot.x, y: spot.y });
+  socket.emit('token:create', { mapId, libraryItemId: item.id, x: spot.x, y: spot.y });
   await waitState(
     () => window.__vtt.getState().scene.maps.find((m) => m.id === mapId).tokens.length > before
   );
@@ -239,7 +239,7 @@ const dummyId = await S.page.evaluate(
       const item = window.__vtt.getState().library.find((it) => it.name === 'Манекен-Э2Э');
       if (item) {
         const before = window.__vtt.getState().scene.maps.find((m) => m.id === mapId).tokens.length;
-        socket.emit('token:add', { mapId, libraryItemId: item.id, x, y });
+        socket.emit('token:create', { mapId, libraryItemId: item.id, x, y });
         for (let j = 0; j < 120; j++) {
           const tokens = window.__vtt.getState().scene.maps.find((m) => m.id === mapId).tokens;
           if (tokens.length > before) return tokens[tokens.length - 1].id;
@@ -310,7 +310,7 @@ check(wounded.shapeHp === 0 && wounded.cells === 2, `пул 0 не спадае�
 // Недееспособность (панель условий) снимает форму → размер снова 1×1.
 await S.page.evaluate(
   ({ mapId, id }) =>
-    window.__vtt.getState().socket.emit('token:update', {
+    window.__vtt.getState().socket.emit('token:patch', {
       mapId,
       id,
       patch: { conditions: [{ key: 'unconscious', name: 'Без сознания' }] },

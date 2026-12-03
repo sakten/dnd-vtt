@@ -3,7 +3,7 @@ import { check, sleep } from '../lib/check.mjs';
 import { eventOnce, waitFor, waitMsg, addLibrary, setCharacter, setSheet, spawnToken, waitToken } from '../lib/smoke-helpers.mjs';
 
 // Карта 1 активна у всех после предыдущих сценариев.
-S.dm.emit('map:bring', S.map1.id);
+S.dm.emit('map:bring:request', S.map1.id);
 await waitFor(() => S.lastBring && S.lastBring.activeMapId === S.map1.id);
 
 const casterItem = await addLibrary(S, 'Колдун-Тест', {

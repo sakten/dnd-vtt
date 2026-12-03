@@ -173,7 +173,7 @@ describe('формы: Wild Shape', () => {
     token.description = 'своё описание';
     f.invoke('token:shape', { mapId: 'm1', id: 't1', formKey: 'XMM:Wolf' });
 
-    f.invoke('token:update', { mapId: 'm1', id: 't1', patch: { description: 'волчье', cells: 2 } });
+    f.invoke('token:patch', { mapId: 'm1', id: 't1', patch: { description: 'волчье', cells: 2 } });
 
     expect(token.description).toBe('своё описание');
     expect(token.cells).toBe(1);
@@ -184,7 +184,7 @@ describe('формы: Wild Shape', () => {
     const { token, f } = setup(6);
     const entry = bestiaryData.entries.find((e) => e.key === 'XMM:Wolf')!;
     beginShape(token, { entry, kind: 'polymorph', tempHp: 11, sourceTokenId: 'caster' });
-    f.invoke('token:update', {
+    f.invoke('token:patch', {
       mapId: 'm1',
       id: 't1',
       patch: { conditions: [{ key: 'stunned', name: 'Ошеломлён' }] },
