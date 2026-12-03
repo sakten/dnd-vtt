@@ -1,5 +1,6 @@
 import type { CharacterSheet, EffectInstance, Scene } from 'shared';
-import { isRecord, normalizeLibraryItem, normalizeScene, normalizeSheet, syncChoiceDamage } from 'shared';
+import { isRecord, normalizeLibraryItem, normalizeScene, normalizeSheet } from 'shared';
+import { syncChoiceDamage } from 'shared/automation';
 import type { PersistedRoom, Room } from './roomTypes';
 import { isCustomSpellDef } from './customSpells';
 import { clearCharacterStats } from './room/tokens';

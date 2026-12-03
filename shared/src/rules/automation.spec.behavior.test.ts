@@ -2,7 +2,8 @@ import { describe, expect, it } from 'vitest';
 import spellsRaw from '../data/spells.json';
 import type { AutomationEffect } from '../domain/automation';
 import type { TriggerEvent } from '../domain/effects';
-import { automationForSpell, materializeSpell } from './automation';
+import { automationForSpell } from './automation';
+import { materializeSpell } from '../automation';
 import type { SpellDef } from './automation';
 import type { Spell as SpellMeta } from './spells';
 

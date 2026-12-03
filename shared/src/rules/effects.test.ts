@@ -43,7 +43,8 @@ import {
   wardReactionOf,
   withRollParts,
 } from './effects';
-import { automationForSpell, materializeSpell, spellAutomated } from './automation';
+import { automationForSpell, spellAutomated } from './automation';
+import { materializeSpell } from '../automation';
 import type { SpellDef } from './automation';
 import spellsRaw from '../data/spells.json';
 import { normalizeEffects } from '../normalize/effects';

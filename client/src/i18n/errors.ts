@@ -1,4 +1,5 @@
-import type { ErrorPayload, SpecIssue } from 'shared';
+import type { ErrorPayload } from 'shared';
+import type { SpecIssue } from 'shared/automation';
 import { t, type MessageKey } from './index';
 import { resourceLabel } from './domain';
 

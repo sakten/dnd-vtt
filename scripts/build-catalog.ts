@@ -3,7 +3,8 @@ import { readFileSync, writeFileSync } from 'node:fs';
 import { dirname, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import Ajv2020 from 'ajv/dist/2020.js';
-import { materializeSpell, type Spell } from 'shared';
+import { type Spell } from 'shared';
+import { materializeSpell } from 'shared/automation';
 import bestiaryData from 'shared/bestiaryData';
 import { MATERIALIZED_AUTOMATION_SCHEMA } from 'shared/automationSchema';
 

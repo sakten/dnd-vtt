@@ -3,17 +3,16 @@ import type { ActionDef } from '../domain/actions';
 import type { AutomationEffect } from '../domain/automation';
 import type { TriggerEvent } from '../domain/effects';
 import {
-  AUTOMATION_SPECS,
   automationForAction,
   automationForSpell,
   automationOk,
-  materializeSpell,
   spellAutomated as spellAutomatedRecord,
   spellByDesign as spellByDesignRecord,
   spellDamageParts,
   spellTempHp,
   spellVariantDef as spellVariantRecord,
 } from './automation';
+import { AUTOMATION_SPECS, materializeSpell } from '../automation';
 import type { SpellDef } from './automation';
 import { SPELL_BASES } from './automation/bases';
 import { findBaseAction } from './actions';

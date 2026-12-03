@@ -6,14 +6,11 @@ import {
   type AbilityKey,
   type ConditionKey,
   type EffectDuration,
-  type EffectSpec,
   type LightSource,
-  type LoadoutSpec,
   type Restrictions,
   type Sense,
-  type UsesSpec,
-  type ValueExpr,
 } from 'shared';
+import type { EffectSpec, LoadoutSpec, UsesSpec, ValueExpr } from 'shared/automation';
 import { t, type MessageKey } from '../i18n';
 import { abilityName, conditionLabel, senseLabel, skillName } from '../i18n/domain';
 import { newId } from '../lib/id';

@@ -1,14 +1,8 @@
 import { createHash } from 'node:crypto';
 import { describe, expect, it } from 'vitest';
 import spellsRaw from '../data/spells.json';
-import {
-  AUTOMATION_SPECS,
-  automationForSpell,
-  materializeSpell,
-  spellAutomated,
-  spellDamageParts,
-  spellTempHp,
-} from './automation';
+import { automationForSpell, spellAutomated, spellDamageParts, spellTempHp } from './automation';
+import { AUTOMATION_SPECS, materializeSpell } from '../automation';
 import type { SpellDef } from './automation';
 
 /**

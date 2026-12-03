@@ -2,7 +2,7 @@ import Ajv2020 from 'ajv/dist/2020.js';
 import { describe, expect, it } from 'vitest';
 import spellsRaw from '../data/spells.json';
 import { TRIGGER_EVENTS } from '../domain/effects';
-import { AUTOMATION_SPECS, materializeSpell, validateSpec } from './automation';
+import { AUTOMATION_SPECS, materializeSpell, validateSpec } from '../automation';
 import { AUTOMATION_SPEC_SCHEMA, MATERIALIZED_AUTOMATION_SCHEMA } from './automation/schema';
 import type { Spell } from './spells';
 

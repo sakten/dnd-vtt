@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import spellsRaw from '../data/spells.json';
-import { AUTOMATION_SPECS, spellVariantDef } from './automation';
-import type { AutomationSpec, AutomationSpecCopy } from './automation';
+import { spellVariantDef } from './automation';
+import { AUTOMATION_SPECS, type AutomationSpec, type AutomationSpecCopy } from '../automation';
 import { compileSpec, resolveSpec, validateSpec } from './automation/compile';
 import type { Spell } from './spells';
 

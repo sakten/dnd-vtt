@@ -1,26 +1,28 @@
 import {
   CUSTOM_SPELL_PREFIX,
   automationForSpell,
-  generatedAutomation,
   parseDiceExpression,
-  syncChoiceDamage,
-  validateSpec,
   type AbilityKey,
   type AreaSpec,
-  type AutomationSpec,
-  type ChoiceSpec,
-  type EffectSpec,
   type MaterializedAutomation,
-  type PayloadSpec,
   type Spell,
   type SpellDamagePart,
   type SpellDef,
   type SpellUpcast,
   type SpellUpcastTier,
+} from 'shared';
+import {
+  generatedAutomation,
+  syncChoiceDamage,
+  validateSpec,
+  type AutomationSpec,
+  type ChoiceSpec,
+  type EffectSpec,
+  type PayloadSpec,
   type SpecIssue,
   type ValueExpr,
   type ZoneSpec,
-} from 'shared';
+} from 'shared/automation';
 
 /**
  * Конструктор кастомных заклинаний (R16 К1): чистые операции над канонической

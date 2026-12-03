@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import spellsRaw from '../data/spells.json';
-import { AUTOMATION_SPECS, automationForSpell, compileSpec, materializeSpell } from './automation';
+import { automationForSpell } from './automation';
+import { AUTOMATION_SPECS, compileSpec, materializeSpell } from '../automation';
 import type { Spell } from './spells';
 import { WALL_DIMS } from './spellCast';
 

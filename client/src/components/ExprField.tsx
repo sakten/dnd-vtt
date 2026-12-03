@@ -1,4 +1,4 @@
-import type { ValueExpr } from 'shared';
+import type { ValueExpr } from 'shared/automation';
 import { t } from '../i18n';
 
 /** Литеральный запас ссылки (`{ref, fallback}`) для предпросмотра и перевода на «свои». */

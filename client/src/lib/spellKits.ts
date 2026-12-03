@@ -1,11 +1,5 @@
-import {
-  generatedAutomation,
-  type EffectDuration,
-  type EffectSpec,
-  type PayloadSpec,
-  type SpellDef,
-  type ZoneSpec,
-} from 'shared';
+import { type EffectDuration, type SpellDef } from 'shared';
+import { generatedAutomation, type EffectSpec, type PayloadSpec, type ZoneSpec } from 'shared/automation';
 import { blankMeta, blankRecord, blankZone, withAreaSpec } from './spellConstructor';
 
 /**

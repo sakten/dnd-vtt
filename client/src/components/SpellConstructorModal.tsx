@@ -7,18 +7,12 @@ import {
   DAMAGE_TYPES,
   SKILLS,
   type AbilityKey,
-  type ActionSpec,
   type ActionTargeting,
   type AreaSpec,
   type BestiaryEntry,
   type BestiarySummonProfile,
-  type ChoiceSpec,
   type ConditionKey,
-  type DamageSpec,
   type EffectDuration,
-  type EffectSpec,
-  type ManualSpec,
-  type PayloadSpec,
   type ShapeDef,
   type Spell,
   type SpellDamagePart,
@@ -26,10 +20,18 @@ import {
   type SpellDuration,
   type SpellSchool,
   type SpellUpcast,
-  type SummonSpec,
-  type UtilitySpec,
-  type WeaponAttackSpec,
 } from 'shared';
+import type {
+  ActionSpec,
+  ChoiceSpec,
+  DamageSpec,
+  EffectSpec,
+  ManualSpec,
+  PayloadSpec,
+  SummonSpec,
+  UtilitySpec,
+  WeaponAttackSpec,
+} from 'shared/automation';
 import { t, type MessageKey } from '../i18n';
 import { abilityName, classLabel, conditionLabel, creatureTypeLabel, damageLabel, skillName } from '../i18n/domain';
 import { specIssueText } from '../i18n/errors';

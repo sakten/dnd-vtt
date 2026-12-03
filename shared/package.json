@@ -9,6 +9,10 @@
       "types": "./src/index.ts",
       "import": "./src/index.ts"
     },
+    "./automation": {
+      "types": "./src/automation.ts",
+      "import": "./src/automation.ts"
+    },
     "./spellsData": {
       "types": "./src/spellsData.ts",
       "import": "./src/spellsData.ts"

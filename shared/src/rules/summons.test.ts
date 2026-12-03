@@ -1,7 +1,8 @@
 import { describe, expect, it } from 'vitest';
 import bestiaryData from '../bestiaryData';
 import spellsData from '../spellsData';
-import { AUTOMATION_SPECS, automationForSpell, bestiaryTokenFields, spellAutomated } from '../rules';
+import { automationForSpell, bestiaryTokenFields, spellAutomated } from '../rules';
+import { AUTOMATION_SPECS } from '../automation';
 
 const spellOf = (key: string) => spellsData.spells.find((spell) => spell.key === key)!;
 const summonSpecs = Object.entries(AUTOMATION_SPECS).filter(([, spec]) => spec.primary === 'summon');
