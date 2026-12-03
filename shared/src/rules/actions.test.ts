@@ -111,6 +111,13 @@ describe('attackAvailable / consumeAttackTurn', () => {
     expect(consumeAttackTurn(turn, 3, { oneAttackOnly: true })).toBe(false);
   });
 
+  it('Slow: после бонусного действия атака недоступна (actionOrBonusOnly)', () => {
+    const turn = { ...emptyTurnState(), bonusActionUsed: true, attacksRemaining: 1 };
+    expect(attackAvailable(turn, { actionOrBonusOnly: true })).toBe(false);
+    expect(consumeAttackTurn(turn, 1, { actionOrBonusOnly: true })).toBe(false);
+    expect(attackAvailable(emptyTurnState(), { actionOrBonusOnly: true })).toBe(true);
+  });
+
   it('Command/Slow: запрет действий от эффекта блокирует атаку (даже с запасом)', () => {
     const turn = { ...emptyTurnState(), attacksRemaining: 3 };
     expect(attackAvailable(turn, { noActions: true, noActionsFromEffect: true })).toBe(false);

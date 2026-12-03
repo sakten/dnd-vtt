@@ -1,6 +1,5 @@
 import {
   abilityMod,
-  actionSlotAvailable,
   automationForSpell,
   CAREFUL_SPELL_KEY,
   characterLevel,
@@ -23,6 +22,7 @@ import {
   restrictionsFor,
   rollDice,
   SEEKING_SPELL_KEY,
+  slotSpendable,
   SMITE_SPELLS,
   spellActionCost,
   spellHasFlexUpcast,
@@ -39,6 +39,7 @@ import { fail } from './errors';
 import { findSpell } from '../spells';
 import { pushRollMessage } from './messages';
 import { rejectIfIncapacitated, rejectIfReaction, rejectIfSpellsBlocked, scopedToken } from './guards';
+import { spendTurnSlot } from './turn';
 import { casterStatsFor, spellClassFor } from './spellStats';
 import { collectSpellCast, expandChainTargets } from './spellTargeting';
 import { validateSpellCast } from './spellResolve';
@@ -302,8 +303,13 @@ export function registerSpellHandlers(ctx: ConnCtx) {
 
     const turn =
       cost === 'reaction' ? manager.turnStateFor(room, mapId, token) : manager.turnForToken(room, mapId, token);
-    if (turn && (cost === 'action' || cost === 'bonus' || cost === 'reaction') && !actionSlotAvailable(turn, cost)) {
-      fail(ctx, 'noActions');
+    const restrictions = restrictionsFor(token.conditions, token.effects);
+    if (
+      turn &&
+      (cost === 'action' || cost === 'bonus' || cost === 'reaction') &&
+      !slotSpendable(turn, restrictions, cost)
+    ) {
+      fail(ctx, cost === 'reaction' ? 'reactionSpent' : 'noActions');
       return;
     }
 
@@ -350,7 +356,7 @@ export function registerSpellHandlers(ctx: ConnCtx) {
         return;
       }
     }
-    manager.spendSlot(room, mapId, token, cost);
+    if (!spendTurnSlot(ctx, room, mapId, token, cost)) return;
     syncCombat(room, mapId);
     if (primaryMetamagic) {
       manager.spendResource(room, ctx.playerId, 'sorcerer:sorceryPoints', primaryMetamagic.cost);
@@ -364,7 +370,7 @@ export function registerSpellHandlers(ctx: ConnCtx) {
     }
 
     // Замедление (и подобное): шанс провала заклинания с соматическим компонентом.
-    const failureChance = restrictionsFor(token.conditions, token.effects).spellFailureChance;
+    const failureChance = restrictions.spellFailureChance;
     if (failureChance && spell.components.s && metamagic?.key !== SUBTLE_SPELL_KEY) {
       const d100 = rollDice('d100');
       if (d100.total <= failureChance) {

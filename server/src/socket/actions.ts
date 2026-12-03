@@ -1,7 +1,6 @@
 import {
   actionSlotAvailable,
   actionTargeting,
-  altitudeDiffers,
   applyAttackAbilityOverride,
   applyWeaponOverrides,
   automationForAction,
@@ -11,7 +10,6 @@ import {
   combineRollMode,
   consumeSlotTurn,
   crossesWalls,
-  distanceWithAltitude,
   featureActionAutomation,
   findBaseAction,
   findUnarmedAttack,
@@ -65,6 +63,7 @@ import { executeAutomation } from './automation';
 import { fail, type ErrorCode } from './errors';
 import { applyEffectTo } from './effectsApply';
 import { rejectIfIncapacitated, rejectIfReaction, rejectIfSpellsBlocked, scopedToken, type Scope } from './guards';
+import { validateAreaOrigin, validateCreatureTargets } from './targeting';
 import { shapeAttacks, shapeStatblock } from '../room/shape';
 import { creatureTypeOf } from '../room/actor';
 import { checkPartsForToken } from '../room/effects';
@@ -541,6 +540,13 @@ function useGrantedAction(
     fail(ctx, 'noAreaPoint');
     return;
   }
+  if (area && origin) {
+    const issue = validateAreaOrigin(room, mapId, token, origin, targeting?.range ?? 0);
+    if (issue) {
+      fail(ctx, issue.code, issue.params);
+      return;
+    }
+  }
   // Выданный телепорт (Far Step): точка должна быть в пределах/видима/свободна.
   if (def.utility?.kind === 'teleport') {
     if (!origin) {
@@ -572,6 +578,17 @@ function useGrantedAction(
     targetIds: opts.targetIds,
     selfWhenEmpty: def.targeting?.kind !== 'creature',
   });
+  if (targeting?.kind === 'creature') {
+    const issue = validateCreatureTargets(room, mapId, token, targets, {
+      rangeFeet: targeting.range ?? 5,
+      origin: targeting.from === 'origin' ? origin : null,
+      melee: def.attack?.rangeType === 'melee',
+    });
+    if (issue) {
+      fail(ctx, issue.code, issue.params);
+      return;
+    }
+  }
   // Eyebite и подобные: спасшиеся против этого каста повторно не выбираются (метка на цели).
   if (caster && def.effects?.some((e) => e.markSaved)) {
     targets = targets.filter((t) => !savedAgainst(t.effects, caster.id, def.key));
@@ -757,42 +774,28 @@ export function registerActionHandlers(ctx: ConnCtx) {
           : abilityOrigin;
       if (action.ability) {
         const range = abilityTargeting?.range ?? (action.ability.attack?.rangeType === 'melee' ? 5 : 30);
-        const map = manager.findMap(room, mapId);
-        const grid = gridOfMap(map, room.scene.grid);
-        const size = grid.size;
         if (abilityArea) {
           if (!anchoredOrigin) {
             fail(ctx, 'noAreaPoint');
             return;
           }
-          const feet = (Math.hypot(anchoredOrigin.x - token.x, anchoredOrigin.y - token.y) / size) * 5;
-          if (range > 0 && feet > range) {
-            fail(ctx, 'outOfRange', { feet: Math.round(feet) });
+          const issue = validateAreaOrigin(room, mapId, token, anchoredOrigin, range);
+          if (issue) {
+            fail(ctx, issue.code, issue.params);
             return;
           }
-          // Чистый путь до точки области (стена/закрытая дверь блокируют).
-          if (map && crossesWalls(token, anchoredOrigin, wallsWithZones(map.walls, map.zones, grid), 'action')) {
-            fail(ctx, 'noClearPath');
+        } else if (action.ability.attack || action.ability.save) {
+          const targets = (Array.isArray(targetIds) ? targetIds : [])
+            .filter((id): id is string => typeof id === 'string')
+            .map((id) => manager.findToken(room, mapId, id))
+            .filter((found): found is Token => !!found);
+          const issue = validateCreatureTargets(room, mapId, token, targets, {
+            rangeFeet: range,
+            melee: action.ability.attack?.rangeType === 'melee',
+          });
+          if (issue) {
+            fail(ctx, issue.code, issue.params);
             return;
-          }
-        } else if (action.ability.attack) {
-          for (const id of Array.isArray(targetIds) ? targetIds : []) {
-            if (typeof id !== 'string') continue;
-            const found = manager.findToken(room, mapId, id);
-            if (!found) continue;
-            if (action.ability.attack.rangeType === 'melee' && altitudeDiffers(token, found)) {
-              fail(ctx, 'attackOutOfReach', { feet: Math.round(gridDistanceFeet(token, found, size)) });
-              return;
-            }
-            const feet = distanceWithAltitude(gridDistanceFeet(token, found, size), token, found);
-            if (range > 0 && feet > range) {
-              fail(ctx, 'outOfRange', { feet: Math.round(feet) });
-              return;
-            }
-            if (map && !tokenVisibleFrom(token, found, wallsWithZones(map.walls, map.zones, grid), grid)) {
-              fail(ctx, 'noClearPath');
-              return;
-            }
           }
         }
       }

@@ -4952,6 +4952,39 @@ describe('spell:cast', () => {
     expect(room.chat.some((m) => m.kind === 'roll' && m.labelParams?.subject?.includes('провал'))).toBe(true);
   });
 
+  it('Slow: после бонусного действия каст действием не тратит ячейку', () => {
+    const room = makeRoom(
+      [makeToken('t1', { libraryItemId: 'lib1' }), makeToken('t2', { hpMax: '30', hpCurrent: 30 })],
+      { p1: 'lib1' }
+    );
+    room.sheets.p1 = casterSheet();
+    room.resources.p1 = casterResources();
+    const f = makeCtx(room, { playerId: 'p1' });
+    registerSpellHandlers(f.ctx);
+    f.ctx.manager.applyEffect(room, room.scene.maps[0]!.tokens[0]!, {
+      id: 'slow1',
+      name: 'Slow',
+      sourceId: 't2',
+      duration: { type: 'untilSave', ability: 'wis', dc: 20, timing: 'end' },
+      modifiers: [],
+      restrictions: { noReactions: true, actionOrBonusOnly: true, oneAttackOnly: true },
+    });
+    combatOf(room).turns.e1!.bonusActionUsed = true;
+
+    f.invoke('spell:cast', {
+      mapId: 'm1',
+      tokenId: 't1',
+      spellKey: 'XPHB:Fireball',
+      slotLevel: 3,
+      origin: { x: 0, y: 0 },
+    });
+
+    expect((f.selfEvents('chat:error')[0]?.payload as { code?: string } | undefined)?.code).toBe('noActions');
+    expect(room.resources.p1!.spellSlots[0]!.current).toBe(1);
+    expect(combatOf(room).turns.e1!.actionUsed).toBe(false);
+    expect(room.scene.maps[0]!.tokens[1]!.hpCurrent).toBe(30);
+  });
+
   it('Долгое накладывание: в бою отклоняется, вне боя — работает', () => {
     const tokens = () => [
       makeToken('t1', { libraryItemId: 'lib1', faction: 'ally', x: 100, y: 100 }),
