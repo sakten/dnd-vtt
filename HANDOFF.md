@@ -49,7 +49,7 @@ VPS `/opt/dnd-vtt` задеплоен на `c152e3e`, `systemd` active, health O
    - `collectSpellCast` принимает `metamagic` и считает range через `metamagicRangeFeet` (с инвокациями) до проверки точки.
    - Fireball/Distant на 200 ft проходит; без метамагии та же точка по-прежнему `outOfRange`.
 
-10. **P1-05 residual — resources patch/rev** (`60eb67f`, worktree).
+10. **P1-05 residual — resources patch/rev** (`60eb67f` + `c156a81`, worktree).
     - `PlayerResources.rev` растёт в `emitResources`; `resources:patch { base, resources, baseRev }`.
     - Сервер трёхсторонне мержит с текущим состоянием: неконфликтные правки применяются, конфликтные остаются серверными.
     - `ResourcesPanel` шлёт patch; legacy `resources:update` оставлен для старых вкладок, rev клиента не принимает.
@@ -59,7 +59,7 @@ VPS `/opt/dnd-vtt` задеплоен на `c152e3e`, `systemd` active, health O
 
 ## Проверки
 
-- Проверки P1-08/P1-10/P1-05: `test:deploy` 23/0, shared 1023, server 911, client 470; smoke 213/0 и e2e 132/0 — против сервера из этого worktree (`:3101`); `build` и `shots` — OK.
+- Проверки P1-08/P1-10/P1-05: `test:deploy` 23/0, shared 1024, server 911, client 470; smoke 213/0 и e2e 132/0 — против сервера из этого worktree (`:3101`); `build` и `shots` — OK.
 - `npm run verify` одним прогоном на `:3001` упирается в сервер основной копии: persistence-проверки smoke смотрят не в тот `server/data`. Это ограничение среды, не кода; для worktree запускать сервер из него и передавать `VTT_URL`.
 - `npm run typecheck` — чисто; `npm run lint` — 0 ошибок (старый warning `client/src/lib/light.ts`); `docs:check` — OK.
 - Локально `:3001` отдаёт `assets/index-BiFXI674.js`; на VPS публичный бандл — `index-jJV9W-Yx.js` (lab-файлы gitignored, поэтому хеш отличается). В worktree после P1-05 собран `index-DPCThCyK.js`.
