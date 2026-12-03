@@ -8,6 +8,7 @@
     "start": "tsx src/index.ts",
     "test": "vitest run",
     "test:quiet": "node ../scripts/vitest-quiet.mjs",
+    "test:deploy": "vitest run --config vitest.deploy.config.ts",
     "test:coverage": "vitest run --coverage",
     "typecheck": "tsc --noEmit"
   },
