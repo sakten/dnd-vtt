@@ -1,5 +1,12 @@
 import {
   abilityMod,
+  type AttackEntry,
+  type AutomationDef,
+  type ReactionOption,
+  type ReactionTriggerKind,
+  type Token,
+} from 'shared/domain';
+import {
   characterLevel,
   hasManeuver,
   isIncapacitated,
@@ -8,16 +15,11 @@ import {
   monsterStats,
   proficiencyBonus,
   reactionFeatures,
-  rollDice,
   sideMatches,
   superiorityDie,
-  type AttackEntry,
-  type AutomationDef,
   type ReactionFeatureDef,
-  type ReactionOption,
-  type ReactionTriggerKind,
-  type Token,
-} from 'shared';
+} from 'shared/rules';
+import { rollDice } from 'shared';
 import type { Room } from '../../roomTypes';
 import type { ConnCtx } from '../context';
 import { controllerIdOfToken, hasResourceFor, sheetOfToken, withinFeet } from '../../rooms';

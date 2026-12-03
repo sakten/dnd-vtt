@@ -1,5 +1,12 @@
 
 import {
+  type AbilityKey,
+  type AttackEntry,
+  type ErrorPayload,
+  type RollLabelParams,
+  type Token,
+} from 'shared/domain';
+import {
   attackRange,
   attackRollParts,
   attackSubject,
@@ -11,7 +18,6 @@ import {
   combineRollParts,
   critRangeFor,
   damageRollParts,
-  DiceParseError,
   exhaustionRollPenalty,
   gridDistanceFeet,
   hostileTokens,
@@ -23,7 +29,6 @@ import {
   magicalDamageType,
   magicWeaponAttacks,
   modifiedValue,
-  parseDiceExpression,
   proficiencyBonus,
   attackRollExpression,
   resolveAbilityMods,
@@ -39,13 +44,8 @@ import {
   weaponRolls,
   weaponHasProperty,
   withRollParts,
-  type AbilityKey,
-  type AttackEntry,
-  type DiceRollResult,
-  type ErrorPayload,
-  type RollLabelParams,
-  type Token,
-} from 'shared';
+} from 'shared/rules';
+import { DiceParseError, parseDiceExpression, type DiceRollResult } from 'shared';
 import type { ConnCtx } from './context';
 import type { Room } from '../roomTypes';
 import { actorStats, creatureTypeOf } from '../room/actor';

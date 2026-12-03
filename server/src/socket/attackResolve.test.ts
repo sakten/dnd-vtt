@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import { WEAPONS, hasTrigger, type AbilityKey } from 'shared';
+import { type AbilityKey } from 'shared/domain';
+import { WEAPONS, hasTrigger } from 'shared/rules';
 import { makeCombatRoom, makeToken } from '../test/fixtures';
 import { makeConnCtx } from '../test/ctx';
 import { attackDamageRoll, attackHitRoll } from '../room/attackMath';

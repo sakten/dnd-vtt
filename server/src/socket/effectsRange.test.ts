@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { automationForSpell, checkRollParts, saveRollParts, type SpellStats } from 'shared';
+import { automationForSpell, checkRollParts, saveRollParts, type SpellStats } from 'shared/rules';
 import { makeCombatRoom, makeToken } from '../test/fixtures';
 import { makeConnCtx } from '../test/ctx';
 import { findSpell } from '../spells';

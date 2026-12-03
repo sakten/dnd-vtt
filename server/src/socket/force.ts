@@ -1,4 +1,5 @@
-import { crossesWalls, gridOfMap, sizeAtMost, wallsWithZones, type Token } from 'shared';
+import { gridOfMap, sizeAtMost, type Token } from 'shared/domain';
+import { crossesWalls, wallsWithZones } from 'shared/rules';
 import type { Room } from '../roomTypes';
 import type { ConnCtx } from './context';
 import { gridSizeOfMap } from '../rooms';

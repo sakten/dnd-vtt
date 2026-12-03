@@ -1,4 +1,5 @@
-import { gridDistanceFeet, gridOfMap, type Token } from 'shared';
+import { gridOfMap, type Token } from 'shared/domain';
+import { gridDistanceFeet } from 'shared/rules';
 import type { Room } from '../roomTypes';
 import type { ConnCtx } from './context';
 

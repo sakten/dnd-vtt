@@ -1,4 +1,10 @@
 import {
+  type ActionDef,
+  type AttackEntry,
+  type ReactionOption,
+  type Token,
+} from 'shared/domain';
+import {
   applyAttackAbilityOverride,
   gridDistanceFeet,
   hasCondition,
@@ -11,11 +17,7 @@ import {
   restrictionsFor,
   seesInvisible,
   unarmedStrikeEntry,
-  type ActionDef,
-  type AttackEntry,
-  type ReactionOption,
-  type Token,
-} from 'shared';
+} from 'shared/rules';
 import type { Room } from '../../roomTypes';
 import type { ConnCtx } from '../context';
 import { executeAutomation } from '../automation';

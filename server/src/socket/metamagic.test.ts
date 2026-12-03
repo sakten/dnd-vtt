@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+import { type AutomationDef, type CharacterSheet, type PromptOffer } from 'shared/domain';
 import {
   CAREFUL_SPELL_KEY,
   DISTANT_SPELL_KEY,
@@ -9,10 +10,7 @@ import {
   SUBTLE_SPELL_KEY,
   TRANSMUTED_SPELL_KEY,
   TWINNED_SPELL_KEY,
-  type AutomationDef,
-  type CharacterSheet,
-  type PromptOffer,
-} from 'shared';
+} from 'shared/rules';
 import { makeCombatRoom, makeResources, makeToken } from '../test/fixtures';
 import { makeConnCtx, takeHandlerErrors } from '../test/ctx';
 import { executeAutomation } from './automation';

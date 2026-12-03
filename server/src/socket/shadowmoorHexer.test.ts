@@ -1,10 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import {
-  SHADOWMOOR_HEXER_KEY,
-  type AttackEntry,
-  type CharacterSheet,
-  type PlayerResources,
-} from 'shared';
+import { type AttackEntry, type CharacterSheet, type PlayerResources } from 'shared/domain';
+import { SHADOWMOOR_HEXER_KEY } from 'shared/rules';
 import { makeCombatRoom, makeResources, makeToken } from '../test/fixtures';
 import { makeConnCtx } from '../test/ctx';
 import { registerSpellHandlers } from './spells';

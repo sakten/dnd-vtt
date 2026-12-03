@@ -1,4 +1,4 @@
-import type { PromptPayload, PromptResponse, Token } from 'shared';
+import type { PromptPayload, PromptResponse, Token } from 'shared/domain';
 import type { Room } from '../roomTypes';
 import { controllerIdOfToken } from '../room/helpers';
 import { isDmViewer } from '../room/roles';

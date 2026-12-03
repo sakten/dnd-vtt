@@ -1,12 +1,9 @@
 import { randomUUID } from 'node:crypto';
 import {
-  controlsToken as controlsTokenRule,
   DEFAULT_SPEED,
   defaultDeployment,
   defaultFog,
   emptyCombatState,
-  normalizeTokenFields,
-  normalizeTokenFieldsPatch,
   statNumber,
   type ChatMessage,
   type LibraryItem,
@@ -14,7 +11,9 @@ import {
   type GridSettings,
   type Token,
   type TokenFields,
-} from 'shared';
+} from 'shared/domain';
+import { controlsToken as controlsTokenRule } from 'shared/rules';
+import { normalizeTokenFields, normalizeTokenFieldsPatch } from 'shared';
 import type { Room } from '../roomTypes';
 import { controllerIdOfItem } from './helpers';
 

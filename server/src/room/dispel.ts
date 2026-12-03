@@ -1,4 +1,4 @@
-import type { EffectInstance, Token, ZoneInstance } from 'shared';
+import type { EffectInstance, Token, ZoneInstance } from 'shared/domain';
 import { findSpell } from '../spells';
 import type { Room } from '../roomTypes';
 

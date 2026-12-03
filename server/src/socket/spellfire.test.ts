@@ -1,5 +1,6 @@
 import { describe, expect, it, vi } from 'vitest';
-import { automationForSpell, normalizeSheet } from 'shared';
+import { automationForSpell } from 'shared/rules';
+import { normalizeSheet } from 'shared';
 import { makeCombatRoom, makeResources, makeToken } from '../test/fixtures';
 import { makeConnCtx } from '../test/ctx';
 import { findSpell } from '../spells';

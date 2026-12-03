@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { type EffectInstance, type Token } from 'shared';
+import { type EffectInstance, type Token } from 'shared/domain';
 import { makeConnCtx } from '../test/ctx';
 import { makeRoom as makePlainRoom, makeToken } from '../test/fixtures';
 import type { Room } from '../roomTypes';

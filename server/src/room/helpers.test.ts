@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { DEFAULT_GRID } from 'shared';
+import { DEFAULT_GRID } from 'shared/domain';
 import { makeCombatRoom, makeToken } from '../test/fixtures';
 import { gridOfToken, gridSizeOfMap, gridSizeOfToken } from './helpers';
 

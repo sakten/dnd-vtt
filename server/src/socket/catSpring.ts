@@ -1,10 +1,5 @@
-import {
-  cellCenter,
-  gridOfMap,
-  isIncapacitated,
-  pointCell,
-  type ErrorPayload,
-} from 'shared';
+import { gridOfMap, type ErrorPayload } from 'shared/domain';
+import { cellCenter, isIncapacitated, pointCell } from 'shared/rules';
 import type { ConnCtx } from './context';
 import { triggerOpportunityAttacks } from './reactions/opportunity';
 import { resolveSpellCast, type SpellCastInput } from './spellResolve';

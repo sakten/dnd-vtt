@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import { automationForSpell, emptyTurnState, type Token } from 'shared';
+import { emptyTurnState, type Token } from 'shared/domain';
+import { automationForSpell } from 'shared/rules';
 import { findSpell } from '../spells';
 import { makeConnCtx } from '../test/ctx';
 import { makeCombatRoom, makeRoom, makeToken } from '../test/fixtures';

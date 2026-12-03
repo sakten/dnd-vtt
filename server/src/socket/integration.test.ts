@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import type { TokenFields } from 'shared';
+import type { TokenFields } from 'shared/domain';
 import { makeCombatRoom as makeRoom, makeToken } from '../test/fixtures';
 import { makeConnCtx } from '../test/ctx';
 import { LEAVE_GRACE_MS } from './constants';

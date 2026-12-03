@@ -1,4 +1,4 @@
-import type { ActionCost, Token } from 'shared';
+import type { ActionCost, Token } from 'shared/domain';
 import type { Room } from '../roomTypes';
 import type { ConnCtx } from './context';
 import { fail } from './errors';

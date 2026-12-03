@@ -1,5 +1,5 @@
 ﻿import { randomUUID } from 'node:crypto';
-import { type ReactionOffer, type ReactionOption, type ReactionTriggerKind, type Token } from 'shared';
+import { type ReactionOffer, type ReactionOption, type ReactionTriggerKind, type Token } from 'shared/domain';
 import type { Room } from '../../roomTypes';
 import { isDmViewer } from '../../room/roles';
 import type { ConnCtx } from '../context';

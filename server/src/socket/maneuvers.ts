@@ -1,19 +1,21 @@
 import {
+  gridOfMap,
+  type CharacterSheet,
+  type DamageDefense,
+  type Token,
+} from 'shared/domain';
+import {
   BAIT_AND_SWITCH_ACTION,
   crossesWalls,
   fighterLevelOf,
   gridDistanceFeet,
-  gridOfMap,
   hostileTokens,
   isIncapacitated,
   MANEUVER_ACTION_PREFIX,
-  rollDice,
   superiorityDie,
   wallsWithZones,
-  type CharacterSheet,
-  type DamageDefense,
-  type Token,
-} from 'shared';
+} from 'shared/rules';
+import { rollDice } from 'shared';
 import type { Room } from '../roomTypes';
 import { damageDefensesForToken } from '../room/effects';
 import type { ConnCtx } from './context';

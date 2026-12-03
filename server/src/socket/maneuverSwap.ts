@@ -1,3 +1,4 @@
+import { type Token, type Wall } from 'shared/domain';
 import {
   areaCellKey,
   crossesWalls,
@@ -6,9 +7,7 @@ import {
   rectCrossesWalls,
   tokenCells,
   wallsWithZones,
-  type Token,
-  type Wall,
-} from 'shared';
+} from 'shared/rules';
 import type { Room } from '../roomTypes';
 
 /**

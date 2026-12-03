@@ -1,12 +1,11 @@
+import { abilityMod, type Token } from 'shared/domain';
 import {
-  abilityMod,
   bardicDie,
   hostileTokens,
-  rollDice,
   superiorityDie,
   type ReactionFeatureDef,
-  type Token,
-} from 'shared';
+} from 'shared/rules';
+import { rollDice } from 'shared';
 import type { Room } from '../../roomTypes';
 import { withinFeet } from '../../rooms';
 import type { ConnCtx } from '../context';

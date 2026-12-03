@@ -1,5 +1,6 @@
 import { describe, expect, it, vi } from 'vitest';
-import { DEFAULT_ABILITIES, triggersOn, type EffectInstance } from 'shared';
+import { DEFAULT_ABILITIES, type EffectInstance } from 'shared/domain';
+import { triggersOn } from 'shared/rules';
 import { makeConnCtx } from '../test/ctx';
 import { makeCombatRoom, makeRoom, makeToken } from '../test/fixtures';
 import { applyDamage } from './damage';

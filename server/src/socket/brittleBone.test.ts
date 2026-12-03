@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import { automationForSpell, type PromptOffer, type SpellStats } from 'shared';
+import { type PromptOffer } from 'shared/domain';
+import { automationForSpell, type SpellStats } from 'shared/rules';
 import { makeCombatRoom, makeToken } from '../test/fixtures';
 import { makeConnCtx } from '../test/ctx';
 import { findSpell } from '../spells';

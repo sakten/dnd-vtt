@@ -1,19 +1,21 @@
 import { randomUUID } from 'node:crypto';
 import {
   abilityMod,
+  type AbilityKey,
+  type AttackEntry,
+  type EffectInstance,
+  type Token,
+} from 'shared/domain';
+import {
   attackRidersFor,
   characterLevel,
   isKenseiAttack,
   martialArtsDie,
-  parseDiceExpression,
   proficiencyBonus,
   superiorityDie,
-  type AbilityKey,
-  type AttackEntry,
   type AttackRiderDef,
-  type EffectInstance,
-  type Token,
-} from 'shared';
+} from 'shared/rules';
+import { parseDiceExpression } from 'shared';
 import { controllerIdOfToken, hasResourceFor } from '../rooms';
 import type { Room } from '../roomTypes';
 import type { ConnCtx } from './context';

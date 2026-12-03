@@ -1,9 +1,5 @@
-import {
-  automationDamageTypes,
-  damageTypeHooksFor,
-  type AutomationDef,
-  type Token,
-} from 'shared';
+import { type AutomationDef, type Token } from 'shared/domain';
+import { automationDamageTypes, damageTypeHooksFor } from 'shared/rules';
 import type { Room } from '../roomTypes';
 import type { ConnCtx } from './context';
 import { sheetOfToken } from '../room/helpers';

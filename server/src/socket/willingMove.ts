@@ -1,4 +1,6 @@
-import { gridOfMap, rollDice, triggerOn, type Token } from 'shared';
+import { gridOfMap, type Token } from 'shared/domain';
+import { triggerOn } from 'shared/rules';
+import { rollDice } from 'shared';
 import type { Room } from '../roomTypes';
 import type { ConnCtx } from './context';
 import { applyDamage } from './damage';

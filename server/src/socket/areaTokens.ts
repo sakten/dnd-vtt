@@ -1,13 +1,11 @@
+import { gridOfMap, type AreaSpec, type Token } from 'shared/domain';
 import {
-  gridOfMap,
   isBanished,
   sideMatches,
   tokenFullyInArea,
   tokensInArea,
   wallsWithZones,
-  type AreaSpec,
-  type Token,
-} from 'shared';
+} from 'shared/rules';
 import type { Room } from '../roomTypes';
 import type { ConnCtx } from './context';
 

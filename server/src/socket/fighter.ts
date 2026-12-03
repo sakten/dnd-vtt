@@ -1,4 +1,4 @@
-import type { CharacterSheet, Token } from 'shared';
+import type { CharacterSheet, Token } from 'shared/domain';
 import type { Room } from '../roomTypes';
 import type { ConnCtx } from './context';
 import { applyEffectTo } from './effectsApply';

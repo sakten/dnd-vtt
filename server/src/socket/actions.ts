@@ -1,6 +1,19 @@
 import {
-  actionSlotAvailable,
   actionTargeting,
+  gridOfMap,
+  type AbilityKey,
+  type ActionCost,
+  type ActionDef,
+  type AreaSpec,
+  type AttackEntry,
+  type AutomationDef,
+  type CharacterSheet,
+  type EffectInstance,
+  type Token,
+  type TurnState,
+} from 'shared/domain';
+import {
+  actionSlotAvailable,
   applyAttackAbilityOverride,
   applyWeaponOverrides,
   automationForAction,
@@ -15,7 +28,6 @@ import {
   findUnarmedAttack,
   firstSentence,
   gridDistanceFeet,
-  gridOfMap,
   gripAdjustedDamage,
   handOf,
   isBanished,
@@ -32,7 +44,6 @@ import {
   raceActions,
   restrictionsFor,
   rightGrip,
-  rollDice,
   savedAgainst,
   sheetProficiencyExpr,
   slotSpendable,
@@ -46,17 +57,8 @@ import {
   weaponMastery,
   withAdvantage,
   withRollParts,
-  type AbilityKey,
-  type ActionCost,
-  type ActionDef,
-  type AreaSpec,
-  type AttackEntry,
-  type AutomationDef,
-  type CharacterSheet,
-  type EffectInstance,
-  type Token,
-  type TurnState,
-} from 'shared';
+} from 'shared/rules';
+import { rollDice } from 'shared';
 import type { ConnCtx } from './context';
 import { areaTokens } from './areaTokens';
 import { executeAutomation } from './automation';

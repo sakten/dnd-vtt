@@ -1,4 +1,12 @@
 import {
+  gridOfMap,
+  type AttackBurst,
+  type AutomationDef,
+  type AutomationEffect,
+  type AutomationUtility,
+  type Token,
+} from 'shared/domain';
+import {
   altitudeDiffers,
   areaContainsPoint,
   attackRollParts,
@@ -11,7 +19,6 @@ import {
   exhaustionRollPenalty,
   gridDistanceFeet,
   isHigh,
-  gridOfMap,
   hasCondition,
   hostileTokens,
   EMPOWERED_SPELL_KEY,
@@ -20,8 +27,6 @@ import {
   isBanished,
   isSurrounded,
   knownMetamagic,
-  parseDiceExpression,
-  rollDice,
   saveNoDamage,
   seesInvisible,
   seesHidden,
@@ -31,14 +36,9 @@ import {
   takenDamageParts,
   tokensNearFeet,
   withRollParts,
-  type AttackBurst,
-  type AutomationDef,
-  type AutomationEffect,
-  type AutomationUtility,
-  type DiceRollResult,
   type SpellStats,
-  type Token,
-} from 'shared';
+} from 'shared/rules';
+import { parseDiceExpression, rollDice, type DiceRollResult } from 'shared';
 import type { ConnCtx } from '../context';
 import type { Room } from '../../roomTypes';
 import { gridSizeOfMap, sheetOfToken } from '../../rooms';

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import type { ActionDef, TokenStatblock } from 'shared';
+import type { ActionDef, TokenStatblock } from 'shared/domain';
 import { makeCombatRoom, makeToken } from '../test/fixtures';
 import { makeConnCtx } from '../test/ctx';
 import { applyDamage } from './damage';

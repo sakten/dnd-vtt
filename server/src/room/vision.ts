@@ -1,13 +1,11 @@
+import { gridOfMap, type MapInfo, type Token } from 'shared/domain';
 import {
-  gridOfMap,
   mapLightCells,
   sightContextOf,
   unseenBetween,
   wallsWithZones,
-  type MapInfo,
   type SightContext,
-  type Token,
-} from 'shared';
+} from 'shared/rules';
 import type { Room } from '../roomTypes';
 import { actorStats } from './actor';
 

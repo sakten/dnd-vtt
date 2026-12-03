@@ -1,4 +1,4 @@
-import type { CharacterSheet, EffectInstance, Scene } from 'shared';
+import type { CharacterSheet, EffectInstance, Scene } from 'shared/domain';
 import { isRecord, normalizeLibraryItem, normalizeScene, normalizeSheet } from 'shared';
 import { syncChoiceDamage } from 'shared/automation';
 import type { PersistedRoom, Room } from './roomTypes';

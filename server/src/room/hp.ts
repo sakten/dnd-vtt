@@ -1,10 +1,5 @@
-import {
-  effectiveCharacterMaxHp,
-  modifiedValue,
-  type AbilityKey,
-  type EffectInstance,
-  type Token,
-} from 'shared';
+import { type AbilityKey, type EffectInstance, type Token } from 'shared/domain';
+import { effectiveCharacterMaxHp, modifiedValue } from 'shared/rules';
 import type { Room } from '../roomTypes';
 import { tokensOfLibraryItem } from './helpers';
 

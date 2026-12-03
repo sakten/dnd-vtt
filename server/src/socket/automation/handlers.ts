@@ -1,5 +1,16 @@
 import { randomUUID } from 'node:crypto';
 import {
+  gridOfMap,
+  sizeAtMost,
+  statNumber,
+  type AbilityKey,
+  type AutomationDef,
+  type AutomationEffect,
+  type AutomationUtility,
+  type Token,
+  type TurnState,
+} from 'shared/domain';
+import {
   autoFailSave,
   cellCenter,
   combineRollMode,
@@ -7,30 +18,20 @@ import {
   endsOn,
   findPath,
   gridDistanceFeet,
-  gridOfMap,
   isBanished,
   kenseiMonkLevel,
   kenseiWeaponDefOf,
   kenseiWeaponKeyOf,
   passengerIssue,
   pointCell,
-  rollDice,
   sideMatches,
-  sizeAtMost,
-  statNumber,
   teleportCellsNearBoxes,
   wallsWithZones,
   withAdvantage,
   withRollParts,
-  type AbilityKey,
-  type AutomationDef,
-  type AutomationEffect,
-  type AutomationUtility,
-  type DiceRollResult,
   type SpellStats,
-  type Token,
-  type TurnState,
-} from 'shared';
+} from 'shared/rules';
+import { rollDice, type DiceRollResult } from 'shared';
 import type { ConnCtx } from '../context';
 import type { Room } from '../../roomTypes';
 import { gridSizeOfMap, sheetOfToken } from '../../rooms';

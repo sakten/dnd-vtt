@@ -1,4 +1,5 @@
-import { LARGE_FORM_ACTION, type ActionDef, type Token } from 'shared';
+import { type ActionDef, type Token } from 'shared/domain';
+import { LARGE_FORM_ACTION } from 'shared/rules';
 import type { Room } from '../roomTypes';
 import type { ConnCtx } from './context';
 import { fail } from './errors';

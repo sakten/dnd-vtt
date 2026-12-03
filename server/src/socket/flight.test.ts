@@ -1,11 +1,6 @@
 import { describe, expect, it, vi } from 'vitest';
-import {
-  conditionName,
-  emptyCombatState,
-  FLY_HEIGHT_FEET,
-  type CharacterSheet,
-  type ConditionInstance,
-} from 'shared';
+import { emptyCombatState, type CharacterSheet, type ConditionInstance } from 'shared/domain';
+import { conditionName, FLY_HEIGHT_FEET } from 'shared/rules';
 import { combatOf } from '../room/combat';
 import { makeCombatRoom, makeResources, makeToken } from '../test/fixtures';
 import { makeConnCtx } from '../test/ctx';

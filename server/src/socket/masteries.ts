@@ -1,16 +1,18 @@
 import { randomUUID } from 'node:crypto';
 import {
-  characterLevel,
-  proficiencyBonus,
-  weaponAbilityMod,
-  weaponByKey,
-  weaponMastery,
   type AbilityKey,
   type AttackEntry,
   type ClassLevel,
   type EffectInstance,
   type Token,
-} from 'shared';
+} from 'shared/domain';
+import {
+  characterLevel,
+  proficiencyBonus,
+  weaponAbilityMod,
+  weaponByKey,
+  weaponMastery,
+} from 'shared/rules';
 import type { Room } from '../roomTypes';
 import type { ConnCtx } from './context';
 import { controllerIdOfToken } from '../rooms';

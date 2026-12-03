@@ -1,5 +1,6 @@
 import { describe, expect, it, vi } from 'vitest';
-import { bestiaryTokenFields, type CharacterSheet } from 'shared';
+import { type CharacterSheet } from 'shared/domain';
+import { bestiaryTokenFields } from 'shared/rules';
 import bestiaryData from 'shared/bestiaryData';
 import { makeCombatRoom, makeResources, makeToken } from '../../test/fixtures';
 import { makeConnCtx } from '../../test/ctx';

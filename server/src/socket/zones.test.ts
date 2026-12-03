@@ -1,5 +1,11 @@
 import { describe, expect, it, vi } from 'vitest';
-import { automationForSpell, tokensCrossingSegments, zoneVisionKind, zoneWallSegments, type AttackEntry, type AutomationDef } from 'shared';
+import { type AttackEntry, type AutomationDef } from 'shared/domain';
+import {
+  automationForSpell,
+  tokensCrossingSegments,
+  zoneVisionKind,
+  zoneWallSegments,
+} from 'shared/rules';
 import { makeCombatRoom, makeToken } from '../test/fixtures';
 import { makeConnCtx } from '../test/ctx';
 import { findSpell } from '../spells';

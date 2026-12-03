@@ -7,7 +7,7 @@ import {
   emptyTurnState,
   type PlayerResources,
   type Token,
-} from 'shared';
+} from 'shared/domain';
 import type { Room } from '../roomTypes';
 
 /** Токен с дефолтами для тестов (клетка 50 фт: w/h = 50). */

@@ -1,4 +1,5 @@
-import { isCharacterToken, restrictionsFor, type CharacterSheet, type Token } from 'shared';
+import { type CharacterSheet, type Token } from 'shared/domain';
+import { isCharacterToken, restrictionsFor } from 'shared/rules';
 import type { Room } from '../roomTypes';
 import type { ConnCtx } from './context';
 import { fail } from './errors';

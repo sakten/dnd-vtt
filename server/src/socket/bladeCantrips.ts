@@ -1,7 +1,7 @@
+import { gridOfMap, type AutomationDef, type Token } from 'shared/domain';
 import {
   altitudeDiffers,
   distanceWithAltitude,
-  gridOfMap,
   gridDistanceFeet,
   gripAdjustedDamage,
   handOf,
@@ -9,7 +9,6 @@ import {
   isBanished,
   loadoutOf,
   rightGrip,
-  rollDice,
   seesInvisible,
   spellWeaponEntry,
   tokenVisibleFrom,
@@ -18,10 +17,9 @@ import {
   weaponAttackEntry,
   weaponByKey,
   weaponContextOf,
-  type AutomationDef,
   type SpellStats,
-  type Token,
-} from 'shared';
+} from 'shared/rules';
+import { rollDice } from 'shared';
 import type { Room } from '../roomTypes';
 import { sheetOfToken } from '../room/helpers';
 import type { ConnCtx } from './context';

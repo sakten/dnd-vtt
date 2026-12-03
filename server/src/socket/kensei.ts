@@ -1,11 +1,5 @@
-import {
-  AGILE_PARRY_SOURCE,
-  KENSEI_SHOT_ACTION,
-  kenseiWeaponDefOf,
-  type ActionDef,
-  type CharacterSheet,
-  type Token,
-} from 'shared';
+import { type ActionDef, type CharacterSheet, type Token } from 'shared/domain';
+import { AGILE_PARRY_SOURCE, KENSEI_SHOT_ACTION, kenseiWeaponDefOf } from 'shared/rules';
 import type { Room } from '../roomTypes';
 import type { ConnCtx } from './context';
 import { applyEffectTo } from './effectsApply';

@@ -1,17 +1,15 @@
+import { gridOfMap, type LeapPromptOffer, type Token } from 'shared/domain';
 import {
   canSee,
   cellCenter,
   gridDistanceFeet,
-  gridOfMap,
   hasCondition,
   hostileTokens,
   isBanished,
   seesHidden,
   seesInvisible,
   tokenCells,
-  type LeapPromptOffer,
-  type Token,
-} from 'shared';
+} from 'shared/rules';
 import type { Room } from '../roomTypes';
 import { controllerIdOfToken } from '../room/helpers';
 import { actorStats } from '../room/actor';

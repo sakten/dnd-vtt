@@ -1,4 +1,4 @@
-import type { CharacterSheet, Player, PlayerResources, RoomState } from 'shared';
+import type { CharacterSheet, Player, PlayerResources, RoomState } from 'shared/domain';
 
 export interface RoomPlayer extends Player {
   socketId: string | null;

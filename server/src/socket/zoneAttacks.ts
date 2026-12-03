@@ -1,8 +1,13 @@
 import {
+  gridOfMap,
+  type AttackEntry,
+  type Token,
+  type ZoneInstance,
+} from 'shared/domain';
+import {
   attackRange,
   crossesWalls,
   gridDistanceFeet,
-  gridOfMap,
   hostileTokens,
   magicWeaponAttacks,
   magicalDamageType,
@@ -12,11 +17,8 @@ import {
   tokenRect,
   wallsWithZones,
   zoneWallSegments,
-  type AttackEntry,
-  type Token,
-  type ZoneInstance,
   type ZoneTargetRef,
-} from 'shared';
+} from 'shared/rules';
 import type { ConnCtx } from './context';
 import type { Room } from '../roomTypes';
 import { attackDamageRoll } from '../room/attackMath';

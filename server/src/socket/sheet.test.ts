@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import { normalizeSheet, type CharacterSheet } from 'shared';
+import { type CharacterSheet } from 'shared/domain';
+import { normalizeSheet } from 'shared';
 import { makeConnCtx } from '../test/ctx';
 import { makeResources, makeRoom } from '../test/fixtures';
 import { registerSheetHandlers } from './sheet';

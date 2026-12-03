@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import { normalizeTokenFields, type LibraryItem } from 'shared';
+import { type LibraryItem } from 'shared/domain';
+import { normalizeTokenFields } from 'shared';
 import { makeRoom } from '../test/fixtures';
 import { addToken, clearCharacterStats } from './tokens';
 

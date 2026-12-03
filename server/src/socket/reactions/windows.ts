@@ -1,16 +1,13 @@
+import { type AttackEntry, type ReactionOption, type Token } from 'shared/domain';
 import {
   absorbTypesOf,
   isIncapacitated,
   resolveAttack,
-  rollDice,
   saveConditionReactionOf,
   wardReactionOf,
-  type AttackEntry,
-  type DiceRollResult,
   type ReactionFeatureDef,
-  type ReactionOption,
-  type Token,
-} from 'shared';
+} from 'shared/rules';
+import { rollDice, type DiceRollResult } from 'shared';
 import type { Room } from '../../roomTypes';
 import type { ConnCtx } from '../context';
 import { withinFeet } from '../../rooms';

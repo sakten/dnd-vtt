@@ -1,21 +1,22 @@
 import {
   applyDamageDefenses,
+  type DamageDefense,
+  type DamageDefenseType,
+  type EffectInstance,
+  type RollLabelParams,
+  type Token,
+  type TriggerInstance,
+} from 'shared/domain';
+import {
   damageLinks,
   damageReduceTriggers,
   elementalBaneTriggers,
   gridDistanceFeet,
   linksDamage,
   retaliationTriggers,
-  rollDice,
   triggerOn,
-  type DamageDefense,
-  type DamageDefenseType,
-  type DiceRollResult,
-  type EffectInstance,
-  type RollLabelParams,
-  type Token,
-  type TriggerInstance,
-} from 'shared';
+} from 'shared/rules';
+import { rollDice, type DiceRollResult } from 'shared';
 import { gridSizeOfMap } from '../rooms';
 import type { Room } from '../roomTypes';
 import type { ConnCtx } from './context';

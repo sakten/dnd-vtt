@@ -1,13 +1,12 @@
+import { type CharacterSheet } from 'shared/domain';
 import {
   effectiveCharacterMaxHp,
   emptyResources,
-  isRecord,
   mergeSheetDraft,
-  normalizeSheet,
   sheetMods,
   syncResources,
-  type CharacterSheet,
-} from 'shared';
+} from 'shared/rules';
+import { isRecord, normalizeSheet } from 'shared';
 import type { Room } from '../roomTypes';
 import type { ConnCtx } from './context';
 import { syncFeatureEffects } from './features';

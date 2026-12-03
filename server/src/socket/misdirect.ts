@@ -1,4 +1,6 @@
-import { hasCondition, rollDice, type Token } from 'shared';
+import { type Token } from 'shared/domain';
+import { hasCondition } from 'shared/rules';
+import { rollDice } from 'shared';
 import type { Room } from '../roomTypes';
 import type { ConnCtx } from './context';
 import { pushRollMessage } from './messages';

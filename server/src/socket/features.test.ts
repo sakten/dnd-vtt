@@ -1,5 +1,6 @@
 import { describe, expect, it, vi } from 'vitest';
-import { ELEMENTAL_AFFINITY_KEY, type AttackEntry, type CharacterSheet, type ConditionKey } from 'shared';
+import { type AttackEntry, type CharacterSheet, type ConditionKey } from 'shared/domain';
+import { ELEMENTAL_AFFINITY_KEY } from 'shared/rules';
 import { makeCombatRoom, makeResources, makeRoom, makeToken } from '../test/fixtures';
 import { makeConnCtx } from '../test/ctx';
 import { registerActionHandlers } from './actions';

@@ -1,4 +1,11 @@
-import { gridDistanceFeet, gridOfMap, type CharacterSheet, type GridSettings, type MapInfo, type Token } from 'shared';
+import {
+  gridOfMap,
+  type CharacterSheet,
+  type GridSettings,
+  type MapInfo,
+  type Token,
+} from 'shared/domain';
+import { gridDistanceFeet } from 'shared/rules';
 import type { Room } from '../roomTypes';
 
 /** id игрока-контролёра токена (персонажа/призыва). */

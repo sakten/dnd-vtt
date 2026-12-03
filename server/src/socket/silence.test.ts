@@ -3,7 +3,7 @@ import { findSpell } from '../spells';
 import { makeConnCtx } from '../test/ctx';
 import { makeRoom, makeToken } from '../test/fixtures';
 import { validateSpellCast, type SpellCastInput } from './spellResolve';
-import type { Token, ZoneInstance } from 'shared';
+import type { Token, ZoneInstance } from 'shared/domain';
 
 function setup() {
   const caster = makeToken('t1', { x: 100, y: 100 });

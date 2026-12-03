@@ -1,13 +1,15 @@
 import {
-  isRecord,
   MAX_FOG_CELLS,
   MAX_WALL_SEGMENTS,
+  snapToGrid,
+  type Wall,
+} from 'shared/domain';
+import {
+  isRecord,
   normalizeGrid,
   normalizeDeployment,
   normalizeLightAreas,
   normalizeMapLights,
-  snapToGrid,
-  type Wall,
 } from 'shared';
 import type { ConnCtx } from './context';
 import { asString, asTrimmedString } from './decode';

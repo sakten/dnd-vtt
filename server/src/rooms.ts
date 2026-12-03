@@ -6,17 +6,17 @@ import type {
   CombatState,
   ConditionKey,
   DamageDefense,
-  DiceRollResult,
   EffectInstance,
   LibraryItem,
   MapInfo,
   RoomState,
-  RollParts,
   Token,
   TokenFields,
   TurnState,
-} from 'shared';
-import { DEFAULT_GRID } from 'shared';
+} from 'shared/domain';
+import type { RollParts } from 'shared/rules';
+import type { DiceRollResult } from 'shared';
+import { DEFAULT_GRID } from 'shared/domain';
 import { createRoomRepository, removeRoomUploadDir, type RoomRepository } from './store';
 import { toPersistedRoom, type Room } from './roomTypes';
 import { hydrateRoom } from './roomNormalize';

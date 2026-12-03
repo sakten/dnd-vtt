@@ -1,15 +1,14 @@
+import { gridOfMap, type Token } from 'shared/domain';
 import {
   altitudeDiffers,
   cellNearTargetFeet,
   crossesWalls,
   distanceWithAltitude,
   gridDistanceFeet,
-  gridOfMap,
   pointCell,
   tokenVisibleFrom,
   wallsWithZones,
-  type Token,
-} from 'shared';
+} from 'shared/rules';
 import type { Room } from '../roomTypes';
 import type { ActionIssue } from './errors';
 

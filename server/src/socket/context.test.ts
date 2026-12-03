@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import type { CharacterSheet } from 'shared';
+import type { CharacterSheet } from 'shared/domain';
 import { makeConnCtx } from '../test/ctx';
 import { makeResources, makeRoom, makeToken } from '../test/fixtures';
 

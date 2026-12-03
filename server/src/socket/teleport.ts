@@ -1,4 +1,5 @@
-import { cellCenter, gridOfMap, pointCell, type Token } from 'shared';
+import { gridOfMap, type Token } from 'shared/domain';
+import { cellCenter, pointCell } from 'shared/rules';
 import type { Room } from '../roomTypes';
 import type { ConnCtx } from './context';
 import { handleMovementZones } from './zones';

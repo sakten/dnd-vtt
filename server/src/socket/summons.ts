@@ -1,20 +1,22 @@
 import { randomUUID } from 'node:crypto';
 import {
+  gridOfMap,
+  snapToGrid,
+  type LibraryItem,
+  type MapInfo,
+  type SummonDef,
+  type Token,
+} from 'shared/domain';
+import {
   bestiaryTokenFields,
   conditionName,
   gridDistanceFeet,
-  gridOfMap,
   hasInvocation,
   INVOCATION_PACT_KEYS,
   isBanished,
-  snapToGrid,
   tokenCells,
-  type LibraryItem,
-  type MapInfo,
   type SpellStats,
-  type SummonDef,
-  type Token,
-} from 'shared';
+} from 'shared/rules';
 import bestiaryData from 'shared/bestiaryData';
 import { findSpell } from '../spells';
 import type { Room } from '../roomTypes';

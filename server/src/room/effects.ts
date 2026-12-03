@@ -1,5 +1,17 @@
 import {
   abilityMod,
+  effectFieldsFromDef,
+  gridOfMap,
+  snapToGrid,
+  statNumber,
+  type AbilityKey,
+  type ConditionKey,
+  type DamageDefense,
+  type EffectInstance,
+  type MapInfo,
+  type Token,
+} from 'shared/domain';
+import {
   autoFailSave,
   checkRollParts,
   concentrationDc,
@@ -8,37 +20,26 @@ import {
   conditionName,
   damageReduceTriggers,
   effectDefenses,
-  effectFieldsFromDef,
   elementalBaneTypes,
   endsOn,
   exhaustionRollPenalty,
-  gridOfMap,
   hasConcentrationAdvantage,
   hasTrigger,
   immuneFromSource,
   isBanished,
   modifiedValue,
   rectCrossesWalls,
-  rollDice,
   saveRollParts,
-  snapToGrid,
   sheetProficiencyBonus,
-  statNumber,
   tokenCells,
   wallsWithZones,
   withAdvantage,
   withRollParts,
-  type AbilityKey,
   type AreaGrid,
-  type ConditionKey,
-  type DamageDefense,
-  type DiceRollResult,
-  type EffectInstance,
-  type MapInfo,
   type ModifierContext,
   type RollParts,
-  type Token,
-} from 'shared';
+} from 'shared/rules';
+import { rollDice, type DiceRollResult } from 'shared';
 import type { Room } from '../roomTypes';
 import { actorStats, creatureTypeOf } from './actor';
 import { abilitiesForToken, syncTurnSpeed, turnStateFor } from './combat';

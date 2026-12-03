@@ -1,14 +1,13 @@
+import { gridOfMap, type ErrorPayload } from 'shared/domain';
 import {
   CAT_SPRING_KEY,
   cellCenter,
   gridDistanceFeet,
-  gridOfMap,
   isBanished,
   pointCell,
   tokenVisibleFrom,
   wallsWithZones,
-  type ErrorPayload,
-} from 'shared';
+} from 'shared/rules';
 import type { Room } from '../roomTypes';
 import type { SpellCastInput } from './spellResolve';
 import { teleportIssue } from '../room/teleport';

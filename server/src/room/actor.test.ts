@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import { emptyAttack, type CharacterSheet, type Sense } from 'shared';
+import { type CharacterSheet, type Sense } from 'shared/domain';
+import { emptyAttack } from 'shared';
 import bestiaryData from 'shared/bestiaryData';
 import { makeCombatRoom, makeResources, makeRoom, makeToken } from '../test/fixtures';
 import { actorStats, freezeCharacterTokens } from './actor';

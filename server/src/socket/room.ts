@@ -1,4 +1,4 @@
-import type { Token } from 'shared';
+import type { Token } from 'shared/domain';
 import { LEAVE_GRACE_MS } from './constants';
 import type { ConnCtx } from './context';
 import { adminTokenOk } from './admin';

@@ -13,6 +13,14 @@
       "types": "./src/automation.ts",
       "import": "./src/automation.ts"
     },
+    "./domain": {
+      "types": "./src/domain/index.ts",
+      "import": "./src/domain/index.ts"
+    },
+    "./rules": {
+      "types": "./src/rules.ts",
+      "import": "./src/rules.ts"
+    },
     "./spellsData": {
       "types": "./src/spellsData.ts",
       "import": "./src/spellsData.ts"

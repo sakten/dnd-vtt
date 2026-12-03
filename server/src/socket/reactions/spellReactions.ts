@@ -1,5 +1,12 @@
 import { randomUUID } from 'node:crypto';
 import {
+  type ErrorPayload,
+  type ReactionOption,
+  type ReactionTriggerKind,
+  type Spell,
+  type Token,
+} from 'shared/domain';
+import {
   absorbTypesOf,
   automationForSpell,
   castableLevels,
@@ -10,16 +17,11 @@ import {
   hostileTokens as hostile,
   isIncapacitated,
   reactionSpellTrigger,
-  rollDice,
   saveConditionReactionOf,
   shapeAllowsSpellcast,
   wardReactionOf,
-  type ErrorPayload,
-  type ReactionOption,
-  type ReactionTriggerKind,
-  type Spell,
-  type Token,
-} from 'shared';
+} from 'shared/rules';
+import { rollDice } from 'shared';
 import type { Room } from '../../roomTypes';
 import type { ConnCtx } from '../context';
 import { findSpell } from '../../spells';

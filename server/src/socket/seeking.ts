@@ -1,4 +1,4 @@
-import type { PromptResponse, SeekingRerollPromptOffer, Token } from 'shared';
+import type { PromptResponse, SeekingRerollPromptOffer, Token } from 'shared/domain';
 import type { Room } from '../roomTypes';
 import type { ConnCtx } from './context';
 import { openSorceryPrompt, spendSorceryPoint } from './sorceryPrompt';

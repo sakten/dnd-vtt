@@ -1,11 +1,7 @@
 import Ajv2020 from 'ajv/dist/2020.js';
-import {
-  CUSTOM_SPELL_PREFIX,
-  isRecord,
-  type MaterializedAutomation,
-  type Spell,
-  type SpellDef,
-} from 'shared';
+import { type MaterializedAutomation, type Spell, type SpellDef } from 'shared/domain';
+import { CUSTOM_SPELL_PREFIX } from 'shared/rules';
+import { isRecord } from 'shared';
 import {
   compileSpec,
   formatSpecIssues,

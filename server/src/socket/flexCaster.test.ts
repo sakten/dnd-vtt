@@ -1,10 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import {
-  FLEX_CASTER_KEY,
-  TWINNED_SPELL_KEY,
-  type CharacterSheet,
-  type PlayerResources,
-} from 'shared';
+import { type CharacterSheet, type PlayerResources } from 'shared/domain';
+import { FLEX_CASTER_KEY, TWINNED_SPELL_KEY } from 'shared/rules';
 import { makeCombatRoom, makeResources, makeToken } from '../test/fixtures';
 import { makeConnCtx, takeHandlerErrors } from '../test/ctx';
 import { registerSpellHandlers } from './spells';

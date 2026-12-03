@@ -1,9 +1,6 @@
 import {
-  attacksPerAction,
   DEFAULT_SPEED,
   abilityMod,
-  invocationSenses,
-  sheetProficiencyBonus,
   statNumber,
   type AbilityKey,
   type AttackEntry,
@@ -11,7 +8,8 @@ import {
   type Sense,
   type Token,
   type TokenStatblock,
-} from 'shared';
+} from 'shared/domain';
+import { attacksPerAction, invocationSenses, sheetProficiencyBonus } from 'shared/rules';
 import type { Room } from '../roomTypes';
 import { controllerIdOfToken } from './helpers';
 import { formOf, mergeShapeAbilities, revertShape, shapeGrid } from './shape';

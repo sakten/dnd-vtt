@@ -1,12 +1,11 @@
 import { describe, expect, it } from 'vitest';
+import { type CharacterSheet, type PromptOffer } from 'shared/domain';
 import {
   automationForSpell,
   EMPOWERED_SPELL_KEY,
   SEEKING_SPELL_KEY,
-  type CharacterSheet,
-  type PromptOffer,
   type SpellStats,
-} from 'shared';
+} from 'shared/rules';
 import { makeCombatRoom, makeResources, makeToken } from '../test/fixtures';
 import { makeConnCtx } from '../test/ctx';
 import { findSpell } from '../spells';

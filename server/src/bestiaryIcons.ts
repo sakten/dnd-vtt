@@ -1,6 +1,7 @@
 import { existsSync } from 'node:fs';
 import path from 'node:path';
-import { bestiaryIconSvg, type BestiaryEntry } from 'shared';
+import { type BestiaryEntry } from 'shared/domain';
+import { bestiaryIconSvg } from 'shared/rules';
 import bestiaryData from 'shared/bestiaryData';
 import { BESTIARY_ICONS_DIR, BESTIARY_TOKENS_DIR } from './store';
 

@@ -5,7 +5,7 @@
   wildShapeFormIssue,
   wildShapeLimit,
   wildShapeTempHp,
-} from 'shared';
+} from 'shared/rules';
 import { beginShape, shapeGrid, wisdomModOf } from '../room/shape';
 import type { ConnCtx } from './context';
 import { fail } from './errors';

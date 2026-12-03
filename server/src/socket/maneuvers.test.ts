@@ -1,5 +1,6 @@
 import { describe, expect, it, vi } from 'vitest';
-import { BAIT_AND_SWITCH_ACTION, type AttackEntry, type CharacterSheet, type FeatureChoice } from 'shared';
+import { type AttackEntry, type CharacterSheet, type FeatureChoice } from 'shared/domain';
+import { BAIT_AND_SWITCH_ACTION } from 'shared/rules';
 import { makeCombatRoom, makeResources, makeToken } from '../test/fixtures';
 import { makeConnCtx } from '../test/ctx';
 import { registerActionHandlers } from './actions';

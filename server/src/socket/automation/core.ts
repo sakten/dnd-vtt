@@ -1,26 +1,27 @@
 import { randomUUID } from 'node:crypto';
 import {
   abilityMod,
+  type AbilityKey,
+  type AreaSpec,
+  type AutomationDice,
+  type AutomationDef,
+  type LibraryItem,
+  type Token,
+} from 'shared/domain';
+import {
   bestiaryTokenFields,
   characterLevel,
   gridDistanceFeet,
   ignoredResistanceTypes,
   isBanished,
   maximizeHealing,
-  maximizedRollTotal,
   proficiencyBonus,
   resolveAbilityMods,
   sideMatches,
-  type AbilityKey,
-  type AreaSpec,
-  type AutomationDice,
-  type AutomationDef,
-  type DiceRollResult,
-  type LibraryItem,
   type SpellStats,
-  type Token,
   type WallPushSide,
-} from 'shared';
+} from 'shared/rules';
+import { maximizedRollTotal, type DiceRollResult } from 'shared';
 import bestiaryData from 'shared/bestiaryData';
 import type { ConnCtx } from '../context';
 import type { Room } from '../../roomTypes';

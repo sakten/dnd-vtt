@@ -1,4 +1,6 @@
-import { effectTriggersOn, rollDice, sheetProficiencyBonus, type Token, type TriggerInstance } from 'shared';
+import { type Token, type TriggerInstance } from 'shared/domain';
+import { effectTriggersOn, sheetProficiencyBonus } from 'shared/rules';
+import { rollDice } from 'shared';
 import type { Room } from '../roomTypes';
 import { sheetOfToken } from '../rooms';
 import type { ApplyDamageInput, DamageApplication } from './damage';

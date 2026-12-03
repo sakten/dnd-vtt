@@ -1,11 +1,15 @@
 import {
+  gridOfMap,
+  type MetamagicCast,
+  type Spell,
+  type Token,
+} from 'shared/domain';
+import {
   automationForSpell,
   cellCenter,
   crossesWalls,
-  gridOfMap,
   hostileTokens,
   isBanished,
-  isRecord,
   isThinWallSpell,
   metamagicRangeFeet,
   pointCell,
@@ -20,11 +24,9 @@ import {
   tokensNearFeet,
   wallsWithZones,
   zoneWallSegments,
-  type MetamagicCast,
-  type Spell,
   type SpellStats,
-  type Token,
-} from 'shared';
+} from 'shared/rules';
+import { isRecord } from 'shared';
 import type { ConnCtx } from './context';
 import { areaTokens } from './areaTokens';
 import { fail } from './errors';

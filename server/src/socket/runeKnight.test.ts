@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import { GIANTS_MIGHT_ACTION, type CharacterSheet } from 'shared';
+import { type CharacterSheet } from 'shared/domain';
+import { GIANTS_MIGHT_ACTION } from 'shared/rules';
 import { makeCombatRoom, makeResources, makeToken } from '../test/fixtures';
 import { makeConnCtx } from '../test/ctx';
 import { registerActionHandlers } from './actions';

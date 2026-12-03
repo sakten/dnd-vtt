@@ -1,4 +1,5 @@
-import { automationForSpell, type Spell, type SpellDef } from 'shared';
+import { type Spell, type SpellDef } from 'shared/domain';
+import { automationForSpell } from 'shared/rules';
 import spellData from 'shared/spellsData';
 import type { Room } from './roomTypes';
 

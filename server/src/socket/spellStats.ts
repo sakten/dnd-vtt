@@ -1,5 +1,5 @@
+import { abilityMod, type CharacterSheet, type Token } from 'shared/domain';
 import {
-  abilityMod,
   casterStats,
   casterStatsWithAbility,
   choiceSpellGrants,
@@ -9,10 +9,8 @@ import {
   modifiedValue,
   raceSpellGrants,
   sheetMods,
-  type CharacterSheet,
   type SpellStats,
-  type Token,
-} from 'shared';
+} from 'shared/rules';
 import type { Room } from '../roomTypes';
 import { sheetOfToken } from '../room/helpers';
 

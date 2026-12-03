@@ -1,4 +1,4 @@
-import type { AutomationDef } from 'shared';
+import type { AutomationDef } from 'shared/domain';
 
 /**
  * Терминальная ветка исполнителя (R16). Порядок веток — контракт автоматизации:

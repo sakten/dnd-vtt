@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import { ELEMENTAL_AFFINITY_KEY, type CharacterSheet, type SpellStats } from 'shared';
+import { type CharacterSheet } from 'shared/domain';
+import { ELEMENTAL_AFFINITY_KEY, type SpellStats } from 'shared/rules';
 import { findSpell } from '../spells';
 import { makeCombatRoom, makeToken } from '../test/fixtures';
 import { makeConnCtx } from '../test/ctx';

@@ -1,4 +1,5 @@
-import { monsterAbilityAutomation, monsterStats, type Token } from 'shared';
+import { type Token } from 'shared/domain';
+import { monsterAbilityAutomation, monsterStats } from 'shared/rules';
 import type { Room } from '../roomTypes';
 import type { ConnCtx } from './context';
 import { executeAutomation } from './automation';

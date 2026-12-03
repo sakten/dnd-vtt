@@ -1,18 +1,20 @@
 import { randomUUID } from 'node:crypto';
 import {
   effectFieldsFromDef,
-  endsOn,
   gridOfMap,
-  isIncapacitated,
-  rollDice,
-  sheetProficiencyBonus,
   snapToGrid,
-  triggerOn,
   type AutomationEffect,
   type ConditionKey,
   type EffectInstance,
   type Token,
-} from 'shared';
+} from 'shared/domain';
+import {
+  endsOn,
+  isIncapacitated,
+  sheetProficiencyBonus,
+  triggerOn,
+} from 'shared/rules';
+import { rollDice } from 'shared';
 import type { Room } from '../roomTypes';
 import type { ConnCtx } from './context';
 import { pushRollMessage } from './messages';

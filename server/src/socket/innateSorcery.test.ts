@@ -1,5 +1,6 @@
 import { describe, expect, it, vi } from 'vitest';
-import { INNATE_SORCERY_ID, type CharacterSheet, type EffectInstance, type SpellStats } from 'shared';
+import { type CharacterSheet, type EffectInstance } from 'shared/domain';
+import { INNATE_SORCERY_ID, type SpellStats } from 'shared/rules';
 import { findSpell } from '../spells';
 import { makeCombatRoom, makeToken } from '../test/fixtures';
 import { makeConnCtx } from '../test/ctx';

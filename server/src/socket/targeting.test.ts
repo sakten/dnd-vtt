@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import type { ActionDef, CharacterSheet } from 'shared';
+import type { ActionDef, CharacterSheet } from 'shared/domain';
 import { makeCombatRoom as makeRoom, makeResources, makeToken } from '../test/fixtures';
 import { makeConnCtx as makeCtx } from '../test/ctx';
 import { registerActionHandlers } from './actions';

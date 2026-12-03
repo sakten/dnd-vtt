@@ -1,4 +1,6 @@
-import { repeatSaveOf, rollDice, triggerOn, type Token } from 'shared';
+import { type Token } from 'shared/domain';
+import { repeatSaveOf, triggerOn } from 'shared/rules';
+import { rollDice } from 'shared';
 import type { Room } from '../roomTypes';
 import type { ConnCtx } from './context';
 import { applyDamage, singleDamageType } from './damage';

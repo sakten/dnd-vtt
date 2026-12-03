@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import { DEFAULT_GRID, DEFAULT_SPEED, defaultFog, emptyCombatState } from 'shared';
-import type { CharacterSheet, Scene } from 'shared';
+import { DEFAULT_GRID, DEFAULT_SPEED, defaultFog, emptyCombatState } from 'shared/domain';
+import type { CharacterSheet, Scene } from 'shared/domain';
 import type { PersistedRoom } from './roomTypes';
 import { toPersistedRoom } from './roomTypes';
 import { hydrateRoom } from './roomNormalize';

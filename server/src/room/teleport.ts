@@ -1,14 +1,12 @@
+import { gridOfMap, type ErrorPayload, type Token } from 'shared/domain';
 import {
   cellCenter,
   crossesWalls,
-  gridOfMap,
   isBanished,
   pointCell,
   tokenCells,
   wallsWithZones,
-  type ErrorPayload,
-  type Token,
-} from 'shared';
+} from 'shared/rules';
 import type { Room } from '../roomTypes';
 
 /**

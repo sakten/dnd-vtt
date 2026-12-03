@@ -1,19 +1,23 @@
 import type { Server as SocketServer, Socket } from 'socket.io';
 import {
-  effectiveCharacterMaxHp,
   emptyCombatState,
-  emptyResources,
-  hasTrigger,
-  redactLibraryItem,
-  redactToken,
-  sheetMods,
-  syncResources,
   type ClassLevel,
-  type ClientToServerEvents,
   type LibraryItem,
-  type ServerToClientEvents,
   type SystemText,
   type Token,
+} from 'shared/domain';
+import {
+  effectiveCharacterMaxHp,
+  emptyResources,
+  hasTrigger,
+  sheetMods,
+  syncResources,
+} from 'shared/rules';
+import {
+  redactLibraryItem,
+  redactToken,
+  type ClientToServerEvents,
+  type ServerToClientEvents,
 } from 'shared';
 import type { RoomManager } from '../rooms';
 import type { Room } from '../roomTypes';

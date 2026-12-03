@@ -1,4 +1,15 @@
-import { featChoiceEffects, passiveFeatures, racePassiveEffects, type ChoiceFeature, type ClassLevel, type FeatureChoice, type RaceSelection, type Token } from 'shared';
+import {
+  type ClassLevel,
+  type FeatureChoice,
+  type RaceSelection,
+  type Token,
+} from 'shared/domain';
+import {
+  featChoiceEffects,
+  passiveFeatures,
+  racePassiveEffects,
+  type ChoiceFeature,
+} from 'shared/rules';
 import type { Room } from '../roomTypes';
 import type { ConnCtx } from './context';
 import { applyEffectTo } from './effectsApply';

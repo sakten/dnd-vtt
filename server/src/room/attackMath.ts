@@ -1,13 +1,15 @@
 import {
-  isCriticalFail,
-  isCriticalHit,
   resolveAttack,
-  rollDice,
   rollMode,
   withAdvantage,
   withRollParts,
-  type DiceRollResult,
   type RollParts,
+} from 'shared/rules';
+import {
+  isCriticalFail,
+  isCriticalHit,
+  rollDice,
+  type DiceRollResult,
 } from 'shared';
 
 export interface AttackHitInput {

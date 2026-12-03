@@ -1,5 +1,5 @@
+import { abilityMod } from 'shared/domain';
 import {
-  abilityMod,
   automationForSpell,
   CAREFUL_SPELL_KEY,
   characterLevel,
@@ -20,7 +20,6 @@ import {
   metamagicDef,
   QUICKENED_SPELL_KEY,
   restrictionsFor,
-  rollDice,
   SEEKING_SPELL_KEY,
   slotSpendable,
   SMITE_SPELLS,
@@ -33,7 +32,8 @@ import {
   endsOn,
   TWINNED_SPELL_KEY,
   twinnedSpellEligible,
-} from 'shared';
+} from 'shared/rules';
+import { rollDice } from 'shared';
 import type { ConnCtx } from './context';
 import { fail } from './errors';
 import { findSpell } from '../spells';

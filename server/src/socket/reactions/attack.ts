@@ -1,4 +1,4 @@
-import { type ReactionOption } from 'shared';
+import { type ReactionOption } from 'shared/domain';
 import type { Room } from '../../roomTypes';
 import type { ConnCtx } from '../context';
 import { availableChoiceRiders } from '../attackRiders';

@@ -1,5 +1,5 @@
 import { randomUUID } from 'node:crypto';
-import type { PromptOffer, PromptPayload, PromptResponse } from 'shared';
+import type { PromptOffer, PromptPayload, PromptResponse } from 'shared/domain';
 import type { Room } from '../roomTypes';
 import type { ConnCtx } from './context';
 

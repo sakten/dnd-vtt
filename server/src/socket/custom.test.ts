@@ -1,5 +1,6 @@
 import { describe, expect, it, vi } from 'vitest';
-import { automationForSpell, type CharacterSheet, type SpellDef } from 'shared';
+import { type CharacterSheet, type SpellDef } from 'shared/domain';
+import { automationForSpell } from 'shared/rules';
 import { hydrateRoom } from '../roomNormalize';
 import { toPersistedRoom, type Room } from '../roomTypes';
 import { findSpell } from '../spells';

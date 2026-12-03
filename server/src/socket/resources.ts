@@ -1,18 +1,14 @@
+import { DEFAULT_ABILITIES, type PlayerResources, type RollLabelParams } from 'shared/domain';
 import {
   ARCANE_RECOVERY_MAX_SLOT_LEVEL,
-  DEFAULT_ABILITIES,
   applyRest,
   arcaneRecoveryBudget,
   deathSaveAdvantage,
-  isRecord,
   mergeResourcesDraft,
-  rollDice,
   sanitizeResources,
   sheetMods,
-  type DiceRollResult,
-  type PlayerResources,
-  type RollLabelParams,
-} from 'shared';
+} from 'shared/rules';
+import { isRecord, rollDice, type DiceRollResult } from 'shared';
 import type { ConnCtx } from './context';
 import { fail } from './errors';
 import { endShapeToken, endShapesOf } from './shapeLifecycle';

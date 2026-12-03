@@ -2,14 +2,14 @@ import { describe, expect, it, vi } from 'vitest';
 import {
   DEFAULT_ABILITIES,
   DEFAULT_SPEED,
-  triggerOn,
   type AutomationDef,
   type CharacterSheet,
   type EffectInstance,
   type PlayerResources,
   type AttackEntry,
   type TokenStatblock,
-} from 'shared';
+} from 'shared/domain';
+import { triggerOn } from 'shared/rules';
 import type { Room } from '../roomTypes';
 import { actorStats } from '../room/actor';
 import { checkPartsForToken } from '../room/effects';

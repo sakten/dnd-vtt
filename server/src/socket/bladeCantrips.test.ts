@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import type { AttackEntry, CharacterSheet, DamageDefense } from 'shared';
+import type { AttackEntry, CharacterSheet, DamageDefense } from 'shared/domain';
 import { findSpell } from '../spells';
 import { makeCombatRoom, makeToken } from '../test/fixtures';
 import { makeConnCtx } from '../test/ctx';

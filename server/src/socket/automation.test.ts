@@ -1,5 +1,11 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import {
+  type ActionDef,
+  type AutomationDef,
+  type ChatMessage,
+  type Token,
+} from 'shared/domain';
+import {
   automationForAction,
   automationForSpell,
   effectDefenses,
@@ -9,16 +15,12 @@ import {
   KOBOLD_DRACONIC_CRY_ID,
   monsterAbilityAutomation,
   monsterStats,
-  normalizeSheet,
   raceActionAutomation,
   savedAgainst,
   saveRollParts,
   triggerOn,
-  type ActionDef,
-  type AutomationDef,
-  type ChatMessage,
-  type Token,
-} from 'shared';
+} from 'shared/rules';
+import { normalizeSheet } from 'shared';
 import { makeCombatRoom, makeResources, makeToken } from '../test/fixtures';
 import { makeConnCtx } from '../test/ctx';
 import { findSpell } from '../spells';

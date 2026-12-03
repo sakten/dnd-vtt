@@ -1,4 +1,4 @@
-import { type Token } from 'shared';
+import { type Token } from 'shared/domain';
 import type { Room } from '../roomTypes';
 import type { ConnCtx } from './context';
 import { syncFeatureEffects, syncFeatureEffectsForItem } from './features';

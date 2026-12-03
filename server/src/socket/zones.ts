@@ -1,11 +1,18 @@
 import { randomUUID } from 'node:crypto';
 import {
+  gridOfMap,
+  type AutomationDef,
+  type AutomationPayload,
+  type EffectInstance,
+  type MapInfo,
+  type Token,
+  type ZoneInstance,
+} from 'shared/domain';
+import {
   areaCells,
   createZoneSections,
   damageZoneSection,
-  gridOfMap,
   isBanished,
-  rollDice,
   saveNoDamage,
   tokensCrossingSegments,
   tokensInArea,
@@ -15,15 +22,10 @@ import {
   zoneVisionKind,
   zoneWallSectionCount,
   zoneWallSegments,
-  type AutomationDef,
-  type AutomationPayload,
-  type EffectInstance,
-  type MapInfo,
   type SpellStats,
-  type Token,
   type WallPushSide,
-  type ZoneInstance,
-} from 'shared';
+} from 'shared/rules';
+import { rollDice } from 'shared';
 import type { Room } from '../roomTypes';
 import type { ConnCtx } from './context';
 import { applyDamage, singleDamageType } from './damage';

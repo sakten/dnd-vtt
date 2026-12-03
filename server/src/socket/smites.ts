@@ -1,4 +1,12 @@
 import {
+  type AttackEntry,
+  type AutomationDef,
+  type AutomationEffect,
+  type CharacterSheet,
+  type Spell,
+  type Token,
+} from 'shared/domain';
+import {
   actionSlotAvailable,
   automationForSpell,
   characterLevel,
@@ -7,13 +15,7 @@ import {
   SMITE_ON_MISS,
   SMITE_RANGE,
   SMITE_SPELLS,
-  type AttackEntry,
-  type AutomationDef,
-  type AutomationEffect,
-  type CharacterSheet,
-  type Spell,
-  type Token,
-} from 'shared';
+} from 'shared/rules';
 import { controllerIdOfToken } from '../rooms';
 import { creatureTypeOf } from '../room/actor';
 import type { Room } from '../roomTypes';

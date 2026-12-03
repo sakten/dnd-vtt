@@ -1,5 +1,5 @@
 import { randomUUID } from 'node:crypto';
-import type { AreaSpec, AutomationDef, SpellFxPayload, Token } from 'shared';
+import type { AreaSpec, AutomationDef, SpellFxPayload, Token } from 'shared/domain';
 import type { ConnCtx } from './context';
 
 /** Данные применения для эффекта: кастер, способность, точка/направление/область. */

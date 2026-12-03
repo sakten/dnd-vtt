@@ -1,18 +1,20 @@
 import {
-  characterLevel,
-  crValue,
   gridOfMap,
-  polymorphFormIssue,
-  rectCrossesWalls,
-  shapeAllowsSpellcast,
   snapToGrid,
-  tokenCells,
-  wallsWithZones,
   type BestiaryEntry,
   type ErrorPayload,
   type MapInfo,
   type Token,
-} from 'shared';
+} from 'shared/domain';
+import {
+  characterLevel,
+  crValue,
+  polymorphFormIssue,
+  rectCrossesWalls,
+  shapeAllowsSpellcast,
+  tokenCells,
+  wallsWithZones,
+} from 'shared/rules';
 import bestiaryData from 'shared/bestiaryData';
 import type { Room } from '../roomTypes';
 import { controllerIdOfItem, sheetOfToken } from '../room/helpers';

@@ -1,16 +1,17 @@
 import {
-  DiceParseError,
-  loadoutOf,
-  parseZoneTargetId,
-  restrictionsFor,
-  rollDice,
-  weaponContextOf,
-  weaponHasProperty,
   type AttackEntry,
   type RollKind,
   type RollLabelParams,
   type Token,
-} from 'shared';
+} from 'shared/domain';
+import {
+  loadoutOf,
+  parseZoneTargetId,
+  restrictionsFor,
+  weaponContextOf,
+  weaponHasProperty,
+} from 'shared/rules';
+import { DiceParseError, rollDice } from 'shared';
 import type { ConnCtx } from './context';
 import { fail } from './errors';
 import { actorStats } from '../room/actor';

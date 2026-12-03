@@ -1,17 +1,17 @@
+import { snapToGrid, statNumber, type TokenStatblock } from 'shared/domain';
 import {
   isBanished,
   isIncapacitated,
-  isRecord,
   movementBlocked,
+  tokenCells,
+} from 'shared/rules';
+import {
+  isRecord,
   normalizeConditions,
   normalizeEffects,
   normalizeSenses,
   normalizeStatblock,
   normalizeTokenFieldsPatch,
-  snapToGrid,
-  statNumber,
-  tokenCells,
-  type TokenStatblock,
 } from 'shared';
 import type { ConnCtx } from './context';
 import { fail } from './errors';

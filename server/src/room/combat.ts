@@ -1,29 +1,30 @@
 import {
   abilityMod,
+  DEFAULT_AC,
+  DEFAULT_SPEED,
+  emptyCombatState,
+  emptyTurnState,
+  type AbilityKey,
+  type ActionCost,
+  type CombatState,
+  type InitiativeEntry,
+  type Token,
+  type TurnState,
+} from 'shared/domain';
+import {
   attackAvailable,
   attacksPerAction,
   consumeAttackTurn,
   consumeSlotTurn,
   d20Check,
-  DEFAULT_AC,
-  DEFAULT_SPEED,
-  emptyCombatState,
-  emptyTurnState,
   exhaustionSpeedPenalty,
   immuneToSpeedReduction,
   minLegendaryCost,
   modifiedValue,
   restrictionsFor,
-  rollDice,
   slotSpendable,
-  type AbilityKey,
-  type ActionCost,
-  type CombatState,
-  type DiceRollResult,
-  type InitiativeEntry,
-  type Token,
-  type TurnState,
-} from 'shared';
+} from 'shared/rules';
+import { rollDice, type DiceRollResult } from 'shared';
 import type { Room } from '../roomTypes';
 import { actorStats } from './actor';
 import { shapeImageUrl, shapeName, shapeStatblock } from './shape';

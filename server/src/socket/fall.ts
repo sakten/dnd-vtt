@@ -1,12 +1,12 @@
+import { type Token } from 'shared/domain';
 import {
   canFly,
   conditionName,
   hasCondition,
   isHigh,
   isIncapacitated,
-  rollDice,
-  type Token,
-} from 'shared';
+} from 'shared/rules';
+import { rollDice } from 'shared';
 import type { Room } from '../roomTypes';
 import { actorStats } from '../room/actor';
 import type { ConnCtx } from './context';

@@ -1,4 +1,5 @@
-import { rollDice, type ReactionOption, type Token } from 'shared';
+import { type ReactionOption, type Token } from 'shared/domain';
+import { rollDice } from 'shared';
 import type { Room } from '../roomTypes';
 import type { ConnCtx } from './context';
 import { pushRollMessage } from './messages';

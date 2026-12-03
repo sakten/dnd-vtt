@@ -1,4 +1,4 @@
-import { canFly, FLY_HEIGHT_FEET, FLY_STEP_FEET, hasCondition, isHigh, isIncapacitated, movementBlocked } from 'shared';
+import { canFly, FLY_HEIGHT_FEET, FLY_STEP_FEET, hasCondition, isHigh, isIncapacitated, movementBlocked } from 'shared/rules';
 import type { ConnCtx } from './context';
 import { fail } from './errors';
 import { rejectIfIncapacitated, rejectIfReaction, scopedToken } from './guards';

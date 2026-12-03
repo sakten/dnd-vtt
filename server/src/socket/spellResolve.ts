@@ -1,4 +1,12 @@
 import {
+  gridOfMap,
+  sizeAtMost,
+  type ErrorPayload,
+  type MetamagicCast,
+  type Spell,
+  type Token,
+} from 'shared/domain';
+import {
   altitudeDiffers,
   automationDamageTypes,
   automationForSpell,
@@ -14,7 +22,6 @@ import {
   HEIGHTENED_SPELL_KEY,
   distanceWithAltitude,
   gridDistanceFeet,
-  gridOfMap,
   handOf,
   hasInvocation,
   INVOCATION_PACT_KEYS,
@@ -26,7 +33,6 @@ import {
   polymorphFormIssue,
   SEEKING_SPELL_KEY,
   silencedByZones,
-  sizeAtMost,
   spellCastArea,
   spellIsSelf,
   spellWeaponEntry,
@@ -37,12 +43,8 @@ import {
   wallPathIssue,
   wallsWithZones,
   weaponContextOf,
-  type ErrorPayload,
-  type MetamagicCast,
-  type Spell,
   type SpellStats,
-  type Token,
-} from 'shared';
+} from 'shared/rules';
 import type { Room } from '../roomTypes';
 import { actorStats, creatureTypeOf } from '../room/actor';
 import { sheetOfToken } from '../room/helpers';

@@ -1,4 +1,4 @@
-import type { DrawStroke } from 'shared';
+import type { DrawStroke } from 'shared/domain';
 import type { ConnCtx } from './context';
 
 /** Потолок точек в штрихе: глубина рисования ограничена, мусор отсекается. */

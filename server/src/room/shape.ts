@@ -1,6 +1,5 @@
 import {
   abilityMod,
-  bestiaryTokenFields,
   DEFAULT_GRID,
   gridOfMap,
   snapToGrid,
@@ -10,7 +9,8 @@ import {
   type Token,
   type TokenFields,
   type TokenStatblock,
-} from 'shared';
+} from 'shared/domain';
+import { bestiaryTokenFields } from 'shared/rules';
 import bestiaryData from 'shared/bestiaryData';
 
 /**

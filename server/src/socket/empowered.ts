@@ -1,13 +1,11 @@
 import {
   abilityMod,
-  parseDiceExpression,
-  rerollDamageDice,
   type DamageRerollDie,
   type DamageRerollPromptOffer,
-  type DiceRollResult,
   type PromptResponse,
   type Token,
-} from 'shared';
+} from 'shared/domain';
+import { parseDiceExpression, rerollDamageDice, type DiceRollResult } from 'shared';
 import type { Room } from '../roomTypes';
 import type { ConnCtx } from './context';
 import { openSorceryPrompt, spendSorceryPoint } from './sorceryPrompt';

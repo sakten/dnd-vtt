@@ -1,11 +1,10 @@
 import {
-  gridDistanceFeet,
   gridOfMap,
-  LAY_ON_HANDS_POISON_COST,
   type ActionDef,
   type CharacterSheet,
   type Token,
-} from 'shared';
+} from 'shared/domain';
+import { gridDistanceFeet, LAY_ON_HANDS_POISON_COST } from 'shared/rules';
 import type { Room } from '../roomTypes';
 import type { ConnCtx } from './context';
 import { applyDamage } from './damage';

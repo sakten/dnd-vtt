@@ -1,13 +1,12 @@
 import {
   applyDamageToParts,
-  healBlocked,
-  ignoredResistanceTypes,
   statNumber,
   type DamagePartAmount,
-  type DiceRollResult,
   type RollLabelParams,
   type Token,
-} from 'shared';
+} from 'shared/domain';
+import { healBlocked, ignoredResistanceTypes } from 'shared/rules';
+import { type DiceRollResult } from 'shared';
 import { controllerIdOfToken } from '../rooms';
 import type { Room } from '../roomTypes';
 import type { ConnCtx } from './context';

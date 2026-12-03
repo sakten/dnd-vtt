@@ -1,4 +1,5 @@
-import { gridOfMap, isSurrounded, SURROUNDED_NAME, SURROUNDED_SOURCE } from 'shared';
+import { gridOfMap } from 'shared/domain';
+import { isSurrounded, SURROUNDED_NAME, SURROUNDED_SOURCE } from 'shared/rules';
 import type { Room } from '../roomTypes';
 import type { ConnCtx } from './context';
 

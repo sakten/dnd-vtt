@@ -1,5 +1,11 @@
 import { randomUUID } from 'node:crypto';
-import { type ChatMessage, type DiceRollResult, type RollKind, type RollLabelParams, type SystemText } from 'shared';
+import {
+  type ChatMessage,
+  type RollKind,
+  type RollLabelParams,
+  type SystemText,
+} from 'shared/domain';
+import { type DiceRollResult } from 'shared';
 import type { Room } from '../roomTypes';
 import type { ConnCtx } from './context';
 

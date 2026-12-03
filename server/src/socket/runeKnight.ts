@@ -1,14 +1,13 @@
 import { randomUUID } from 'node:crypto';
 import {
-  GIANTS_MIGHT_ACTION,
-  giantsMightCells,
   gridOfMap,
   snapToGrid,
   type ActionDef,
   type CharacterSheet,
   type EffectInstance,
   type Token,
-} from 'shared';
+} from 'shared/domain';
+import { GIANTS_MIGHT_ACTION, giantsMightCells } from 'shared/rules';
 import type { Room } from '../roomTypes';
 import type { ConnCtx } from './context';
 

@@ -1,3 +1,4 @@
+import { type ActionDef, type CharacterSheet, type Token } from 'shared/domain';
 import {
   BAIT_AND_SWITCH_ACTION,
   GIANTS_MIGHT_ACTION,
@@ -6,10 +7,7 @@ import {
   LARGE_FORM_END_ACTION,
   LAY_ON_HANDS_ACTION,
   SHARPEN_THE_BLADE_ACTION,
-  type ActionDef,
-  type CharacterSheet,
-  type Token,
-} from 'shared';
+} from 'shared/rules';
 import type { Room } from '../roomTypes';
 import type { ConnCtx } from './context';
 import type { ActionIssue } from './errors';

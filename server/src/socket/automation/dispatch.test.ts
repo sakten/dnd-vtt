@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import type { AutomationDef, AutomationEffect } from 'shared';
+import type { AutomationDef, AutomationEffect } from 'shared/domain';
 import { dispatchKind, type DispatchInput } from './dispatch';
 
 const effect = (): AutomationEffect => ({ name: 'E', duration: { type: 'permanent' }, to: 'self', modifiers: [] });

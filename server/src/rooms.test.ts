@@ -6,15 +6,15 @@ import {
   defaultDeployment,
   defaultFog,
   emptyCombatState,
-  hasTrigger,
-  normalizeSheet,
   type ActionDef,
   type CharacterSheet,
   type EffectInstance,
   type InitiativeEntry,
   type PlayerResources,
   type TokenStatblock,
-} from 'shared';
+} from 'shared/domain';
+import { hasTrigger } from 'shared/rules';
+import { normalizeSheet } from 'shared';
 import { RoomManager } from './rooms';
 import { actorStats } from './room/actor';
 import { makeResources, makeRoom, makeToken as token } from './test/fixtures';

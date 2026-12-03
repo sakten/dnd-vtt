@@ -1,10 +1,5 @@
-import {
-  isShadowBladeThrown,
-  shadowBladeEffectIdOf,
-  shadowBladeReturnAction,
-  type AttackEntry,
-  type Token,
-} from 'shared';
+import { type AttackEntry, type Token } from 'shared/domain';
+import { isShadowBladeThrown, shadowBladeEffectIdOf, shadowBladeReturnAction } from 'shared/rules';
 import type { Room } from '../roomTypes';
 import type { ConnCtx } from './context';
 

@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import type { CharacterSheet, ChatMessage, RollMessage, Wall } from 'shared';
+import type { CharacterSheet, ChatMessage, RollMessage, Wall } from 'shared/domain';
 import { makeConnCtx } from '../test/ctx';
 import { makeRoom, makeToken } from '../test/fixtures';
 import type { Room } from '../roomTypes';

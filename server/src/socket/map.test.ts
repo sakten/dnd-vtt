@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { DEFAULT_GRID, emptyCombatState } from 'shared';
+import { DEFAULT_GRID, emptyCombatState } from 'shared/domain';
 import { makeConnCtx } from '../test/ctx';
 import { makeRoom, makeToken } from '../test/fixtures';
 import { registerMapHandlers } from './map';

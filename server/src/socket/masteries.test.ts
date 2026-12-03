@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import type { CharacterSheet } from 'shared';
+import type { CharacterSheet } from 'shared/domain';
 import { makeCombatRoom, makeToken } from '../test/fixtures';
 import { makeConnCtx } from '../test/ctx';
 import { availableChoiceRiders } from './attackRiders';

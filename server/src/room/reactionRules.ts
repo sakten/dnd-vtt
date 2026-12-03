@@ -1,3 +1,4 @@
+import { type Token } from 'shared/domain';
 import {
   choiceSpellGrants,
   featSpellGrants,
@@ -11,8 +12,7 @@ import {
   restrictionsFor,
   seesInvisible,
   shapeAllowsSpellcast,
-  type Token,
-} from 'shared';
+} from 'shared/rules';
 import type { Room } from '../roomTypes';
 import type { RoomManager } from '../rooms';
 import { findSpell } from '../spells';
