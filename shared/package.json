@@ -17,6 +17,10 @@
       "types": "./src/domain/index.ts",
       "import": "./src/domain/index.ts"
     },
+    "./testing": {
+      "types": "./src/testing/index.ts",
+      "import": "./src/testing/index.ts"
+    },
     "./rules": {
       "types": "./src/rules.ts",
       "import": "./src/rules.ts"
