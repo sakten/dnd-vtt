@@ -1,8 +1,8 @@
 # HANDOFF — сессия 03.12.2026
 
-База: `master`, коммит `f8d8e4a` (P1-08/P1-10/P1-05 + Node 22). P1-код влит в `master` и задеплоен на VPS; этот handoff — docs-only.
+База: `master`, коммит `2dd2d5d` (P1-08/P1-10/P1-05 + Node 22 + dev-зависимости). Код влит в `master` и задеплоен на VPS; этот handoff — docs-only.
 Основная рабочая копия — `E:\MyProjects\DND_VTT`; локальный сервер на `:3001` работает.
-VPS `/opt/dnd-vtt` задеплоен на `f8d8e4a`, `systemd` active, health OK. Node на VPS — `v22.23.5` (npm `10.9.9`); x-ui, Caddy, PostgreSQL и fail2ban active. Детали VPS — локальный `DEPLOY.md`.
+VPS `/opt/dnd-vtt` задеплоен на `2dd2d5d`, `systemd` active, health OK; ядро `6.1.0-57-amd64`. Node на VPS — `v22.23.5` (npm `10.9.9`); x-ui, Caddy, PostgreSQL и fail2ban active. Детали VPS — локальный `DEPLOY.md`.
 
 ## Что сделано по аудиту 02.12.2026
 
@@ -26,7 +26,7 @@ VPS `/opt/dnd-vtt` задеплоен на `f8d8e4a`, `systemd` active, health O
 5. **P1-12 — prod-зависимости** (`85e87ff`).
    - `express` 4.22.3, `multer` 2.5.0, `sharp` 0.35.6, `socket.io`/`socket.io-client` 4.8.4; `engine.io` 6.6.13, `engine.io-client` 6.6.8, `ws` 8.23.1, `body-parser` 1.20.9, `proxy-addr` 2.0.8, `qs` 6.17.1.
    - Overrides: `body-parser`, `proxy-addr`, `qs`, `engine.io-client.ws`.
-   - `npm run audit:prod` = 0 (и локально, и на VPS). Полный `npm audit` считает dev (23) — не прод.
+   - `npm run audit:prod` = 0 (и локально, и на VPS). Полный `npm audit` теперь тоже 0 после обновления dev-зависимостей.
    - Добавлен скрипт `npm run audit:prod`.
 
 6. **P1-06 — max HP персонажа** (`c152e3e`).
@@ -65,6 +65,12 @@ VPS `/opt/dnd-vtt` задеплоен на `f8d8e4a`, `systemd` active, health O
     - Публичный HTTPS 200, bundle `index-DPCThCyK.js`, health `{ok:true,save:...}`, `npm run audit:prod` — 0.
     - x-ui/Caddy/PostgreSQL/fail2ban active; `server/data` не трогался.
 
+13. **VPS apt + dev-зависимости** (`2dd2d5d`, 03.12.2026).
+    - `apt-get --with-new-pkgs upgrade`: 94 пакета + ядро `6.1.192-3`, reboot; работает `6.1.0-57-amd64`, `reboot-required` нет.
+    - Бэкап данных: `/root/apt-upgrade-2026-12-03/dnd-vtt-data-before-apt.tar.gz`; `packages-before.txt`, `apt-upgrade.log` там же.
+    - `npm update`: vitest `4.1.12`, vite `6.4.6`, eslint `10.16`, puppeteer `25.19`, транзитивные фиксы; `npm audit` и `audit:prod` — 0 локально и на VPS.
+    - VPS задеплоен на `2dd2d5d`, bundle `index-572HGiyQ.js`, публичный HTTPS 200; x-ui/Caddy/PostgreSQL/fail2ban active.
+
 **P1-09 не менялся** — по решению владельца текущее поведение intended.
 
 ## Проверки
@@ -72,14 +78,14 @@ VPS `/opt/dnd-vtt` задеплоен на `f8d8e4a`, `systemd` active, health O
 - Проверки P1-08/P1-10/P1-05: `test:deploy` 23/0, shared 1024, server 911, client 470; smoke 213/0 и e2e 132/0 — против сервера из этого worktree (`:3101`); `build` и `shots` — OK.
 - `npm run verify` одним прогоном на `:3001` упирается в сервер основной копии: persistence-проверки smoke смотрят не в тот `server/data`. Это ограничение среды, не кода; для worktree запускать сервер из него и передавать `VTT_URL`.
 - `npm run typecheck` — чисто; `npm run lint` — 0 ошибок (старый warning `client/src/lib/light.ts`); `docs:check` — OK.
-- Локально `:3001` отдаёт старый `assets/index-BiFXI674.js`; на VPS после деплоя — `index-DPCThCyK.js` (совпал с worktree; lab-файлы gitignored).
+- Локально `:3001` отдаёт старый `assets/index-BiFXI674.js`; на VPS после деплоя — `index-572HGiyQ.js` (совпал с worktree; lab-файлы gitignored).
 - VPS health: `{ok:true,save:...}`; `npm run audit:prod` на VPS — 0. Node 22.23.5, npm 10.9.9; `npm ci`/`build` прошли, `dnd-vtt` и x-ui/Caddy/PostgreSQL/fail2ban active.
 
 ## Открытые задачи
 
 1. P1-03/11/13 — принятые риски (две вкладки, fail-open admin, uploads) без пересмотра не трогаем.
-2. Строгий `rev`/`ifMatch` для остальных snapshot-панелей (token/effects/map) и dev-уязвимости — отдельные срезы при необходимости.
-3. VPS теперь на `f8d8e4a`; этот handoff-коммит — docs-only и на VPS не выкладывался.
+2. Строгий `rev`/`ifMatch` для остальных snapshot-панелей (token/effects/map) — отдельный срез при необходимости.
+3. VPS теперь на `2dd2d5d`; этот handoff-коммит — docs-only и на VPS не выкладывался.
 
 ## Грабли
 
@@ -96,6 +102,8 @@ VPS `/opt/dnd-vtt` задеплоен на `f8d8e4a`, `systemd` active, health O
 - **Resources patch:** rev двигается только в `emitResources`; `sanitizeResources`/`syncResources`/`applyRest` обязаны его сохранять, иначе ревизия сбрасывается. Конфликты трёхстороннего merge решает сервер.
 - **Smoke/e2e в worktree:** сервер запускать из worktree (`PORT=3101`) и передавать `VTT_URL`; иначе проверки persistence/hash смотрят в основную копию и дают ложные провалы.
 - **Deps:** `npm audit --omit=dev` — прод; `ws` в engine.io-client зафиксирован override `^8.23.1`; после `npm install` сверять `npm ls`.
+- **Dev deps:** полный `npm audit` закрывается `npm update` без мажоров; после смены lock гонять `npm ci` + `check:quiet`/e2e.
+- **Apt/kernel:** после `apt upgrade` с новым ядром нужен reboot; проверять `uname -r`, `reboot-required` и все сервисы.
 - **VPS:** деплой — только после явного «деплоим?»; детали доступа/деплоя — локальные `DEPLOY.md`/`AGENTS.md`.
 - **Node на VPS:** после смены major нужен `npm ci` (нативные модули, `sharp`) и `npm run build`; сервис поднимается ~7 с, health проверять с retry, а не сразу после `start`.
 
