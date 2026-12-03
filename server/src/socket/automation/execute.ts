@@ -56,7 +56,7 @@ import { emitSpellFx } from '../fx';
 import { pushRollMessage } from '../messages';
 import { misdirectCheck } from '../misdirect';
 import { spellClassFor } from '../spellStats';
-import { offerDamageReactions } from '../reactions/windows';
+import { createAttackWindowChain, offerDamageReactions } from '../reactions/windows';
 import { openRedirectWindow } from '../reactions/features';
 import { maybeRollAnim } from '../rollAnim';
 import { runSummon, familiarCannotAttack } from '../summons';
@@ -66,8 +66,8 @@ import { offerLeap } from '../leaps';
 import { offerEmpoweredDamage } from '../empowered';
 import { offerSpellfire, spellfireOptions } from '../spellfire';
 import { offerSeekingReroll } from '../seeking';
-import { fireHitByAttack } from '../hitByAttack';
-import { acAfterMods, createAttackWindowChain } from '../attackWindowFlow';
+import { fireHitByAttack } from '../triggerDamage';
+import { acAfterMods } from '../../room/attackMath';
 import {
   anchorConcentration,
   applyEffectLight,
@@ -440,7 +440,7 @@ function runWeaponAttacks(run: AutomationRun, stats: SpellStats): boolean {
       // Mirror Image: попадание может принять образ вместо цели.
       if (misdirectCheck(ctx, room, mapId, target, caster)) return done();
       // Событие hitByAttack: ответные эффекты цели (Магия проклятия) — до урона.
-      fireHitByAttack(ctx, room, mapId, caster, target);
+      fireHitByAttack(ctx, room, mapId, caster, target, (input) => applyDamage(ctx, input));
       const damageParts = expression
         ? combineRollParts([
             damageRollParts(

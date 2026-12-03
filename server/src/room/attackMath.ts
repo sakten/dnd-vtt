@@ -70,6 +70,26 @@ export interface WeaponDamageMods {
   replaceDamageType?: string;
 }
 
+/** AC после модификаторов реакций (щит, Warding Flare и т.п.). */
+export function acAfterMods(baseAc: number, mods: WeaponDamageMods | undefined): number {
+  return baseAc + (mods?.extraAc ?? 0);
+}
+
+/**
+ * Итог броска после окна промаха (переброс за вдохновение/бонус): попадание,
+ * если добавка реально подняла бросок выше AC; иначе null.
+ */
+export function totalAfterMissWindow(
+  baseTotal: number,
+  bonus: number,
+  inspiration: number,
+  crit: boolean,
+  acAfter: number
+): number | null {
+  const total = baseTotal + bonus + inspiration;
+  return bonus + inspiration > 0 && resolveAttack(total, crit, false, acAfter) ? total : null;
+}
+
 /** Суммирует модификаторы урона от нескольких реакций; булевы флаги — по OR. */
 export function mergeDamageMods(a: WeaponDamageMods, b: WeaponDamageMods): WeaponDamageMods {
   const extraAc = (a.extraAc ?? 0) + (b.extraAc ?? 0);

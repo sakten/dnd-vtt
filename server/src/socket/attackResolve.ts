@@ -55,7 +55,7 @@ import { applyAttackRiders } from './attackRiders';
 import { applyDamage } from './damage';
 import { removeBrokenEffects } from './effectsApply';
 import { fail } from './errors';
-import { fireHitByAttack } from './hitByAttack';
+import { fireHitByAttack } from './triggerDamage';
 import { applyDamageMastery, applyHitMastery, consumeAttackRollEffects, consumeIncomingAttackEffects, grazeDamage, spendAttackCharges } from './masteries';
 import { pushRollMessage } from './messages';
 import { misdirectCheck } from './misdirect';
@@ -553,7 +553,7 @@ export function applyWeaponAttackDamage(
   // Событие hitByAttack: ответные эффекты носителя цели (Магия проклятия) — до урона,
   // чтобы сработать, даже если сам носитель погибает от этого попадания.
   if (hit && plan.attacker && target && targetMapId) {
-    fireHitByAttack(ctx, room, targetMapId, plan.attacker, target);
+    fireHitByAttack(ctx, room, targetMapId, plan.attacker, target, (input) => applyDamage(ctx, input));
   }
   // Sap: попадание достаточно, урон не требуется.
   if (hit && plan.attacker && plan.attackerMapId && target && targetMapId) {

@@ -10,14 +10,13 @@ import {
   type AttackResolveResult,
   type WeaponAttackPlan,
 } from '../attackResolve';
-import type { WeaponDamageMods } from '../../room/attackMath';
-import { acAfterMods, createAttackWindowChain } from '../attackWindowFlow';
+import { acAfterMods, type WeaponDamageMods } from '../../room/attackMath';
 import { applySmiteChoice, availableSmites, type SmiteOption } from '../smites';
 import { gateAttackOnTarget } from '../triggers';
 import { openReactionWindow, type ReactionOfferInput } from './queue';
 import { audienceOf, type ReactionChoice } from '../../room/reactionRules';
 import { applyAttackRollChoices, openRedirectWindow, preRollOffers } from './features';
-import { offerDamageReactions } from './windows';
+import { createAttackWindowChain, offerDamageReactions } from './windows';
 
 /** Опции смайтов для окон реакций (общие для попадания и промаха). */
 function smiteReactionOptions(smites: SmiteOption[]): ReactionOption[] {

@@ -1,4 +1,4 @@
-import { rollDice, sheetProficiencyBonus, type Token, type TriggerInstance } from 'shared';
+import { effectTriggersOn, rollDice, sheetProficiencyBonus, type Token, type TriggerInstance } from 'shared';
 import type { Room } from '../roomTypes';
 import { sheetOfToken } from '../rooms';
 import type { ApplyDamageInput, DamageApplication } from './damage';
@@ -85,4 +85,28 @@ export function applyTriggerDamage(
     },
   });
   return true;
+}
+
+/**
+ * Событие `hitByAttack`: носитель эффекта получил попадание броском атаки.
+ * Триггеры (`damage.to:'source'`) обрабатываются общим `applyTriggerDamage`;
+ * применение урона передаётся колбэком, чтобы не тянуть `damage` в цикл.
+ */
+export function fireHitByAttack(
+  ctx: ConnCtx,
+  room: Room,
+  mapId: string,
+  attacker: Token | null | undefined,
+  defender: Token | null | undefined,
+  apply: ApplyDamageFn
+): void {
+  if (!attacker || !defender || attacker.id === defender.id) return;
+  for (const { effect, trigger, index } of effectTriggersOn(defender.effects, 'hitByAttack')) {
+    if (!trigger.damage) continue;
+    applyTriggerDamage(ctx, room, mapId, trigger, defender, attacker, {
+      onceKey: `trigger:${effect.id}:${index}`,
+      feature: effect.name,
+      messageCode: 'automation.hitByAttack',
+    }, apply);
+  }
 }
