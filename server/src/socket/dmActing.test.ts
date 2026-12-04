@@ -2,6 +2,7 @@ import { describe, expect, it, vi } from 'vitest';
 import { normalizeSheet } from 'shared';
 import { makeResources, makeRoom, makeToken } from '../test/fixtures';
 import { makeConnCtx } from '../test/ctx';
+import { registerResourceHandlers } from './resources';
 import { registerSheetHandlers } from './sheet';
 import { registerSpellHandlers } from './spells';
 
@@ -29,6 +30,7 @@ function setup() {
   room.players.find((p) => p.id === 'p1')!.socketId = null;
   registerSheetHandlers(f.ctx);
   registerSpellHandlers(f.ctx);
+  registerResourceHandlers(f.ctx);
   return { room, f };
 }
 
@@ -54,6 +56,28 @@ describe('DM действует за офлайн-игрока', () => {
     expect(room.resources.p1!.spellSlots.find((s) => s.level === 1)?.current).toBe(0);
     expect(room.scene.maps[0]!.tokens.find((t) => t.id === 't2')!.hpCurrent).toBeLessThan(100);
     expect(f.selfEvents('chat:error')).toHaveLength(0);
+  });
+
+  it('долгий отдых за игрока восстанавливает ресурсы и снижает истощение', () => {
+    const { room, f } = setup();
+    f.invoke('player:actAs', { mapId: 'm1', tokenId: 't1' }, () => void 0);
+    const resource = room.resources.p1!;
+    resource.hp = { current: 5, max: 20, temp: 3, deathSuccesses: 0, deathFailures: 0 };
+    resource.spellSlots[0]!.current = 0;
+    room.scene.maps[0]!.tokens
+      .find((t) => t.id === 't1')!
+      .conditions.push({ key: 'exhaustion', name: 'Истощение', level: 2, rounds: null });
+
+    f.invoke('resources:rest', { type: 'long' });
+
+    expect(room.resources.p1!.hp.current).toBe(20);
+    expect(room.resources.p1!.hp.temp).toBe(0);
+    expect(room.resources.p1!.spellSlots[0]!.current).toBe(1);
+    const exhaustion = room.scene.maps[0]!.tokens.find((t) => t.id === 't1')!.conditions.find(
+      (c) => c.key === 'exhaustion'
+    );
+    expect(exhaustion?.level).toBe(1);
+    expect(f.ctx.actingPlayerId).toBe('p1');
   });
 
   it('после реконнекта игрока действие за него отклоняется', () => {

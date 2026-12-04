@@ -1,4 +1,4 @@
-import { DEFAULT_ABILITIES, type PlayerResources, type RollLabelParams } from 'shared/domain';
+import { DEFAULT_ABILITIES, type PlayerResources, type RollLabelParams, type Token } from 'shared/domain';
 import {
   ARCANE_RECOVERY_MAX_SLOT_LEVEL,
   applyRest,
@@ -9,13 +9,30 @@ import {
   sheetMods,
 } from 'shared/rules';
 import { isRecord, rollDice, type DiceRollResult } from 'shared';
+import type { Room } from '../roomTypes';
 import type { ConnCtx } from './context';
+import { isRealDm } from '../room/roles';
 import { fail } from './errors';
 import { endShapeToken, endShapesOf } from './shapeLifecycle';
 import { removeZonesOfSource } from './zones';
 import { rejectIfReaction } from './guards';
 import { playerScope } from './scope';
 import { pushRollMessage } from './messages';
+
+/** Долгий отдых снижает истощение на 1 уровень (5e); при нуле состояние уходит. */
+function reduceExhaustion(ctx: ConnCtx, room: Room, playerId: string): void {
+  const changed: { mapId: string; token: Token }[] = [];
+  for (const { mapId, token } of ctx.manager.characterTokens(room, playerId)) {
+    const index = token.conditions.findIndex((c) => c.key === 'exhaustion');
+    if (index < 0) continue;
+    const condition = token.conditions[index]!;
+    const level = Math.max(1, condition.level ?? 1);
+    if (level <= 1) token.conditions.splice(index, 1);
+    else token.conditions[index] = { ...condition, level: level - 1 };
+    changed.push({ mapId, token });
+  }
+  if (changed.length) ctx.emitChanged(room, changed);
+}
 
 export function registerResourceHandlers(ctx: ConnCtx) {
   const { manager, emitChanged } = ctx;
@@ -107,10 +124,19 @@ export function registerResourceHandlers(ctx: ConnCtx) {
     });
 
     ctx.on('resources:rest', ({ type }) => {
-      const scope = playerScope(ctx);
-      if (!scope) return;
+      const room = ctx.getRoom();
+      if (!room || !ctx.playerId) return;
       if (rejectIfReaction(ctx)) return;
-      const { room, playerId } = scope;
+      const actingId = ctx.actingPlayerId;
+      if (actingId) {
+        const target = room.players.find((p) => p.id === actingId);
+        if (!isRealDm(room, ctx.playerId) || !target || target.socketId || target.isConnected === true) {
+          ctx.actingPlayerId = null;
+          fail(ctx, 'playerOnline');
+          return;
+        }
+      }
+      const playerId = actingId ?? ctx.playerId;
       if (type !== 'short' && type !== 'long') return;
       const res = room.resources[playerId];
       if (!res) return;
@@ -125,9 +151,15 @@ export function registerResourceHandlers(ctx: ConnCtx) {
         emitChanged(room, manager.clearEffectsForPlayer(room, playerId));
       }
       room.resources[playerId] = applyRest(res, type);
+      if (type === 'long') reduceExhaustion(ctx, room, playerId);
       emitChanged(room, manager.characterTokens(room, playerId));
       ctx.emitResources(room, playerId);
+      if (actingId && ctx.playerId) ctx.emitResources(room, ctx.playerId);
       ctx.notifyPlayers(room);
+      if (type === 'long') {
+        const name = room.players.find((p) => p.id === playerId)?.name ?? '?';
+        ctx.systemMessage(room, { code: 'resources.longRest', params: { name } });
+      }
     });
 
     ctx.on('resources:arcaneRecovery', (payload) => {
