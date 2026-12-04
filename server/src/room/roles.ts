@@ -10,3 +10,9 @@ export function isDmViewer(room: Room, viewerId: string | null): boolean {
   if (!viewer) return false;
   return viewer.role === 'dm' || room.testMode === true;
 }
+
+/** Только реальный ведущий (режим тестов прав не даёт). */
+export function isRealDm(room: Room, viewerId: string | null): boolean {
+  if (!viewerId) return false;
+  return room.players.find((p) => p.id === viewerId)?.role === 'dm';
+}

@@ -107,6 +107,7 @@ export default function ResourcesPanel() {
   const currentCharacterId = useGameStore((s) => s.currentCharacterId);
   const maps = useGameStore((s) => s.scene.maps);
   const endConcentration = useGameStore((s) => s.endConcentration);
+  const dmActing = useGameStore((s) => s.dmActing);
   const [open, setOpen] = useState(false);
   const [arcaneOpen, setArcaneOpen] = useState(false);
   const [arcanePicks, setArcanePicks] = useState<Record<number, number>>({});
@@ -198,6 +199,10 @@ export default function ResourcesPanel() {
 
   const removeResource = (id: string) =>
     change((res) => ({ ...res, resources: res.resources.filter((it) => it.id !== id) }));
+
+  // В режиме «DM за игрока» ресурсы подменены листом игрока — не даём их
+  // редактировать как свои (сервер всё равно применил бы патч к DM).
+  if (dmActing) return null;
 
   return (
     <>

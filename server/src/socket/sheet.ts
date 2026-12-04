@@ -8,7 +8,9 @@ import {
 } from 'shared/rules';
 import { isRecord, normalizeSheet } from 'shared';
 import type { Room } from '../roomTypes';
+import { isRealDm } from '../room/roles';
 import type { ConnCtx } from './context';
+import { fail } from './errors';
 import { syncFeatureEffects } from './features';
 import { rejectIfReaction } from './guards';
 import { playerScope } from './scope';
@@ -84,7 +86,7 @@ export function registerSheetHandlers(ctx: ConnCtx) {
   // через room.controllers (libraryItemId → playerId), а не через клиентский id.
   ctx.on('sheet:get', ({ mapId, tokenId }, cb) => {
     const room = ctx.getRoom();
-    if (!ctx.isDm() || !room || typeof mapId !== 'string' || typeof tokenId !== 'string') {
+    if (!room || !isRealDm(room, ctx.playerId) || typeof mapId !== 'string' || typeof tokenId !== 'string') {
       cb({ sheet: null });
       return;
     }
@@ -98,5 +100,53 @@ export function registerSheetHandlers(ctx: ConnCtx) {
       ...(playerId ? { playerId } : {}),
       ...(playerId ? { playerName: room.players.find((p) => p.id === playerId)?.name } : {}),
     });
+  });
+
+  // DM берёт управление офлайн-игроком: только реальный DM и только пока игрок
+  // без сокета. Действия дальше резолвят его лист/ресурсы через scopedToken.
+  ctx.on('player:actAs', ({ mapId, tokenId }, cb) => {
+    const room = ctx.getRoom();
+    if (!room || !isRealDm(room, ctx.playerId)) {
+      fail(ctx, 'dmOnly');
+      cb({ error: { code: 'dmOnly' } });
+      return;
+    }
+    if (typeof mapId !== 'string' || typeof tokenId !== 'string') {
+      cb({ error: { code: 'tokenNotFound' } });
+      return;
+    }
+    const token = ctx.manager.findToken(room, mapId, tokenId);
+    if (!token?.libraryItemId) {
+      fail(ctx, 'tokenNotFound');
+      cb({ error: { code: 'tokenNotFound' } });
+      return;
+    }
+    const playerId = Object.keys(room.controllers).find((id) => room.controllers[id] === token.libraryItemId);
+    const player = playerId ? room.players.find((p) => p.id === playerId) : undefined;
+    const sheet = playerId ? room.sheets[playerId] : undefined;
+    if (!playerId || !player || !sheet) {
+      fail(ctx, 'sheetNotFound');
+      cb({ error: { code: 'sheetNotFound' } });
+      return;
+    }
+    if (player.socketId) {
+      fail(ctx, 'playerOnline');
+      cb({ error: { code: 'playerOnline' } });
+      return;
+    }
+    ctx.actingPlayerId = playerId;
+    cb({
+      ok: true,
+      playerId,
+      playerName: player.name,
+      libraryItemId: token.libraryItemId,
+      sheet,
+      resources: room.resources[playerId] ?? emptyResources(),
+    });
+  });
+
+  ctx.on('player:actAsStop', (cb) => {
+    ctx.actingPlayerId = null;
+    cb({ ok: true });
   });
 }

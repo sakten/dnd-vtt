@@ -9,6 +9,7 @@ import { createActionSlice } from './slices/actions';
 import { createTokenSlice } from './slices/tokens';
 import { createChatSlice } from './slices/chat';
 import { createSheetSlice } from './slices/sheet';
+import { createDmActingSlice } from './slices/dmActing';
 import { createViewSlice } from './slices/view';
 import { createDrawSlice, DEFAULT_DRAW_COLOR } from './slices/draw';
 import { createReactionSlice } from './slices/reactions';
@@ -27,6 +28,7 @@ export const useGameStore = create<GameState>()((set, get) => ({
   ...createTokenSlice(set, get),
   ...createChatSlice(set, get),
   ...createSheetSlice(set, get),
+  ...createDmActingSlice(set, get),
   ...createViewSlice(set, get),
   ...createDrawSlice(set, get),
   ...createReactionSlice(set, get),

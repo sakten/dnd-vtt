@@ -199,6 +199,7 @@ export default function ChatPanel() {
   const damageHint = damageTypeHint(text, caret);
   const sheetOpen = useGameStore((s) => s.sheetOpen);
   const setSheetOpen = useGameStore((s) => s.setSheetOpen);
+  const dmActing = useGameStore((s) => s.dmActing);
   const [playersOpen, setPlayersOpen] = useState(false);
   const [history, setHistory] = useState<string[]>([]);
   const [historyIndex, setHistoryIndex] = useState(-1);
@@ -320,9 +321,11 @@ export default function ChatPanel() {
           >
             {nextLang(lang).toUpperCase()}
           </button>
-          <button className="sheet-button" data-testid="sheet-button" title={t('ui.chat.sheetTitle')} onClick={() => setSheetOpen(true)}>
-            {t('ui.chat.sheet')}
-          </button>
+          {!dmActing && (
+            <button className="sheet-button" data-testid="sheet-button" title={t('ui.chat.sheetTitle')} onClick={() => setSheetOpen(true)}>
+              {t('ui.chat.sheet')}
+            </button>
+          )}
           <button className="sheet-button" data-testid="sheet-button" title={t('ui.chat.playersTitle')} onClick={() => setPlayersOpen(true)}>
             {t('ui.chat.players', { count: players.length })}
           </button>

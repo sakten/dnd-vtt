@@ -3,6 +3,7 @@ import { type CharacterSheet } from 'shared/domain';
 import { normalizeSheet } from 'shared';
 import { makeConnCtx } from '../test/ctx';
 import { makeResources, makeRoom, makeToken } from '../test/fixtures';
+import { scopedToken } from './guards';
 import { registerSheetHandlers } from './sheet';
 
 function sheet(className: string): CharacterSheet {
@@ -11,6 +12,14 @@ function sheet(className: string): CharacterSheet {
     abilities: { str: 16, dex: 12, con: 14, int: 10, wis: 10, cha: 10 },
     classes: [{ className, level: 5 }],
   });
+}
+
+function roomWithPlayerSheet() {
+  const room = makeRoom({ controllers: { p1: 'lib1' } });
+  room.scene.maps[0]!.tokens.push(makeToken('t1', { libraryItemId: 'lib1' }));
+  room.sheets.p1 = sheet('wizard');
+  room.resources.p1 = makeResources();
+  return room;
 }
 
 describe('sheet:update: смена класса', () => {
@@ -87,14 +96,6 @@ describe('sheet:patch: merge с базой', () => {
 });
 
 describe('sheet:get: DM read-only', () => {
-  function roomWithPlayerSheet() {
-    const room = makeRoom({ controllers: { p1: 'lib1' } });
-    room.scene.maps[0]!.tokens.push(makeToken('t1', { libraryItemId: 'lib1' }));
-    room.sheets.p1 = sheet('wizard');
-    room.resources.p1 = makeResources();
-    return room;
-  }
-
   it('DM получает лист игрока по выставленному токену', () => {
     const room = roomWithPlayerSheet();
     const f = makeConnCtx(room, { dm: true });
@@ -134,5 +135,61 @@ describe('sheet:get: DM read-only', () => {
     });
 
     expect(result?.sheet).toBeNull();
+  });
+});
+
+describe('player:actAs', () => {
+  function actingRoom() {
+    const room = roomWithPlayerSheet();
+    room.players.push({ id: 'p1', name: 'Иван', role: 'player', isConnected: false, socketId: null });
+    const f = makeConnCtx(room, { dm: true });
+    // Тест-кит выдаёт сокеты всем игрокам комнаты; для офлайн-кейса снимаем его.
+    room.players.find((p) => p.id === 'p1')!.socketId = null;
+    registerSheetHandlers(f.ctx);
+    return { room, f };
+  }
+
+  it('реальный DM берёт управление офлайн-игроком', () => {
+    const { f } = actingRoom();
+    let result: { ok?: boolean; playerId?: string; error?: { code?: string } } | undefined;
+
+    f.invoke('player:actAs', { mapId: 'm1', tokenId: 't1' }, (res) => {
+      result = res;
+    });
+
+    expect(result?.ok).toBe(true);
+    expect(result?.playerId).toBe('p1');
+    expect(f.ctx.actingPlayerId).toBe('p1');
+    expect(scopedToken(f.ctx, 'm1', 't1')?.character?.playerId).toBe('p1');
+  });
+
+  it('нельзя взять онлайн-игрока', () => {
+    const { room, f } = actingRoom();
+    room.players.find((p) => p.id === 'p1')!.socketId = 's:p1';
+    let result: { ok?: boolean; playerId?: string; error?: { code?: string } } | undefined;
+
+    f.invoke('player:actAs', { mapId: 'm1', tokenId: 't1' }, (res) => {
+      result = res;
+    });
+
+    expect(result?.error?.code).toBe('playerOnline');
+    expect(f.ctx.actingPlayerId).toBeNull();
+  });
+
+  it('testMode не даёт управлять чужим листом', () => {
+    const { room, f } = actingRoom();
+    room.testMode = true;
+    room.players.push({ id: 'p2', name: 'Наблюдатель', role: 'player', isConnected: true, socketId: 's:self' });
+    const observer = makeConnCtx(room, { playerId: 'p2' });
+    registerSheetHandlers(observer.ctx);
+    let result: { ok?: boolean; playerId?: string; error?: { code?: string } } | undefined;
+
+    observer.invoke('player:actAs', { mapId: 'm1', tokenId: 't1' }, (res) => {
+      result = res;
+    });
+
+    expect(result?.error?.code).toBe('dmOnly');
+    expect(observer.ctx.actingPlayerId).toBeNull();
+    expect(f.ctx.actingPlayerId).toBeNull();
   });
 });

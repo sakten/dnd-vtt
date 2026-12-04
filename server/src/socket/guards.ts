@@ -1,6 +1,7 @@
 import { type CharacterSheet, type Token } from 'shared/domain';
 import { isCharacterToken, restrictionsFor } from 'shared/rules';
 import type { Room } from '../roomTypes';
+import { isRealDm } from '../room/roles';
 import type { ConnCtx } from './context';
 import { fail } from './errors';
 import { isReactionPending } from './reactions/state';
@@ -33,11 +34,32 @@ export function scopedToken(ctx: ConnCtx, mapId: unknown, tokenId: unknown, opts
   if (opts.dmOnly && !isDm) return null;
   if (!ctx.canControlToken(room, mapId, token)) return null;
   const playerId = ctx.playerId;
-  const character =
-    playerId && isCharacterToken(room.controllers[playerId], token)
-      ? { playerId, sheet: room.sheets[playerId] }
-      : null;
+  const selfCharacterId =
+    playerId && isCharacterToken(room.controllers[playerId], token) ? playerId : null;
+  // Реальный DM может действовать за офлайн-игрока, выбранного токеном.
+  const actingId = ctx.actingPlayerId;
+  const actingPlayer = actingId ? room.players.find((p) => p.id === actingId) : undefined;
+  const actingValid =
+    !!actingId &&
+    !!actingPlayer &&
+    isRealDm(room, playerId) &&
+    !actingPlayer.socketId &&
+    room.controllers[actingId] === token.libraryItemId;
+  const characterId = selfCharacterId ?? (actingValid ? actingId : null);
+  const character = characterId
+    ? { playerId: characterId, sheet: room.sheets[characterId] }
+    : null;
   return { room, mapId, token, isDm, character };
+}
+
+/** DM действует за игрока: токен должен принадлежать актору, игрок — быть офлайн. */
+export function rejectIfActingInvalid(ctx: ConnCtx, scope: Scope): boolean {
+  if (!ctx.actingPlayerId) return false;
+  const target = scope.room.players.find((p) => p.id === ctx.actingPlayerId);
+  if (scope.character?.playerId === ctx.actingPlayerId && target && !target.socketId) return false;
+  ctx.actingPlayerId = null;
+  fail(ctx, 'playerOnline');
+  return true;
 }
 
 /** true — открыто окно реакции, действие отклонено (в чат — сообщение, если не silent). */

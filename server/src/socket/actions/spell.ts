@@ -90,6 +90,7 @@ export function useSpellAction(ctx: ConnCtx, args: SpellActionInput): void {
   if (spellResourceAmount) {
     manager.spendResource(room, playerId, action.resourceKey!, spellResourceAmount);
     ctx.emitResources(room, playerId);
+  if (ctx.actingPlayerId === playerId && ctx.playerId) ctx.emitResources(room, ctx.playerId);
   }
   if (action.recharge) manager.startAbilityCooldown(room, mapId, token, action.id, action.recharge);
   syncCombat(room, mapId);

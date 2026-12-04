@@ -236,6 +236,19 @@ export interface ClientToServerEvents {
     payload: { mapId: string; tokenId: string },
     cb: (res: { sheet: CharacterSheet | null; playerId?: string; playerName?: string }) => void
   ) => void;
+  /** Реальный DM берёт управление офлайн-игроком (его лист/ресурсы). */
+  'player:actAs': (
+    payload: { mapId: string; tokenId: string },
+    cb: Ack<{
+      playerId: string;
+      playerName: string;
+      libraryItemId: string;
+      sheet: CharacterSheet;
+      resources: PlayerResources;
+    }>
+  ) => void;
+  /** Завершить управление игроком. */
+  'player:actAsStop': (cb: Ack) => void;
   'resources:update': (resources: PlayerResources) => void;
   /** Патч ресурсов: `base` — снимок до правки, `resources` — черновик; сервер трёхсторонне мержит с текущим состоянием. */
   'resources:patch': (payload: { base: PlayerResources; resources: PlayerResources; baseRev: number }) => void;

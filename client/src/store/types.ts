@@ -112,6 +112,17 @@ export interface FxCast extends SpellFxPayload {
   queuedAt: number;
 }
 
+/** DM временно действует за офлайн-игрока: хранит его данные и снимок своего листа. */
+export interface DmActing {
+  playerId: string;
+  playerName: string;
+  tokenId: string;
+  libraryItemId: string;
+  savedSheet: CharacterSheet | null;
+  savedResources: PlayerResources | null;
+  savedCurrentCharacterId: string | null;
+}
+
 export interface GameState {
   socket: AppSocket | null;
   /** Снятие моста сокета (слушатели + heartbeat) для `disposeSocket`. */
@@ -138,6 +149,8 @@ export interface GameState {
   sheet: CharacterSheet | null;
   resources: PlayerResources | null;
   currentCharacterId: string | null;
+  /** Реальный DM управляет офлайн-игроком (лист/ресурсы подменены). */
+  dmActing: DmActing | null;
   chat: ChatMessage[];
   chatError: string | null;
   joinError: string | null;
@@ -192,6 +205,10 @@ export interface GameState {
     advantage?: 'a' | 'd';
   }) => void;
   setSheet: (sheet: CharacterSheet, base: CharacterSheet) => void;
+  /** DM: взять управление офлайн-игроком по его токену. */
+  startDmActing: (mapId: string, tokenId: string) => void;
+  /** DM: выйти из управления и вернуть свой лист/ресурсы. */
+  stopDmActing: () => void;
   updateResources: (updater: (resources: PlayerResources) => PlayerResources) => void;
   /** Отдых: восстановление и (для долгого) чистку эффектов считает сервер. */
   rest: (type: 'short' | 'long') => void;

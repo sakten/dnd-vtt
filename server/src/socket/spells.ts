@@ -38,7 +38,13 @@ import type { ConnCtx } from './context';
 import { fail } from './errors';
 import { findSpell } from '../spells';
 import { pushRollMessage } from './messages';
-import { rejectIfIncapacitated, rejectIfReaction, rejectIfSpellsBlocked, scopedToken } from './guards';
+import {
+  rejectIfActingInvalid,
+  rejectIfIncapacitated,
+  rejectIfReaction,
+  rejectIfSpellsBlocked,
+  scopedToken,
+} from './guards';
 import { spendTurnSlot } from './turn';
 import { casterStatsFor, spellClassFor } from './spellStats';
 import { collectSpellCast, expandChainTargets } from './spellTargeting';
@@ -57,6 +63,7 @@ export function registerSpellHandlers(ctx: ConnCtx) {
     if (rejectIfReaction(ctx)) return;
     const scope = scopedToken(ctx, mapId, tokenId);
     if (!scope) return;
+    if (rejectIfActingInvalid(ctx, scope)) return;
     const { room, token } = scope;
     if (rejectIfIncapacitated(ctx, token)) return;
     if (rejectIfSpellsBlocked(ctx, token)) return;
@@ -78,8 +85,14 @@ export function registerSpellHandlers(ctx: ConnCtx) {
     }
     let cost = spellActionCost(spell);
 
-    const isCharacter = room.controllers[ctx.playerId] === token.libraryItemId;
-    const sheet = isCharacter ? room.sheets[ctx.playerId] : undefined;
+    // Актор каста: свой персонаж или офлайн-игрок, которым управляет DM.
+    const actorId = scope.character?.playerId ?? ctx.playerId;
+    const isCharacter = !!scope.character;
+    const sheet = scope.character?.sheet;
+    const emitActorResources = () => {
+      ctx.emitResources(room, actorId);
+      if (ctx.actingPlayerId === actorId && ctx.playerId) ctx.emitResources(room, ctx.playerId);
+    };
     // Инвокация (Armor of Shadows, Mask of Many Faces…): каст без ячейки и подготовки.
     const atWill = isCharacter && !!sheet && invocationCoversSpell(sheet, spellKey);
     // Pact of the Chain: Find Familiar кастуется действием (Magic action), а не 1 час.
@@ -109,7 +122,7 @@ export function registerSpellHandlers(ctx: ConnCtx) {
     // Magic Initiate: заклинание 1 круга можно скастовать бесплатно раз в долгий отдых.
     const featGrant = sheet ? featSpellGrants(sheet.choices).find((g) => g.key === spellKey && g.level > 0) : undefined;
     const featChargeKey = featGrant ? `${featGrant.className}:freeCast` : undefined;
-    const freeCastAvailable = !!featChargeKey && manager.hasResource(room, ctx.playerId, featChargeKey, 1);
+    const freeCastAvailable = !!featChargeKey && manager.hasResource(room, actorId, featChargeKey, 1);
 
     // Метамагия: только известная опция чародея, оплата ОЧ до каста.
     let primaryMetamagic: ReturnType<typeof metamagicDef>;
@@ -195,7 +208,7 @@ export function registerSpellHandlers(ctx: ConnCtx) {
         return;
       }
       const reserve = (primaryMetamagic?.cost ?? 0) + (seeking ? 1 : 0);
-      if (!manager.hasResource(room, ctx.playerId, 'sorcerer:sorceryPoints', reserve)) {
+      if (!manager.hasResource(room, actorId, 'sorcerer:sorceryPoints', reserve)) {
         fail(ctx, 'noResource', { key: 'sorcerer:sorceryPoints', name: primaryMetamagic?.name ?? 'Метамагия' });
         return;
       }
@@ -243,7 +256,7 @@ export function registerSpellHandlers(ctx: ConnCtx) {
           fail(ctx, 'flexNotApplicable');
           return;
         }
-        flexExtraLevel = flexExtraSlotLevel(room.resources[ctx.playerId] ?? null, castLevel);
+        flexExtraLevel = flexExtraSlotLevel(room.resources[actorId] ?? null, castLevel);
         if (flexExtraLevel === undefined) {
           fail(ctx, 'flexNoSlot');
           return;
@@ -253,7 +266,7 @@ export function registerSpellHandlers(ctx: ConnCtx) {
           fail(ctx, 'flexNotApplicable');
           return;
         }
-        if (!hasExpendedLevelOneSlot(room.resources[ctx.playerId] ?? null)) {
+        if (!hasExpendedLevelOneSlot(room.resources[actorId] ?? null)) {
           fail(ctx, 'flexNoRegain');
           return;
         }
@@ -321,23 +334,23 @@ export function registerSpellHandlers(ctx: ConnCtx) {
     if (atWill) {
       // Инвокация: ячейка не тратится (действие списывается ниже общим путём).
     } else if (spell.level > 0 && freeCast && featChargeKey) {
-      manager.spendResource(room, ctx.playerId!, featChargeKey, 1);
-      ctx.emitResources(room, ctx.playerId!);
+      manager.spendResource(room, actorId, featChargeKey, 1);
+      emitActorResources();
       ctx.systemMessage(room, { code: 'spells.featCast', params: { name: token.name, spell: spell.name } });
     } else if (spell.level > 0) {
       if (className) {
-        if (!manager.spendSpellSlot(room, ctx.playerId, castLevel)) {
+        if (!manager.spendSpellSlot(room, actorId, castLevel)) {
           fail(ctx, 'noSlot');
           return;
         }
         if (flexMode === 'upcast' && flexExtraLevel !== undefined) {
-          if (!manager.spendSpellSlot(room, ctx.playerId, flexExtraLevel)) {
+          if (!manager.spendSpellSlot(room, actorId, flexExtraLevel)) {
             fail(ctx, 'flexNoSlot');
             return;
           }
         }
-        if (flexMode === 'downcast') manager.regainSpellSlot(room, ctx.playerId, 1);
-        ctx.emitResources(room, ctx.playerId);
+        if (flexMode === 'downcast') manager.regainSpellSlot(room, actorId, 1);
+        emitActorResources();
         if (flexMode === 'upcast') {
           ctx.systemMessage(room, {
             code: 'spells.flexUpcast',
@@ -363,8 +376,8 @@ export function registerSpellHandlers(ctx: ConnCtx) {
     if (!spendTurnSlot(ctx, room, mapId, token, cost)) return;
     syncCombat(room, mapId);
     if (primaryMetamagic) {
-      manager.spendResource(room, ctx.playerId, 'sorcerer:sorceryPoints', primaryMetamagic.cost);
-      ctx.emitResources(room, ctx.playerId);
+      manager.spendResource(room, actorId, 'sorcerer:sorceryPoints', primaryMetamagic.cost);
+      emitActorResources();
       if (!primaryMetamagic.automated) {
         ctx.systemMessage(room, {
           code: 'metamagic.manual',

@@ -72,6 +72,8 @@ export interface ConnCtx {
   manager: RoomManager;
   roomCode: string | null;
   playerId: string | null;
+  /** Реальный DM, временно действующий за офлайн-игрока (его лист/ресурсы). */
+  actingPlayerId: string | null;
   pendingLeaves: Map<string, ReturnType<typeof setTimeout>>;
   on: <E extends keyof ClientToServerEvents>(
     event: E,
@@ -147,6 +149,7 @@ export function createCtx(io: AppServer, socket: AppSocket, manager: RoomManager
     manager,
     roomCode: null,
     playerId: null,
+    actingPlayerId: null,
     pendingLeaves,
     on: (event, handler) => {
       socket.on(event, ((...rawArgs: unknown[]) => {

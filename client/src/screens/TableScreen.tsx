@@ -19,6 +19,7 @@ import DeploymentPanel from '../components/DeploymentPanel';
 import DrawPanel from '../components/DrawPanel';
 import InitiativeBar from '../components/InitiativeBar';
 import ResourcesPanel from '../components/ResourcesPanel';
+import DmActingBanner from '../components/DmActingBanner';
 import ActionPanel from '../components/ActionPanel';
 import AimPanel from '../components/AimPanel';
 import ReactionPrompt from '../components/ReactionPrompt';
@@ -52,6 +53,7 @@ export default function TableScreen() {
     <div className="table-screen" data-testid="table-screen">
       <TableTop />
       <Toolbar />
+      <DmActingBanner />
       {fogActive && <FogPanel />}
       {wallsActive && <WallsPanel />}
       {lightActive && <LightPanel />}

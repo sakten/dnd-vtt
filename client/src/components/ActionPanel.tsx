@@ -128,6 +128,7 @@ function Dots({ total, remaining, tone }: { total: number; remaining: number; to
 export default function ActionPanel() {
   const resources = useGameStore((s) => s.resources);
   const sheet = useGameStore((s) => s.sheet);
+  const dmActing = useGameStore((s) => s.dmActing);
   const setSheet = useGameStore((s) => s.setSheet);
   const setSheetOpen = useGameStore((s) => s.setSheetOpen);
   const runAction = useGameStore((s) => s.runAction);
@@ -1274,8 +1275,8 @@ export default function ActionPanel() {
             token={token}
             sheet={sheet}
             resources={resources ?? undefined}
-            readOnly={!controlled}
-            onOpenSheet={() => setSheetOpen(true)}
+            readOnly={!controlled || !!dmActing}
+            onOpenSheet={dmActing ? undefined : () => setSheetOpen(true)}
             onChange={(hands) => {
               const next = { ...sheet };
               if (hands) next.hands = hands;

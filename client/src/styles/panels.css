@@ -543,3 +543,31 @@ button.icon {
 .token-panel-item:hover .token-remove {
   display: block;
 }
+
+/* DM управляет офлайн-игроком: заметная плашка с выходом. */
+.dm-acting-banner {
+  position: fixed;
+  top: 10px;
+  left: 50%;
+  transform: translateX(-50%);
+  z-index: 80;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 7px 12px;
+  border: 1px solid #c9a24a;
+  border-radius: 8px;
+  background: rgba(34, 29, 18, 0.94);
+  color: #f3e3bd;
+  font-size: 13px;
+  box-shadow: 0 6px 24px rgba(0, 0, 0, 0.45);
+}
+
+.dm-acting-banner button {
+  padding: 3px 9px;
+  border: 1px solid #c9a24a;
+  border-radius: 6px;
+  background: transparent;
+  color: inherit;
+  cursor: pointer;
+}

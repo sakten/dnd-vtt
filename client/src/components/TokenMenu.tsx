@@ -15,7 +15,7 @@ import { acBreakdownOf, acTipOf } from '../lib/ac';
 import { t, type MessageKey } from '../i18n';
 import { effectDurationText, effectSummaryText } from '../i18n/domain';
 import { useMapToken } from '../store/hooks';
-import { useCanControlId, useIsDm } from '../lib/control';
+import { useCanControlId, useIsDm, useIsRealDm } from '../lib/control';
 import { thumbUrl } from '../lib/imageVariants';
 import { tokenMenuPatch, tokenMenuSnapshot, type TokenMenuSnapshot } from '../lib/tokenMenuDraft';
 import { useSpellByKey } from '../lib/useSpells';
@@ -54,6 +54,9 @@ export default function TokenMenu() {
   const socket = useGameStore((s) => s.socket);
   const viewMapId = useGameStore((s) => s.viewMapId);
   const isDm = useIsDm();
+  const isRealDm = useIsRealDm();
+  const dmActing = useGameStore((s) => s.dmActing);
+  const startDmActing = useGameStore((s) => s.startDmActing);
   const canEdit = useCanControlId(menuId);
   const spellByKey = useSpellByKey();
   const wildUses = useGameStore(
@@ -307,12 +310,26 @@ export default function TokenMenu() {
                   {draft.owner ? t('ui.token.playerTokenOwner', { owner: draft.owner }) : t('ui.token.playerToken')}
                 </span>
               )}
-              {isDm && draft.isPlayerToken && (
+              {isRealDm && draft.isPlayerToken && (
                 <button type="button" className="tm-link-btn" onClick={openPlayerSheet}>
                   {t('ui.token.playerSheet')}
                 </button>
               )}
-              {isDm && sheetMissing && <span className="hint">{t('ui.token.playerSheetNone')}</span>}
+              {isRealDm && draft.isPlayerToken && !dmActing && (
+                <button
+                  type="button"
+                  className="tm-link-btn"
+                  onClick={() => {
+                    if (!viewMapId) return;
+                    useGameStore.setState({ selectedTokenId: token.id });
+                    startDmActing(viewMapId, token.id);
+                    close(null);
+                  }}
+                >
+                  {t('ui.token.actAs')}
+                </button>
+              )}
+              {isRealDm && sheetMissing && <span className="hint">{t('ui.token.playerSheetNone')}</span>}
             </div>
           </div>
           <button className="tm-close" aria-label={t('ui.common.close')} onClick={() => close(null)}>

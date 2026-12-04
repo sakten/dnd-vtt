@@ -18,7 +18,13 @@ import {
 import { rollDice } from 'shared';
 import type { ConnCtx } from './context';
 import { fail } from './errors';
-import { rejectIfIncapacitated, rejectIfReaction, scopedToken, type Scope } from './guards';
+import {
+  rejectIfActingInvalid,
+  rejectIfIncapacitated,
+  rejectIfReaction,
+  scopedToken,
+  type Scope,
+} from './guards';
 import { validateAreaOrigin, validateCreatureTargets } from './targeting';
 import { shapeStatblock } from '../room/shape';
 import { checkPartsForToken } from '../room/effects';
@@ -114,7 +120,9 @@ export function registerActionHandlers(ctx: ConnCtx) {
       if (rejectIfReaction(ctx)) return;
       const scope = scopedToken(ctx, mapId, tokenId);
       if (!scope) return;
+      if (rejectIfActingInvalid(ctx, scope)) return;
       const { room, token, character } = scope;
+      const actorId = character?.playerId ?? ctx.playerId!;
       if (rejectIfIncapacitated(ctx, token)) return;
       // Изгнанные (Banishment) — не на поле: целью действия быть не могут.
       const requested = Array.isArray(targetIds) ? targetIds.filter((id): id is string => typeof id === 'string') : [];
@@ -272,7 +280,7 @@ export function registerActionHandlers(ctx: ConnCtx) {
           origin,
           direction,
           author,
-          playerId: ctx.playerId!,
+          playerId: actorId,
           legendarySlot,
           legendaryCost,
           slot,
@@ -298,7 +306,7 @@ export function registerActionHandlers(ctx: ConnCtx) {
         anchoredOrigin,
         direction,
         author,
-        playerId: ctx.playerId!,
+        playerId: actorId,
         advantage,
       });
     });

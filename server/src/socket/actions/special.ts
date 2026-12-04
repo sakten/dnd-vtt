@@ -111,6 +111,7 @@ export function useSpecialAction(ctx: ConnCtx, args: SpecialActionInput): void {
   if (payKey && resourceCost) {
     manager.spendResource(room, playerId, payKey, resourceCost);
     ctx.emitResources(room, playerId);
+    if (ctx.actingPlayerId === playerId && ctx.playerId) ctx.emitResources(room, ctx.playerId);
   }
 
   // Спецдействия со своей серверной логикой (обмен, раскрытие защит, кэнсэй).

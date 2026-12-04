@@ -64,6 +64,7 @@ export const createRoomSlice: Slice<Pick<GameState, 'init' | 'disposeSocket' | '
         sheet: sheet ?? null,
         resources: resources ?? null,
         currentCharacterId: room.controllers?.[selfId] ?? null,
+        dmActing: null,
         chat: room.chat,
         joinError: null,
       });
@@ -110,6 +111,7 @@ export const createRoomSlice: Slice<Pick<GameState, 'init' | 'disposeSocket' | '
         joinError,
         resources: null,
         currentCharacterId: null,
+        dmActing: null,
         critHit: null,
       });
     },
