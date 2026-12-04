@@ -56,6 +56,23 @@ describe('token:update права', () => {
     expect(token.elevation).toBe(15);
   });
 
+  it('DM двигает и меняет HP токена игрока', () => {
+    const room = makeRoom(
+      [makeToken('t1', { libraryItemId: 'lib1', isPlayerToken: true, x: 25, y: 25, hpMax: '20', hpCurrent: 20 })],
+      { p1: 'lib1' }
+    );
+    const f = makeCtx(room, { dm: true });
+    registerTokenHandlers(f.ctx);
+    const token = room.scene.maps[0]!.tokens[0]!;
+
+    f.invoke('token:move', { mapId: 'm1', id: 't1', x: 175, y: 175 });
+    f.invoke('token:hp', { mapId: 'm1', id: 't1', delta: -5 });
+
+    expect(token.x).toBe(175);
+    expect(token.y).toBe(175);
+    expect(token.hpCurrent).toBe(15);
+  });
+
   it('ресайз не налезает на другой токен', () => {
     const room = makeRoom(
       [

@@ -79,4 +79,24 @@ export function registerSheetHandlers(ctx: ConnCtx) {
       mergeSheetDraft(current, payload.base as Partial<CharacterSheet>, payload.sheet as Partial<CharacterSheet>)
     );
   });
+
+  // DM read-only: лист игрока по выставленному на карте токену. Привязка идёт
+  // через room.controllers (libraryItemId → playerId), а не через клиентский id.
+  ctx.on('sheet:get', ({ mapId, tokenId }, cb) => {
+    const room = ctx.getRoom();
+    if (!ctx.isDm() || !room || typeof mapId !== 'string' || typeof tokenId !== 'string') {
+      cb({ sheet: null });
+      return;
+    }
+    const token = ctx.manager.findToken(room, mapId, tokenId);
+    const playerId = token?.libraryItemId
+      ? Object.keys(room.controllers).find((id) => room.controllers[id] === token.libraryItemId)
+      : undefined;
+    const sheet = playerId ? room.sheets[playerId] : undefined;
+    cb({
+      sheet: sheet ?? null,
+      ...(playerId ? { playerId } : {}),
+      ...(playerId ? { playerName: room.players.find((p) => p.id === playerId)?.name } : {}),
+    });
+  });
 }

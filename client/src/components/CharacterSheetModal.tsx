@@ -8,6 +8,7 @@ import {
   type ClassLevel,
   type RaceSelection,
   type SkillLevel,
+  type Token,
 } from 'shared/domain';
 import {
   CLASS_LIST,
@@ -41,15 +42,28 @@ import SpellsPanel from './SpellsPanel';
 interface Props {
   open: boolean;
   onClose: () => void;
+  /** Чужой лист (DM read-only); undefined — свой лист из стора. */
+  sheetOverride?: CharacterSheet | null;
+  /** Токен для иммунитетов/эффектов в чужом листе. */
+  tokenOverride?: Token | null;
+  readOnly?: boolean;
 }
 
-export default function CharacterSheetModal({ open, onClose }: Props) {
+export default function CharacterSheetModal({
+  open,
+  onClose,
+  sheetOverride,
+  tokenOverride,
+  readOnly = false,
+}: Props) {
   const stored = useGameStore((s) => s.sheet);
   const setSheet = useGameStore((s) => s.setSheet);
   const [draft, setDraft] = useState<CharacterSheet | null>(null);
   const baseRef = useRef<CharacterSheet | null>(null);
   const [tab, setTab] = useState<'main' | 'spells' | 'talents'>('main');
-  const characterToken = useCharacterToken();
+  const ownToken = useCharacterToken();
+  const characterToken = tokenOverride !== undefined ? tokenOverride : ownToken;
+  const sourceSheet = sheetOverride !== undefined ? sheetOverride : stored;
   const immuneConditions = characterToken
     ? [
         ...new Set([
@@ -61,7 +75,7 @@ export default function CharacterSheetModal({ open, onClose }: Props) {
 
   useEffect(() => {
     if (!open) return;
-    const base = stored ? normalizeSheet(stored) : defaultSheet();
+    const base = sourceSheet ? normalizeSheet(sourceSheet) : defaultSheet();
     if (!base.name.trim()) {
       const { players, selfId } = useGameStore.getState();
       const me = players.find((p) => p.id === selfId);
@@ -70,8 +84,8 @@ export default function CharacterSheetModal({ open, onClose }: Props) {
     baseRef.current = structuredClone(base);
     setDraft(structuredClone(base));
     setTab('main');
-    // eslint-disable-next-line react-hooks/exhaustive-deps -- сбрасываем черновик только при открытии
-  }, [open]);
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- сбрасываем черновик при открытии/смене листа
+  }, [open, sheetOverride]);
 
   if (!open || !draft) return null;
 
@@ -137,6 +151,7 @@ export default function CharacterSheetModal({ open, onClose }: Props) {
           </button>
         </div>
         <div className="sheet-body">
+        <fieldset className="sheet-readonly" disabled={readOnly}>
         {tab === 'main' && (
         <>
         <label className="field">
@@ -400,18 +415,25 @@ export default function CharacterSheetModal({ open, onClose }: Props) {
             />
           </>
         )}
+        </fieldset>
         </div>
 
         <div className="modal-actions">
-          <button
-            className="primary"
-            onClick={() => {
-              if (baseRef.current) setSheet(draft, baseRef.current);
-              onClose();
-            }}
-          >
-            {t('ui.common.save')}
-          </button>
+          {readOnly ? (
+            <button className="primary" onClick={onClose}>
+              {t('ui.common.close')}
+            </button>
+          ) : (
+            <button
+              className="primary"
+              onClick={() => {
+                if (baseRef.current) setSheet(draft, baseRef.current);
+                onClose();
+              }}
+            >
+              {t('ui.common.save')}
+            </button>
+          )}
         </div>
     </Modal>
   );

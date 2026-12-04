@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { type CharacterSheet } from 'shared/domain';
 import { normalizeSheet } from 'shared';
 import { makeConnCtx } from '../test/ctx';
-import { makeResources, makeRoom } from '../test/fixtures';
+import { makeResources, makeRoom, makeToken } from '../test/fixtures';
 import { registerSheetHandlers } from './sheet';
 
 function sheet(className: string): CharacterSheet {
@@ -83,5 +83,56 @@ describe('sheet:patch: merge с базой', () => {
     f.invoke('sheet:patch', { base, sheet: draft });
 
     expect(room.sheets.p1!.race).toBeUndefined();
+  });
+});
+
+describe('sheet:get: DM read-only', () => {
+  function roomWithPlayerSheet() {
+    const room = makeRoom({ controllers: { p1: 'lib1' } });
+    room.scene.maps[0]!.tokens.push(makeToken('t1', { libraryItemId: 'lib1' }));
+    room.sheets.p1 = sheet('wizard');
+    room.resources.p1 = makeResources();
+    return room;
+  }
+
+  it('DM получает лист игрока по выставленному токену', () => {
+    const room = roomWithPlayerSheet();
+    const f = makeConnCtx(room, { dm: true });
+    registerSheetHandlers(f.ctx);
+    let result: { sheet: CharacterSheet | null; playerId?: string } | undefined;
+
+    f.invoke('sheet:get', { mapId: 'm1', tokenId: 't1' }, (res) => {
+      result = res;
+    });
+
+    expect(result?.playerId).toBe('p1');
+    expect(result?.sheet?.name).toBe('Иван');
+  });
+
+  it('игрок не получает чужой лист', () => {
+    const room = roomWithPlayerSheet();
+    const f = makeConnCtx(room, { playerId: 'p2' });
+    registerSheetHandlers(f.ctx);
+    let result: { sheet: CharacterSheet | null } | undefined;
+
+    f.invoke('sheet:get', { mapId: 'm1', tokenId: 't1' }, (res) => {
+      result = res;
+    });
+
+    expect(result?.sheet).toBeNull();
+  });
+
+  it('токен без контроллера возвращает null', () => {
+    const room = makeRoom();
+    room.scene.maps[0]!.tokens.push(makeToken('t1'));
+    const f = makeConnCtx(room, { dm: true });
+    registerSheetHandlers(f.ctx);
+    let result: { sheet: CharacterSheet | null } | undefined;
+
+    f.invoke('sheet:get', { mapId: 'm1', tokenId: 't1' }, (res) => {
+      result = res;
+    });
+
+    expect(result?.sheet).toBeNull();
   });
 });

@@ -475,6 +475,8 @@ export const ru = {
 
   'ui.token.noName': 'Без имени',
   'ui.token.playerToken': 'Токен игрока',
+  'ui.token.playerSheet': 'Лист персонажа',
+  'ui.token.playerSheetNone': 'У этого игрока нет листа',
   'ui.token.playerTokenOwner': 'Токен игрока: {owner}',
   'ui.token.unlinkCharacter': 'Отвязать персонажа',
   'ui.token.makeMyCharacter': 'Сделать моим персонажем',

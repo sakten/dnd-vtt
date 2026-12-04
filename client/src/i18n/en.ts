@@ -478,6 +478,8 @@ export const en: Partial<Record<MessageKey, string>> = {
 
   'ui.token.noName': 'Unnamed',
   'ui.token.playerToken': 'Player token',
+  'ui.token.playerSheet': 'Character sheet',
+  'ui.token.playerSheetNone': 'This player has no character sheet',
   'ui.token.playerTokenOwner': 'Player token: {owner}',
   'ui.token.unlinkCharacter': 'Unlink character',
   'ui.token.makeMyCharacter': 'Make it my character',

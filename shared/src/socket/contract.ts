@@ -231,6 +231,11 @@ export interface ClientToServerEvents {
   'sheet:update': (sheet: CharacterSheet) => void;
   /** Патч листа: сервер применяет только ключи, изменённые относительно `base`. */
   'sheet:patch': (payload: { sheet: CharacterSheet; base: CharacterSheet }) => void;
+  /** DM: read-only лист игрока по его токену (контроллер в room.controllers). */
+  'sheet:get': (
+    payload: { mapId: string; tokenId: string },
+    cb: (res: { sheet: CharacterSheet | null; playerId?: string; playerName?: string }) => void
+  ) => void;
   'resources:update': (resources: PlayerResources) => void;
   /** Патч ресурсов: `base` — снимок до правки, `resources` — черновик; сервер трёхсторонне мержит с текущим состоянием. */
   'resources:patch': (payload: { base: PlayerResources; resources: PlayerResources; baseRev: number }) => void;

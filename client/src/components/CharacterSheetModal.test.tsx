@@ -90,6 +90,26 @@ describe('CharacterSheetModal', () => {
     expect(container.firstChild).toBeNull();
   });
 
+  it('read-only: показывает чужой лист, скрывает сохранение и блокирует поля', () => {
+    const onClose = vi.fn();
+    const foreign = { ...defaultSheet(), name: 'Чужой герой' };
+    render(
+      <CharacterSheetModal
+        open
+        onClose={onClose}
+        sheetOverride={foreign}
+        tokenOverride={makeToken('t1')}
+        readOnly
+      />
+    );
+
+    expect(screen.getByDisplayValue('Чужой герой')).toBeTruthy();
+    expect(screen.queryByRole('button', { name: 'Сохранить' })).toBeNull();
+    // В браузере disabled fieldset блокирует все поля; JSDOM не пробрасывает disabled на input.
+    expect((document.querySelector('fieldset.sheet-readonly') as HTMLFieldSetElement).disabled).toBe(true);
+    expect(screen.getByRole('button', { name: 'Закрыть' })).toBeTruthy();
+  });
+
   it('поле «Попадание» атаки редактируется и уходит в sheet:patch (кэнсэй-монах)', () => {
     useGameStore.setState({
       sheet: {

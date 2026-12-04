@@ -24,6 +24,22 @@
   flex-shrink: 0;
 }
 
+/* Тело карточки — fieldset (disabled в read-only); внутри та же flex-колонка. */
+.modal.sheet-modal > .sheet-body > .sheet-readonly {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  flex: 1 0 auto;
+  border: 0;
+  margin: 0;
+  padding: 0;
+  min-width: 0;
+}
+
+.modal.sheet-modal > .sheet-body > .sheet-readonly > * {
+  flex-shrink: 0;
+}
+
 .sheet-modal > * {
   flex-shrink: 0;
 }

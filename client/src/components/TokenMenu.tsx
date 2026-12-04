@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from 'react';
 import {
   DEFAULT_SPEED,
   statNumber,
+  type CharacterSheet,
   type ConditionInstance,
   type Faction,
   type Sense,
@@ -19,6 +20,7 @@ import { thumbUrl } from '../lib/imageVariants';
 import { tokenMenuPatch, tokenMenuSnapshot, type TokenMenuSnapshot } from '../lib/tokenMenuDraft';
 import { useSpellByKey } from '../lib/useSpells';
 import AttacksForm from './AttacksForm';
+import CharacterSheetModal from './CharacterSheetModal';
 import ConditionChips from './ConditionChips';
 import ConditionsForm from './ConditionsForm';
 import DamageDefensesForm from './DamageDefensesForm';
@@ -49,6 +51,8 @@ export default function TokenMenu() {
   const setCurrentCharacter = useGameStore((s) => s.setCurrentCharacter);
   const sheet = useGameStore((s) => s.sheet);
   const currentCharacterId = useGameStore((s) => s.currentCharacterId);
+  const socket = useGameStore((s) => s.socket);
+  const viewMapId = useGameStore((s) => s.viewMapId);
   const isDm = useIsDm();
   const canEdit = useCanControlId(menuId);
   const spellByKey = useSpellByKey();
@@ -72,6 +76,8 @@ export default function TokenMenu() {
   const [statblock, setStatblock] = useState<TokenStatblock | undefined>(undefined);
   const [saved, setSaved] = useState(false);
   const [shapeOpen, setShapeOpen] = useState(false);
+  const [playerSheet, setPlayerSheet] = useState<{ sheet: CharacterSheet; playerName?: string } | null>(null);
+  const [sheetMissing, setSheetMissing] = useState(false);
 
   useEffect(() => {
     if (!menuId || !token) return;
@@ -237,7 +243,17 @@ export default function TokenMenu() {
     setConditions(nextConditions);
   };
 
+  const openPlayerSheet = () => {
+    if (!socket || !token || !viewMapId) return;
+    setSheetMissing(false);
+    socket.emit('sheet:get', { mapId: viewMapId, tokenId: token.id }, (res) => {
+      if (res.sheet) setPlayerSheet({ sheet: res.sheet, playerName: res.playerName });
+      else setSheetMissing(true);
+    });
+  };
+
   return (
+    <>
     <Modal onClose={() => close(null)} className="token-modal">
         <div className="tm-header">
           <div className="tm-portrait">
@@ -291,6 +307,12 @@ export default function TokenMenu() {
                   {draft.owner ? t('ui.token.playerTokenOwner', { owner: draft.owner }) : t('ui.token.playerToken')}
                 </span>
               )}
+              {isDm && draft.isPlayerToken && (
+                <button type="button" className="tm-link-btn" onClick={openPlayerSheet}>
+                  {t('ui.token.playerSheet')}
+                </button>
+              )}
+              {isDm && sheetMissing && <span className="hint">{t('ui.token.playerSheetNone')}</span>}
             </div>
           </div>
           <button className="tm-close" aria-label={t('ui.common.close')} onClick={() => close(null)}>
@@ -595,5 +617,15 @@ export default function TokenMenu() {
           </button>
         </div>
     </Modal>
+    {playerSheet && (
+      <CharacterSheetModal
+        open
+        onClose={() => setPlayerSheet(null)}
+        sheetOverride={playerSheet.sheet}
+        tokenOverride={token}
+        readOnly
+      />
+    )}
+    </>
   );
 }
