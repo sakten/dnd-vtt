@@ -44,6 +44,7 @@ export function scopedToken(ctx: ConnCtx, mapId: unknown, tokenId: unknown, opts
     !!actingPlayer &&
     isRealDm(room, playerId) &&
     !actingPlayer.socketId &&
+    actingPlayer.isConnected !== true &&
     room.controllers[actingId] === token.libraryItemId;
   const characterId = selfCharacterId ?? (actingValid ? actingId : null);
   const character = characterId
@@ -56,7 +57,14 @@ export function scopedToken(ctx: ConnCtx, mapId: unknown, tokenId: unknown, opts
 export function rejectIfActingInvalid(ctx: ConnCtx, scope: Scope): boolean {
   if (!ctx.actingPlayerId) return false;
   const target = scope.room.players.find((p) => p.id === ctx.actingPlayerId);
-  if (scope.character?.playerId === ctx.actingPlayerId && target && !target.socketId) return false;
+  if (
+    scope.character?.playerId === ctx.actingPlayerId &&
+    target &&
+    !target.socketId &&
+    target.isConnected !== true
+  ) {
+    return false;
+  }
   ctx.actingPlayerId = null;
   fail(ctx, 'playerOnline');
   return true;

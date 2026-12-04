@@ -129,7 +129,7 @@ export function registerSheetHandlers(ctx: ConnCtx) {
       cb({ error: { code: 'sheetNotFound' } });
       return;
     }
-    if (player.socketId) {
+    if (player.socketId || player.isConnected === true) {
       fail(ctx, 'playerOnline');
       cb({ error: { code: 'playerOnline' } });
       return;
