@@ -1,7 +1,6 @@
 import type { GameState } from '../store/types';
 import { t } from '../i18n';
 import { errorText } from '../i18n/errors';
-import { newId } from '../lib/id';
 import type { AppSocket } from './socket';
 
 const HEARTBEAT_MS = 60000;
@@ -60,8 +59,6 @@ export function attachSocketBridge(socket: AppSocket, get: () => GameState): () 
     }
   }, HEARTBEAT_MS);
 
-  const inviteCode = new URLSearchParams(window.location.search).get('room')?.toUpperCase() ?? '';
-
   socket.on('connect', () => {
     const state = get();
     state.onConnected();
@@ -70,18 +67,11 @@ export function attachSocketBridge(socket: AppSocket, get: () => GameState): () 
       joinRoomWithTimeout(socket, { code: state.roomCode, name, clientId: state.selfId }, (message) =>
         get().onRoomClosed(message)
       );
-      return;
     }
-    if (inviteCode) {
-      const name = localStorage.getItem('vtt-name') ?? '';
-      if (!name) return;
-      const playerId = localStorage.getItem('vtt-player') ?? newId();
-      localStorage.setItem('vtt-player', playerId);
-      joinRoomWithTimeout(socket, { code: inviteCode, name, clientId: playerId }, (message) => {
-        get().onJoinError(message);
-        clearRoomParam();
-      });
-    }
+    // По invite-ссылке не входим автоматически: в localStorage мог остаться
+    // игрок с другого устройства/сессии, и вход сохранённым именем создавал
+    // нового игрока раньше, чем человек успевал ввести своё имя.
+    // Комнату и имя предзаполняет JoinScreen — вход только по явному клику.
   });
   socket.on('disconnect', () => get().onDisconnected());
   socket.on('connect_error', () => get().onConnectError());

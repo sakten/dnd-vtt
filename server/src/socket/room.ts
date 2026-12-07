@@ -53,7 +53,13 @@ export function registerRoomHandlers(ctx: ConnCtx) {
       // канонически: раскладка, невидимые символы и Unicode-форма не должны
       // создавать второго игрока «с тем же именем».
       const byClient = room.players.find((p) => p.clientId === playerId || p.id === playerId);
-      const byName = room.players.find((p) => playerNameKey(p.name) === nameKey);
+      // Одноимённые записи — легаси-дубли: живой аккаунт важнее (даст nameTaken),
+      // затем настоящий персонаж с листом/выбранным токеном, а не пустой дубль.
+      const nameMatches = room.players.filter((p) => playerNameKey(p.name) === nameKey);
+      const byName =
+        nameMatches.find((p) => p.socketId !== null) ??
+        nameMatches.find((p) => room.sheets[p.id] || room.controllers[p.id]) ??
+        nameMatches[0];
       const existing = byClient ?? byName;
       if (existing) {
         const sameBrowser = existing === byClient;

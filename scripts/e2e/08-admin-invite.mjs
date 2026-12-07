@@ -13,9 +13,14 @@ check(page3Role === 'dm', 'создание из страницы ведущег
 await S.ctx3.close();
 
 await S.page2.goto(`${S.BASE}?room=${codeY}`, { waitUntil: 'domcontentloaded' });
+await S.page2.waitForSelector('[data-testid="join-card"]');
+const p2Inputs = await S.page2.$$('[data-testid="join-card"] input');
+if (!(await p2Inputs[0].evaluate((el) => el.value.trim()))) await p2Inputs[0].type('Второй');
+const joinBtn2 = await findButton(S.page2, '[data-testid="join-actions"] button.primary', 'Войти');
+await joinBtn2.click();
 await S.page2.waitForSelector('[data-testid="table-screen"]');
 const joinedCode = await S.page2.evaluate(() => window.__vtt.getState().roomCode);
-check(joinedCode === codeY, `инвайт-ссылка приоритетнее сохранённой комнаты (перешёл в ${joinedCode})`);
+check(joinedCode === codeY, `инвайт-ссылка предзаполняет код комнаты (перешёл в ${joinedCode})`);
 
 await S.page2.goto(S.BASE, { waitUntil: 'domcontentloaded' });
 await S.page2.waitForSelector('[data-testid="join-card"]');
@@ -75,6 +80,11 @@ await page5.evaluateOnNewDocument(
   { id: dmPlayerId, name: dmName }
 );
 await page5.goto(`${S.BASE}?room=${S.code}`, { waitUntil: 'domcontentloaded' });
+await page5.waitForSelector('[data-testid="join-card"]');
+const p5Inputs = await page5.$$('[data-testid="join-card"] input');
+if (!(await p5Inputs[0].evaluate((el) => el.value.trim()))) await p5Inputs[0].type(dmName || 'Третий');
+const joinBtn5 = await findButton(page5, '[data-testid="join-actions"] button.primary', 'Войти');
+await joinBtn5.click();
 await page5.waitForSelector('[data-testid="table-screen"]');
 await waitFor(page5, () => window.__vtt && window.__vtt.getState().role === 'dm' && document.querySelectorAll('canvas').length > 0, 8000);
 const inviteState = await page5.evaluate(() => ({
@@ -82,7 +92,7 @@ const inviteState = await page5.evaluate(() => ({
   hasDead: window.__vtt.getState().scene.maps.some((m) => m.tokens.some((t) => t.hpCurrent === 0)),
 }));
 const inviteCanvases = await page5.$$eval('canvas', (els) => els.length);
-check(inviteState.role === 'dm', 'автовход по инвайт-ссылке с сохранённым именем даёт роль DM');
+check(inviteState.role === 'dm', 'вход по инвайт-ссылке с сохранённым аккаунтом даёт роль DM');
 check(inviteState.hasDead && inviteCanvases > 0, 'стол с мёртвым токеном отрисовался при автовходе');
 await ctx5.close();
 
