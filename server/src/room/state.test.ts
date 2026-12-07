@@ -33,7 +33,9 @@ describe('toPersistedRoom', () => {
         'testMode',
       ].sort()
     );
-    expect(persisted.players).toEqual([{ id: 'p1', name: 'P1', role: 'player', rollAnimChance: 0 }]);
+    expect(persisted.players).toEqual([
+      { id: 'p1', name: 'P1', role: 'player', rollAnimChance: 0, clientId: 'c1' },
+    ]);
     expect(persisted.players[0]).not.toHaveProperty('socketId');
     expect(persisted.players[0]).not.toHaveProperty('isConnected');
     expect(persisted.scene).not.toBe(room.scene);

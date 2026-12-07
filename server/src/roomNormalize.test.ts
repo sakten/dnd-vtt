@@ -178,12 +178,21 @@ describe('hydrateRoom', () => {
     expect(room.controllers).toEqual({ p1: 'l1' });
   });
 
-  it('игроки становятся отключёнными без socketId', () => {
+  it('игроки становятся отключёнными без socketId, clientId сохраняется', () => {
     const room = hydrateRoom(
-      base({ players: [{ id: 'p1', name: 'A', role: 'player' }] })
+      base({ players: [{ id: 'p1', name: 'A', role: 'player', clientId: 'c1' }] })
     );
 
-    expect(room.players[0]).toMatchObject({ id: 'p1', name: 'A', role: 'player', isConnected: false, socketId: null });
+    expect(room.players[0]).toMatchObject({
+      id: 'p1',
+      name: 'A',
+      role: 'player',
+      clientId: 'c1',
+      isConnected: false,
+      socketId: null,
+    });
+    // clientId — durable-связь браузера: переживает сохранение и перезагрузку.
+    expect(hydrateRoom(toPersistedRoom(room)).players[0]!.clientId).toBe('c1');
   });
 
   it('resources по умолчанию пусты', () => {

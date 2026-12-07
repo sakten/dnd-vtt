@@ -10,8 +10,10 @@ import type {
 } from 'shared/domain';
 import type { Room } from '../roomTypes';
 
-/** Игрок в persisted-формате: без socketId/isConnected и прочих runtime-полей. */
-export type PersistedRoomPlayer = Pick<Player, 'id' | 'name' | 'role' | 'rollAnimChance'>;
+/** Игрок в persisted-формате: без socketId/isConnected; clientId — durable-связь браузера. */
+export type PersistedRoomPlayer = Pick<Player, 'id' | 'name' | 'role' | 'rollAnimChance'> & {
+  clientId?: string | null;
+};
 
 /**
  * Формат комнаты на диске. Явный контракт, а не Omit<Room>: runtime-поля
@@ -48,6 +50,7 @@ export function toPersistedRoom(room: Room): PersistedRoom {
       name: p.name,
       role: p.role,
       rollAnimChance: p.rollAnimChance ?? 0,
+      clientId: p.clientId ?? null,
     })),
     nextZ: room.nextZ,
     resources: room.resources,

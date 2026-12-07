@@ -65,7 +65,7 @@ File-level индекс: сначала «симптом → файл», зат�
 ## server
 
 - Вход и инфраструктура: `src/index.ts` (Express/Socket.IO/статика/uploads/health), `config.ts` (env), `store.ts` (персистентность комнат), `rooms.ts` (`RoomManager`), `roomNormalize.ts` (`hydrateRoom`), `socket.ts` (подключение и `ping`).
-- `src/room/` — `actor` (кто действует), `tokens` (контроль/перемещение), `combat`, `effects` (жизненный цикл эффектов/спасброски/изгнание), `resources`, `shape` (Wild Shape/формы), `helpers`.
+- `src/room/` — `actor` (кто действует), `playerName` (канонический ключ имени для входа), `tokens` (контроль/перемещение), `combat`, `effects` (жизненный цикл эффектов/спасброски/изгнание), `resources`, `shape` (Wild Shape/формы), `helpers`.
 - `src/socket/` — регистраторы по доменам:
   - сессия/комната: `room`, `admin`, `chat`, `dice`, `rollAnim`;
   - карта: `map` (туман/сетка/свет/видимость/расстановка), `doors`, `draw`;

@@ -3,6 +3,7 @@ import { LEAVE_GRACE_MS } from './constants';
 import type { ConnCtx } from './context';
 import { adminTokenOk } from './admin';
 import { asBool, asString, asTrimmedString } from './decode';
+import { playerNameKey } from '../room/playerName';
 import { clearSurrounded, syncSurrounded } from './surrounded';
 
 export function registerRoomHandlers(ctx: ConnCtx) {
@@ -42,15 +43,17 @@ export function registerRoomHandlers(ctx: ConnCtx) {
         return;
       }
       const safeName = asTrimmedString(name, 30) ?? '';
-      if (!safeName) {
+      const nameKey = playerNameKey(safeName);
+      if (!safeName || !nameKey) {
         cb({ error: { code: 'badRequest' } });
         return;
       }
       // Аккаунт: сначала свой браузер (clientId/id — лист мог переименовать игрока),
-      // затем имя как логин (вход с другого браузера после выхода).
-      const nameKey = safeName.toLocaleLowerCase();
+      // затем имя как логин (вход с другого браузера после выхода). Имя сравниваем
+      // канонически: раскладка, невидимые символы и Unicode-форма не должны
+      // создавать второго игрока «с тем же именем».
       const byClient = room.players.find((p) => p.clientId === playerId || p.id === playerId);
-      const byName = room.players.find((p) => p.name.trim().toLocaleLowerCase() === nameKey);
+      const byName = room.players.find((p) => playerNameKey(p.name) === nameKey);
       const existing = byClient ?? byName;
       if (existing) {
         const sameBrowser = existing === byClient;
