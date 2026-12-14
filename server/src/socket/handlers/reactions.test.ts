@@ -861,6 +861,96 @@ describe('реакции (R1)', () => {
     expect(combatOf(room).turns.e1!.reactionUsed).toBe(false);
   });
 
+  it('Направленный удар не срабатывает на натуральной 1 (автопромах)', () => {
+    const room = makeRoom(
+      [
+        makeToken('t1', { libraryItemId: 'lib1', x: 100, y: 100, hpMax: '30', hpCurrent: 30 }),
+        makeToken('t2', { x: 150, y: 100, hpMax: '30', hpCurrent: 30, ac: '15' }),
+      ],
+      { p1: 'lib1' }
+    );
+    room.players.push({ id: 'p1', name: 'P1', role: 'player', isConnected: true, socketId: null });
+    room.sheets.p1 = {
+      ...casterSheet(),
+      abilities: { ...casterSheet().abilities, wis: 16 },
+      classes: [{ className: 'cleric', level: 3, subclass: 'war' }],
+      spells: [],
+      attacks: [melee('Молот', 'd20+5')],
+    };
+    room.resources.p1 = {
+      ...casterResources(),
+      spellSlots: [],
+      resources: [
+        {
+          id: 'r1',
+          key: 'cleric:channelDivinity',
+          name: 'Проведение божественности',
+          current: 2,
+          max: 2,
+          reset: 'short',
+        },
+      ],
+    };
+    const rand = vi.spyOn(Math, 'random').mockReturnValue(0); // d20 = 1 — автопромах
+    const f = makeCtx(room, { playerId: 'p1' });
+    registerActionHandlers(f.ctx);
+    registerReactionHandlers(f.ctx);
+
+    f.invoke('action:use', { mapId: 'm1', tokenId: 't1', actionId: 'attack', attackIndex: 0, targetIds: ['t2'] });
+    rand.mockRestore();
+
+    expect(pendingOffers('TEST')).toHaveLength(0);
+    expect(room.scene.maps[0]!.tokens[1]!.hpCurrent).toBe(30);
+    expect(room.resources.p1!.resources[0]!.current).toBe(2);
+  });
+
+  it('Направленный удар не срабатывает на натуральной 1 у заклинательной атаки', () => {
+    const room = makeRoom(
+      [
+        makeToken('t1', { libraryItemId: 'lib1', x: 100, y: 100, hpMax: '30', hpCurrent: 30 }),
+        makeToken('t2', { x: 150, y: 100, hpMax: '30', hpCurrent: 30, ac: '15' }),
+      ],
+      { p1: 'lib1' }
+    );
+    room.players.push({ id: 'p1', name: 'P1', role: 'player', isConnected: true, socketId: null });
+    room.sheets.p1 = {
+      ...casterSheet(),
+      abilities: { ...casterSheet().abilities, wis: 16 },
+      classes: [{ className: 'cleric', level: 3, subclass: 'war' }],
+      spells: [{ key: 'XPHB:Fire Bolt', className: 'cleric' }],
+    };
+    room.resources.p1 = {
+      ...casterResources(),
+      spellSlots: [],
+      resources: [
+        {
+          id: 'r1',
+          key: 'cleric:channelDivinity',
+          name: 'Проведение божественности',
+          current: 2,
+          max: 2,
+          reset: 'short',
+        },
+      ],
+    };
+    const rand = vi.spyOn(Math, 'random').mockReturnValue(0); // d20 = 1 — автопромах
+    const f = makeCtx(room, { playerId: 'p1' });
+    registerSpellHandlers(f.ctx);
+    registerReactionHandlers(f.ctx);
+
+    f.invoke('spell:cast', {
+      mapId: 'm1',
+      tokenId: 't1',
+      spellKey: 'XPHB:Fire Bolt',
+      targetIds: ['t2'],
+    });
+    rand.mockRestore();
+
+    expect(pendingOffers('TEST')).toHaveLength(0);
+    expect(room.scene.maps[0]!.tokens[1]!.hpCurrent).toBe(30);
+    expect(room.resources.p1!.resources[0]!.current).toBe(2);
+  });
+
   it('Направленный удар после Щита: попадание стало промахом — окно промаха и +10', () => {
     const room = makeRoom(
       [

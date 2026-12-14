@@ -79,17 +79,19 @@ export function acAfterMods(baseAc: number, mods: WeaponDamageMods | undefined):
 
 /**
  * Итог броска после окна промаха (переброс за вдохновение/бонус): попадание,
- * если добавка реально подняла бросок выше AC; иначе null.
+ * если добавка реально подняла бросок выше AC; иначе null. Натуральная 1
+ * (fumble) — всегда промах, бонусы её не превращают в попадание.
  */
 export function totalAfterMissWindow(
   baseTotal: number,
   bonus: number,
   inspiration: number,
   crit: boolean,
+  fumble: boolean,
   acAfter: number
 ): number | null {
   const total = baseTotal + bonus + inspiration;
-  return bonus + inspiration > 0 && resolveAttack(total, crit, false, acAfter) ? total : null;
+  return bonus + inspiration > 0 && resolveAttack(total, crit, fumble, acAfter) ? total : null;
 }
 
 /** Суммирует модификаторы урона от нескольких реакций; булевы флаги — по OR. */

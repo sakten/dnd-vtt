@@ -1,4 +1,5 @@
 import { type ReactionOption } from 'shared/domain';
+import { isCriticalFail } from 'shared';
 import type { Room } from '../../roomTypes';
 import type { ConnCtx } from '../context';
 import { availableChoiceRiders } from '../attackRiders';
@@ -190,6 +191,7 @@ function continueAfterRoll(
     room,
     plan: windowPlan,
     crit: () => result.crit === true,
+    fumble: () => (result.hitRoll ? isCriticalFail(result.hitRoll) : false),
     ac: targetAc,
     recheckAc: (mods) => acAfterMods(targetAc(), mods),
     canOpenHitWindows: () => result.hitSuccess === true && !result.crit,

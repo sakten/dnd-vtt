@@ -182,13 +182,14 @@ export function offerDamageReactions(
   });
 }
 
-/** Окно после промаха: Ответный удар цели, Направленный удар (+10) и кости вдохновения. */
+/** Окно после промаха: Ответный удар цели, Направленный удар (+10) и кости вдохновения (не на нат. 1). */
 export function openAttackMissWindows(
   ctx: ConnCtx,
   room: Room,
   plan: Pick<AttackWindowPlan, 'attacker' | 'attackerMapId' | 'target' | 'targetMapId' | 'rangeType'>,
   onResolved: (outcome: { bonus: number; inspiration: number }) => void,
-  extraOffers: ReactionOfferInput[] = []
+  extraOffers: ReactionOfferInput[] = [],
+  opts: { fumble?: boolean } = {}
 ): boolean {
   const { target, targetMapId } = plan;
   if (!target || !targetMapId) return false;
@@ -211,30 +212,34 @@ export function openAttackMissWindows(
       },
     });
   }
-  for (const offer of rollBonusOffers(ctx, room, plan)) {
-    offers.push({
-      ...offer,
-      apply: (choice: ReactionChoice): boolean => {
-        const currentRoom = ctx.getRoom();
-        if (currentRoom) bonus += applyRollBonusChoices(ctx, currentRoom, [choice]);
-        return true;
-      },
-    });
-  }
-  // Бардовское вдохновение: кости на самом атакующем (без реакции).
-  if (plan.attacker && plan.attackerMapId) {
-    const dice = bonusDieOptions(plan.attacker);
-    if (dice.length) {
+  // Натуральная 1 — автопромах: бонусы к броску (+10, кости вдохновения) не могут
+  // превратить её в попадание, поэтому не предлагаем их тратить.
+  if (!opts.fumble) {
+    for (const offer of rollBonusOffers(ctx, room, plan)) {
       offers.push({
-        token: plan.attacker,
-        audience: audienceOf(ctx.manager, room, plan.attackerMapId, plan.attacker),
-        options: dice,
+        ...offer,
         apply: (choice: ReactionChoice): boolean => {
           const currentRoom = ctx.getRoom();
-          if (currentRoom) inspiration += applyBonusDieChoices(ctx, currentRoom, plan, [choice]);
+          if (currentRoom) bonus += applyRollBonusChoices(ctx, currentRoom, [choice]);
           return true;
         },
       });
+    }
+    // Бардовское вдохновение: кости на самом атакующем (без реакции).
+    if (plan.attacker && plan.attackerMapId) {
+      const dice = bonusDieOptions(plan.attacker);
+      if (dice.length) {
+        offers.push({
+          token: plan.attacker,
+          audience: audienceOf(ctx.manager, room, plan.attackerMapId, plan.attacker),
+          options: dice,
+          apply: (choice: ReactionChoice): boolean => {
+            const currentRoom = ctx.getRoom();
+            if (currentRoom) inspiration += applyBonusDieChoices(ctx, currentRoom, plan, [choice]);
+            return true;
+          },
+        });
+      }
     }
   }
   if (!offers.length && !extraOffers.length) return false;
@@ -408,6 +413,8 @@ export interface AttackWindowChainOptions {
   plan: AttackWindowRef;
   /** Крит броска: влияет на повторную проверку попадания после окон. */
   crit: () => boolean;
+  /** Натуральная 1: автопромах, бонусы окна промаха его не превращают в попадание. */
+  fumble?: () => boolean;
   /** AC цели для окна попадания (пересчитывается между вложенными окнами). */
   ac: () => number;
   /** AC после модификаторов окна; по умолчанию — свежий AC + `mods.extraAc`. */
@@ -452,7 +459,14 @@ export function createAttackWindowChain(opts: AttackWindowChainOptions): {
       ({ bonus, inspiration }) => {
         if (!ctx.getRoom()) return;
         // Бросок мог остаться промахом (+10 не хватило) — попадания нет.
-        const total = totalAfterMissWindow(baseTotal, bonus, inspiration, opts.crit(), acAfter);
+        const total = totalAfterMissWindow(
+          baseTotal,
+          bonus,
+          inspiration,
+          opts.crit(),
+          opts.fumble?.() ?? false,
+          acAfter
+        );
         if (total === null) {
           finish(true, bonus + inspiration);
           return;
@@ -460,7 +474,8 @@ export function createAttackWindowChain(opts: AttackWindowChainOptions): {
         opts.onMissBonus?.(bonus + inspiration);
         openHit(total, carry);
       },
-      opts.missOffers?.() ?? []
+      opts.missOffers?.() ?? [],
+      { fumble: opts.fumble?.() ?? false }
     );
     if (!opened) finish(false, 0);
   };

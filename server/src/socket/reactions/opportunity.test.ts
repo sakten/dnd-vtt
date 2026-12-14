@@ -393,7 +393,7 @@ describe('вложенные окна: реакции на бросок OA', () 
 
   it('промах OA открывает дочернее окно, Guided Strike решает до вопроса второму реактору', () => {
     const { room, f, mover } = world(20);
-    const rand = vi.spyOn(Math, 'random').mockReturnValue(0); // d20 = 1 — промах
+    const rand = vi.spyOn(Math, 'random').mockReturnValue(0.4); // d20 = 9: обычный промах (5+9=14 < 16), не нат. 1
     try {
       triggerOpportunityAttacks(f.ctx, room, 'm1', mover, pathAway(mover));
 

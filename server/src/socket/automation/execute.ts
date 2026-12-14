@@ -38,7 +38,7 @@ import {
   withRollParts,
   type SpellStats,
 } from 'shared/rules';
-import { parseDiceExpression, rollDice, type DiceRollResult } from 'shared';
+import { isCriticalFail, parseDiceExpression, rollDice, type DiceRollResult } from 'shared';
 import type { ConnCtx } from '../context';
 import type { Room } from '../../roomTypes';
 import { gridSizeOfMap, sheetOfToken } from '../../rooms';
@@ -575,6 +575,7 @@ function runWeaponAttacks(run: AutomationRun, stats: SpellStats): boolean {
       room,
       plan: windowPlan,
       crit: () => hit.crit,
+      fumble: () => isCriticalFail(hit.hitRoll),
       ac: () => ac,
       recheckAc: (mods) => acAfterMods(ctx.manager.acForToken(room, target), mods),
       canOpenHitWindows: () => !!castMap,
