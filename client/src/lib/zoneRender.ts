@@ -73,6 +73,18 @@ export function zoneStyle(zone: ZoneInstance): ZoneStyle {
       texture: wall.texture,
     };
   }
+  // Create Bonfire: компактный костёр — огонь вместо обычной штриховки.
+  if (zone.sourceKey === 'XGE:Create Bonfire') {
+    return {
+      kind: 'effect',
+      fill: '#f97316',
+      fillAlpha: 0.22,
+      stripe: null,
+      stripeAlpha: 0,
+      labelColor: '#fb923c',
+      texture: 'fire',
+    };
+  }
   // Wall of Light: светящаяся полоса — тёплая заливка без текстуры.
   if (zone.sourceKey === 'XGE:Wall of Light') {
     return {

@@ -4,7 +4,7 @@ import { registerActionHandlers } from '../actions';
 import { registerSpellHandlers } from '../spells';
 import { registerDiceHandlers } from '../dice';
 import { pendingOffers, registerReactionHandlers } from '../reactions';
-import { createZoneFromDef } from '../zones';
+import { createZoneFromDef, tickZones } from '../zones';
 import { checkPartsForToken } from '../../room/effects';
 import { makeCombatRoom as makeRoom, makeResources, makeRoom as makePlainRoom, makeToken } from '../../test/fixtures';
 import { makeConnCtx as makeCtx } from '../../test/ctx';
@@ -1343,6 +1343,89 @@ describe('action:use — granted spells', () => {
       origin: { x: 100, y: 150 },
     });
     expect((other.selfEvents('chat:error')[0]?.payload as { code?: string })?.code).toBe('notYourToken');
+  });
+
+  it('Moonbeam: DM боссом не двигает чужую зону, а токеном кастера — может', () => {
+    const room = makeRoom(
+      [
+        makeToken('t1', { libraryItemId: 'lib1', x: 100, y: 100, faction: 'ally' }),
+        makeToken('t3', { x: 300, y: 300, faction: 'enemy' }),
+        makeToken('t2', { x: 100, y: 600, hpMax: '40', hpCurrent: 40, faction: 'enemy' }),
+      ],
+      { p1: 'lib1' }
+    );
+    room.sheets.p1 = { ...casterSheet(), spells: [{ key: 'XPHB:Moonbeam', className: 'wizard' }] };
+    room.resources.p1 = makeResources({
+      hp: { current: 30, max: 30, temp: 0, deathSuccesses: 0, deathFailures: 0 },
+      spellSlots: [{ level: 2, current: 1, max: 1 }],
+    });
+    const f = makeCtx(room, { playerId: 'p1' });
+    registerSpellHandlers(f.ctx);
+    registerActionHandlers(f.ctx);
+    f.invoke('spell:cast', {
+      mapId: 'm1',
+      tokenId: 't1',
+      spellKey: 'XPHB:Moonbeam',
+      slotLevel: 2,
+      origin: { x: 100, y: 200 },
+    });
+    const zone = room.scene.maps[0]!.zones[0]!;
+    combatOf(room).turns.e1!.actionUsed = false;
+
+    const dm = makeCtx(room, { dm: true });
+    registerActionHandlers(dm.ctx);
+    dm.invoke('action:use', {
+      mapId: 'm1',
+      tokenId: 't3',
+      actionId: `zone:${zone.id}:move`,
+      origin: { x: 300, y: 300 },
+    });
+    expect((dm.selfEvents('chat:error')[0]?.payload as { code?: string })?.code).toBe('notYourToken');
+    expect(zone.origin).toEqual({ x: 100, y: 200 });
+
+    dm.invoke('action:use', {
+      mapId: 'm1',
+      tokenId: 't1',
+      actionId: `zone:${zone.id}:move`,
+      origin: { x: 100, y: 250 },
+    });
+    expect(zone.origin).toEqual({ x: 100, y: 250 });
+  });
+
+  it('Create Bonfire: создаёт зону-костёр, бьёт при касте и в конце хода цели', () => {
+    const room = makeRoom(
+      [
+        makeToken('t1', { libraryItemId: 'lib1', x: 100, y: 100, faction: 'ally' }),
+        makeToken('t2', { x: 200, y: 100, hpMax: '40', hpCurrent: 40, faction: 'enemy' }),
+      ],
+      { p1: 'lib1' }
+    );
+    room.sheets.p1 = { ...casterSheet(), spells: [{ key: 'XGE:Create Bonfire', className: 'wizard' }] };
+    room.resources.p1 = casterResources();
+    const f = makeCtx(room, { playerId: 'p1' });
+    registerSpellHandlers(f.ctx);
+    registerActionHandlers(f.ctx);
+
+    const rand = vi.spyOn(Math, 'random').mockReturnValue(0);
+    f.invoke('spell:cast', {
+      mapId: 'm1',
+      tokenId: 't1',
+      spellKey: 'XGE:Create Bonfire',
+      origin: { x: 200, y: 100 },
+    });
+    const zone = room.scene.maps[0]!.zones.find((z) => z.sourceKey === 'XGE:Create Bonfire');
+    expect(zone).toBeDefined();
+    expect(zone!.area).toEqual({ shape: 'cube', size: 5 });
+    const target = room.scene.maps[0]!.tokens[1]!;
+    expect(target.hpCurrent).toBeLessThan(40);
+    expect(
+      room.scene.maps[0]!.tokens[0]!.effects.some((e) => e.concentration && e.sourceKey === 'XGE:Create Bonfire')
+    ).toBe(true);
+
+    const afterCast = target.hpCurrent;
+    tickZones(f.ctx, room, 'm1', target, 'end');
+    rand.mockRestore();
+    expect(target.hpCurrent).toBeLessThan(afterCast);
   });
 
   it('Call Lightning: удар при касте и повтор действием зоны', () => {

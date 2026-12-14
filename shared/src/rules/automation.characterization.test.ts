@@ -75,8 +75,9 @@ const EXPECTED = {
   // derived изменён осознанно: условия ответного урона вынесены в триггеры,
   // Shadow of Moil переведён на hitByAttack, Armor/Fire Shield — melee-условия,
   // Warding Bond получил breakRange 60 фт; Pass without Trace — side: 'ally';
-  // Hex — выбор характеристики и помеха на проверки цели.
-  derived: '1f3a1ac014efb055',
+  // Hex — выбор характеристики и помеха на проверки цели;
+  // Create Bonfire — зона-костёр 5 фт с триггерами входа/конца хода.
+  derived: '3ec2f47a5ce91a6c',
   green: 246,
   red: 174,
 };

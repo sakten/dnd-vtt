@@ -166,7 +166,7 @@ export function registerActionHandlers(ctx: ConnCtx) {
 
       // Действия зон (перемещение Moonbeam/Flaming Sphere, удар силы Spiritual Weapon).
       if (actionId.startsWith('zone:')) {
-        useZoneAction(ctx, room, mapId, actionId, { slot, origin, targetIds: requested });
+        useZoneAction(ctx, room, mapId, actionId, { actor: token, slot, origin, targetIds: requested });
         return;
       }
 

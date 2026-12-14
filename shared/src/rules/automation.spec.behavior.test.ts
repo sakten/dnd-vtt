@@ -673,6 +673,25 @@ describe('поведение спеков (RAW, реальные данные)',
     });
   });
 
+  it('Create Bonfire: зона-костёр 5 фт с сейвом DEX при касте, входе и в конце хода', () => {
+    const bonfire = automationForSpell(find('XGE:Create Bonfire'), { characterLevel: 5 });
+    expect(bonfire.resolution).toBe('save');
+    expect(bonfire.concentration).toBe(true);
+    expect(bonfire.save).toEqual({ ability: 'dex' });
+    expect(bonfire.damage).toMatchObject({ dice: '2d8', types: ['fire'] });
+    expect(bonfire.zone?.area).toEqual({ shape: 'cube', size: 5 });
+    expect(bonfire.zone?.duration).toEqual({ type: 'concentration' });
+    expect(bonfire.zone?.enterOncePerTurn).toBe(true);
+    expect(bonfire.zone?.triggers?.enter).toMatchObject({
+      save: { ability: 'dex' },
+      damage: { dice: '2d8', types: ['fire'] },
+    });
+    expect(bonfire.zone?.triggers?.endOfTurn).toMatchObject({
+      save: { ability: 'dex' },
+      damage: { dice: '2d8', types: ['fire'] },
+    });
+  });
+
   it('Батч Г: Web — выпутывание STR/Athletics; Sleep — эскалация в без сознания', () => {
     const web = automationForSpell(find('XPHB:Web'));
     expect(web.concentration).toBe(true);

@@ -1,4 +1,4 @@
-import type { ActionCost } from 'shared/domain';
+import type { ActionCost, Token } from 'shared/domain';
 import {
   cellNearTargetFeet,
   crossesWalls,
@@ -23,7 +23,7 @@ export function useZoneAction(
   room: Scope['room'],
   mapId: string,
   actionId: string,
-  opts: { slot?: ActionCost; origin?: { x: number; y: number }; targetIds?: unknown }
+  opts: { actor: Token; slot?: ActionCost; origin?: { x: number; y: number }; targetIds?: unknown }
 ): void {
   const rest = actionId.slice('zone:'.length);
   const at = rest.indexOf(':');
@@ -37,7 +37,9 @@ export function useZoneAction(
 
   const caster = zone.sourceId ? ctx.manager.findToken(room, mapId, zone.sourceId) : null;
   if (!caster) return;
-  if (!ctx.isDm() && !ctx.canControlToken(room, mapId, caster)) {
+  // Действия зоны доступны только самому кастеру-источнику (его контролёру/DM,
+  // действующему этим токеном): DM с выбранным боссом не управляет чужими зонами.
+  if (opts.actor.id !== caster.id) {
     fail(ctx, 'notYourToken');
     return;
   }

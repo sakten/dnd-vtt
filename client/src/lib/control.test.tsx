@@ -1,6 +1,6 @@
 import { renderHook } from '@testing-library/react';
 import { beforeEach, describe, expect, it } from 'vitest';
-import { emptyCombatState, emptyTurnState, type LibraryItem } from 'shared/domain';
+import { emptyCombatState, emptyTurnState, type LibraryItem, type ZoneInstance } from 'shared/domain';
 import { fakeSocket, makeMap, makeScene, makeToken } from '../test/fixtures';
 import { useGameStore } from '../store/useGameStore';
 import { useActionContext } from './useActionContext';
@@ -178,5 +178,42 @@ describe('useActionContext: контроль и лист персонажа', ()
     expect(result.current?.controlled).toBe(true);
     const { result: invis } = renderHook(() => useInvisibilityView());
     expect(invis.current.hidden.has('t3')).toBe(false);
+  });
+
+  it('DM с выбранным боссом не получает действия чужой зоны, а на токене кастера — получает', () => {
+    const s = useGameStore.getState();
+    const map = s.scene.maps[0]!;
+    const boss = makeToken('boss', { name: 'Босс', x: 300, y: 300 });
+    const zone = {
+      id: 'z1',
+      name: 'Moonbeam',
+      sourceKey: 'XPHB:Moonbeam',
+      sourceId: 't1',
+      origin: { x: 200, y: 100 },
+      area: { shape: 'sphere', size: 5 },
+      duration: { type: 'concentration' },
+      actions: [
+        {
+          id: 'move',
+          name: 'Переместить',
+          cost: 'action',
+          def: { key: 'zone:move', name: 'Переместить', resolution: 'utility', utility: { kind: 'moveZone', amount: 60 } },
+        },
+      ],
+    } as unknown as ZoneInstance;
+    useGameStore.setState({
+      role: 'dm',
+      scene: { ...s.scene, maps: [{ ...map, tokens: [...map.tokens, boss], zones: [zone] }] },
+      selectedTokenId: 'boss',
+    });
+
+    const { result } = renderHook(() => useActionContext());
+    expect(result.current?.token.id).toBe('boss');
+    expect(result.current?.features.some((f) => f.id.startsWith('zone:'))).toBe(false);
+
+    useGameStore.setState({ selectedTokenId: null });
+    const { result: own } = renderHook(() => useActionContext());
+    expect(own.current?.token.id).toBe('t1');
+    expect(own.current?.features.some((f) => f.id === 'zone:z1:move')).toBe(true);
   });
 });

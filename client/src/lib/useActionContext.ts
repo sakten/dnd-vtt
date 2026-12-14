@@ -163,13 +163,11 @@ export function useActionContext(): ActionContext | null {
           iconKey: e.sourceKey ? `${e.sourceKey}:${a.id}` : undefined,
         }))
     );
-    // Действия зон (перемещение Moonbeam/Flaming Sphere/Faithful Hound) — от кастера-источника.
+    // Действия зон (перемещение Moonbeam/Flaming Sphere/Faithful Hound) — только у самого кастера-источника:
+    // DM, выбравший другого токена (босса), не должен получать чужие заклинания.
     const zoneActions: ActionDef[] = [];
     for (const zone of map.zones ?? []) {
-      if (!zone.actions?.length || !zone.sourceId) continue;
-      const source = tokenById(map, zone.sourceId);
-      if (!source) continue;
-      if (!isDm && !canControlTokenWith(control, source, charName, controlledIds)) continue;
+      if (!zone.actions?.length || !zone.sourceId || zone.sourceId !== token.id) continue;
       for (const action of zone.actions) {
         // Незаряженный «Удар силы» (Spiritual Weapon) не показываем: сначала бонусное действие.
         // Бонусные атаки зон (молния Storm Sphere) ограничены слотом и заряда не требуют.

@@ -300,6 +300,33 @@ export const ZONES_SPECS: Record<string, AutomationSpec> = {
     },
   },
 
+  // Create Bonfire (XGE): костёр-зона 5 фт, концентрация; спас DEX при касте,
+  // входе (раз в ход) и в конце хода цели, урон растёт как кантрип.
+  'XGE:Create Bonfire': {
+    key: 'XGE:Create Bonfire',
+    name: 'Create Bonfire',
+    primary: 'save',
+    concentration: true,
+    save: { ability: 'dex' },
+    damage: { dice: { ref: 'spellDamage', fallback: '1d8' }, types: ['fire'] },
+    zone: {
+      area: { shape: 'cube', size: 5 },
+      origin: 'point',
+      duration: CONCENTRATION,
+      enterOncePerTurn: true,
+      triggers: {
+        enter: {
+          save: { ability: 'dex' },
+          damage: { dice: { ref: 'spellDamage', fallback: '1d8' }, types: ['fire'] },
+        },
+        endOfTurn: {
+          save: { ability: 'dex' },
+          damage: { dice: { ref: 'spellDamage', fallback: '1d8' }, types: ['fire'] },
+        },
+      },
+    },
+  },
+
   'XPHB:Moonbeam': {
     key: 'XPHB:Moonbeam',
     name: 'Moonbeam',
