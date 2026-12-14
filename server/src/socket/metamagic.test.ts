@@ -291,6 +291,24 @@ describe('метамагия при касте', () => {
     expect(target.hpCurrent).toBeLessThan(100);
   });
 
+  it('Empowered Spell не предлагается, если успешный сейв отменил весь урон кантрипа', () => {
+    const { room, f, target } = setup(['XPHB:Sacred Flame']);
+    room.sheets.p1!.choices = [...known, EMPOWERED_SPELL_KEY].map((key) => ({ kind: 'metamagic', key }));
+    withRandom(0.999, () =>
+      f.invoke('spell:cast', {
+        mapId: 'm1',
+        tokenId: 't1',
+        spellKey: 'XPHB:Sacred Flame',
+        targetIds: ['t2'],
+      })
+    );
+    const saves = room.chat.filter((m) => m.kind === 'roll' && m.rollKind === 'save');
+    expect(saves.some((m) => m.kind === 'roll' && m.labelParams?.saveOutcome === 'success')).toBe(true);
+    expect(damageOffers(room)).toHaveLength(0);
+    expect(room.chat.some((m) => m.kind === 'roll' && m.rollKind === 'damage')).toBe(false);
+    expect(target.hpCurrent).toBe(100);
+  });
+
   it('Empowered Spell: maxDice от заклинательной характеристики каста, а не всегда Харизмы', () => {
     const { room, f, caster, target } = setup();
     room.sheets.p1!.choices = [...known, EMPOWERED_SPELL_KEY].map((key) => ({ kind: 'metamagic', key }));

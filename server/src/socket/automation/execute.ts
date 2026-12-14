@@ -733,10 +733,10 @@ function runSave(run: AutomationRun, stats: SpellStats): void {
   const rollParts = damageRollParts(caster.effects, { damageType: run.damageType }, abilities);
   // Один бросок урона на всё заклинание (5e: AoE кидает урон один раз). При
   // `successDamage` бросок свой на каждую цель: успех и провал — разные кости.
+  // Бросок делаем до спасбросков (прежний порядок), но показываем/предлагаем
+  // Empowered только если урон кому-то реально пойдёт (см. `damageRelevant`).
   let damageRoll: DiceRollResult | null = null;
   let damageExpr = expression ?? '';
-  // Fueled Spellfire спрашивает кости после спасбросков — только тогда откладываем бросок.
-  // Без фита сохраняем прежний порядок бросков (урон до спасбросков).
   if (!run.spellfire && expression && !successExpr && targets.length > 0) {
     damageRoll = rollDice(withRollParts(expression, rollParts));
   }
@@ -846,8 +846,10 @@ function runSave(run: AutomationRun, stats: SpellStats): void {
     // Форма — не эффект: якорь концентрации на кастере нужен для проверки уроном и снятия.
     if (run.def.concentration && shaped) anchorConcentration(run.ctx, run.room, run.caster, run.mapId, run.def);
   };
+  /** Показывать бросок урона и предлагать Empowered: урон кому-то реально пойдёт. */
+  let damageRelevant = false;
   const applyWithReroll = () => {
-    if (damageRoll && withEmpoweredDamage(run, damageRoll, damageExpr, (next) => {
+    if (damageRelevant && damageRoll && withEmpoweredDamage(run, damageRoll, damageExpr, (next) => {
       if (next) damageRoll = next;
       if (damageRoll) {
         pushRollMessage(ctx, room, {
@@ -859,7 +861,7 @@ function runSave(run: AutomationRun, stats: SpellStats): void {
       }
       applyAll();
     })) return;
-    if (damageRoll) {
+    if (damageRelevant && damageRoll) {
       pushRollMessage(ctx, room, {
         author: run.author,
         roll: damageRoll,
@@ -874,8 +876,12 @@ function runSave(run: AutomationRun, stats: SpellStats): void {
   const afterSaves = () => {
     const needsDamage = !!expression && !successExpr && targets.length > 0;
     const willDamage = saves.some((save) => !save.success || (half && !saveNoDamage(save.target.effects)));
+    // Negative Energy Flood: нежить не бросает спас и получает половину броска
+    // временными хитами — бросок нужен, даже если никто не получает урон.
+    damageRelevant = needsDamage && (willDamage || undeadIds.size > 0);
     const rollAndApply = (expr: string) => {
-      if (needsDamage && run.spellfire) {
+      // Без Spellfire урон уже брошен заранее; здесь докатываем только его вариант.
+      if (needsDamage && run.spellfire && damageRelevant) {
         damageExpr = expr;
         damageRoll = rollDice(withRollParts(expr, rollParts));
       }
