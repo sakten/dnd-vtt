@@ -7,6 +7,7 @@ import { activeGridOf, activeMapOf, tokenById } from '../../store/selectors';
 import { buildFxPlan, type FxAnchor, type FxPhase, type FxPlan, type WorldPoint } from './timeline';
 import type { FxMask } from './mask';
 import { createConeFlame } from './flameCone';
+import { createDamageImpactVisual, createDamageTravelVisual } from './damageTypeFx';
 import { canvasTexture, coneTex, glowTex } from './textures';
 import { createSpiritGuardiansVisual, spiritGuardiansColor, type SpiritGuardiansVisual } from './spiritGuardians';
 import { createFireballVisual } from './fireball';
@@ -525,7 +526,64 @@ function shieldVisual(phase: FxPhase): Visual {
   };
 }
 
+/** Тематический снаряд по типу урона (damageTypeFx): якоря резолвятся каждый кадр. */
+function damageTravelVisual(phase: FxPhase): Visual {
+  const damage = createDamageTravelVisual(phase.damageType ?? '');
+  return {
+    group: damage.group,
+    update: (t, ctx) => {
+      const from = phase.from ? ctx.resolve(phase.from) : null;
+      const to = phase.to ? ctx.resolve(phase.to) : null;
+      if (!from || !to) {
+        damage.group.visible = false;
+        return;
+      }
+      damage.update(t, {
+        dt: ctx.dt,
+        scale: ctx.scale,
+        project: ctx.project,
+        from,
+        to,
+        radius: 26,
+        arc: phase.arc ?? 14,
+      });
+    },
+    dispose: () => damage.dispose(),
+  };
+}
+
+/** Тематическое попадание/всплеск по типу урона (damageTypeFx). */
+function damageImpactVisual(phase: FxPhase): Visual {
+  const damage = createDamageImpactVisual(phase.damageType ?? '');
+  return {
+    group: damage.group,
+    update: (t, ctx) => {
+      const at = phase.to ? ctx.resolve(phase.to) : null;
+      if (!at) {
+        damage.group.visible = false;
+        return;
+      }
+      const radius =
+        phase.kind === 'burst'
+          ? Math.max(46, Math.min((phase.radius ?? 46) * 0.7, 110))
+          : Math.max(42, Math.min(phase.radius ?? 42, 72));
+      damage.update(t, {
+        dt: ctx.dt,
+        scale: ctx.scale,
+        project: ctx.project,
+        from: at,
+        to: at,
+        radius,
+      });
+    },
+    dispose: () => damage.dispose(),
+  };
+}
+
 function createVisual(phase: FxPhase): Visual {
+  if (phase.damageType && (phase.kind === 'travel' || phase.kind === 'impact' || phase.kind === 'burst')) {
+    return phase.kind === 'travel' ? damageTravelVisual(phase) : damageImpactVisual(phase);
+  }
   if (phase.kind === 'travel') return travelVisual(phase);
   if (phase.kind === 'burst') return burstVisual(phase);
   if (phase.kind === 'impact') return impactVisual(phase);

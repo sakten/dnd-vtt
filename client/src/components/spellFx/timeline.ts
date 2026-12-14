@@ -37,6 +37,8 @@ export interface FxPhase {
   arc?: number;
   /** Особый вид ауры (оверрайды заклинаний). */
   aura?: FxStyle['aura'];
+  /** Тип урона для тематического визуала (см. `damageTypeFx.ts`); нет — старый общий. */
+  damageType?: string;
 }
 
 export interface FxPlan {
@@ -104,6 +106,10 @@ export function buildFxPlan(fx: SpellFxPayload, grid: FxGrid): FxPlan {
   const feet = (n: number) => (n / 5) * cell;
   const style = FX_STYLES[fx.key] ?? {};
   const color = style.color ?? (fx.mode === 'heal' ? HEAL : fx.mode === 'buff' ? BUFF : damageColor(fx.types));
+  // Тематический визуал по типу урона: для базовых заклинаний и способностей монстров;
+  // заклинания с явным FX_STYLES сохраняют свой характер (дротики, лучи, огненный шар…).
+  const damageType = fx.mode === 'damage' && fx.types[0] && !FX_STYLES[fx.key] ? fx.types[0] : undefined;
+  const theme = damageType ? { damageType } : {};
   const caster: FxAnchor = { tokenId: fx.casterId };
   const origin: FxAnchor = fx.origin ? { point: fx.origin } : caster;
   const areaPoint: FxAnchor | null = fx.origin ? { point: snapToCell(fx.origin, grid) } : null;
@@ -147,12 +153,13 @@ export function buildFxPlan(fx: SpellFxPayload, grid: FxGrid): FxPlan {
         to,
         color,
         arc: i % 2 === 0 ? travelArc : -travelArc,
+        ...theme,
       });
-      phases.push({ kind: 'impact', at: start + travelDur - 50, dur: 380, to, color, radius: cell * 0.7 });
+      phases.push({ kind: 'impact', at: start + travelDur - 50, dur: 380, to, color, radius: cell * 0.7, ...theme });
     });
   } else if (fx.attack === 'melee') {
     targets.forEach((to, i) => {
-      phases.push({ kind: 'impact', at: i * shotDelay, dur: 340, to, color, radius: cell * 0.8 });
+      phases.push({ kind: 'impact', at: i * shotDelay, dur: 340, to, color, radius: cell * 0.8, ...theme });
     });
   } else if (fx.mode === 'heal' && !fx.area) {
     // Лечение без области: аура на цели (или на кастере, если лечит себя).
@@ -168,7 +175,7 @@ export function buildFxPlan(fx: SpellFxPayload, grid: FxGrid): FxPlan {
       // У областей «от себя» вершина визуально в руках кастера (геометрия урона считается
       // от центра клетки, но рисовать конус из центра клетки — заметный сдвиг от токена).
       const vertex = fx.selfArea ? caster : areaPoint;
-      phases.push({ kind: 'impact', at: 0, dur: 220, to: vertex, color, radius: cell * 0.5 });
+      phases.push({ kind: 'impact', at: 0, dur: 220, to: vertex, color, radius: cell * 0.5, ...theme });
       phases.push({
         kind: 'shape',
         at: 40,
@@ -181,13 +188,13 @@ export function buildFxPlan(fx: SpellFxPayload, grid: FxGrid): FxPlan {
         width: shape === 'line' ? feet(fx.area.width ?? 5) : feet(fx.area.size),
       });
       targets.forEach((to, i) => {
-        phases.push({ kind: 'impact', at: 560 + i * 60, dur: 380, to, color, radius: cell * 0.75 });
+        phases.push({ kind: 'impact', at: 560 + i * 60, dur: 380, to, color, radius: cell * 0.75, ...theme });
       });
     } else {
       // Сфера/куб «от себя» — вспышка сразу; брошенная сфера — сначала снаряд к точке.
       const burstAt = fx.selfArea ? 0 : 420;
       if (!fx.selfArea) {
-        phases.push({ kind: 'travel', at: 0, dur: 470, from: caster, to: origin, color, arc: 90 });
+        phases.push({ kind: 'travel', at: 0, dur: 470, from: caster, to: origin, color, arc: 90, ...theme });
       }
       phases.push({
         kind: 'burst',
@@ -198,17 +205,18 @@ export function buildFxPlan(fx: SpellFxPayload, grid: FxGrid): FxPlan {
         color,
         // Сфера/цилиндр: радиус = размер; куб: полусторона квадрата.
         radius: shape === 'cube' ? feet(fx.area.size) / 2 : feet(fx.area.size),
+        ...theme,
       });
       targets.forEach((to, i) => {
-        phases.push({ kind: 'impact', at: burstAt + 140 + i * 60, dur: 380, to, color, radius: cell * 0.75 });
+        phases.push({ kind: 'impact', at: burstAt + 140 + i * 60, dur: 380, to, color, radius: cell * 0.75, ...theme });
       });
     }
   } else if (fx.resolution === 'save' || fx.area) {
     // Спасбросок без области: снаряд к точке и вспышка.
-    phases.push({ kind: 'travel', at: 0, dur: 470, from: caster, to: origin, color, arc: 90 });
-    phases.push({ kind: 'burst', at: 420, dur: burstDur, to: origin, color, radius: cell * 0.55 });
+    phases.push({ kind: 'travel', at: 0, dur: 470, from: caster, to: origin, color, arc: 90, ...theme });
+    phases.push({ kind: 'burst', at: 420, dur: burstDur, to: origin, color, radius: cell * 0.55, ...theme });
     targets.forEach((to, i) => {
-      phases.push({ kind: 'impact', at: 560 + i * 60, dur: 380, to, color, radius: cell * 0.75 });
+      phases.push({ kind: 'impact', at: 560 + i * 60, dur: 380, to, color, radius: cell * 0.75, ...theme });
     });
   } else if (fx.mode === 'damage' && targets.length > 0) {
     // Авто-урон (Magic Missile): снаряды бьют по целям без спасброска.
@@ -222,8 +230,9 @@ export function buildFxPlan(fx: SpellFxPayload, grid: FxGrid): FxPlan {
         to,
         color,
         arc: travelArc * 0.9,
+        ...theme,
       });
-      phases.push({ kind: 'impact', at: start + travelDur - 140, dur: 360, to, color, radius: cell * 0.7 });
+      phases.push({ kind: 'impact', at: start + travelDur - 140, dur: 360, to, color, radius: cell * 0.7, ...theme });
     });
   } else {
     // Бафф/лечение: аура на цели (или на кастере, если эффект на себя).

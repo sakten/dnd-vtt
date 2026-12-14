@@ -93,6 +93,51 @@ describe('таймлайн эффекта', () => {
     expect(plan.phases[0]!.color).toBe('#7dffa8');
     expect(plan.phases[0]!.to).toEqual({ tokenId: 't2' });
   });
+
+  it('заклинание игрока без оверрайда получает тему по типу урона', () => {
+    const plan = buildFxPlan(
+      fx({
+        key: 'XPHB:Fire Bolt',
+        name: 'Fire Bolt',
+        resolution: 'attack',
+        attack: 'ranged',
+        area: undefined,
+        types: ['fire'],
+        targets: ['t2'],
+      }),
+      GRID
+    );
+    const travel = plan.phases.find((p) => p.kind === 'travel');
+    const impact = plan.phases.find((p) => p.kind === 'impact');
+    expect(travel?.damageType).toBe('fire');
+    expect(impact?.damageType).toBe('fire');
+  });
+
+  it('способность монстра с областью получает тему на снаряде, всплеске и попаданиях', () => {
+    const plan = buildFxPlan(
+      fx({
+        key: 'statblock:acid-spray',
+        name: 'Acid Spray',
+        resolution: 'save',
+        mode: 'damage',
+        area: { shape: 'sphere', size: 10 },
+        origin: { x: 200, y: 100 },
+        types: ['acid'],
+        targets: ['t2'],
+      }),
+      GRID
+    );
+    expect(plan.phases.filter((p) => p.kind === 'travel' || p.kind === 'burst' || p.kind === 'impact')
+      .every((p) => p.damageType === 'acid')).toBe(true);
+  });
+
+  it('заклинания с явным FX_STYLES сохраняют свой визуал без темы', () => {
+    const plan = buildFxPlan(
+      fx({ key: 'XPHB:Magic Missile', resolution: 'auto', mode: 'damage', area: undefined, targets: ['t2'], types: ['force'], count: 2 }),
+      GRID
+    );
+    expect(plan.phases.every((p) => p.damageType === undefined)).toBe(true);
+  });
 });
 
 describe('настоящие формы области (Ф2)', () => {

@@ -19,6 +19,11 @@ const fxLabLoaders = import.meta.glob('./lab/FxLab.tsx');
 const fxLabLoader = fxLabLoaders['./lab/FxLab.tsx'];
 const FxLab = fxLabLoader ? lazy(fxLabLoader as () => Promise<{ default: React.ComponentType }>) : null;
 
+// Лаборатория анимаций по типу урона (способности монстров) — маршрут `?dmgfx-lab`.
+const dmgFxLabLoaders = import.meta.glob('./lab/DamageFxLab.tsx');
+const dmgFxLabLoader = dmgFxLabLoaders['./lab/DamageFxLab.tsx'];
+const DmgFxLab = dmgFxLabLoader ? lazy(dmgFxLabLoader as () => Promise<{ default: React.ComponentType }>) : null;
+
 // Лаборатория Spirit Guardians: 3 технологии × 4 стиля, маршрут `?sg-lab`.
 const sgLabLoaders = import.meta.glob('./lab/SpiritGuardiansLab.tsx');
 const sgLabLoader = sgLabLoaders['./lab/SpiritGuardiansLab.tsx'];
@@ -117,6 +122,7 @@ sessionStorage.removeItem('vtt:preloadErrorReload');
 const params = new URLSearchParams(window.location.search);
 const isDiceLab = params.has('dice-lab');
 const isFxLab = params.has('fx-lab');
+const isDmgFxLab = params.has('dmgfx-lab');
 const isSgLab = params.has('sg-lab');
 const isFbLab = params.has('fb-lab');
 const isShLab = params.has('sh-lab');
@@ -150,6 +156,10 @@ void loadNames(getLocale()).finally(() => {
         ) : isFxLab && FxLab ? (
           <Suspense fallback={null}>
             <FxLab />
+          </Suspense>
+        ) : isDmgFxLab && DmgFxLab ? (
+          <Suspense fallback={null}>
+            <DmgFxLab />
           </Suspense>
         ) : isSgLab && SpiritGuardiansLab ? (
           <Suspense fallback={null}>
