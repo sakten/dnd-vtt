@@ -23,6 +23,12 @@ export function normalizeTurnState(raw: unknown, movementMax = DEFAULT_SPEED): T
     movementMax: clampInt(t.movementMax, 0, 100000, movementMax),
     extraActions: clampInt(t.extraActions, 0, 99, 0),
     extraBonusActions: clampInt(t.extraBonusActions, 0, 99, 0),
+    ...(typeof t.effectExtraActions === 'number'
+      ? { effectExtraActions: clampInt(t.effectExtraActions, 0, 99, 0) }
+      : {}),
+    ...(typeof t.effectExtraBonusActions === 'number'
+      ? { effectExtraBonusActions: clampInt(t.effectExtraBonusActions, 0, 99, 0) }
+      : {}),
     attacksRemaining: clampInt(t.attacksRemaining, 0, 99, 0),
     flurryAttacks: clampInt(t.flurryAttacks, 0, 99, 0),
     legendaryRemaining: clampInt(t.legendaryRemaining, 0, 99, 0),

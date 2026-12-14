@@ -29,6 +29,9 @@ export interface TurnState {
   /** Доп. действия/бонусные от эффектов (например, Haste). */
   extraActions: number;
   extraBonusActions: number;
+  /** Учтённая доля доп. действий/бонусных от эффектов в текущем ходу (пересчёт при баффах). */
+  effectExtraActions?: number;
+  effectExtraBonusActions?: number;
   /** Остаток атак в текущем действии «Атака» (Extra Attack/мультиатака). */
   attacksRemaining: number;
   /** Доп. безоружные удары бонусным действием (Шквал ударов). */

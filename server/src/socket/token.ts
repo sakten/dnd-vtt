@@ -18,6 +18,7 @@ import { fail } from './errors';
 import { rejectIfReaction, scopedToken } from './guards';
 import { playerScope } from './scope';
 import { actorStats } from '../room/actor';
+import { syncTurnExtraActions } from '../room/combat';
 import { endEffectsOnConditions, finalizeRemovedEffects, tokenConditionImmunities } from '../room/effects';
 import { endShapeToken } from './shapeLifecycle';
 import { endConcentrationOf } from './effects';
@@ -265,6 +266,7 @@ export function registerTokenHandlers(ctx: ConnCtx) {
           if (!oldIds.has(effect.id)) manager.changeMaxHp(room, token, effect, 1);
         }
         finalizeRemovedEffects(manager, room, token, removed);
+        syncTurnExtraActions(manager, room, token);
         // Ручное снятие якоря концентрации (меню токена): гасим связанные эффекты и зоны.
         if (removed.some((e) => e.concentration && e.sourceId === token.id)) {
           endConcentrationOf(ctx, room, token, { zones: 'all' });

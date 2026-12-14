@@ -1592,6 +1592,46 @@ describe('концентрация заклинаний с зонами', () => 
     expect(map.zones?.map((z) => z.sourceKey)).toEqual(['XPHB:Hunger of Hadar']);
     expect(caster.effects.some((e) => e.sourceKey === 'XPHB:Spirit Guardians')).toBe(false);
   });
+
+  it('Haste на себе в свой ход сразу даёт доп. действие', () => {
+    const { room, f } = setup();
+    const map = room.scene.maps[0]!;
+    const caster = map.tokens[0]!;
+    const turn = map.combat.turns.e1!;
+    expect(turn.extraActions).toBe(0);
+
+    executeAutomation(f.ctx, {
+      caster,
+      mapId: 'm1',
+      def: automationForSpell(findSpell('XPHB:Haste')!, { castLevel: 3 }),
+      targets: [caster],
+      stats,
+      author: 'DM',
+      manual: { castLevel: 3 },
+    });
+    expect(caster.effects.some((e) => e.sourceKey === 'XPHB:Haste')).toBe(true);
+    expect(turn.extraActions).toBe(1);
+
+    f.ctx.manager.clearConcentration(room, caster.id);
+    expect(turn.extraActions).toBe(0);
+  });
+
+  it('два одинаковых монстра из библиотеки не снимают концентрацию друг другу', () => {
+    const { room, f } = setup();
+    const map = room.scene.maps[0]!;
+    const first = map.tokens[0]!;
+    first.libraryItemId = 'mon1';
+    const second = makeToken('t3', { libraryItemId: 'mon1', x: 200, y: 100 });
+    map.tokens.push(second);
+    delete room.controllers['p1']; // монстры из библиотеки — без контролёра-игрока
+    const def = automationForSpell(findSpell('XPHB:Haste')!, { castLevel: 3 });
+
+    executeAutomation(f.ctx, { caster: first, mapId: 'm1', def, targets: [first], stats, author: 'DM' });
+    executeAutomation(f.ctx, { caster: second, mapId: 'm1', def, targets: [second], stats, author: 'DM' });
+
+    expect(first.effects.some((e) => e.sourceKey === 'XPHB:Haste')).toBe(true);
+    expect(second.effects.some((e) => e.sourceKey === 'XPHB:Haste')).toBe(true);
+  });
 });
 
 describe('AoE-урон в чат', () => {

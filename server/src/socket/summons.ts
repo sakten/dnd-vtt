@@ -140,7 +140,9 @@ function freeSpots(
 /** Идентификаторы токенов кастера: он сам и его двойники-персонажи на других картах. */
 export function summonSourceIds(room: Room, caster: Token): Set<string> {
   const ids = new Set<string>([caster.id]);
-  if (caster.libraryItemId) {
+  // Двойники — только у персонажа игрока (один libraryItemId на нескольких картах).
+  // Два одинаковых монстра из библиотеки — разные существа со своей концентрацией.
+  if (caster.libraryItemId && controllerPlayerId(room, caster)) {
     for (const map of room.scene.maps) {
       for (const token of map.tokens) {
         if (token.libraryItemId === caster.libraryItemId) ids.add(token.id);

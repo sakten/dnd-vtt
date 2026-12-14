@@ -235,6 +235,29 @@ export function syncTurnSpeed(m: CombatDeps, room: Room, token: Token): void {
   m.saveSoon(room);
 }
 
+/**
+ * Пересчёт доп. действий/бонусных активного хода после наложения/снятия эффектов
+ * (Haste на себе в свой ход): разница эффектной части добавляется к остатку хода,
+ * не затирая разовые выдачи вроде Action Surge.
+ */
+export function syncTurnExtraActions(m: CombatDeps, room: Room, token: Token): void {
+  const map = room.scene.maps.find((candidate) => candidate.tokens.some((t) => t.id === token.id));
+  if (!map) return;
+  const turn = turnForToken(room, map.id, token);
+  if (!turn || turn.movementOnly) return;
+  const stats = actorStats(room, token);
+  const nextActions = Math.max(0, modifiedValue(0, token.effects, 'extraActions', {}, stats.abilities));
+  const nextBonus = Math.max(0, modifiedValue(0, token.effects, 'extraBonusActions', {}, stats.abilities));
+  const prevActions = turn.effectExtraActions ?? 0;
+  const prevBonus = turn.effectExtraBonusActions ?? 0;
+  if (nextActions === prevActions && nextBonus === prevBonus) return;
+  turn.extraActions = Math.max(0, turn.extraActions + (nextActions - prevActions));
+  turn.extraBonusActions = Math.max(0, turn.extraBonusActions + (nextBonus - prevBonus));
+  turn.effectExtraActions = nextActions;
+  turn.effectExtraBonusActions = nextBonus;
+  m.saveSoon(room);
+}
+
 /** Начинает/сбрасывает ход записи, сохраняя концентрацию заклинателя. */
 export function beginTurn(room: Room, mapId: string, entryId: string) {
   const combat = combatOf(room, mapId);
@@ -253,6 +276,8 @@ export function beginTurn(room: Room, mapId: string, entryId: string) {
     speed,
     extraActions,
     extraBonusActions,
+    effectExtraActions: extraActions,
+    effectExtraBonusActions: extraBonusActions,
     legendaryRemaining: legendaryMax,
     legendaryMax,
     concentrationId: prev?.concentrationId ?? null,
@@ -329,6 +354,8 @@ export function beginMovementTurn(m: CombatDeps, room: Room, mapId: string, entr
   turn.flurryAttacks = 0;
   turn.extraActions = 0;
   turn.extraBonusActions = 0;
+  turn.effectExtraActions = 0;
+  turn.effectExtraBonusActions = 0;
   turn.legendaryRemaining = 0;
   m.saveSoon(room);
 }
