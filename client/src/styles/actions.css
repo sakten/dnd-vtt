@@ -1011,12 +1011,8 @@ input.lay-amount {
   border: 0;
   border-radius: 8px;
   background: transparent;
-  color: var(--ink);
+  color: var(--text);
   text-align: left;
-}
-
-.ap-hand-option:hover {
-  background: rgba(255, 255, 255, 0.08);
 }
 
 .ap-hand-option .ap-icon {
@@ -1025,7 +1021,28 @@ input.lay-amount {
   flex: 0 0 auto;
 }
 
+.ap-hand-option:hover:not(:disabled) {
+  background: var(--panel-3);
+  color: var(--text-bright);
+}
+
+.ap-hand-option:focus-visible {
+  outline: 2px solid var(--accent-2);
+  outline-offset: -2px;
+}
+
 .ap-hand-option.dim {
   color: var(--text-dim);
+}
+
+.ap-hand-option.selected,
+.ap-hand-option.selected:hover:not(:disabled) {
+  background: var(--accent);
+  color: var(--ink);
+  font-weight: 600;
+}
+
+.ap-hand-option.selected:focus-visible {
+  outline-color: var(--text-bright);
 }
 

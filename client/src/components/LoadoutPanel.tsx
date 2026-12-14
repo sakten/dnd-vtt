@@ -54,6 +54,7 @@ export default function LoadoutPanel({ token, sheet, resources, readOnly, onOpen
       ? resources.hp
       : { current: token.hpCurrent, max: statNumber(token.hpMax), temp: token.hpTemp ?? 0 };
   const ac = acBreakdownOf(token.ac || sheet.ac, token.effects, sheet.abilities ?? token.statblock?.abilities);
+  const pickerValue = picker ? loadout.hands?.[picker] : undefined;
 
   const setHand = (hand: HandKey, value: string | undefined) => {
     const next: SheetHands = { ...sheet.hands };
@@ -159,22 +160,36 @@ export default function LoadoutPanel({ token, sheet, resources, readOnly, onOpen
           <div className="ap-hand-picker-title">{t('ui.hands.pick')}</div>
           {sheet.attacks
             .filter((attack) => attackIsActive(attack) && attack.kind !== 'unarmed')
-            .map((attack) => (
-              <button
-                key={attack.id ?? attack.name}
-                type="button"
-                className="ap-hand-option"
-                onClick={() => setHand(picker, attack.id)}
-              >
-                <WeaponIcon name={attack.name} className="ap-icon" />
-                <span>{attack.name || attack.hit}</span>
-              </button>
-            ))}
-          <button type="button" className="ap-hand-option" onClick={() => setHand(picker, HANDS_SHIELD)}>
+            .map((attack) => {
+              const selected = !!attack.id && pickerValue === attack.id;
+              return (
+                <button
+                  key={attack.id ?? attack.name}
+                  type="button"
+                  className={`ap-hand-option${selected ? ' selected' : ''}`}
+                  aria-pressed={selected}
+                  onClick={() => setHand(picker, attack.id)}
+                >
+                  <WeaponIcon name={attack.name} className="ap-icon" />
+                  <span>{attack.name || attack.hit}</span>
+                </button>
+              );
+            })}
+          <button
+            type="button"
+            className={`ap-hand-option${pickerValue === HANDS_SHIELD ? ' selected' : ''}`}
+            aria-pressed={pickerValue === HANDS_SHIELD}
+            onClick={() => setHand(picker, HANDS_SHIELD)}
+          >
             <ActionIcon id="shield" className="ap-icon" />
             <span>{t('ui.hands.shield')}</span>
           </button>
-          <button type="button" className="ap-hand-option dim" onClick={() => setHand(picker, undefined)}>
+          <button
+            type="button"
+            className={`ap-hand-option dim${!pickerValue ? ' selected' : ''}`}
+            aria-pressed={!pickerValue}
+            onClick={() => setHand(picker, undefined)}
+          >
             <span className="ap-hand-empty">—</span>
             <span>{t('ui.hands.clear')}</span>
           </button>
