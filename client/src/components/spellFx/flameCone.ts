@@ -92,6 +92,8 @@ export function createConeFlame<C extends FlameCtx>(source: ConeFlameSource<C>):
 
       // Дымка — сразу вся область, без роста: конус стоит на месте, движутся только языки.
       const w = lenScreen;
+      // Языки и ядро масштабируются вместе с длиной конуса (размером области).
+      const areaScale = lenWorld / 200;
       const ca = Math.cos(-angle);
       const sa = Math.sin(-angle);
       const lx = -0.5 * w;
@@ -99,7 +101,7 @@ export function createConeFlame<C extends FlameCtx>(source: ConeFlameSource<C>):
       wash.scale.set(w, w, 1);
       wash.position.set(anchor.x - lx * ca, anchor.y + lx * sa, 0.4);
       wash.material.opacity = 0.38 * Math.min(1, t / 0.08) * fade;
-      const coreSize = 86 * ctx.scale * (0.92 + 0.08 * Math.sin(t * 30));
+      const coreSize = 86 * areaScale * ctx.scale * (0.92 + 0.08 * Math.sin(t * 30));
       core.position.set(anchor.x, anchor.y, 0.5);
       core.scale.set(coreSize, coreSize, 1);
       core.material.opacity = 0.85 * fade;
@@ -123,7 +125,7 @@ export function createConeFlame<C extends FlameCtx>(source: ConeFlameSource<C>):
         g.mesh.position.set(screen.x, screen.y, 0.55);
         g.mesh.rotation.z = ta + g.curl * age * 0.4;
         const reach = 0.5 + 0.9 * Math.min(1, dist / lenWorld);
-        const size = g.size * reach * Math.sin(Math.PI * age) ** 0.6 * ctx.scale;
+        const size = g.size * areaScale * reach * Math.sin(Math.PI * age) ** 0.6 * ctx.scale;
         g.mesh.scale.set(size * 0.5, size, 1);
         material.opacity = Math.sin(Math.PI * age) * 0.85 * fade * edge;
         if (age < 0.35) material.color.copy(colorCore).lerp(colorMid, age / 0.35);

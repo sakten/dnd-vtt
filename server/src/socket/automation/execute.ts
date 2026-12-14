@@ -52,7 +52,7 @@ import { removeConditionInstances } from '../effectsApply';
 import { applyForcedMovement } from '../force';
 import { removeTokenCompletely } from '../tokenRemove';
 import { executeTeleport } from '../teleport';
-import { emitSpellFx } from '../fx';
+import { emitSpellFx, emitWeaponAttackFx, isStrikeAutomation } from '../fx';
 import { pushRollMessage } from '../messages';
 import { misdirectCheck } from '../misdirect';
 import { spellClassFor } from '../spellStats';
@@ -412,6 +412,18 @@ function runWeaponAttacks(run: AutomationRun, stats: SpellStats): boolean {
         sources: sources.length ? sources : undefined,
       },
     });
+    // Природные/оружейные способности монстров: анимация удара с исходом броска.
+    if (castMap && isStrikeAutomation(def)) {
+      emitWeaponAttackFx(ctx, {
+        mapId,
+        attacker: caster,
+        target,
+        name: def.name,
+        rangeType,
+        ...(damageType ? { damageType } : {}),
+        outcome: hit.hitSuccess ? (hit.crit ? 'crit' : 'hit') : 'miss',
+      });
+    }
     // Seeking Spell: переброс не автоматический — после промаха спрашиваем в окне решения ниже.
     // Лучи/снаряды: анимируем d20 только для первого, иначе анимации перебивают друга.
     if (rays === 1 || i === 0) maybeRollAnim(ctx, hit.hitRoll);

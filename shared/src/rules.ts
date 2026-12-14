@@ -45,6 +45,7 @@ export * from './rules/subclassSpells';
 export * from './rules/targeting';
 export * from './rules/wildShape';
 export * from './rules/weapons';
+export * from './rules/weaponAttackVisual';
 export * from './rules/walls';
 export * from './rules/vision';
 export * from './rules/zoneWalls';

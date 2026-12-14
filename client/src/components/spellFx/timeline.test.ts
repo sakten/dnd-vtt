@@ -63,6 +63,49 @@ describe('таймлайн эффекта', () => {
     expect(plan.duration).toBe(0);
   });
 
+  it('атака оружием/природным оружием: одна фаза weapon с архетипом и исходом', () => {
+    const plan = buildFxPlan(
+      fx({
+        key: 'attack:Claw',
+        name: 'Claws',
+        resolution: 'attack',
+        attack: 'melee',
+        area: undefined,
+        types: ['slashing'],
+        targets: ['t2'],
+        weaponAttack: { outcome: 'crit' },
+      }),
+      GRID
+    );
+    expect(plan.phases).toHaveLength(1);
+    const phase = plan.phases[0]!;
+    expect(phase.kind).toBe('weapon');
+    expect(phase.archetype).toBe('claw');
+    expect(phase.outcome).toBe('crit');
+    expect(phase.from).toEqual({ tokenId: 't1' });
+    expect(phase.to).toEqual({ tokenId: 't2' });
+    expect(plan.duration).toBe(phase.dur);
+  });
+
+  it('укус без оружия по имени распознаётся как bite', () => {
+    const plan = buildFxPlan(
+      fx({
+        key: 'statblock:xmm:dire-wolf:bite',
+        name: 'Bite',
+        resolution: 'attack',
+        attack: 'melee',
+        area: undefined,
+        types: ['piercing'],
+        targets: ['t2'],
+        weaponAttack: { outcome: 'miss' },
+      }),
+      GRID
+    );
+    expect(plan.phases[0]!.kind).toBe('weapon');
+    expect(plan.phases[0]!.archetype).toBe('bite');
+    expect(plan.phases[0]!.outcome).toBe('miss');
+  });
+
   it('атака заклинанием: снаряд на каждую цель со сдвигом', () => {
     const plan = buildFxPlan(
       fx({ resolution: 'attack', attack: 'ranged', area: undefined, types: ['force'], targets: ['t2', 't3'] }),
@@ -111,6 +154,26 @@ describe('таймлайн эффекта', () => {
     const impact = plan.phases.find((p) => p.kind === 'impact');
     expect(travel?.damageType).toBe('fire');
     expect(impact?.damageType).toBe('fire');
+  });
+
+  it('способность монстра AcidHell (сфера 20 фт) масштабирует всплеск по сетке', () => {
+    const plan = buildFxPlan(
+      fx({
+        key: 'statblock:acidhell',
+        name: 'AcidHell',
+        resolution: 'auto',
+        mode: 'damage',
+        attack: undefined,
+        area: { shape: 'sphere', size: 20 },
+        origin: { x: 1611, y: 1751 },
+        targets: ['t2'],
+        types: ['acid'],
+      }),
+      { size: 139.9, offsetX: 0, offsetY: 0 }
+    );
+    const burst = plan.phases.find((p) => p.kind === 'burst');
+    expect(burst?.radius).toBeCloseTo(4 * 139.9);
+    expect(burst?.damageType).toBe('acid');
   });
 
   it('способность монстра с областью получает тему на снаряде, всплеске и попаданиях', () => {

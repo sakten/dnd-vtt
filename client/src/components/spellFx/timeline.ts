@@ -1,6 +1,9 @@
-import { type AreaSpec, type SpellFxPayload } from 'shared/domain';
-import { cellCenter, pointCell } from 'shared/rules';
+import { type AreaSpec, type AttackFxOutcome, type SpellFxPayload } from 'shared/domain';
+import { cellCenter, pointCell, weaponArchetypeFor, type WeaponAttackArchetype } from 'shared/rules';
 import { ARCANE_COLOR, damageTypeColor } from '../../lib/damageColors';
+
+/** Длительность анимации оружия/природной атаки (мс, доли t — общий стандарт ATK_*). */
+export const WEAPON_ATTACK_FX_MS = 1000;
 
 export interface WorldPoint {
   x: number;
@@ -18,7 +21,7 @@ export interface FxGrid {
 export type FxAnchor = { point: WorldPoint } | { tokenId: string };
 
 export interface FxPhase {
-  kind: 'travel' | 'burst' | 'impact' | 'aura' | 'shape' | 'fireball' | 'shield';
+  kind: 'travel' | 'burst' | 'impact' | 'aura' | 'shape' | 'fireball' | 'shield' | 'weapon';
   /** Начало, мс от старта эффекта. */
   at: number;
   dur: number;
@@ -39,6 +42,10 @@ export interface FxPhase {
   aura?: FxStyle['aura'];
   /** Тип урона для тематического визуала (см. `damageTypeFx.ts`); нет — старый общий. */
   damageType?: string;
+  /** Для `weapon`: архетип анимации удара (меч, укус, коготь…). */
+  archetype?: WeaponAttackArchetype;
+  /** Для `weapon`: исход удара (попадание/промах/крит). */
+  outcome?: AttackFxOutcome;
 }
 
 export interface FxPlan {
@@ -125,6 +132,33 @@ export function buildFxPlan(fx: SpellFxPayload, grid: FxGrid): FxPlan {
   // а затем появляется большой постоянный.
   if (fx.key === 'XPHB:Shield') {
     return { id: fx.id, phases: [], duration: 0 };
+  }
+
+  // Атака оружием/природным оружием: цельный визуал удара (замах → удар → всплеск)
+  // вместо снаряда/тематического всплеска заклинания.
+  if (fx.weaponAttack && fx.attack && targets.length > 0) {
+    const archetype = weaponArchetypeFor({
+      weaponKey: fx.weaponAttack.weaponKey,
+      kind: fx.weaponAttack.kind,
+      name: fx.name,
+      damageType: fx.types[0],
+      ranged: fx.attack === 'ranged',
+    });
+    targets.forEach((to, i) => {
+      phases.push({
+        kind: 'weapon',
+        at: i * 120,
+        dur: WEAPON_ATTACK_FX_MS,
+        from: caster,
+        to,
+        color,
+        archetype,
+        outcome: fx.weaponAttack!.outcome,
+        ...(fx.types[0] ? { damageType: fx.types[0] } : {}),
+      });
+    });
+    const duration = phases.reduce((max, p) => Math.max(max, p.at + p.dur), 0);
+    return { id: fx.id, phases, duration };
   }
 
   // Fireball (B2): отдельный 2.5D-визуал с летящим шаром, тенью и выжженной землёй.

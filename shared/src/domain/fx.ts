@@ -1,6 +1,18 @@
 import type { AreaSpec } from './actions';
 import type { AutomationResolution } from './automation';
 
+/** Исход атаки для анимации удара (попадание/промах/крит). */
+export type AttackFxOutcome = 'hit' | 'miss' | 'crit';
+
+/** Признак атаки оружием/природным оружием: клиент рисует визуал weaponAttackFx. */
+export interface WeaponAttackFxInfo {
+  outcome: AttackFxOutcome;
+  /** Ключ оружия справочника (если есть). */
+  weaponKey?: string;
+  /** Особый вид атаки без оружия. */
+  kind?: 'unarmed';
+}
+
 /**
  * Косметический эффект применения (заклинание, черта, способность монстра):
  * сервер рассылает один раз после применения, клиент рисует анимацию.
@@ -32,4 +44,6 @@ export interface SpellFxPayload {
   toSelf?: boolean;
   /** Область с вершиной на кастере (конус/линия/куб от себя) — без снаряда-полёта. */
   selfArea?: boolean;
+  /** Атака оружием/природным оружием: анимация удара с исходом вместо снаряда заклинания. */
+  weaponAttack?: WeaponAttackFxInfo;
 }

@@ -24,6 +24,11 @@ const dmgFxLabLoaders = import.meta.glob('./lab/DamageFxLab.tsx');
 const dmgFxLabLoader = dmgFxLabLoaders['./lab/DamageFxLab.tsx'];
 const DmgFxLab = dmgFxLabLoader ? lazy(dmgFxLabLoader as () => Promise<{ default: React.ComponentType }>) : null;
 
+// Лаборатория анимаций атак оружием — маршрут `?atkfx-lab`.
+const atkFxLabLoaders = import.meta.glob('./lab/WeaponAttackLab.tsx');
+const atkFxLabLoader = atkFxLabLoaders['./lab/WeaponAttackLab.tsx'];
+const AtkFxLab = atkFxLabLoader ? lazy(atkFxLabLoader as () => Promise<{ default: React.ComponentType }>) : null;
+
 // Лаборатория Spirit Guardians: 3 технологии × 4 стиля, маршрут `?sg-lab`.
 const sgLabLoaders = import.meta.glob('./lab/SpiritGuardiansLab.tsx');
 const sgLabLoader = sgLabLoaders['./lab/SpiritGuardiansLab.tsx'];
@@ -123,6 +128,7 @@ const params = new URLSearchParams(window.location.search);
 const isDiceLab = params.has('dice-lab');
 const isFxLab = params.has('fx-lab');
 const isDmgFxLab = params.has('dmgfx-lab');
+const isAtkFxLab = params.has('atkfx-lab');
 const isSgLab = params.has('sg-lab');
 const isFbLab = params.has('fb-lab');
 const isShLab = params.has('sh-lab');
@@ -160,6 +166,10 @@ void loadNames(getLocale()).finally(() => {
         ) : isDmgFxLab && DmgFxLab ? (
           <Suspense fallback={null}>
             <DmgFxLab />
+          </Suspense>
+        ) : isAtkFxLab && AtkFxLab ? (
+          <Suspense fallback={null}>
+            <AtkFxLab />
           </Suspense>
         ) : isSgLab && SpiritGuardiansLab ? (
           <Suspense fallback={null}>

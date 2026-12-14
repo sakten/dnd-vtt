@@ -8,6 +8,7 @@ import { buildFxPlan, type FxAnchor, type FxPhase, type FxPlan, type WorldPoint 
 import type { FxMask } from './mask';
 import { createConeFlame } from './flameCone';
 import { createDamageImpactVisual, createDamageTravelVisual } from './damageTypeFx';
+import { createWeaponAttackVisual, type WeaponAttackArchetype } from './weaponAttackFx';
 import { canvasTexture, coneTex, glowTex } from './textures';
 import { createSpiritGuardiansVisual, spiritGuardiansColor, type SpiritGuardiansVisual } from './spiritGuardians';
 import { createFireballVisual } from './fireball';
@@ -563,10 +564,12 @@ function damageImpactVisual(phase: FxPhase): Visual {
         damage.group.visible = false;
         return;
       }
+      // Область способности масштабирует всплеск по фактическому размеру (без потолка):
+      // для burst-phase.radius — радиус/полусторона области в мировых px.
       const radius =
         phase.kind === 'burst'
-          ? Math.max(46, Math.min((phase.radius ?? 46) * 0.7, 110))
-          : Math.max(42, Math.min(phase.radius ?? 42, 72));
+          ? Math.max(18, (phase.radius ?? 46) * 0.7)
+          : Math.max(24, phase.radius ?? 42);
       damage.update(t, {
         dt: ctx.dt,
         scale: ctx.scale,
@@ -580,7 +583,43 @@ function damageImpactVisual(phase: FxPhase): Visual {
   };
 }
 
+/** Удар оружием/природным оружием: визуал weaponAttackFx, якоря резолвятся каждый кадр. */
+function weaponVisual(phase: FxPhase): Visual {
+  const visual = createWeaponAttackVisual((phase.archetype ?? 'sword') as WeaponAttackArchetype, {
+    outcome: phase.outcome ?? 'hit',
+    damageType: phase.damageType,
+  });
+  return {
+    group: visual.group,
+    update: (t, ctx) => {
+      const from = phase.from ? ctx.resolve(phase.from) : null;
+      const to = phase.to ? ctx.resolve(phase.to) : null;
+      if (!from || !to) {
+        visual.group.visible = false;
+        return;
+      }
+      // Размеры модуля откалиброваны по лабе (ближний бой ~104 px, дальний ~216 px):
+      // в игре подгоняем масштаб под фактическую дистанцию между токенами.
+      const worldDist = Math.hypot(to.x - from.x, to.y - from.y);
+      const ranged =
+        phase.archetype === 'bow' || phase.archetype === 'crossbow' || phase.archetype === 'thrown';
+      const ref = ranged ? 216 : 104;
+      const fit = Math.min(1.15, Math.max(0.42, worldDist / ref));
+      visual.update(t, {
+        dt: ctx.dt,
+        scale: ctx.scale,
+        fit,
+        project: ctx.project,
+        from,
+        to,
+      });
+    },
+    dispose: () => visual.dispose(),
+  };
+}
+
 function createVisual(phase: FxPhase): Visual {
+  if (phase.kind === 'weapon') return weaponVisual(phase);
   if (phase.damageType && (phase.kind === 'travel' || phase.kind === 'impact' || phase.kind === 'burst')) {
     return phase.kind === 'travel' ? damageTravelVisual(phase) : damageImpactVisual(phase);
   }

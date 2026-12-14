@@ -58,6 +58,7 @@ import { fail } from './errors';
 import { fireHitByAttack } from './triggerDamage';
 import { applyDamageMastery, applyHitMastery, consumeAttackRollEffects, consumeIncomingAttackEffects, grazeDamage, spendAttackCharges } from './masteries';
 import { pushRollMessage } from './messages';
+import { emitWeaponAttackFx } from './fx';
 import { misdirectCheck } from './misdirect';
 import { maybeRollAnim } from './rollAnim';
 import { familiarCannotAttack } from './summons';
@@ -408,6 +409,20 @@ export function rollPreparedAttack(
         hit: hitSuccess === undefined ? undefined : hitSuccess ? 'hit' : 'miss',
       };
       pushRollMessage(ctx, room, { author, roll: hit.hitRoll, kind: 'attack', params });
+      // Анимация удара оружием/природным оружием: нужны оба токена на одной карте.
+      if (attacker && attackerMapId && target && targetMapId && targetMapId === attackerMapId) {
+        emitWeaponAttackFx(ctx, {
+          mapId: attackerMapId,
+          attacker,
+          target,
+          name: attack.name,
+          rangeType: attack.rangeType,
+          ...(attack.weaponKey ? { weaponKey: attack.weaponKey } : {}),
+          ...(attack.kind ? { kind: attack.kind } : {}),
+          ...(attack.damageType ? { damageType: attack.damageType } : {}),
+          outcome: crit && hitSuccess ? 'crit' : hitSuccess ? 'hit' : 'miss',
+        });
+      }
       // Sap/Vex/Zephyr: одноразовые эффекты сгорают после броска атаки (даже промаха);
       // Zephyr Strike добавляет райдер (1d8 силовым) к урону этой атаки.
       if (attacker && attackerMapId) {
