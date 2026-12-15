@@ -57,7 +57,8 @@ export interface FogMode {
 
 export interface WallsMode {
   active: boolean;
-  tool: 'wall' | 'door';
+  /** window — стеклянная стена: обзор сквозь неё проходит, проход блокируется. */
+  tool: 'wall' | 'door' | 'window';
   /** Якорь текущей цепочки (последняя точка); null — цепочка завершена. */
   start: { x: number; y: number } | null;
 }

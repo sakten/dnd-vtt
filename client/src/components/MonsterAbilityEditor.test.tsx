@@ -1,10 +1,33 @@
 import { useState } from 'react';
 import { fireEvent, render, screen } from '@testing-library/react';
-import { describe, expect, it, vi } from 'vitest';
-import type { ActionDef } from 'shared/domain';
+import { afterEach, describe, expect, it, vi } from 'vitest';
+import type { ActionDef, LibraryItem } from 'shared/domain';
+import { useGameStore } from '../store/useGameStore';
 import MonsterAbilityEditor from './MonsterAbilityEditor';
 
 vi.mock('../lib/useSpells', () => ({ useSpellByKey: () => new Map(), useSpells: () => null }));
+
+const libraryItem = (id: string, name: string, isPlayerToken = false): LibraryItem => ({
+  id,
+  name,
+  description: '',
+  imageUrl: '',
+  cells: 1,
+  round: false,
+  initiativeBonus: '',
+  isPlayerToken,
+  owner: '',
+  attacks: [],
+  ac: '12',
+  hpMax: '10',
+  showStats: false,
+  canInteract: false,
+  damageDefenses: [],
+});
+
+afterEach(() => {
+  useGameStore.setState({ library: [] });
+});
 
 function Harness({ initial, onActions }: { initial: ActionDef[]; onActions?: (actions: ActionDef[]) => void }) {
   const [actions, setActions] = useState<ActionDef[]>(initial);
@@ -66,5 +89,45 @@ describe('MonsterAbilityEditor', () => {
 
     expect(latest()[0]?.ability?.attack).toBeUndefined();
     expect(latest()[0]?.ability?.damage).toEqual({ dice: '2d4' });
+  });
+
+  it('призыв из библиотеки: отдельный режим, выбор существа и точка 60 фт', () => {
+    useGameStore.setState({
+      library: [libraryItem('lib-wolf', 'Волк'), libraryItem('lib-pc', 'Игрок', true)],
+    });
+    const latest = renderEditor();
+    const toggle = screen.getByRole('checkbox', { name: 'Призыв существа из библиотеки' });
+    fireEvent.click(toggle);
+
+    expect(toggle).toBeChecked();
+    expect(screen.getByLabelText('Дистанция, фт')).toHaveValue(60);
+    expect(screen.queryByRole('checkbox', { name: 'Атака' })).toBeNull();
+    expect(screen.queryByRole('checkbox', { name: 'Спасбросок' })).toBeNull();
+    expect(screen.queryByLabelText('Таргетинг')).toBeNull();
+
+    const picker = screen.getByLabelText('Существо');
+    const options = Array.from(picker.querySelectorAll('option')).map((o) => o.textContent);
+    expect(options).toContain('Волк');
+    expect(options).not.toContain('Игрок');
+    fireEvent.change(picker, { target: { value: 'lib-wolf' } });
+    expect(latest()[0]?.ability).toEqual({ summon: { libraryItemId: 'lib-wolf' } });
+    expect(latest()[0]?.targeting).toEqual({ kind: 'point', range: 60 });
+
+    fireEvent.change(screen.getByLabelText('Дистанция, фт'), { target: { value: '120' } });
+    expect(latest()[0]?.targeting).toEqual({ kind: 'point', range: 120 });
+
+    fireEvent.click(toggle);
+    expect(latest()[0]?.ability).toEqual({});
+    expect(latest()[0]?.targeting).toEqual({ kind: 'creature', range: 30 });
+  });
+
+  it('призыв сбрасывает боевые поля способности', () => {
+    const latest = renderEditor();
+    fireEvent.click(screen.getByRole('checkbox', { name: 'Атака' }));
+    fireEvent.change(screen.getByLabelText('Урон'), { target: { value: '1d6+2' } });
+    fireEvent.click(screen.getByRole('checkbox', { name: 'Призыв существа из библиотеки' }));
+
+    expect(latest()[0]?.ability).toEqual({ summon: { libraryItemId: '' } });
+    expect(latest()[0]?.targeting).toEqual({ kind: 'point', range: 60 });
   });
 });

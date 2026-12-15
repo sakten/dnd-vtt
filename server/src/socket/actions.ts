@@ -28,7 +28,8 @@ import {
 import { validateAreaOrigin, validateCreatureTargets } from './targeting';
 import { shapeStatblock } from '../room/shape';
 import { checkPartsForToken } from '../room/effects';
-import { toggleFamiliarSenses } from './summons';
+import { controllerIdOfItem } from '../room/helpers';
+import { hasFreeSummonSpot, toggleFamiliarSenses } from './summons';
 import { pushRollMessage, pushSaveMessage } from './messages';
 import { maybeRollAnim } from './rollAnim';
 
@@ -223,7 +224,8 @@ export function registerActionHandlers(ctx: ConnCtx) {
           ? { x: token.x, y: token.y }
           : abilityOrigin;
       if (action.ability) {
-        const range = abilityTargeting?.range ?? (action.ability.attack?.rangeType === 'melee' ? 5 : 30);
+        const summon = action.ability.summon;
+        const range = abilityTargeting?.range ?? (summon ? 60 : action.ability.attack?.rangeType === 'melee' ? 5 : 30);
         if (abilityArea) {
           if (!anchoredOrigin) {
             fail(ctx, 'noAreaPoint');
@@ -232,6 +234,27 @@ export function registerActionHandlers(ctx: ConnCtx) {
           const issue = validateAreaOrigin(room, mapId, token, anchoredOrigin, range);
           if (issue) {
             fail(ctx, issue.code, issue.params);
+            return;
+          }
+        } else if (summon) {
+          if (!anchoredOrigin) {
+            fail(ctx, 'summonNoPoint');
+            return;
+          }
+          const issue = validateAreaOrigin(room, mapId, token, anchoredOrigin, range);
+          if (issue) {
+            fail(ctx, issue.code, issue.params);
+            return;
+          }
+          const item = summon.libraryItemId
+            ? room.library.find((i) => i.id === summon.libraryItemId)
+            : undefined;
+          if (!item || item.isPlayerToken || controllerIdOfItem(room, item.id) !== undefined) {
+            fail(ctx, 'summonNoCreature');
+            return;
+          }
+          if (!hasFreeSummonSpot(room, mapId, Math.max(1, item.cells ?? 1), anchoredOrigin)) {
+            fail(ctx, 'summonNoSpace');
             return;
           }
         } else if (action.ability.attack || action.ability.save) {

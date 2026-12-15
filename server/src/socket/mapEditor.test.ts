@@ -37,6 +37,7 @@ describe('map editor handlers', () => {
       walls: [
         { id: 'w1', kind: 'wall', x1: 0, y1: 0, x2: 50, y2: 0, dmOnly: true, pickDc: 15 },
         { id: 'd1', kind: 'door', x1: 0, y1: 0, x2: 50, y2: 0, open: true, dmOnly: true, pickDc: 99 },
+        { id: 'g1', kind: 'window', x1: 0, y1: 50, x2: 50, y2: 50, dmOnly: true, pickDc: 15 },
         { id: 'bad', kind: 'lava', x1: 0, y1: 0, x2: 1, y2: 1 },
         { id: 'bad2', kind: 'wall', x1: 'x', y1: 0, x2: 1, y2: 1 },
       ],
@@ -45,6 +46,7 @@ describe('map editor handlers', () => {
     expect(room.scene.maps[0]!.walls).toEqual([
       { id: 'w1', kind: 'wall', x1: 0, y1: 0, x2: 50, y2: 0 },
       { id: 'd1', kind: 'door', x1: 0, y1: 0, x2: 50, y2: 0, open: true, dmOnly: true, pickDc: 40 },
+      { id: 'g1', kind: 'window', x1: 0, y1: 50, x2: 50, y2: 50 },
     ]);
   });
 

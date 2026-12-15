@@ -24,9 +24,23 @@ export function minLegendaryCost(actions: ActionDef[] | undefined): number {
 export function monsterAbilityAutomation(action: ActionDef): AutomationDef | undefined {
   const ability = action.ability;
   if (!ability) return undefined;
+  const targeting = actionTargeting(action);
+  // Призыв из библиотеки — отдельный тип: точка в пределах дистанции (по умолчанию 60 фт).
+  if (ability.summon) {
+    return {
+      key: `statblock:${action.id}`,
+      name: action.name,
+      resolution: 'summon',
+      targeting: { kind: 'point', range: targeting?.range ?? 60 },
+      summon: {
+        libraryItemId: ability.summon.libraryItemId,
+        duration: { type: 'permanent' },
+        initiative: 'own',
+      },
+    };
+  }
   const resolution: AutomationResolution = ability.attack ? 'attack' : ability.save ? 'save' : 'auto';
   const def: AutomationDef = { key: `statblock:${action.id}`, name: action.name, resolution };
-  const targeting = actionTargeting(action);
   if (targeting) {
     def.targeting = {
       ...targeting,

@@ -32,6 +32,8 @@ export type ErrorCode =
   | 'summonNoPact'
   | 'summonNoForm'
   | 'summonNoSpace'
+  | 'summonNoCreature'
+  | 'summonNoPoint'
   | 'teleportNoSpace'
   | 'passengerTooLarge'
   | 'nameTaken'

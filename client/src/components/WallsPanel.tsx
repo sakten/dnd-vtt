@@ -88,6 +88,13 @@ export default function WallsPanel() {
         <button className={mode.tool === 'door' ? 'active' : ''} onClick={() => setWallsMode({ tool: 'door' })}>
           {t('ui.walls.door')}
         </button>
+        <button
+          className={mode.tool === 'window' ? 'active' : ''}
+          title={t('ui.walls.glassTitle')}
+          onClick={() => setWallsMode({ tool: 'window' })}
+        >
+          {t('ui.walls.glass')}
+        </button>
       </div>
       <div className="fog-group">
         <button

@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from 'vitest';
-import { DEFAULT_ABILITIES, type AttackEntry, type TokenStatblock } from 'shared/domain';
+import { DEFAULT_ABILITIES, type AttackEntry, type LibraryItem, type TokenStatblock } from 'shared/domain';
 import { registerActionHandlers } from '../actions';
 import { makeCombatRoom as makeRoom, makeToken } from '../../test/fixtures';
 import { makeConnCtx as makeCtx } from '../../test/ctx';
@@ -348,5 +348,128 @@ describe('action:use — monster abilities', () => {
     expect(
       f.selfEvents('chat:error').some((e) => (e.payload as { code?: string } | undefined)?.code === 'legendaryOnly')
     ).toBe(true);
+  });
+});
+
+describe('action:use — призыв существа из библиотеки (способность босса)', () => {
+  const wolf = (overrides: Partial<LibraryItem> = {}): LibraryItem => ({
+    id: 'lib-wolf',
+    name: 'Волк',
+    description: '',
+    imageUrl: '',
+    cells: 1,
+    round: false,
+    initiativeBonus: '',
+    isPlayerToken: false,
+    owner: '',
+    attacks: [],
+    ac: '13',
+    hpMax: '11',
+    showStats: false,
+    canInteract: false,
+    damageDefenses: [],
+    ...overrides,
+  });
+
+  const summonStatblock = (libraryItemId: string, range = 60): TokenStatblock => ({
+    abilities: { ...DEFAULT_ABILITIES },
+    actions: [
+      {
+        id: 'callWolf',
+        name: 'Зов волка',
+        source: 'monster',
+        costs: ['action'],
+        targeting: { kind: 'point', range },
+        ability: { summon: { libraryItemId } },
+      },
+    ],
+  });
+
+  const setup = (opts: { library?: LibraryItem[]; range?: number } = {}) => {
+    const room = makeRoom([
+      makeToken('t1', { x: 100, y: 100, faction: 'enemy', statblock: summonStatblock('lib-wolf', opts.range) }),
+    ]);
+    const map = room.scene.maps[0]!;
+    map.width = 1000;
+    map.height = 1000;
+    room.library = opts.library ?? [wolf()];
+    const f = makeCtx(room, { dm: true });
+    registerActionHandlers(f.ctx);
+    return { room, map, f };
+  };
+
+  const lastError = (f: ReturnType<typeof makeCtx>) =>
+    f.selfEvents('chat:error').at(-1)?.payload as { code?: string } | undefined;
+
+  it('спавнит выбранное существо в клетке точки: независимый токен, своя инициатива, действие потрачено', () => {
+    const { room, map, f } = setup();
+    f.invoke('action:use', { mapId: 'm1', tokenId: 't1', actionId: 'callWolf', origin: { x: 225, y: 125 } });
+
+    expect(map.tokens).toHaveLength(2);
+    const summon = map.tokens[1]!;
+    expect(summon).toMatchObject({
+      name: 'Волк',
+      hpMax: '11',
+      hpCurrent: 11,
+      ac: '13',
+      cells: 1,
+      x: 225,
+      y: 125,
+      faction: 'enemy',
+      ownerId: '',
+      isPlayerToken: false,
+    });
+    expect(summon.summon).toBeUndefined();
+    expect(combatOf(room).turns.e1!.actionUsed).toBe(true);
+    expect(combatOf(room).entries.some((e) => e.tokenId === summon.id)).toBe(true);
+  });
+
+  it('без клетки, вне дальности и без существа в библиотеке — ошибка без траты действия', () => {
+    const noPoint = setup();
+    noPoint.f.invoke('action:use', { mapId: 'm1', tokenId: 't1', actionId: 'callWolf' });
+    expect(lastError(noPoint.f)?.code).toBe('summonNoPoint');
+    expect(combatOf(noPoint.room).turns.e1!.actionUsed).toBe(false);
+
+    const far = setup();
+    far.f.invoke('action:use', { mapId: 'm1', tokenId: 't1', actionId: 'callWolf', origin: { x: 900, y: 100 } });
+    expect(lastError(far.f)?.code).toBe('outOfRange');
+    expect(combatOf(far.room).turns.e1!.actionUsed).toBe(false);
+
+    const missing = setup({ library: [] });
+    missing.f.invoke('action:use', { mapId: 'm1', tokenId: 't1', actionId: 'callWolf', origin: { x: 225, y: 125 } });
+    expect(lastError(missing.f)?.code).toBe('summonNoCreature');
+    expect(combatOf(missing.room).turns.e1!.actionUsed).toBe(false);
+
+    const playerToken = setup({ library: [wolf({ isPlayerToken: true })] });
+    playerToken.f.invoke('action:use', {
+      mapId: 'm1',
+      tokenId: 't1',
+      actionId: 'callWolf',
+      origin: { x: 225, y: 125 },
+    });
+    expect(lastError(playerToken.f)?.code).toBe('summonNoCreature');
+    expect(combatOf(playerToken.room).turns.e1!.actionUsed).toBe(false);
+  });
+
+  it('занятое место: призыв встаёт на ближайшую свободную клетку; всё занято — summonNoSpace', () => {
+    const free = setup();
+    free.map.tokens.push(makeToken('blocker', { x: 225, y: 125 }));
+    free.f.invoke('action:use', { mapId: 'm1', tokenId: 't1', actionId: 'callWolf', origin: { x: 225, y: 125 } });
+    expect(free.map.tokens).toHaveLength(3);
+    const summon = free.map.tokens[2]!;
+    expect(summon.x !== 225 || summon.y !== 125).toBe(true);
+    expect(summon.summon).toBeUndefined();
+
+    const full = setup();
+    for (let col = 2; col <= 6; col++) {
+      for (let row = 0; row <= 4; row++) {
+        full.map.tokens.push(
+          makeToken(`b-${col}-${row}`, { x: (col + 0.5) * 50, y: (row + 0.5) * 50 })
+        );
+      }
+    }
+    full.f.invoke('action:use', { mapId: 'm1', tokenId: 't1', actionId: 'callWolf', origin: { x: 225, y: 125 } });
+    expect(lastError(full.f)?.code).toBe('summonNoSpace');
+    expect(combatOf(full.room).turns.e1!.actionUsed).toBe(false);
   });
 });

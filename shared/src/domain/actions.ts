@@ -19,6 +19,11 @@ export interface MonsterAbilityAttack {
   types?: string[];
 }
 
+export interface MonsterAbilitySummon {
+  /** id предмета библиотеки комнаты, из которого призывается существо. */
+  libraryItemId: string;
+}
+
 export interface MonsterAbilityEffect {
   condition: ConditionKey;
   duration: EffectDuration;
@@ -27,6 +32,8 @@ export interface MonsterAbilityEffect {
 /** Механика способности монстра: исполняется через AutomationDef. */
 export interface MonsterAbilityDef {
   attack?: MonsterAbilityAttack;
+  /** Призыв одного существа из библиотеки в выбранную клетку (отдельный тип). */
+  summon?: MonsterAbilitySummon;
   /** Спасбросок цели; пусто — без сейва. */
   save?: { ability: AbilityKey };
   /** СЛ сейва; пусто — из статблока, затем 10. */

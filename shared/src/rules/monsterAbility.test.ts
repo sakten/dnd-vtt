@@ -63,6 +63,28 @@ describe('monsterAbilityAutomation', () => {
     expect(monsterAbilityAutomation(makeAction())).toBeUndefined();
   });
 
+  it('призыв из библиотеки: summon/точка, дистанция 60 по умолчанию, своя инициатива', () => {
+    const action = makeAction({
+      ability: { summon: { libraryItemId: 'lib-wolf' } },
+    });
+    const def = monsterAbilityAutomation(action)!;
+    expect(def.resolution).toBe('summon');
+    expect(def.targeting).toEqual({ kind: 'point', range: 60 });
+    expect(def.summon).toMatchObject({
+      libraryItemId: 'lib-wolf',
+      duration: { type: 'permanent' },
+      initiative: 'own',
+    });
+    expect(def.attack).toBeUndefined();
+    expect(def.effects).toBeUndefined();
+
+    const ranged = makeAction({
+      targeting: { kind: 'point', range: 120 },
+      ability: { summon: { libraryItemId: 'lib-wolf' } },
+    });
+    expect(monsterAbilityAutomation(ranged)!.targeting).toEqual({ kind: 'point', range: 120 });
+  });
+
   it('дистанция по умолчанию: ближняя атака 5, прочее 30', () => {
     const melee = makeAction({
       targeting: { kind: 'creature' },

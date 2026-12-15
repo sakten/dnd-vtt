@@ -80,7 +80,7 @@ export default function ObjectsLayer({
           />
         ))}
       {map?.walls.map((w) => {
-        // Игроки видят только двери (стены — инструмент DM); невидимые скроет вуаль.
+        // Игрокам напрямую рисуются только двери; стены/стекло — ниже, по видимым клеткам.
         if (!isDm && w.kind !== 'door') return null;
         if (w.kind === 'door') {
           return (

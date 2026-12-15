@@ -19,6 +19,7 @@ import {
 } from 'shared/rules';
 import bestiaryData from 'shared/bestiaryData';
 import { findSpell } from '../spells';
+import { controllerIdOfItem } from '../room/helpers';
 import type { Room } from '../roomTypes';
 import type { ConnCtx } from './context';
 import { fail } from './errors';
@@ -293,6 +294,46 @@ export function checkSummonDeath(ctx: ConnCtx, room: Room, mapId: string, token:
 }
 
 /**
+ * Способность монстра: призыв одного существа из библиотеки комнаты.
+ * Токен независимый (без метки `summon`): остаётся при смерти/удалении призывателя,
+ * не исчезает при 0 HP; в бою получает свою инициативу.
+ */
+function runLibrarySummon(
+  ctx: ConnCtx,
+  room: Room,
+  map: MapInfo,
+  request: SummonRequest
+): Token[] {
+  const itemId = request.def.libraryItemId;
+  if (!itemId) return [];
+  const item = room.library.find((i) => i.id === itemId);
+  if (!item || item.isPlayerToken || controllerIdOfItem(room, item.id) !== undefined) return [];
+  const occupied = new Set(
+    map.tokens.filter((t) => !isBanished(t)).flatMap((token) => tokenCells(token, map.grid))
+  );
+  const center = request.origin ?? { x: request.caster.x, y: request.caster.y };
+  const cells = Math.max(1, item.cells ?? 1);
+  const spot = freeSpots(map, cells, center, occupied, 1)[0];
+  if (!spot) return [];
+  const playerId = controllerPlayerId(room, request.caster);
+  const ownerName = playerId
+    ? ctx.manager.characterName(room, request.mapId, playerId)
+    : request.caster.owner;
+  const spawnItem: LibraryItem = { ...item, owner: ownerName || '', isPlayerToken: false };
+  const token = ctx.manager.addToken(room, request.mapId, spawnItem, spot.x, spot.y, playerId ?? '');
+  if (!token) return [];
+  token.faction = request.caster.faction;
+  ctx.emitToken(room, 'token:add', request.mapId, token);
+  const combat = ctx.manager.combatOf(room, request.mapId);
+  if (combat?.active) {
+    ctx.manager.addTokenToCombat(room, request.mapId, token);
+    ctx.syncCombat(room, request.mapId);
+  }
+  syncSurrounded(ctx, room, request.mapId);
+  return [token];
+}
+
+/**
  * Спавн призыва: шаблон каталога + скейл круга/кастера, владелец-контролёр,
  * в бою — запись сразу после кастера (Summon-*) или по своей инициативе (фамильяр).
  */
@@ -301,6 +342,7 @@ export function runSummon(ctx: ConnCtx, request: SummonRequest): Token[] {
   if (!room) return [];
   const map = ctx.manager.findMap(room, request.mapId);
   if (!map) return [];
+  if (request.def.libraryItemId) return runLibrarySummon(ctx, room, map, request);
   const key = request.summonKey ?? request.def.creature;
   const entry = key ? bestiaryData.entries.find((e) => e.key === key) : undefined;
   if (!entry) return [];

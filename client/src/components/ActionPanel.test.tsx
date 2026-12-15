@@ -1,6 +1,6 @@
 import { fireEvent, render, screen, within } from '@testing-library/react';
 import { beforeEach, describe, expect, it } from 'vitest';
-import { type AttackEntry } from 'shared/domain';
+import { DEFAULT_ABILITIES, type AttackEntry } from 'shared/domain';
 import { emptyResources } from 'shared/rules';
 import { normalizeSheet } from 'shared';
 import { fakeSocket, makeMap, makeScene, makeToken } from '../test/fixtures';
@@ -284,5 +284,54 @@ describe('перетаскивание кнопок панели', () => {
 
     fireEvent.click(screen.getByRole('button', { name: 'Сбросить порядок' }));
     expect(actionIds()).toEqual(before);
+  });
+});
+
+describe('способность-призыв босса', () => {
+  it('клик открывает прицел клетки в пределах 60 фт с флагом призыва', () => {
+    const token = makeToken('t1', {
+      name: 'Босс',
+      x: 100,
+      y: 100,
+      statblock: {
+        abilities: { ...DEFAULT_ABILITIES },
+        actions: [
+          {
+            id: 'callWolf',
+            name: 'Зов волка',
+            source: 'monster',
+            costs: ['action'],
+            targeting: { kind: 'point', range: 60 },
+            ability: { summon: { libraryItemId: 'lib-wolf' } },
+          },
+        ],
+      },
+    });
+    const map = makeMap('m1', [token]);
+    useGameStore.setState({
+      role: 'dm',
+      testMode: false,
+      scene: makeScene([map], 'm1'),
+      viewMapId: 'm1',
+      selectedTokenId: 't1',
+      currentCharacterId: null,
+      sheet: null,
+      interaction: null,
+    });
+    render(<ActionPanel />);
+
+    fireEvent.click(screen.getByRole('button', { name: 'Зов волка' }));
+    const interaction = useGameStore.getState().interaction;
+    expect(interaction?.mode).toBe('aim');
+    if (interaction?.mode === 'aim') {
+      expect(interaction.aim).toMatchObject({
+        actionId: 'callWolf',
+        originKind: 'point',
+        rangeFeet: 60,
+        summon: true,
+        summonAbility: true,
+      });
+      expect(interaction.aim.spec).toEqual({ shape: 'sphere', size: 0 });
+    }
   });
 });

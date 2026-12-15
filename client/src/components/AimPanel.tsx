@@ -84,16 +84,20 @@ export default function AimPanel() {
     return (
       <div className="aim-panel" data-testid="aim-panel">
         <span className="aim-title">
-          {aim.nearTargets
-            ? t('ui.aim.teleport')
-            : t('ui.aim.areaLabel', { shape: t(SHAPE_RU[aim.spec.shape] ?? 'ui.aim.area'), size: aim.spec.size })}
+          {aim.summonAbility
+            ? t('ui.aim.summonCreature')
+            : aim.nearTargets
+              ? t('ui.aim.teleport')
+              : t('ui.aim.areaLabel', { shape: t(SHAPE_RU[aim.spec.shape] ?? 'ui.aim.area'), size: aim.spec.size })}
         </span>
         <span className={`aim-hint${aim.blocked ? ' aim-blocked' : ''}`}>
           {aim.blocked
             ? t(aim.nearTargets ? 'ui.aim.nearTargetsInvalid' : 'ui.aim.blocked')
-            : aim.nearTargets
-              ? t('ui.aim.nearTargets')
-              : t('ui.aim.aimHint')}
+            : aim.summonAbility
+              ? t('ui.aim.summonCreatureHint')
+              : aim.nearTargets
+                ? t('ui.aim.nearTargets')
+                : t('ui.aim.aimHint')}
         </span>
         <button className="aim-cancel" onClick={cancel}>
           {t('ui.common.cancel')}

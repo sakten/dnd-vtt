@@ -488,6 +488,8 @@ export interface ZoneInstance {
 export interface SummonDef {
   /** Выбранный шаблон каталога (`XPHB:Fey Spirit`); пусто — выбор формы на клиенте. */
   creature?: string;
+  /** Способность монстра: призыв предмета библиотеки комнаты (независимый токен). */
+  libraryItemId?: string;
   /** Доступные формы (Find Familiar / Pact of the Chain). */
   choices?: string[];
   count?: number;

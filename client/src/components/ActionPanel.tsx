@@ -761,6 +761,21 @@ export default function ActionPanel() {
     }
     // Таргетинг — единый аксессор (`actionTargeting`): канон — на действии.
     const targeting = actionTargeting(a);
+    // Способность-призыв: выбираем клетку в пределах дистанции (по умолчанию 60 фт).
+    if (a.ability?.summon) {
+      startAim({
+        tokenId: token.id,
+        actionId: a.id,
+        slot,
+        spec: { shape: 'sphere', size: 0 },
+        originKind: 'point',
+        rangeFeet: targeting?.range ?? 60,
+        summon: true,
+        summonAbility: true,
+        ...(variant ? { variant } : {}),
+      });
+      return;
+    }
     if (targeting?.kind === 'area' && targeting.area) {
       startAim({
         tokenId: token.id,

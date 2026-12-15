@@ -42,6 +42,14 @@ function normalizeAbility(raw: unknown): MonsterAbilityDef | undefined {
   if (!raw || typeof raw !== 'object') return undefined;
   const a = raw as Partial<MonsterAbilityDef>;
   const out: MonsterAbilityDef = {};
+  // Призыв — отдельный взаимно исключающий тип способности.
+  if (a.summon && typeof a.summon === 'object') {
+    const id = (a.summon as { libraryItemId?: unknown }).libraryItemId;
+    if (typeof id === 'string') {
+      const libraryItemId = id.trim();
+      if (libraryItemId.length <= 100) return { summon: { libraryItemId } };
+    }
+  }
   if (a.attack && typeof a.attack === 'object') {
     const at = a.attack as Partial<MonsterAbilityAttack>;
     if (at.rangeType === 'melee' || at.rangeType === 'ranged') {

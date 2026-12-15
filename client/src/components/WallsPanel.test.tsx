@@ -44,6 +44,9 @@ describe('WallsPanel', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Дверь' }));
     expect(useGameStore.getState().wallsMode.tool).toBe('door');
 
+    fireEvent.click(screen.getByRole('button', { name: 'Стеклянная стена' }));
+    expect(useGameStore.getState().wallsMode.tool).toBe('window');
+
     fireEvent.click(screen.getByRole('button', { name: 'Готово' }));
     expect(useGameStore.getState().wallsMode.active).toBe(false);
   });

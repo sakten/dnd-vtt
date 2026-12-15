@@ -15,6 +15,36 @@ describe('normalizeActions: таргетинг', () => {
   });
 });
 
+describe('normalizeActions: призыв способности', () => {
+  it('призыв сохраняется и вытесняет боевые поля (отдельный тип)', () => {
+    const [action] = normalizeActions([
+      {
+        name: 'Зов волка',
+        costs: ['action'],
+        targeting: { kind: 'point', range: 60 },
+        ability: {
+          summon: { libraryItemId: 'lib-wolf' },
+          attack: { rangeType: 'melee', damage: '1d6' },
+          effects: [{ condition: 'prone', duration: { type: 'rounds', rounds: 1 } }],
+        },
+      },
+    ]);
+    expect(action?.ability).toEqual({ summon: { libraryItemId: 'lib-wolf' } });
+    expect(action?.targeting).toEqual({ kind: 'point', range: 60 });
+  });
+
+  it('пустой или слишком длинный id не ломает нормализацию', () => {
+    const [empty] = normalizeActions([
+      { name: 'Пусто', costs: ['action'], ability: { summon: { libraryItemId: '' } } },
+    ]);
+    expect(empty?.ability).toEqual({ summon: { libraryItemId: '' } });
+    const [tooLong] = normalizeActions([
+      { name: 'Длинно', costs: ['action'], ability: { summon: { libraryItemId: 'x'.repeat(101) } } },
+    ]);
+    expect(tooLong?.ability).toBeUndefined();
+  });
+});
+
 describe('normalizeStatblock: иммунитеты к состояниям', () => {
   it('канонические ключи сохраняются, чужие — отбрасываются', () => {
     const sb = normalizeStatblock({

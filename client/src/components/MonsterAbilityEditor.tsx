@@ -19,6 +19,7 @@ import { spellDisplayName } from '../i18n/names';
 import { spellLevelLabel } from '../lib/spellText';
 import { newId } from '../lib/id';
 import { useSpells } from '../lib/useSpells';
+import { useGameStore } from '../store/useGameStore';
 import { Field } from './Field';
 import SpellPicker from './SpellPicker';
 
@@ -82,6 +83,7 @@ const costSummary = (a: ActionDef): string => {
 
 export default function MonsterAbilityEditor({ actions, onChange, readOnly }: Props) {
   const spells = useSpells();
+  const library = useGameStore((s) => s.library);
   const [expanded, setExpanded] = useState<string | null>(null);
   const [pickId, setPickId] = useState('');
   const [spellFor, setSpellFor] = useState<string | null>(null);
@@ -128,6 +130,7 @@ export default function MonsterAbilityEditor({ actions, onChange, readOnly }: Pr
       {actions.map((a) => {
         const ability: MonsterAbilityDef = a.ability ?? {};
         const isSpell = !!a.spellKey;
+        const isSummon = !!ability.summon;
         const isAttack = !!ability.attack;
         const isSave = !!ability.save;
         const targeting = actionTargeting(a);
@@ -146,8 +149,19 @@ export default function MonsterAbilityEditor({ actions, onChange, readOnly }: Pr
                 : { kind: 'creature', range: targeting?.range ?? 30, targets: targeting?.targets ?? 1 },
           });
         const attackType = ability.attack?.rangeType ?? 'melee';
-        const isTriggered = !isSpell && !!ability.trigger;
+        const isTriggered = !isSpell && !isSummon && !!ability.trigger;
         const defaultRange = isAttack && attackType === 'melee' ? 5 : 30;
+        const toggleSummon = (on: boolean) => {
+          if (!on) {
+            patch({ ability: {}, targeting: { kind: 'creature', range: 30 } });
+            return;
+          }
+          // Призыв — отдельный тип: без атаки/сейва/эффектов, точка в пределах 60 фт по умолчанию.
+          patch({
+            ability: { summon: { libraryItemId: ability.summon?.libraryItemId ?? '' } },
+            targeting: { kind: 'point', range: 60 },
+          });
+        };
         const switchAttackType = (rangeType: 'melee' | 'ranged') => {
           const prevDefault = attackType === 'melee' ? 5 : 30;
           const nextDefault = rangeType === 'melee' ? 5 : 30;
@@ -219,7 +233,7 @@ export default function MonsterAbilityEditor({ actions, onChange, readOnly }: Pr
               />
             </Field>
 
-            {!isSpell && (
+            {!isSpell && !isSummon && (
               <div className="field-row">
                 <Field label={t('ui.ability.trigger')}>
                   <select
@@ -332,7 +346,7 @@ export default function MonsterAbilityEditor({ actions, onChange, readOnly }: Pr
                   patch(
                     e.target.checked
                       ? { spellKey: a.spellKey ?? spells?.[0]?.key ?? '', costs: [], legendaryCost: a.legendaryCost ?? 1, ability: undefined, recharge: a.recharge }
-                      : { spellKey: undefined, ability: ability.attack || ability.save || ability.damage || ability.effects ? ability : {} }
+                      : { spellKey: undefined, ability: ability.attack || ability.save || ability.damage || ability.effects || ability.summon ? ability : {} }
                   )
                 }
               />
@@ -360,6 +374,63 @@ export default function MonsterAbilityEditor({ actions, onChange, readOnly }: Pr
 
             {!isSpell && (
               <>
+                <label className="checkbox-row">
+                  <input
+                    type="checkbox"
+                    checked={isSummon}
+                    disabled={readOnly}
+                    onChange={(e) => toggleSummon(e.target.checked)}
+                  />
+                  <span>{t('ui.ability.summon')}</span>
+                </label>
+                {isSummon && ability.summon ? (
+                  <>
+                    <Field label={t('ui.ability.summonCreature')}>
+                      <select
+                        value={ability.summon.libraryItemId}
+                        disabled={readOnly}
+                        onChange={(e) => patchAbility({ summon: { libraryItemId: e.target.value } })}
+                      >
+                        <option value="">{t('ui.ability.summonPick')}</option>
+                        {library
+                          .filter((item) => !item.isPlayerToken)
+                          .map((item) => (
+                            <option key={item.id} value={item.id}>
+                              {item.name}
+                            </option>
+                          ))}
+                        {ability.summon.libraryItemId &&
+                          !library.some((item) => item.id === ability.summon!.libraryItemId && !item.isPlayerToken) && (
+                            <option value={ability.summon.libraryItemId}>{t('ui.ability.summonMissing')}</option>
+                          )}
+                      </select>
+                    </Field>
+                    {!isTriggered && (
+                      <div className="field-row">
+                        <Field label={t('ui.ability.range')}>
+                          <input
+                            type="number"
+                            min={0}
+                            max={1000}
+                            placeholder="60"
+                            value={targeting?.range ?? ''}
+                            readOnly={readOnly}
+                            onChange={(e) =>
+                              patch({
+                                targeting: {
+                                  kind: 'point',
+                                  range: e.target.value === '' ? undefined : Math.max(0, Number(e.target.value)),
+                                },
+                              })
+                            }
+                          />
+                        </Field>
+                      </div>
+                    )}
+                    <p className="hint">{t('ui.ability.summonHint')}</p>
+                  </>
+                ) : (
+                  <>
                 {!isTriggered && (
                 <div className="field-row">
                   <Field label={t('ui.ability.range')}>
@@ -639,6 +710,8 @@ export default function MonsterAbilityEditor({ actions, onChange, readOnly }: Pr
                     )}
                   </div>
                 </Field>
+                  </>
+                )}
               </>
             )}
           </details>
