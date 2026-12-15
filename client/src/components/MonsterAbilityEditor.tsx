@@ -152,16 +152,32 @@ export default function MonsterAbilityEditor({ actions, onChange, readOnly }: Pr
           const prevDefault = attackType === 'melee' ? 5 : 30;
           const nextDefault = rangeType === 'melee' ? 5 : 30;
           const range = targeting?.range === undefined || targeting.range === prevDefault ? nextDefault : targeting.range;
-          patchAbility({ attack: { ...ability.attack, rangeType } });
-          patch({ targeting: { ...(targeting ?? { kind: 'creature' }), kind, range } });
+          // Один patch: два вызова onChange подряд перетирали бы друг друга старым снимком actions.
+          patch({
+            ability: { ...ability, attack: { ...ability.attack, rangeType } },
+            targeting: { ...(targeting ?? { kind: 'creature' }), kind, range },
+          });
         };
         const toggleAttack = (on: boolean) => {
           if (!on) {
-            patchAbility({ attack: undefined });
+            const damage =
+              !ability.damage && ability.attack?.damage
+                ? { dice: ability.attack.damage, ...(ability.attack.types ? { types: ability.attack.types } : {}) }
+                : ability.damage;
+            patchAbility({ attack: undefined, damage });
             return;
           }
-          patchAbility({ attack: { rangeType: 'melee' } });
-          patch({ targeting: { ...(targeting ?? { kind: 'creature' }), kind, range: targeting?.range ?? 5 } });
+          // Урон, набранный до включения атаки, переносим в attack.damage (и обратно при снятии).
+          const attack: MonsterAbilityAttack = {
+            rangeType: 'melee',
+            ...(ability.damage
+              ? { damage: ability.damage.dice, ...(ability.damage.types ? { types: ability.damage.types } : {}) }
+              : {}),
+          };
+          patch({
+            ability: { ...ability, attack, damage: undefined },
+            targeting: { ...(targeting ?? { kind: 'creature' }), kind, range: targeting?.range ?? 5 },
+          });
         };
 
         return (
