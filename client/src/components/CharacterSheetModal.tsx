@@ -15,6 +15,7 @@ import {
   classSaves,
   computedMaxHp,
   conditionImmunities,
+  effectiveAbilities,
   raceSkill,
   raceSpeed,
   sheetProficiencyExpr,
@@ -33,6 +34,7 @@ import DamageDefensesForm from './DamageDefensesForm';
 import FeatsForm from './FeatsForm';
 import RaceForm from './RaceForm';
 import InvocationsForm from './InvocationsForm';
+import InventoryPanel from './InventoryPanel';
 import ManeuversForm from './ManeuversForm';
 import MetamagicForm from './MetamagicForm';
 import WildShapeForm from './WildShapeForm';
@@ -60,7 +62,7 @@ export default function CharacterSheetModal({
   const setSheet = useGameStore((s) => s.setSheet);
   const [draft, setDraft] = useState<CharacterSheet | null>(null);
   const baseRef = useRef<CharacterSheet | null>(null);
-  const [tab, setTab] = useState<'main' | 'spells' | 'talents'>('main');
+  const [tab, setTab] = useState<'main' | 'spells' | 'talents' | 'inventory'>('main');
   const ownToken = useCharacterToken();
   const characterToken = tokenOverride !== undefined ? tokenOverride : ownToken;
   const sourceSheet = sheetOverride !== undefined ? sheetOverride : stored;
@@ -148,6 +150,9 @@ export default function CharacterSheetModal({
           </button>
           <button type="button" className={tab === 'talents' ? 'active' : ''} onClick={() => setTab('talents')}>
             {t('ui.sheet.talents')}
+          </button>
+          <button type="button" className={tab === 'inventory' ? 'active' : ''} onClick={() => setTab('inventory')}>
+            {t('ui.sheet.inventory')}
           </button>
         </div>
         <div className="sheet-body">
@@ -262,26 +267,39 @@ export default function CharacterSheetModal({
 
         <div className="sheet-section-title">{t('ui.common.abilities')}</div>
         <div className="ability-grid">
-          {ABILITIES.map((a) => {
-            const mod = abilityMod(draft.abilities[a.key]);
-            return (
-              <div className="ability-cell" data-testid="ability-cell" key={a.key}>
-                <span className="ability-name">{abilityName(a.key)}</span>
-                <input
-                  type="number"
-                  min={0}
-                  max={30}
-                  aria-label={abilityName(a.key)}
-                  value={draft.abilities[a.key]}
-                  onChange={(e) => setAbility(a.key, e.target.valueAsNumber)}
-                />
-                <span className={`mod-badge ${mod >= 0 ? 'pos' : 'neg'}`}>
-                  {mod >= 0 ? '+' : ''}
-                  {mod}
-                </span>
-              </div>
-            );
-          })}
+          {(() => {
+            const effective = effectiveAbilities(draft);
+            return ABILITIES.map((a) => {
+              const base = draft.abilities[a.key];
+              const value = effective[a.key] ?? base;
+              const mod = abilityMod(value);
+              return (
+                <div className="ability-cell" data-testid="ability-cell" key={a.key}>
+                  <span className="ability-name">
+                    {abilityName(a.key)}
+                    {value !== base && (
+                      <em className="ability-effective" title={t('ui.sheet.abilityEffective')}>
+                        {' '}
+                        {base}→{value}
+                      </em>
+                    )}
+                  </span>
+                  <input
+                    type="number"
+                    min={0}
+                    max={30}
+                    aria-label={abilityName(a.key)}
+                    value={base}
+                    onChange={(e) => setAbility(a.key, e.target.valueAsNumber)}
+                  />
+                  <span className={`mod-badge ${mod >= 0 ? 'pos' : 'neg'}`}>
+                    {mod >= 0 ? '+' : ''}
+                    {mod}
+                  </span>
+                </div>
+              );
+            });
+          })()}
         </div>
 
         <label className="field">
@@ -388,6 +406,13 @@ export default function CharacterSheetModal({
 
         {tab === 'spells' && (
           <SpellsPanel sheet={draft} onChange={(spells) => setDraft((d) => (d ? { ...d, spells } : d))} />
+        )}
+
+        {tab === 'inventory' && (
+          <InventoryPanel
+            inventory={draft.inventory ?? []}
+            onChange={(inventory) => setDraft((d) => (d ? { ...d, inventory } : d))}
+          />
         )}
 
         {tab === 'talents' && (

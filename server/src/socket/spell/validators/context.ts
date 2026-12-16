@@ -46,6 +46,8 @@ export interface SpellCastInput {
   dispelZoneId?: string;
   /** Телепорт с пассажиром (Dimension Door, Thunder Step). */
   passengerId?: string;
+  /** Доставка заклинания касанием через фамильяра (заполняет валидатор). */
+  familiarDelivery?: Token;
   author: string;
 }
 

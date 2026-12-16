@@ -30,6 +30,7 @@ import { isRecord } from 'shared';
 import type { ConnCtx } from './context';
 import { areaTokens } from './areaTokens';
 import { fail } from './errors';
+import { findCasterFamiliar, isTouchSpell } from './familiarDelivery';
 import type { SpellCastInput } from './spellResolve';
 import type { Room } from '../roomTypes';
 import { sheetOfToken } from '../room/helpers';
@@ -174,6 +175,9 @@ export function collectSpellCast(ctx: ConnCtx, params: SpellCastParams): SpellCa
   } else {
     const map = ctx.manager.findMap(room, mapId);
     const grid = gridOfMap(map, room.scene.grid);
+    // Касание можно доставить через фамильяра: цель может быть не видна кастеру,
+    // поэтому видимость от кастера для таких кастов проверит валидатор.
+    const familiarTouch = isTouchSpell(spell) && map ? findCasterFamiliar(room, map, caster) : undefined;
     for (const id of Array.isArray(params.targetIds) ? params.targetIds : []) {
       if (typeof id !== 'string') continue;
       // Dispel Magic: цель-зона (`zone:<id>#<секция>`) — секция не важна, берём id зоны.
@@ -190,7 +194,12 @@ export function collectSpellCast(ctx: ConnCtx, params: SpellCastParams): SpellCa
         return undefined;
       }
       // 5e: цель доступна, если видна хотя бы одна её клетка (стена/закрытая дверь рушат линию).
-      if (map && found.id !== caster.id && !tokenVisibleFrom(caster, found, wallsWithZones(map.walls, map.zones, grid), grid)) {
+      if (
+        map &&
+        found.id !== caster.id &&
+        !familiarTouch &&
+        !tokenVisibleFrom(caster, found, wallsWithZones(map.walls, map.zones, grid), grid)
+      ) {
         fail(ctx, 'noClearPath');
         return undefined;
       }

@@ -490,6 +490,16 @@ export function consumeAttack(
   return true;
 }
 
+/** Доступен ли слот действия у токена без списания (проверка до траты чужих ресурсов). */
+export function canSpendSlot(room: Room, mapId: string, token: Token, slot: ActionCost): boolean {
+  const combat = combatOf(room, mapId);
+  if (!combat?.active) return true;
+  const entry = combat.entries.find((e) => e.tokenId === token.id);
+  if (!entry) return true;
+  const turn = combat.turns[entry.id] ?? emptyTurnState();
+  return slotSpendable(turn, restrictionsFor(token.conditions, token.effects), slot);
+}
+
 /** Списывает слот действия (action/bonus/reaction) для токена. */
 export function spendSlot(m: CombatDeps, room: Room, mapId: string, token: Token, slot: ActionCost): boolean {
   // Реакция доступна в чужой ход: берём состояние записи токена, не только активной.

@@ -11,6 +11,7 @@ export * from './errors';
 export * from './feature';
 export * from './fx';
 export * from './invocation';
+export * from './items';
 export * from './maneuver';
 export * from './prompts';
 export * from './race';

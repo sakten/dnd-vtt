@@ -4,6 +4,7 @@ import {
   applyRest,
   arcaneRecoveryBudget,
   deathSaveAdvantage,
+  effectiveAbilities,
   mergeResourcesDraft,
   sanitizeResources,
   sheetMods,
@@ -45,11 +46,19 @@ export function registerResourceHandlers(ctx: ConnCtx) {
       if (!isRecord(payload)) return;
       const sheet = room.sheets[playerId];
       const classes = sheet?.classes ?? [];
-      const mods = sheet ? sheetMods(sheet.abilities) : sheetMods(DEFAULT_ABILITIES);
+      const mods = sheet ? sheetMods(effectiveAbilities(sheet)) : sheetMods(DEFAULT_ABILITIES);
       // hp.max не берём у клиента: лист + агрегированные maxHp-эффекты.
       const hpMax = sheet ? manager.characterMaxHp(room, playerId) : undefined;
       const previous = room.resources[playerId];
-      const next = sanitizeResources(payload as PlayerResources, classes, mods, hpMax, sheet?.choices, sheet?.race);
+      const next = sanitizeResources(
+        payload as PlayerResources,
+        classes,
+        mods,
+        hpMax,
+        sheet?.choices,
+        sheet?.race,
+        sheet?.inventory
+      );
       // Старый full-update оставляем для старых вкладок, но ревизию не принимаем от клиента.
       next.rev = previous?.rev ?? 0;
       room.resources[playerId] = next;
@@ -71,14 +80,22 @@ export function registerResourceHandlers(ctx: ConnCtx) {
       if (!current) return;
       const sheet = room.sheets[playerId];
       const classes = sheet?.classes ?? [];
-      const mods = sheet ? sheetMods(sheet.abilities) : sheetMods(DEFAULT_ABILITIES);
+      const mods = sheet ? sheetMods(effectiveAbilities(sheet)) : sheetMods(DEFAULT_ABILITIES);
       const hpMax = sheet ? manager.characterMaxHp(room, playerId) : undefined;
       const merged = mergeResourcesDraft(
         current,
         payload.base as unknown as PlayerResources,
         payload.resources as unknown as PlayerResources
       );
-      room.resources[playerId] = sanitizeResources(merged, classes, mods, hpMax, sheet?.choices, sheet?.race);
+      room.resources[playerId] = sanitizeResources(
+        merged,
+        classes,
+        mods,
+        hpMax,
+        sheet?.choices,
+        sheet?.race,
+        sheet?.inventory
+      );
       if (sheet) manager.syncCharacterMaxHp(room, playerId);
       const changed = manager.characterTokens(room, playerId);
       ctx.emitResources(room, playerId);
@@ -99,7 +116,7 @@ export function registerResourceHandlers(ctx: ConnCtx) {
         res.hitDice.find((h) => h.current > 0 && h.die === requested) ?? res.hitDice.find((h) => h.current > 0);
       if (!entry) return;
       // Кость хитов лечит кость + модификатор Телосложения (в броске — явным слагаемым).
-      const con = sheetMods(sheet.abilities).con;
+      const con = sheetMods(effectiveAbilities(sheet)).con;
       const roll = rollDice(`1d${entry.die}${con > 0 ? `+${con}` : con < 0 ? `${con}` : ''}`);
       const heal = Math.max(0, roll.total);
       entry.current -= 1;

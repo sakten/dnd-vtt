@@ -9,6 +9,7 @@ import {
 } from 'shared/domain';
 import {
   HANDS_SHIELD,
+  effectiveAbilities,
   handOf,
   isTwoHandedAttack,
   loadoutOf,
@@ -53,7 +54,11 @@ export default function LoadoutPanel({ token, sheet, resources, readOnly, onOpen
     resources && resources.hp.max > 0
       ? resources.hp
       : { current: token.hpCurrent, max: statNumber(token.hpMax), temp: token.hpTemp ?? 0 };
-  const ac = acBreakdownOf(token.ac || sheet.ac, token.effects, sheet.abilities ?? token.statblock?.abilities);
+  const ac = acBreakdownOf(
+    token.ac || sheet.ac,
+    token.effects,
+    effectiveAbilities(sheet) ?? token.statblock?.abilities
+  );
   const pickerValue = picker ? loadout.hands?.[picker] : undefined;
 
   const setHand = (hand: HandKey, value: string | undefined) => {

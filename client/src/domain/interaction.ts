@@ -52,6 +52,8 @@ export interface AimState {
   summon?: boolean;
   /** Способность монстра «Призыв из библиотеки»: подпись выбора клетки в AimPanel. */
   summonAbility?: boolean;
+  /** Активный предмет: сколько зарядов потратить (апкаст жезла). */
+  itemCharges?: number;
   /** Цели, выбранные до прицела (Steel Wind Strike): уйдут в каст. */
   targetIds?: string[];
   /** Телепорт после атак: точка должна быть рядом с выбранной целью (подсказка). */
@@ -81,10 +83,13 @@ export interface MultiTargetState {
   slot?: ActionCost;
   slotLevel?: number;
   advantage?: 'a' | 'd';
+  itemCharges?: number;
   metamagic?: MetamagicCast;
   flex?: FlexCastMode;
   count: number;
   targets: string[];
+  /** Вариант применения (черты/предметы). */
+  variant?: string;
   /** Существа-цели: без повторов, можно применить, выбрав меньше максимума. */
   distinct?: boolean;
   /** После выбора целей — прицел телепорта (Steel Wind Strike), без команды каста. */
@@ -100,6 +105,7 @@ export interface ScatterState {
   slot?: ActionCost;
   slotLevel?: number;
   advantage?: 'a' | 'd';
+  itemCharges?: number;
   flex?: FlexCastMode;
   maxTargets: number;
   /** Вид машины: Scatter (каст), Telekinesis (подсветка точек переноса) или Cat's Spring (прыжок + атака). */
@@ -135,6 +141,8 @@ export type TargetingState =
       nearFeet?: number;
       /** Вариант применения черты (Обольщающая магия: «charmed»/«frightened»). */
       variant?: string;
+      /** Активный предмет: сколько зарядов потратить. */
+      itemCharges?: number;
     }
   | {
       kind: 'spell';
@@ -245,6 +253,8 @@ export type InteractionCommand =
         cleave?: boolean;
         /** Вариант применения черты (Обольщающая магия). */
         variant?: string;
+        /** Активный предмет: сколько зарядов потратить. */
+        itemCharges?: number;
         /** Telekinesis: точка назначения для цели. */
         placements?: { targetId: string; x: number; y: number }[];
       };
@@ -357,6 +367,7 @@ export function confirmArea(interaction: Interaction | null): InteractionResult 
           origin: aim.origin ?? undefined,
           direction: aim.direction ?? undefined,
           ...(aim.variant ? { variant: aim.variant } : {}),
+          ...(aim.itemCharges !== undefined ? { itemCharges: aim.itemCharges } : {}),
         },
       },
     };
@@ -409,6 +420,7 @@ export function pickTarget(interaction: Interaction | null, targetId: string): I
           ...(t.offhand ? { offhand: true } : {}),
           ...(t.cleave ? { cleave: true } : {}),
           ...(t.variant ? { variant: t.variant } : {}),
+          ...(t.itemCharges !== undefined ? { itemCharges: t.itemCharges } : {}),
         },
       },
     };
@@ -529,7 +541,12 @@ function multiCommand(mt: MultiTargetState, targets: string[]): InteractionComma
       type: 'runAction',
       tokenId: mt.tokenId,
       actionId: mt.actionId,
-      extra: { targetIds: targets, slot: mt.slot ?? 'bonus' },
+      extra: {
+        targetIds: targets,
+        slot: mt.slot ?? 'bonus',
+        ...(mt.variant ? { variant: mt.variant } : {}),
+        ...(mt.itemCharges !== undefined ? { itemCharges: mt.itemCharges } : {}),
+      },
     };
   }
   return {

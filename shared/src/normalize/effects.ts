@@ -540,6 +540,10 @@ export function normalizeEffects(raw: unknown): EffectInstance[] {
       const senses = normalizeSenses(e.senses);
       if (senses.length) effect.senses = senses;
     }
+    if (Array.isArray(e.senseBonus)) {
+      const senses = normalizeSenses(e.senseBonus);
+      if (senses.length) effect.senseBonus = senses;
+    }
     // Поля, которые исторически терялись при перезагрузке: эскалация, пробуждение,
     // ограничения, кости, образы и выданные действия (см. effectFieldsFromDef).
     if (e.escalate && typeof e.escalate === 'object') {

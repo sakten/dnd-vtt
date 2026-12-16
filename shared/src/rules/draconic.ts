@@ -2,6 +2,7 @@ import { abilityMod } from '../domain/core';
 import type { FeatureChoice } from '../domain/feature';
 import type { CharacterSheet, ClassLevel } from '../domain/sheet';
 import { clampLevel } from './classes';
+import { effectiveAbilities } from './items';
 
 /** Элементарное родство драконьего чародея (XPHB): выбор типа урона на 6 уровне. */
 export const ELEMENTAL_AFFINITY_KEY = 'sorcerer.draconic:elementalAffinity';
@@ -33,12 +34,14 @@ export interface ElementalAffinityBonus {
 }
 
 export function elementalAffinityBonus(
-  sheet: Pick<CharacterSheet, 'classes' | 'choices' | 'abilities'>
+  sheet: Pick<CharacterSheet, 'classes' | 'choices' | 'abilities'> & {
+    inventory?: CharacterSheet['inventory'];
+  }
 ): ElementalAffinityBonus | undefined {
   if (!elementalAffinityAvailable(sheet.classes)) return undefined;
   const damageType = elementalAffinityType(sheet.choices);
   if (!damageType) return undefined;
-  const amount = abilityMod(sheet.abilities.cha ?? 10);
+  const amount = abilityMod(effectiveAbilities(sheet).cha ?? 10);
   return amount > 0 ? { damageType, amount } : undefined;
 }
 

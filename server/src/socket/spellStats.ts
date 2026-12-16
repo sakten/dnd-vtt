@@ -6,6 +6,7 @@ import {
   featSpellGrants,
   grantedSpells,
   INNATE_SORCERY_ID,
+  effectiveAbilities,
   modifiedValue,
   raceSpellGrants,
   sheetMods,
@@ -36,7 +37,7 @@ export function spellStatsFor(room: Room, token: Token, className?: string): Spe
         className === 'sorcerer'
           ? token.effects
           : token.effects.filter((effect) => effect.sourceKey !== INNATE_SORCERY_ID);
-      const mods = sheetMods(sheet.abilities);
+      const mods = sheetMods(effectiveAbilities(sheet));
       return {
         ...stats,
         dc: modifiedValue(stats.dc, effects, 'spellDc', {}, mods),

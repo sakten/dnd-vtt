@@ -9,7 +9,7 @@ import {
   type TokenFields,
   type TokenStatblock,
 } from 'shared/domain';
-import { druidLevelOf, hasMoonCircle, valuesEqual } from 'shared/rules';
+import { druidLevelOf, effectiveAbilities, hasMoonCircle, valuesEqual } from 'shared/rules';
 import { useGameStore } from '../store/useGameStore';
 import { acBreakdownOf, acTipOf } from '../lib/ac';
 import { t, type MessageKey } from '../i18n';
@@ -178,7 +178,9 @@ export default function TokenMenu() {
 
   const acAbilities =
     currentCharacterId && token.libraryItemId === currentCharacterId
-      ? sheet?.abilities
+      ? sheet
+        ? effectiveAbilities(sheet)
+        : undefined
       : token.statblock?.abilities;
   const ac = acBreakdownOf(draft.ac, token.effects, acAbilities);
   const acEffective = ac.effective;

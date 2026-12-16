@@ -92,6 +92,10 @@ export function useSpellAction(ctx: ConnCtx, args: SpellActionInput): void {
     ctx.emitResources(room, playerId);
   if (ctx.actingPlayerId === playerId && ctx.playerId) ctx.emitResources(room, ctx.playerId);
   }
+  if (input.familiarDelivery && !manager.spendSlot(room, mapId, input.familiarDelivery, 'reaction')) {
+    fail(ctx, 'reactionSpent');
+    return;
+  }
   if (action.recharge) manager.startAbilityCooldown(room, mapId, token, action.id, action.recharge);
   syncCombat(room, mapId);
   const result = resolveSpellCastWithReactions(ctx, input);

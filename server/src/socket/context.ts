@@ -7,6 +7,7 @@ import {
   type Token,
 } from 'shared/domain';
 import {
+  effectiveAbilities,
   effectiveCharacterMaxHp,
   emptyResources,
   hasTrigger,
@@ -28,6 +29,7 @@ import { shapeName } from '../room/shape';
 import { rollConcentrationOnDamage, rollDamageSavesOnDamage } from './effects';
 import { settleAltitudes } from './fall';
 import { syncFeatureEffects } from './features';
+import { syncItemEffects } from './itemEffects';
 import { pushTextMessage } from './messages';
 import { syncSurrounded } from './surrounded';
 
@@ -326,7 +328,15 @@ export function createCtx(io: AppServer, socket: AppSocket, manager: RoomManager
       const sheet = room.sheets[selfId];
       if (!room.resources[selfId]) {
         const created = sheet
-          ? syncResources(emptyResources(), sheet.classes, sheetMods(sheet.abilities), 'full', sheet.choices, sheet.race)
+          ? syncResources(
+              emptyResources(),
+              sheet.classes,
+              sheetMods(effectiveAbilities(sheet)),
+              'full',
+              sheet.choices,
+              sheet.race,
+              sheet.inventory
+            )
           : emptyResources();
         if (sheet) {
           const hpMax = effectiveCharacterMaxHp(sheet);
@@ -336,7 +346,10 @@ export function createCtx(io: AppServer, socket: AppSocket, manager: RoomManager
       }
       const owned = manager.characterTokens(room, selfId);
       if (sheet) {
-        for (const c of owned) syncFeatureEffects(ctx, room, c.mapId, c.token, sheet.classes, sheet.choices, sheet.race);
+        for (const c of owned) {
+          syncFeatureEffects(ctx, room, c.mapId, c.token, sheet.classes, sheet.choices, sheet.race);
+          syncItemEffects(ctx, room, c.mapId, c.token, sheet.inventory);
+        }
       }
       ctx.emitChanged(room, owned);
       const state = manager.toState(room);

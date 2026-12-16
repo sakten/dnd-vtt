@@ -1,5 +1,6 @@
 import { abilityMod, type AbilityKey } from '../domain/core';
 import type { CharacterSheet, ClassLevel, RestType } from '../domain/sheet';
+import { effectiveAbilities } from './items';
 
 export type CasterType = 'full' | 'half' | 'pact' | 'none';
 
@@ -882,7 +883,7 @@ export function computedMaxHp(classes: ClassLevel[], abilities: Record<AbilityKe
 export function effectiveMaxHp(sheet: CharacterSheet): number {
   const override = Number(sheet.hpMax);
   if (sheet.hpMax && Number.isFinite(override) && override > 0) return Math.round(override);
-  return computedMaxHp(sheet.classes, sheet.abilities);
+  return computedMaxHp(sheet.classes, effectiveAbilities(sheet));
 }
 
 export function subclassList(className: string): { key: string; name: string; source: string }[] {

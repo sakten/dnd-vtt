@@ -2,6 +2,7 @@ import { type Token } from 'shared/domain';
 import type { Room } from '../roomTypes';
 import type { ConnCtx } from './context';
 import { syncFeatureEffects, syncFeatureEffectsForItem } from './features';
+import { syncItemEffects, syncItemEffectsForItem } from './itemEffects';
 import { rejectIfReaction } from './guards';
 
 export function registerLibraryHandlers(ctx: ConnCtx) {
@@ -55,6 +56,7 @@ export function registerLibraryHandlers(ctx: ConnCtx) {
           broadcastAll('character:update', { playerId: pid, libraryItemId: null });
         }
         syncFeatureEffectsForItem(ctx, room, id, undefined);
+        syncItemEffectsForItem(ctx, room, id, undefined);
       }
       broadcastLibrary(room);
     });
@@ -69,6 +71,7 @@ export function registerLibraryHandlers(ctx: ConnCtx) {
         broadcastAll('character:update', { playerId: pid, libraryItemId: null });
       }
       syncFeatureEffectsForItem(ctx, room, id, undefined);
+      syncItemEffectsForItem(ctx, room, id, undefined);
       broadcastLibrary(room);
     });
 
@@ -82,7 +85,10 @@ export function registerLibraryHandlers(ctx: ConnCtx) {
         emitFrozen(room, manager.freezeCharacterTokens(room, ctx.playerId));
         const libId = room.controllers[ctx.playerId];
         delete room.controllers[ctx.playerId];
-        if (libId) syncFeatureEffectsForItem(ctx, room, libId, undefined);
+        if (libId) {
+          syncFeatureEffectsForItem(ctx, room, libId, undefined);
+          syncItemEffectsForItem(ctx, room, libId, undefined);
+        }
         broadcastAll('character:update', { playerId: ctx.playerId, libraryItemId: null });
         cb({ ok: true });
         return;
@@ -117,7 +123,10 @@ export function registerLibraryHandlers(ctx: ConnCtx) {
       const sheet = room.sheets[ctx.playerId];
       if (sheet) {
         const owned = manager.characterTokens(room, ctx.playerId);
-        for (const c of owned) syncFeatureEffects(ctx, room, c.mapId, c.token, sheet.classes, sheet.choices, sheet.race);
+        for (const c of owned) {
+          syncFeatureEffects(ctx, room, c.mapId, c.token, sheet.classes, sheet.choices, sheet.race);
+          syncItemEffects(ctx, room, c.mapId, c.token, sheet.inventory);
+        }
         ctx.emitChanged(room, owned);
       }
       cb({ ok: true });

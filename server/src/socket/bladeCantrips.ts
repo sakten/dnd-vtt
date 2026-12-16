@@ -14,6 +14,7 @@ import {
   tokenVisibleFrom,
   tokensNearFeet,
   wallsWithZones,
+  effectiveAbilities,
   weaponAttackEntry,
   weaponByKey,
   weaponContextOf,
@@ -90,7 +91,7 @@ export function runBladeCantrip(ctx: ConnCtx, room: Room, input: SpellCastInput,
       base = {
         ...weaponAttackEntry(
           weapon,
-          { ...weaponContextOf(sheet), abilities: { ...sheet.abilities, str: score, dex: score } },
+          { ...weaponContextOf(sheet), abilities: { ...effectiveAbilities(sheet), str: score, dex: score } },
           { grip }
         ),
         name: held.name,

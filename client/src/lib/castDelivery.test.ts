@@ -73,6 +73,33 @@ const input = (patch: Partial<CastDeliveryInput> = {}): CastDeliveryInput => ({
 });
 
 describe('pickCastDelivery', () => {
+  it('предметное заклинание: actionId, slot и itemCharges доходят до прицела/цели/себя', () => {
+    const abilityAction = { id: 'item:w1:fireball', slot: 'action' as const, itemCharges: 2 };
+    expect(
+      pickCastDelivery(input({ info: info({ area: true }), abilityAction }))
+    ).toMatchObject({ type: 'aim', payload: { actionId: 'item:w1:fireball', slot: 'action', itemCharges: 2 } });
+    expect(
+      pickCastDelivery(
+        input({ info: info({ multi: true, multiCount: 4, projectiles: 4 }), abilityAction })
+      )
+    ).toMatchObject({ type: 'multi', payload: { actionId: 'item:w1:fireball', slot: 'action', itemCharges: 2, count: 4 } });
+    expect(
+      pickCastDelivery(input({ facts: facts({ targetCreature: true }), abilityAction }))
+    ).toMatchObject({
+      type: 'target',
+      payload: { kind: 'action', actionId: 'item:w1:fireball', slot: 'action', itemCharges: 2 },
+    });
+    expect(
+      pickCastDelivery(input({ info: info({ self: true }), abilityAction }))
+    ).toEqual({
+      type: 'runAction',
+      tokenId: 't1',
+      actionId: 'item:w1:fireball',
+      slot: 'action',
+      itemCharges: 2,
+    });
+  });
+
   it('блокирует каст без слота, но пропускает legendary ability', () => {
     expect(pickCastDelivery(input({ info: info({ canCast: false }) }))).toEqual({
       type: 'blocked',

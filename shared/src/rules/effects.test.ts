@@ -601,6 +601,7 @@ describe('effectFieldsFromDef ↔ normalizeEffects (замок от потери
       bonusDieUses: ['damage', 'ac'],
       hidden: true,
       senses: [{ type: 'darkvision', range: 60 }],
+      senseBonus: [{ type: 'darkvision', range: 60 }],
       actions: [{ id: 'dash', name: 'Рывок', cost: 'bonus', baseActionId: 'dash' }],
       variant: 'fire',
       mark: true,

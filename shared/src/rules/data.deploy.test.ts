@@ -6,6 +6,7 @@ import spellcastingRaw from '../data/spellcasting.json';
 import subclassRaw from '../data/subclassSpells.json';
 import featuresRaw from '../data/features.json';
 import weaponsRaw from '../data/weapons.json';
+import itemsRaw from '../data/items.json';
 import featsRaw from '../data/feats.json';
 import bestiaryRaw from '../data/bestiary.json';
 import invocationsRaw from '../data/invocations.json';
@@ -41,6 +42,7 @@ const HASHES = {
   subclassSpells: '0538db9846fc0bec',
   features: 'd78e880ad9f8c0c4',
   weapons: '7910a91430bd729f',
+  items: 'ce9c576155bd6d30',
   feats: 'cb87367a9f7e75e5',
   bestiary: 'b1692a1f409a3026',
   invocations: '7efff7e520cc92ad',
@@ -112,6 +114,7 @@ describe('снимок данных', () => {
       subclassSpells: hash(subclassRaw),
       features: hash(featuresRaw),
       weapons: hash(weaponsRaw),
+      items: hash(itemsRaw),
       feats: hash(featsRaw),
       bestiary: hash(bestiaryRaw),
       invocations: hash(invocationsRaw),
@@ -304,6 +307,70 @@ describe('снимок данных', () => {
     }
     expect(bad).toEqual([]);
     expect(data.weapons.filter((w) => w.unarmed)).toHaveLength(1);
+  });
+
+  it('items.json: контракт стартового каталога предметов', () => {
+    const data = itemsRaw as unknown as {
+      count: number;
+      items: {
+        key: string;
+        name: string;
+        rarity: string;
+        slot: string;
+        description: string;
+        mechanics: {
+          modifiers?: { target: string; mode: string; value?: number; filter?: { damageType?: string; skill?: string; magical?: boolean } }[];
+          abilitySet?: Record<string, number>;
+          senseBonus?: { type: string; range: number }[];
+          conditionImmunities?: string[];
+        };
+        charges?: number;
+        activeActions?: {
+          id: string;
+          spellKey?: string;
+          cost: string;
+          charges?: number[];
+          dc?: number;
+          effect?: string;
+        }[];
+      }[];
+    };
+    expect(data.items.length).toBe(data.count);
+    expect(data.count).toBe(25);
+    const slots = new Set(['head', 'eyes', 'neck', 'cloak', 'hands', 'feet', 'belt', 'ring', 'held', 'trinket']);
+    const rarities = new Set(['common', 'uncommon', 'rare', 'very rare', 'legendary', 'artifact']);
+    const targets = new Set(['ac', 'save', 'check', 'damage']);
+    const modes = new Set(['add', 'advantage', 'resistance', 'immunity']);
+    const bad: string[] = [];
+    const keys = new Set<string>();
+    for (const item of data.items) {
+      if (!item.key.startsWith('XDMG:') || keys.has(item.key)) bad.push(`${item.key}: ключ`);
+      keys.add(item.key);
+      if (!item.name || !item.description) bad.push(`${item.key}: имя/описание`);
+      if (!slots.has(item.slot)) bad.push(`${item.key}: слот ${item.slot}`);
+      if (!rarities.has(item.rarity)) bad.push(`${item.key}: редкость ${item.rarity}`);
+      const modifiers = item.mechanics.modifiers ?? [];
+      const hasEffect =
+        modifiers.length > 0 ||
+        (item.mechanics.conditionImmunities?.length ?? 0) > 0 ||
+        Object.keys(item.mechanics.abilitySet ?? {}).length > 0 ||
+        (item.mechanics.senseBonus?.length ?? 0) > 0 ||
+        (item.activeActions?.length ?? 0) > 0;
+      if (!hasEffect) bad.push(`${item.key}: нет механики`);
+      for (const mod of modifiers) {
+        if (!targets.has(mod.target)) bad.push(`${item.key}: цель ${mod.target}`);
+        if (!modes.has(mod.mode)) bad.push(`${item.key}: режим ${mod.mode}`);
+      }
+      for (const action of item.activeActions ?? []) {
+        if (!action.id) bad.push(`${item.key}: действие без id`);
+        if (!['action', 'bonus', 'free'].includes(action.cost)) bad.push(`${item.key}: стоимость ${action.cost}`);
+        if (action.charges && !action.charges.every((n) => n > 0)) bad.push(`${item.key}: заряды`);
+      }
+      if ((item.activeActions?.length ?? 0) > 0 && (item.charges ?? 0) <= 0 && item.key !== 'XDMG:Ring of Invisibility') {
+        bad.push(`${item.key}: нет запаса зарядов`);
+      }
+    }
+    expect(bad).toEqual([]);
   });
 
   it('features.json: контракт записей', () => {

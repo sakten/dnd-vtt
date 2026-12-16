@@ -19,6 +19,7 @@ import {
   conditionImmunities,
   conditionName,
   damageReduceTriggers,
+  effectiveAbilities,
   effectDefenses,
   elementalBaneTypes,
   endsOn,
@@ -204,7 +205,7 @@ export function saveBonusForToken(room: Room, token: Token, ability: AbilityKey)
     return abilityMod(stats.abilities?.[ability] ?? 10);
   }
   if (sheet) {
-    const mod = abilityMod(sheet.abilities[ability] ?? 10);
+    const mod = abilityMod(effectiveAbilities(sheet)[ability] ?? 10);
     return sheet.saves[ability] ? mod + sheetProficiencyBonus(sheet) : mod;
   }
   const sb = token.statblock;

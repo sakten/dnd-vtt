@@ -1,5 +1,6 @@
 import type { AbilityKey, SkillLevel } from './core';
 import type { DamageDefense } from './damage';
+import type { InventoryItem } from './items';
 import type { FeatureChoice } from './feature';
 import type { RaceSelection } from './race';
 import type { Sense } from './sense';
@@ -68,6 +69,8 @@ export interface CharacterSheet {
   choices?: FeatureChoice[];
   /** Выбранные воззвания варлока (ключи `XPHB:…`) — R8.10. */
   invocations?: string[];
+  /** Инвентарь персонажа (магические предметы; надетые дают пассивные эффекты). */
+  inventory?: InventoryItem[];
   /** Известные формы друида (ключи бестиария) — Wild Shape/Polymorph. */
   wildShape?: { known?: string[] };
   hpMax: string;

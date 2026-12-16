@@ -327,7 +327,17 @@ export interface GameState {
   runAction: (
     tokenId: string,
     actionId: string,
-    extra?: { targetIds?: string[]; attackIndex?: number; advantage?: 'a' | 'd'; slot?: ActionCost; offhand?: boolean; cleave?: boolean; featureAmount?: number }
+    extra?: {
+      targetIds?: string[];
+      attackIndex?: number;
+      advantage?: 'a' | 'd';
+      slot?: ActionCost;
+      offhand?: boolean;
+      cleave?: boolean;
+      featureAmount?: number;
+      variant?: string;
+      itemCharges?: number;
+    }
   ) => void;
   castSpell: (payload: SpellCastPayload) => void;
   startAim: (payload: StartAimPayload) => void;

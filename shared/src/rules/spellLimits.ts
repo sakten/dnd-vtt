@@ -2,6 +2,7 @@ import type { AbilityKey } from '../domain/core';
 import type { CharacterSheet, ClassLevel } from '../domain/sheet';
 import raw from '../data/spellcasting.json';
 import { CLASSES, PACT_SLOTS, clampLevel, proficiencyBonus } from './classes';
+import { effectiveAbilities } from './items';
 
 /**
  * Лимиты заклинаний классов (Ф5/Ф6). Данные сгенерированы из 5e.tools
@@ -160,5 +161,6 @@ export function primarySpellcastingAbility(sheet: CharacterSheet): AbilityKey {
     if (ability) return ability;
   }
   const order: AbilityKey[] = ['int', 'wis', 'cha'];
-  return [...order].sort((a, b) => (sheet.abilities[b] ?? 10) - (sheet.abilities[a] ?? 10))[0]!;
+  const abilities = effectiveAbilities(sheet);
+  return [...order].sort((a, b) => (abilities[b] ?? 10) - (abilities[a] ?? 10))[0]!;
 }

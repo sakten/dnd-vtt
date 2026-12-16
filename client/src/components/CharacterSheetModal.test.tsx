@@ -60,6 +60,20 @@ describe('CharacterSheetModal', () => {
     expect(sheet.speed).toBe(35);
   });
 
+  it('инвентарь: выбор предмета в окне слота уходит в sheet:patch надетым', () => {
+    render(<CharacterSheetModal open onClose={vi.fn()} />);
+    fireEvent.click(screen.getByRole('button', { name: 'Инвентарь' }));
+    fireEvent.click(screen.getByTestId('inventory-slot-ring1'));
+    fireEvent.click(
+      screen.getByTestId('inventory-picker').querySelector('[data-key="XDMG:Ring of Protection"]')!
+    );
+    fireEvent.click(screen.getByRole('button', { name: 'Сохранить' }));
+
+    const payload = emitted.find((e) => e.event === 'sheet:patch')!.payload as { sheet: CharacterSheet };
+    expect(payload.sheet.inventory).toHaveLength(1);
+    expect(payload.sheet.inventory?.[0]).toMatchObject({ key: 'XDMG:Ring of Protection', equipped: true });
+  });
+
   it('характеристика заклинаний сохраняется в лист', () => {
     render(<CharacterSheetModal open onClose={vi.fn()} />);
 

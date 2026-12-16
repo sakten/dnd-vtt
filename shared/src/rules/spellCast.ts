@@ -6,6 +6,7 @@ import type { Spell } from './spells';
 import { FEET_PER_CELL } from './areas';
 import { clampLevel } from './classes';
 import { FEAT_CAST_PREFIX, featSpellAbility } from './feats';
+import { effectiveAbilities } from './items';
 import { RACE_CAST_PREFIX, raceCantripAbility } from './races';
 import { sheetProficiencyBonus, spellcastingAbility } from './spellLimits';
 import { nearestPointOnSegment } from './walls';
@@ -533,7 +534,7 @@ export interface SpellStats {
 /** Боевые характеристики кастера от заданной характеристики (домашний выбор листа, Shillelagh). */
 export function casterStatsWithAbility(sheet: CharacterSheet, ability: AbilityKey): SpellStats {
   const proficiency = sheetProficiencyBonus(sheet);
-  const mod = abilityMod(sheet.abilities[ability] ?? 10);
+  const mod = abilityMod(effectiveAbilities(sheet)[ability] ?? 10);
   return { ability, mod, dc: 8 + proficiency + mod, attack: proficiency + mod };
 }
 

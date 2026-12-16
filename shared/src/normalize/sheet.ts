@@ -1,4 +1,5 @@
 import { DEFAULT_ABILITIES, DEFAULT_SPEED, MAX_CLASSES, MAX_FEATURE_CHOICES, MAX_INVOCATIONS, MAX_RACE_CHOICES, MAX_SHEET_SPELLS, MAX_SHAPE_FORMS, type AbilityKey } from '../domain/core';
+import { normalizeInventory } from './items';
 import { normalizeSenses } from './sense';
 import type { FeatureChoice, FeatureChoiceKind } from '../domain/feature';
 import type { RaceSelection } from '../domain/race';
@@ -157,6 +158,7 @@ export function normalizeSheet(raw: Partial<CharacterSheet>): CharacterSheet {
     ? normalizeInvocations((raw as { invocations?: unknown }).invocations)
     : [];
   const wildShape = normalizeWildShape((raw as { wildShape?: unknown }).wildShape);
+  const inventory = normalizeInventory((raw as { inventory?: unknown }).inventory);
   const attacks = normalizeAttacks(raw.attacks);
   const hands = normalizeHands((raw as { hands?: unknown }).hands, attacks);
   const spellAbilityRaw = (raw as { spellAbility?: unknown }).spellAbility;
@@ -178,6 +180,7 @@ export function normalizeSheet(raw: Partial<CharacterSheet>): CharacterSheet {
     ...(spellAbility ? { spellAbility } : {}),
     choices: normalizeSheetChoices((raw as { choices?: unknown }).choices),
     ...(invocations.length ? { invocations } : {}),
+    ...(inventory.length ? { inventory } : {}),
     ...(wildShape ? { wildShape } : {}),
     hpMax: typeof raw.hpMax === 'string' ? raw.hpMax.slice(0, 10) : '',
     ac: typeof raw.ac === 'string' ? raw.ac.slice(0, 10) : '',

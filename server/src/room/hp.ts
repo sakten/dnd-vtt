@@ -1,5 +1,5 @@
 import { type AbilityKey, type EffectInstance, type Token } from 'shared/domain';
-import { effectiveCharacterMaxHp, modifiedValue } from 'shared/rules';
+import { effectiveAbilities, effectiveCharacterMaxHp, modifiedValue } from 'shared/rules';
 import type { Room } from '../roomTypes';
 import { tokensOfLibraryItem } from './helpers';
 
@@ -39,7 +39,8 @@ export function characterMaxHp(room: Room, playerId: string): number | undefined
     ? tokensOfLibraryItem(room, libraryItemId).map((entry) => entry.token)
     : [];
   const base = effectiveCharacterMaxHp(sheet);
-  const bonus = modifiedValue(0, uniqueMaxHpEffects(tokens, sheet.abilities), 'maxHp', {}, sheet.abilities);
+  const abilities = effectiveAbilities(sheet);
+  const bonus = modifiedValue(0, uniqueMaxHpEffects(tokens, abilities), 'maxHp', {}, abilities);
   return Math.max(0, base + bonus);
 }
 

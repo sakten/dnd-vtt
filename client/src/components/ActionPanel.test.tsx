@@ -287,6 +287,31 @@ describe('перетаскивание кнопок панели', () => {
   });
 });
 
+describe('метка действий предметов', () => {
+  it('стоит в уголке только у действий надетых предметов', () => {
+    const sheet = useGameStore.getState().sheet!;
+    useGameStore.setState({
+      sheet: {
+        ...sheet,
+        inventory: [{ id: 'w1', key: 'XDMG:Wand of Magic Missiles', equipped: true }],
+      },
+      resources: {
+        ...emptyResources(),
+        resources: [{ id: 'r-item', key: 'item:w1', name: 'Заряды', current: 7, max: 7, reset: 'long' }],
+      },
+    });
+    render(<ActionPanel />);
+
+    const itemSlot = document.querySelector<HTMLElement>('.ap-slot[data-item-id="feature:item:w1:magic-missile"]');
+    expect(itemSlot).toBeTruthy();
+    const badge = itemSlot!.querySelector<HTMLElement>('.ap-item-badge');
+    expect(badge?.textContent).toBe('✧');
+
+    const baseBtn = screen.getByRole('button', { name: 'Рывок' });
+    expect(baseBtn.querySelector('.ap-item-badge')).toBeNull();
+  });
+});
+
 describe('способность-призыв босса', () => {
   it('клик открывает прицел клетки в пределах 60 фт с флагом призыва', () => {
     const token = makeToken('t1', {

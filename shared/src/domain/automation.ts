@@ -161,6 +161,8 @@ export interface AutomationEffect {
   escape?: { kind?: 'check' | 'save'; ability: AbilityKey; skill?: string; dc?: number; label?: string; iconKey?: string };
   /** Восприятие, выдаваемое эффектом (Darkvision и подобные). */
   senses?: Sense[];
+  /** Прибавка к дальности чувства (Очки ночного зрения: +60 к тёмному зрению). */
+  senseBonus?: Sense[];
   /** Действия, выдаваемые эффектом на время его действия (Expeditious Retreat, Dragon's Breath). */
   actions?: GrantedAction[];
   /** Выбранный при касте вариант (Dragon's Breath: тип урона) — для подписи. */
@@ -258,6 +260,7 @@ export function effectFieldsFromDef(def: AutomationEffect): Partial<EffectInstan
     bonusDieUses: def.bonusDieUses ? [...def.bonusDieUses] : undefined,
     hidden: def.hidden,
     senses: def.senses ? [...def.senses] : undefined,
+    senseBonus: def.senseBonus ? def.senseBonus.map((sense) => ({ ...sense })) : undefined,
     actions: def.actions,
     variant: def.variant,
     mark: def.mark,

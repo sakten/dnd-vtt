@@ -1,6 +1,7 @@
 ﻿import {
   actionSlotAvailable,
   druidLevelOf,
+  effectiveAbilities,
   hasMoonCircle,
   wildShapeFormIssue,
   wildShapeLimit,
@@ -81,7 +82,7 @@ export function registerFormHandlers(ctx: ConnCtx) {
         entry,
         kind: 'wildShape',
         tempHp: pool,
-        ...(moon ? { wisMod: wisdomModOf(sheet.abilities) } : {}),
+        ...(moon ? { wisMod: wisdomModOf(effectiveAbilities(sheet)) } : {}),
       },
       shapeGrid(room, payload.mapId)
     );

@@ -1,4 +1,5 @@
 import { abilityMod, type AbilityKey } from '../domain/core';
+import type { InventoryItem } from '../domain/items';
 import type { ClassLevel, PlayerResources, ResourceItem, RestType } from '../domain/sheet';
 import type { FeatureChoice } from '../domain/feature';
 import type { RaceSelection } from '../domain/race';
@@ -12,6 +13,7 @@ import {
 } from './classes';
 import { FEAT_CAST_PREFIX, featByKey, featHasFreeCast } from './feats';
 import { valuesEqual } from './formMerge';
+import { itemByKey } from './items';
 import { raceResourceDefs } from './races';
 
 interface AutoDef {
@@ -25,7 +27,8 @@ export function autoResourceDefs(
   classes: ClassLevel[],
   mods: Record<AbilityKey, number>,
   choices?: FeatureChoice[],
-  race?: RaceSelection
+  race?: RaceSelection,
+  inventory?: readonly InventoryItem[]
 ): AutoDef[] {
   const out: AutoDef[] = [];
   const totalLevel = classes.reduce((acc, c) => acc + clampLevel(c.level), 0);
@@ -51,6 +54,18 @@ export function autoResourceDefs(
     });
   }
   out.push(...raceResourceDefs(race, classes));
+  // Заряды надетых активных предметов — авто-ресурсы персонажа (сброс на долгом отдыхе).
+  for (const item of inventory ?? []) {
+    if (!item.equipped) continue;
+    const def = itemByKey(item.key);
+    if (!def?.charges || def.charges <= 0) continue;
+    out.push({
+      key: `item:${item.id}`,
+      name: def.name,
+      reset: 'long',
+      max: def.charges,
+    });
+  }
   return out;
 }
 
@@ -90,9 +105,10 @@ export function syncResources(
   mods: Record<AbilityKey, number>,
   mode: 'soft' | 'full',
   choices?: FeatureChoice[],
-  race?: RaceSelection
+  race?: RaceSelection,
+  inventory?: readonly InventoryItem[]
 ): PlayerResources {
-  const defs = autoResourceDefs(classes, mods, choices, race);
+  const defs = autoResourceDefs(classes, mods, choices, race, inventory);
   const prevByKey = new Map(prev.resources.filter((r) => r.auto).map((r) => [r.key ?? r.id, r]));
   const autoResources: ResourceItem[] = defs.map((d) => {
     const before = prevByKey.get(d.key);
@@ -148,9 +164,10 @@ export function sanitizeResources(
   mods: Record<AbilityKey, number>,
   hpMaxOverride?: number,
   choices?: FeatureChoice[],
-  race?: RaceSelection
+  race?: RaceSelection,
+  inventory?: readonly InventoryItem[]
 ): PlayerResources {
-  const defs = autoResourceDefs(classes, mods, choices, race);
+  const defs = autoResourceDefs(classes, mods, choices, race, inventory);
   const incomingByKey = new Map(
     (Array.isArray(input.resources) ? input.resources : []).filter((r) => r.auto).map((r) => [r.key, r])
   );

@@ -6,6 +6,7 @@ import type { CharacterSheet, ClassLevel, SheetHands } from '../domain/sheet';
 import type { AttackEntry } from '../domain/token';
 import { proficiencyBonus } from './classes';
 import { handAttackOf, rightGrip, type HandKey } from './hands';
+import { effectiveAbilities } from './items';
 import { kenseiWeaponKeyOf } from './kensei';
 import { d20Expr, d20WithBonus } from './sheet';
 import { sheetProficiencyExpr } from './spellLimits';
@@ -22,7 +23,7 @@ import {
 /** Контекст оружия из листа персонажа (характеристики, классы, выборы). */
 export function weaponContextOf(sheet?: CharacterSheet | null): WeaponContext {
   return {
-    abilities: sheet?.abilities ?? {},
+    abilities: effectiveAbilities(sheet),
     classes: sheet?.classes ?? [],
     ...(sheet?.choices ? { choices: sheet.choices } : {}),
     ...(sheet ? { proficiency: sheetProficiencyExpr(sheet) } : {}),

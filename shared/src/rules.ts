@@ -20,6 +20,7 @@ export * from './rules/featureAutomation';
 export * from './rules/features';
 export * from './rules/flight';
 export * from './rules/invocations';
+export * from './rules/items';
 export * from './rules/movement';
 export * from './rules/monsterAbility';
 export * from './rules/monsterAbilities';

@@ -8,6 +8,7 @@ import {
   combineRollMode,
   d20Check,
   d20Expr,
+  effectiveAbilities,
   segmentRectDistance,
   tokenRect,
   withAdvantage,
@@ -44,7 +45,7 @@ export function pickExpression(room: Room, token: Token): string {
   const { sheet } = sheetOfToken(room, token);
   if (sheet) {
     const skill = SKILLS.find((s) => s.key === 'sleightOfHand');
-    const mod = abilityMod(sheet.abilities[skill?.ability ?? 'dex'] ?? 10);
+    const mod = abilityMod(effectiveAbilities(sheet)[skill?.ability ?? 'dex'] ?? 10);
     const level = sheet.skills['sleightOfHand'] ?? 0;
     return d20Check(mod, sheet.proficiencyBonus, level);
   }

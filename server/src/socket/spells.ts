@@ -3,6 +3,7 @@ import {
   automationForSpell,
   CAREFUL_SPELL_KEY,
   characterLevel,
+  effectiveAbilities,
   DISTANT_SPELL_KEY,
   EMPOWERED_SPELL_KEY,
   EXTENDED_SPELL_KEY,
@@ -184,7 +185,7 @@ export function registerSpellHandlers(ctx: ConnCtx) {
         // Careful Spell: число защищённых — модификатор заклинательной характеристики
         // (выбранная в листе, иначе Charisma), а не всегда Charisma.
         const careAbility = sheet?.spellAbility ?? 'cha';
-        const limit = Math.max(1, abilityMod(sheet?.abilities[careAbility] ?? 10));
+        const limit = Math.max(1, abilityMod(sheet ? effectiveAbilities(sheet)[careAbility] ?? 10 : 10));
         const protectedIds = [...new Set(metamagic.careful ?? [])].filter((id) => typeof id === 'string' && id);
         if (protectedIds.length > limit) {
           fail(ctx, 'metamagicNotApplicable');
@@ -374,6 +375,10 @@ export function registerSpellHandlers(ctx: ConnCtx) {
       }
     }
     if (!spendTurnSlot(ctx, room, mapId, token, cost)) return;
+    if (input.familiarDelivery && !manager.spendSlot(room, mapId, input.familiarDelivery, 'reaction')) {
+      fail(ctx, 'reactionSpent');
+      return;
+    }
     syncCombat(room, mapId);
     if (primaryMetamagic) {
       manager.spendResource(room, actorId, 'sorcerer:sorceryPoints', primaryMetamagic.cost);

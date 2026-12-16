@@ -511,6 +511,26 @@ input.lay-amount {
   pointer-events: none;
 }
 
+/* Уголковая метка действий, выданных надетым предметом: золотой треугольный срез в правом верхнем углу. */
+.ap-item-badge {
+  position: absolute;
+  top: 0;
+  right: 0;
+  width: 22px;
+  height: 22px;
+  padding: 1px 3px 0 0;
+  display: flex;
+  align-items: flex-start;
+  justify-content: flex-end;
+  font-size: 11px;
+  line-height: 1;
+  color: #10151c;
+  background: linear-gradient(225deg, #ffd76a 0%, #ffd76a 50%, transparent 50%);
+  border-top-right-radius: 11px;
+  pointer-events: none;
+  z-index: 1;
+}
+
 .ap-count.legendary {
   color: #ffd76a;
 }

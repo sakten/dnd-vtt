@@ -1,5 +1,6 @@
 import { type CharacterSheet } from 'shared/domain';
 import {
+  effectiveAbilities,
   effectiveCharacterMaxHp,
   emptyResources,
   mergeSheetDraft,
@@ -13,6 +14,7 @@ import type { ConnCtx } from './context';
 import { fail } from './errors';
 import { syncFeatureEffects } from './features';
 import { rejectIfReaction } from './guards';
+import { syncItemEffects } from './itemEffects';
 import { playerScope } from './scope';
 
 export function registerSheetHandlers(ctx: ConnCtx) {
@@ -33,10 +35,11 @@ export function registerSheetHandlers(ctx: ConnCtx) {
     const synced = syncResources(
       prevRes ?? emptyResources(),
       normalized.classes,
-      sheetMods(normalized.abilities),
+      sheetMods(effectiveAbilities(normalized)),
       mode,
       normalized.choices,
-      normalized.race
+      normalized.race,
+      normalized.inventory
     );
     const hpMax = effectiveCharacterMaxHp(normalized);
     synced.hp = {
@@ -51,6 +54,7 @@ export function registerSheetHandlers(ctx: ConnCtx) {
     const changed = manager.characterTokens(room, playerId);
     for (const c of changed) {
       syncFeatureEffects(ctx, room, c.mapId, c.token, normalized.classes, normalized.choices, normalized.race);
+      syncItemEffects(ctx, room, c.mapId, c.token, normalized.inventory);
     }
     manager.syncCharacterMaxHp(room, playerId);
     socket.emit('sheet:update', { sheet: normalized });

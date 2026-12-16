@@ -278,6 +278,10 @@ export function tokenSenses(token: Pick<Token, 'senses' | 'effects'>): Sense[] {
     for (const sense of effect.senses ?? []) {
       merged.set(sense.type, Math.max(merged.get(sense.type) ?? 0, sense.range));
     }
+    for (const sense of effect.senseBonus ?? []) {
+      const current = merged.get(sense.type) ?? 0;
+      merged.set(sense.type, current > 0 ? current + sense.range : sense.range);
+    }
   }
   const out: Sense[] = [];
   for (const type of SENSE_TYPES) {

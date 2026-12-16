@@ -17,6 +17,7 @@ import {
   poolSpells,
   RACE_CAST_PREFIX,
   raceCantripAbility,
+  effectiveAbilities,
   raceSpellGrants,
   spellAttackBonus,
   spellListClass,
@@ -92,7 +93,7 @@ export default function SpellsPanel({ sheet, onChange }: PanelProps) {
         const className = entry.className;
         const isRace = className.startsWith(RACE_CAST_PREFIX);
         const ability = sheet.spellAbility ?? (isRace ? raceCantripAbility(sheet.race) : spellcastingAbility(className, entry.subclass));
-        const mod = ability ? abilityMod(sheet.abilities[ability]) : 0;
+        const mod = ability ? abilityMod(effectiveAbilities(sheet)[ability]) : 0;
         const dc = spellSaveDc(prof, mod);
         const atk = spellAttackBonus(prof, mod);
         const preparedMax = isRace ? 0 : spellsMax(className, entry.level, entry.subclass);

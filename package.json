@@ -37,6 +37,7 @@
     "features": "tsx scripts/build-features.ts",
     "feats": "tsx scripts/build-feats.ts",
     "weapons": "tsx scripts/build-weapons.ts",
+    "items": "tsx scripts/build-items.ts",
     "bestiary": "tsx scripts/build-bestiary.ts",
     "invocations": "tsx scripts/build-invocations.ts",
     "maneuvers": "tsx scripts/build-maneuvers.ts",

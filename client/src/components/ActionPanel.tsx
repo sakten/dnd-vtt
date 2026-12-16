@@ -15,6 +15,7 @@ import {
   canFly,
   CELESTIAL_REVELATION_ID,
   druidLevelOf,
+  effectiveAbilities,
   featureActionAutomation,
   featureChoiceOptions,
   FLY_STEP_FEET,
@@ -23,11 +24,14 @@ import {
   invocationAtWillSpells,
   isHigh,
   isUnarmedAttack,
+  itemByKey,
+  itemChargeKey,
   knownMetamagic,
   LAY_ON_HANDS_ACTION,
   LAY_ON_HANDS_POISON_COST,
   legendaryOnly,
   masteryAccessible,
+  parseItemActionKey,
   QUICKENED_SPELL_KEY,
   raceActionAutomation,
   raceActionChoiceOptions,
@@ -80,6 +84,7 @@ import { orderByCustom, usePanelOrder } from '../lib/usePanelOrder';
 import { useSpellByKey } from '../lib/useSpells';
 import ActionIcon from './ActionIcon';
 import ActionGlyph, { hasActionIcon } from './actionIcons';
+import ItemActionBadge from './ItemActionBadge';
 import ConditionChips from './ConditionChips';
 import EffectChips from './EffectChips';
 import FeatureIcon from './featureIcons';
@@ -143,7 +148,11 @@ export default function ActionPanel() {
   const info = useActionContext();
   const activeMap = useActiveMap();
   const grid = useGameStore(activeGridOf);
-  const [casting, setCasting] = useState<{ spell: Spell; ability?: ActionDef } | null>(null);
+  const [casting, setCasting] = useState<{
+    spell: Spell;
+    ability?: ActionDef;
+    item?: { id: string; slot: ActionCost; baseLevel: number; chargeOptions: number[]; chargesLeft: number };
+  } | null>(null);
   const [tip, setTip] = useState<IconTipState | null>(null);
   const [shapeOpen, setShapeOpen] = useState(false);
   const [sharpen, setSharpen] = useState<ActionDef | null>(null);
@@ -547,6 +556,35 @@ export default function ActionPanel() {
 
   /** Запуск активной черты из панели; `variant` — выбранный эффект (Обольщающая магия). */
   const activateFeature = (f: ActionDef, variant?: string) => {
+    // Активный предмет из инвентаря: заклинание через попап (заряды/цели) или встроенное действие.
+    if (f.id.startsWith('item:')) {
+      const parsed = parseItemActionKey(f.id);
+      const invItem = parsed ? sheet?.inventory?.find((entry) => entry.id === parsed.itemId) : undefined;
+      const def = invItem ? itemByKey(invItem.key) : undefined;
+      const action = parsed && def?.activeActions?.find((entry) => entry.id === parsed.actionId);
+      if (!invItem || !def || !action) return;
+      const slot = featureSlot(f, turnCtx);
+      if (action.spellKey) {
+        const spell = spellByKey.get(action.spellKey);
+        if (!spell) return;
+        const chargesLeft = action.charges?.length
+          ? (resources?.resources.find((r) => r.key === itemChargeKey(invItem.id))?.current ?? 0)
+          : 0;
+        setCasting({
+          spell,
+          item: {
+            id: f.id,
+            slot,
+            baseLevel: spell.level,
+            chargeOptions: action.charges ?? [],
+            chargesLeft,
+          },
+        });
+        return;
+      }
+      runAction(token.id, f.id, { slot });
+      return;
+    }
     // Sharpen the Blade: количество ки (1–3) игрок выбирает в мини-окне.
     if (f.id === SHARPEN_THE_BLADE_ACTION) {
       setSharpen(f);
@@ -585,7 +623,7 @@ export default function ActionPanel() {
         raceActionAutomation(f.id, sheet.race, sheet.classes, variant)
       : undefined;
     const maxTargets = auto?.targetsAbility
-      ? Math.max(1, abilityMod(sheet?.abilities[auto.targetsAbility] ?? 10))
+      ? Math.max(1, abilityMod(sheet ? effectiveAbilities(sheet)[auto.targetsAbility] ?? 10 : 10))
       : auto?.targets ?? 1;
     // Галка Adv/Dis над ROLL даёт преимущество на чеки-черты (в т.ч. «Выпутаться»).
     const isCheck = f.id.startsWith('escape:') || auto?.utility?.kind === 'check';
@@ -701,6 +739,7 @@ export default function ActionPanel() {
         ) : (
           <FeatureIcon id={f.id} fallback={featureIconId(f)} className="ap-icon" />
         )}
+        {f.id.startsWith('item:') && <ItemActionBadge />}
       </button>
     );
   };
@@ -1388,6 +1427,7 @@ export default function ActionPanel() {
           spell={casting.spell}
           tokenId={token.id}
           abilityAction={casting.ability ? { id: casting.ability.id, slot: abilitySlot(casting.ability) } : undefined}
+          itemAction={casting.item}
           onClose={() => setCasting(null)}
         />
       )}

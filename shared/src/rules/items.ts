@@ -1,0 +1,138 @@
+import raw from '../data/items.json';
+import type { AutomationEffect } from '../domain/automation';
+import { DEFAULT_ABILITIES, type AbilityKey } from '../domain/core';
+import type { InventoryItem, ItemDef, ItemSlot } from '../domain/items';
+
+interface ItemData {
+  attribution: string;
+  count: number;
+  items: ItemDef[];
+}
+
+const data = raw as unknown as ItemData;
+
+/** Каталог магических предметов (`npm run items`): простые пассивные предметы XDMG. */
+export const ITEMS: ItemDef[] = data.items;
+
+export function itemByKey(key: string): ItemDef | undefined {
+  return ITEMS.find((item) => item.key === key);
+}
+
+/** Ключ ресурса зарядов экземпляра предмета. */
+export function itemChargeKey(itemId: string): string {
+  return `item:${itemId}`;
+}
+
+/** Ключ динамического эффекта предмета (Кольцо невидимости): `item-invis:<instanceId>`. */
+export function itemInvisibilityKey(itemId: string): string {
+  return `item-invis:${itemId}`;
+}
+
+/** Ключ действия предмета для `action:use`: `item:<instanceId>:<actionId>`. */
+export function itemActionKey(itemId: string, actionId: string): string {
+  return `item:${itemId}:${actionId}`;
+}
+
+export function parseItemActionKey(id: string): { itemId: string; actionId: string } | undefined {
+  if (!id.startsWith('item:')) return undefined;
+  const rest = id.slice('item:'.length);
+  const sep = rest.indexOf(':');
+  if (sep <= 0 || sep >= rest.length - 1) return undefined;
+  return { itemId: rest.slice(0, sep), actionId: rest.slice(sep + 1) };
+}
+
+/** Вместимость слота: два кольца, остальные по одному. */
+export function itemSlotCapacity(slot: ItemSlot): number {
+  return slot === 'ring' ? 2 : 1;
+}
+
+/**
+ * Эффективные характеристики персонажа: базовые из листа + надетые предметы
+ * с `abilitySet` (берётся наибольшее значение; ниже базового не опускает).
+ */
+export function effectiveAbilities(
+  sheet?: { abilities: Record<AbilityKey, number>; inventory?: InventoryItem[] } | null
+): Record<AbilityKey, number> {
+  if (!sheet) return {} as Record<AbilityKey, number>;
+  const out: Record<AbilityKey, number> = { ...DEFAULT_ABILITIES, ...(sheet.abilities ?? {}) };
+  for (const item of sheet.inventory ?? []) {
+    if (!item.equipped) continue;
+    const set = itemByKey(item.key)?.mechanics.abilitySet;
+    if (!set) continue;
+    for (const key of Object.keys(set) as AbilityKey[]) {
+      const value = set[key];
+      if (typeof value === 'number' && Number.isFinite(value) && value > (out[key] ?? 0)) {
+        out[key] = value;
+      }
+    }
+  }
+  return out;
+}
+
+
+/** Сколько предметов слота уже надето (по каталогу; неизвестные ключи пропускаются). */
+export function equippedSlotCounts(
+  inventory: readonly InventoryItem[] | undefined
+): Partial<Record<ItemSlot, number>> {
+  const counts: Partial<Record<ItemSlot, number>> = {};
+  for (const item of inventory ?? []) {
+    if (!item.equipped) continue;
+    const slot = itemByKey(item.key)?.slot;
+    if (!slot) continue;
+    counts[slot] = (counts[slot] ?? 0) + 1;
+  }
+  return counts;
+}
+
+export interface ItemEffectSpec {
+  sourceKey: string;
+  effectDef: AutomationEffect;
+}
+
+/**
+ * Пассивные эффекты надетых предметов: сервер накладывает их скрытыми
+ * эффектами на все токены персонажа (`item:<instanceId>#<n>`).
+ */
+export function equippedItemEffects(
+  inventory: readonly InventoryItem[] | undefined
+): ItemEffectSpec[] {
+  const out: ItemEffectSpec[] = [];
+  for (const item of inventory ?? []) {
+    if (!item.equipped) continue;
+    const def = itemByKey(item.key);
+    if (!def) continue;
+    const mechanics = def.mechanics;
+    const modifiers = mechanics.modifiers ?? [];
+    if (
+      !modifiers.length &&
+      !mechanics.senses?.length &&
+      !mechanics.senseBonus?.length &&
+      !mechanics.conditionImmunities?.length
+    ) {
+      continue;
+    }
+    out.push({
+      sourceKey: `item:${item.id}#0`,
+      effectDef: {
+        name: def.name,
+        duration: { type: 'permanent' },
+        modifiers: modifiers.map((mod) => ({
+          target: mod.target,
+          mode: mod.mode,
+          ...(mod.value !== undefined ? { value: mod.value } : {}),
+          ...(mod.min !== undefined ? { min: mod.min } : {}),
+          ...(mod.filter ? { filter: { ...mod.filter } } : {}),
+        })),
+        ...(mechanics.senses?.length ? { senses: mechanics.senses.map((sense) => ({ ...sense })) } : {}),
+        ...(mechanics.senseBonus?.length
+          ? { senseBonus: mechanics.senseBonus.map((sense) => ({ ...sense })) }
+          : {}),
+        ...(mechanics.conditionImmunities?.length
+          ? { conditionImmunities: [...mechanics.conditionImmunities] }
+          : {}),
+        hidden: true,
+      },
+    });
+  }
+  return out;
+}

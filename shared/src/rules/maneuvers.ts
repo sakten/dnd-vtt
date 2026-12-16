@@ -4,6 +4,7 @@ import type { ClassLevel } from '../domain/sheet';
 import type { CharacterSheet } from '../domain/sheet';
 import { abilityMod } from '../domain/core';
 import { clampLevel, proficiencyBonus } from './classes';
+import { effectiveAbilities } from './items';
 import { characterLevel } from './spellCast';
 
 /**
@@ -138,10 +139,11 @@ export function hasManeuver(choices: readonly FeatureChoice[] | undefined, key: 
 
 /** СЛ манёвра: 8 + ПБ + мод Силы или Ловкости (больший). */
 export function maneuverSaveDc(
-  sheet: Pick<CharacterSheet, 'classes' | 'abilities'>
+  sheet: Pick<CharacterSheet, 'classes' | 'abilities'> & { inventory?: CharacterSheet['inventory'] }
 ): number {
-  const str = abilityMod(sheet.abilities.str ?? 10);
-  const dex = abilityMod(sheet.abilities.dex ?? 10);
+  const abilities = effectiveAbilities(sheet);
+  const str = abilityMod(abilities.str ?? 10);
+  const dex = abilityMod(abilities.dex ?? 10);
   return 8 + proficiencyBonus(characterLevel(sheet.classes)) + Math.max(str, dex);
 }
 

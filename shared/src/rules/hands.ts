@@ -50,6 +50,17 @@ export function handOccupied(
   return !!hands?.[hand];
 }
 
+/** Есть ли у персонажа хотя бы одна свободная рука (оружие/щит/двуручное занимают руки). */
+export function hasFreeHand(
+  sheet?: { attacks?: AttackEntry[]; hands?: SheetHands } | null
+): boolean {
+  if (!sheet) return false;
+  return (
+    !handOccupied(sheet.attacks, sheet.hands, 'right') ||
+    !handOccupied(sheet.attacks, sheet.hands, 'left')
+  );
+}
+
 /** Хват универсального оружия в правой руке: левая свободна — двуручный. */
 export function rightGrip(attacks: AttackEntry[] | undefined, hands: SheetHands | undefined): '1h' | '2h' {
   const right = handAttackOf(attacks, hands, 'right');

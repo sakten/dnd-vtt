@@ -59,7 +59,7 @@ export interface CastDeliveryInput {
   variant: string;
   form: string;
   label: string;
-  abilityAction?: { id: string; slot: ActionCost };
+  abilityAction?: { id: string; slot: ActionCost; itemCharges?: number };
   metamagicPayload: { metamagic?: MetamagicCast };
   flexPayload: { flex?: FlexCastMode };
   facts: CastFacts;
@@ -71,7 +71,7 @@ export type CastDelivery =
   | { type: 'multi'; payload: CastMultiPayload }
   | { type: 'scatter'; payload: CastScatterPayload }
   | { type: 'target'; payload: TargetingState }
-  | { type: 'runAction'; tokenId: string; actionId: string; slot: ActionCost }
+  | { type: 'runAction'; tokenId: string; actionId: string; slot: ActionCost; itemCharges?: number }
   | { type: 'blocked'; reason: 'noSlot' | 'needForm' };
 
 /** Область каста: стена (вариант формы), оверрайд, зона, затем данные заклинания. */
@@ -101,7 +101,11 @@ export function pickCastDelivery(input: CastDeliveryInput): CastDelivery {
   if (!abilityAction && !info.canCast) return { type: 'blocked', reason: 'noSlot' };
 
   const common = abilityAction
-    ? { actionId: abilityAction.id, slot: abilityAction.slot }
+    ? {
+        actionId: abilityAction.id,
+        slot: abilityAction.slot,
+        ...(abilityAction.itemCharges !== undefined ? { itemCharges: abilityAction.itemCharges } : {}),
+      }
     : { spellKey: spell.key, slotLevel: info.slotLevel, ...flexPayload };
   const chainWall = isThinWallSpell(spell.key) && variant !== 'ring';
   const castArea = castAreaForSpell(spell, variant, facts.zone);
@@ -230,7 +234,15 @@ export function pickCastDelivery(input: CastDeliveryInput): CastDelivery {
   }
 
   if (info.self || facts.selfOnlyAtWill) {
-    if (abilityAction) return { type: 'runAction', tokenId, actionId: abilityAction.id, slot: abilityAction.slot };
+    if (abilityAction) {
+      return {
+        type: 'runAction',
+        tokenId,
+        actionId: abilityAction.id,
+        slot: abilityAction.slot,
+        ...(abilityAction.itemCharges !== undefined ? { itemCharges: abilityAction.itemCharges } : {}),
+      };
+    }
     return {
       type: 'cast',
       payload: {
@@ -326,6 +338,7 @@ export function pickCastDelivery(input: CastDeliveryInput): CastDelivery {
         actionId: abilityAction.id,
         slot: abilityAction.slot,
         label,
+        ...(abilityAction.itemCharges !== undefined ? { itemCharges: abilityAction.itemCharges } : {}),
       },
     };
   }

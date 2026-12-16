@@ -7,6 +7,7 @@ import type { CharacterSheet, RestType } from '../domain/sheet';
 import { SKILLS } from '../labels';
 import { clampLevel, effectiveMaxHp, proficiencyBonus } from './classes';
 import { draconicResilienceHpBonus } from './draconic';
+import { effectiveAbilities } from './items';
 import { sheetProficiencyBonus } from './spellLimits';
 import type { ChoiceFeature } from './feats';
 
@@ -529,7 +530,7 @@ export function raceActionStats(
       ? 'cha'
       : undefined;
   if (!ability) return null;
-  const mod = Math.floor(((sheet.abilities[ability] ?? 10) - 10) / 2);
+  const mod = Math.floor(((effectiveAbilities(sheet)[ability] ?? 10) - 10) / 2);
   return { ability, mod, dc: 8 + sheetProficiencyBonus(sheet) + mod, attack: 0 };
 }
 

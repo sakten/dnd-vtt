@@ -321,6 +321,8 @@ export interface EffectInstance {
   size?: { cells: number; previous: number };
   /** Восприятие, выдаваемое эффектом (Darkvision и подобные). */
   senses?: Sense[];
+  /** Прибавка к дальности чувства (Очки ночного зрения: +60 к тёмному зрению). */
+  senseBonus?: Sense[];
   /** Действия, выдаваемые эффектом (Expeditious Retreat: Рывок бонусным действием). */
   actions?: GrantedAction[];
   /** Выбранный при касте вариант (Dragon's Breath: тип урона) — для подписи. */

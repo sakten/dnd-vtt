@@ -26,6 +26,7 @@ import {
   seesInvisible,
   seesHidden,
   segmentRectDistance,
+  effectiveAbilities,
   shadowBladeEffectIdOf,
   sightContextOf,
   sourcesMode,
@@ -342,7 +343,7 @@ export default function TableTop() {
     // Те же входы, что у серверного броска: один сборщик — один результат.
     const abilities =
       from.libraryItemId && from.libraryItemId === currentCharacterId && sheet
-        ? sheet.abilities
+        ? effectiveAbilities(sheet)
         : from.statblock?.abilities;
     const adjacentEnemy = activeMap.tokens.some(
       (t) =>

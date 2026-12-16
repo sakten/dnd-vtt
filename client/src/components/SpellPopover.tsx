@@ -12,6 +12,7 @@ import {
   CONDITION_KEYS,
   crValue,
   EMPOWERED_SPELL_KEY,
+  effectiveAbilities,
   familiarFormAvailable,
   flexEffectiveLevel,
   flexExtraSlotLevel,
@@ -52,16 +53,28 @@ import {
 import { getLocale, t, type MessageKey } from '../i18n';
 import SpellIcon from './SpellIcon';
 
+interface ItemActionProp {
+  id: string;
+  slot: ActionCost;
+  /** Базовый круг заклинания за первый заряд. */
+  baseLevel: number;
+  /** Допустимые траты зарядов (например [1, 2, 3]). */
+  chargeOptions: number[];
+  chargesLeft: number;
+}
+
 interface Props {
   spell: Spell;
   tokenId: string;
   onClose: () => void;
   /** Легендарная способность-заклинание: применение через `action:use`, без ячейки. */
   abilityAction?: { id: string; slot: ActionCost };
+  /** Активный предмет: заклинание за заряды (без ячейки и метамагии). */
+  itemAction?: ItemActionProp;
 }
 
 /** Поповер накладывания заклинания: круг (апкаст), цель, преимущество. */
-export default function SpellPopover({ spell, tokenId, onClose, abilityAction }: Props) {
+export default function SpellPopover({ spell, tokenId, onClose, abilityAction, itemAction }: Props) {
   const resources = useGameStore((s) => s.resources);
   const sheet = useGameStore((s) => s.sheet);
   const currentCharacterId = useGameStore((s) => s.currentCharacterId);
@@ -115,13 +128,27 @@ export default function SpellPopover({ spell, tokenId, onClose, abilityAction }:
     atWillKeys: sheetCaster && sheet ? new Set(invocationAtWillSpells(sheet)) : undefined,
   };
   const [level, setLevel] = useState(() => castLevelsForSpell(spell, casterInfo)[0] ?? spell.level);
+  const [itemCharge, setItemCharge] = useState(() => itemAction?.chargeOptions[0] ?? 1);
+  // Активный предмет: круг растёт на 1 за каждый дополнительный заряд.
+  const itemLevel = itemAction ? itemAction.baseLevel + Math.max(0, itemCharge - 1) : undefined;
   // Flex меняет эффективный круг для скейла/целей, но не круг оплачиваемой ячейки.
-  const effectiveLevel = flex ? flexEffectiveLevel(sheet?.choices, spell.level, level, flex) : level;
+  const effectiveLevel = itemAction
+    ? itemLevel!
+    : flex
+      ? flexEffectiveLevel(sheet?.choices, spell.level, level, flex)
+      : level;
   const infoBase = spellCastInfo(spell, effectiveLevel, {
     ...casterInfo,
     classes: sheet?.classes ?? null,
   });
-  const info = { ...infoBase, slotLevel: infoBase.isCantrip ? undefined : level };
+  const info = itemAction
+    ? { ...infoBase, canCast: true, levels: [] }
+    : { ...infoBase, slotLevel: infoBase.isCantrip ? undefined : level };
+  const activeAbilityAction = abilityAction
+    ? abilityAction
+    : itemAction
+      ? { id: itemAction.id, slot: itemAction.slot, itemCharges: itemCharge }
+      : undefined;
 
   // Flex Caster: Upcast — доп. ячейка минимального уровня; Downcast — есть что вернуть.
   const freeCastHere = !!casterInfo.freeCastKeys?.has(spell.key) && level === spell.level;
@@ -155,7 +182,7 @@ export default function SpellPopover({ spell, tokenId, onClose, abilityAction }:
   // Careful Spell: лимит от заклинательной характеристики листа (выбранная, иначе CHA).
   const carefulAbility = sheet?.spellAbility ?? 'cha';
   const carefulLimit =
-    sheetCaster && sheet ? Math.max(1, abilityMod(sheet.abilities[carefulAbility] ?? 10)) : 1;
+    sheetCaster && sheet ? Math.max(1, abilityMod(effectiveAbilities(sheet)[carefulAbility] ?? 10)) : 1;
   const carefulCandidates = (map?.tokens ?? []).filter(
     (token) => token.id !== tokenId && !!castToken && token.faction === castToken.faction
   );
@@ -236,9 +263,9 @@ export default function SpellPopover({ spell, tokenId, onClose, abilityAction }:
       variant,
       form,
       label: spellDisplayName(spell),
-      ...(abilityAction ? { abilityAction } : {}),
-      metamagicPayload,
-      flexPayload,
+      ...(activeAbilityAction ? { abilityAction: activeAbilityAction } : {}),
+      metamagicPayload: itemAction ? {} : metamagicPayload,
+      flexPayload: itemAction ? {} : flexPayload,
       facts,
     });
     if (delivery.type === 'blocked') return;
@@ -259,7 +286,10 @@ export default function SpellPopover({ spell, tokenId, onClose, abilityAction }:
         startTargeting(delivery.payload);
         break;
       case 'runAction':
-        runAction(delivery.tokenId, delivery.actionId, { slot: delivery.slot });
+        runAction(delivery.tokenId, delivery.actionId, {
+          slot: delivery.slot,
+          ...(delivery.itemCharges !== undefined ? { itemCharges: delivery.itemCharges } : {}),
+        });
         break;
     }
     onClose();
@@ -275,7 +305,15 @@ export default function SpellPopover({ spell, tokenId, onClose, abilityAction }:
             <div className="sp-name">{spellDisplayName(spell)}</div>
             <div className="sp-meta">
               {info.isCantrip ? t('ui.spellPopover.cantrip') : t('ui.spellPopover.level', { n: spell.level })} ·{' '}
-              {actionCostText(abilityAction ? abilityAction.slot : invocationAction ? 'action' : spellActionCost(spell))}
+              {actionCostText(
+                abilityAction
+                  ? abilityAction.slot
+                  : itemAction
+                    ? itemAction.slot
+                    : invocationAction
+                      ? 'action'
+                      : spellActionCost(spell)
+              )}
             </div>
           </div>
           <button className="sp-close" aria-label={t('ui.common.close')} onClick={onClose}>
@@ -283,7 +321,7 @@ export default function SpellPopover({ spell, tokenId, onClose, abilityAction }:
           </button>
         </div>
 
-        {!abilityAction && info.levels.length > 1 && (
+        {!abilityAction && !itemAction && info.levels.length > 1 && (
           <div className="sp-row">
             <span className="sp-label">{t('ui.spellPopover.slotLevel')}</span>
             <div className="sp-levels">
@@ -300,7 +338,25 @@ export default function SpellPopover({ spell, tokenId, onClose, abilityAction }:
           </div>
         )}
 
-        {!abilityAction && hasFlex && !info.isCantrip && (canFlexUpcast || canFlexDowncast) && (
+        {itemAction && itemAction.chargeOptions.length > 1 && (
+          <div className="sp-row">
+            <span className="sp-label">{t('ui.spellPopover.charges')}</span>
+            <div className="sp-levels">
+              {itemAction.chargeOptions.map((n) => (
+                <button
+                  key={n}
+                  className={`sp-level${n === itemCharge ? ' on' : ''}`}
+                  disabled={n > itemAction.chargesLeft}
+                  onClick={() => setItemCharge(n)}
+                >
+                  {n}
+                </button>
+              ))}
+            </div>
+          </div>
+        )}
+
+        {!abilityAction && !itemAction && hasFlex && !info.isCantrip && (canFlexUpcast || canFlexDowncast) && (
           <div className="sp-row">
             <span className="sp-label">{t('ui.spellPopover.flexCaster')}</span>
             <select
@@ -317,7 +373,7 @@ export default function SpellPopover({ spell, tokenId, onClose, abilityAction }:
           </div>
         )}
 
-        {!abilityAction && !info.canCast && <div className="sp-warn">{t('ui.spellPopover.noSlot')}</div>}
+        {!abilityAction && !itemAction && !info.canCast && <div className="sp-warn">{t('ui.spellPopover.noSlot')}</div>}
 
         {info.area ? (
           <div className="sp-row">
@@ -400,7 +456,7 @@ export default function SpellPopover({ spell, tokenId, onClose, abilityAction }:
           </div>
         )}
 
-        {!abilityAction && selectableMetamagicKeys.length > 0 && (
+        {!abilityAction && !itemAction && selectableMetamagicKeys.length > 0 && (
           <div className="sp-row">
             <span className="sp-label">{t('ui.spellPopover.metamagic')}</span>
             <select
@@ -537,7 +593,7 @@ export default function SpellPopover({ spell, tokenId, onClose, abilityAction }:
           </button>
           <button
             className="sp-cast"
-            disabled={(!abilityAction && !info.canCast) || ((needForm || needBeast) && !form)}
+            disabled={(!abilityAction && !itemAction && !info.canCast) || ((needForm || needBeast) && !form)}
             onClick={submit}
           >
             {info.area

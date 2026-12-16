@@ -9,7 +9,7 @@ import {
   type Token,
   type TokenStatblock,
 } from 'shared/domain';
-import { attacksPerAction, invocationSenses, sheetProficiencyBonus } from 'shared/rules';
+import { attacksPerAction, effectiveAbilities, invocationSenses, sheetProficiencyBonus } from 'shared/rules';
 import type { Room } from '../roomTypes';
 import { controllerIdOfToken } from './helpers';
 import { formOf, mergeShapeAbilities, revertShape, shapeGrid } from './shape';
@@ -107,6 +107,7 @@ export function actorStats(room: Room, token: Token): ActorStats {
       statblock: token.statblock,
     };
   }
+  const sheetAbilities = effectiveAbilities(sheet);
   // Форма (Wild Shape/Polymorph): статы — зверя (резолвер), свои — HP и владения.
   if (token.shape) {
     const form = formOf(token);
@@ -116,15 +117,15 @@ export function actorStats(room: Room, token: Token): ActorStats {
       // Polymorph (XPHB 2024): статы целиком из статблока зверя, свои владения не сохраняются.
       const abilities = polymorph
         ? form.entry.abilities
-        : mergeShapeAbilities(sheet.abilities, form.entry.abilities) ?? sheet.abilities;
+        : mergeShapeAbilities(sheetAbilities, form.entry.abilities) ?? sheetAbilities;
       const saves: Partial<Record<AbilityKey, number>> = {};
       if (polymorph) {
         for (const [key, value] of Object.entries(form.entry.saves ?? {}) as [AbilityKey, number][]) {
           saves[key] = value;
         }
       } else {
-        for (const key of Object.keys(sheet.abilities) as AbilityKey[]) {
-          if (sheet.saves[key]) saves[key] = abilityMod(sheet.abilities[key] ?? 10) + pb;
+        for (const key of Object.keys(sheetAbilities) as AbilityKey[]) {
+          if (sheet.saves[key]) saves[key] = abilityMod(sheetAbilities[key] ?? 10) + pb;
         }
         for (const [key, value] of Object.entries(form.entry.saves ?? {}) as [AbilityKey, number][]) {
           if (value > (saves[key] ?? Number.NEGATIVE_INFINITY)) saves[key] = value;
@@ -156,11 +157,11 @@ export function actorStats(room: Room, token: Token): ActorStats {
       };
     }
   }
-  const dexMod = abilityMod(sheet.abilities.dex ?? 10);
+  const dexMod = abilityMod(sheetAbilities.dex ?? 10);
   const pb = sheetProficiencyBonus(sheet);
   const saves: Partial<Record<AbilityKey, number>> = {};
-  for (const key of Object.keys(sheet.abilities) as AbilityKey[]) {
-    if (sheet.saves[key]) saves[key] = abilityMod(sheet.abilities[key] ?? 10) + pb;
+  for (const key of Object.keys(sheetAbilities) as AbilityKey[]) {
+    if (sheet.saves[key]) saves[key] = abilityMod(sheetAbilities[key] ?? 10) + pb;
   }
   const senses = [...(sheet.senses ?? [])];
   for (const sense of invocationSenses(sheet)) {
@@ -168,7 +169,7 @@ export function actorStats(room: Room, token: Token): ActorStats {
   }
   const attacksPer = attacksPerAction(sheet.classes);
   const statblock: TokenStatblock = {
-    abilities: sheet.abilities,
+    abilities: sheetAbilities,
     ...(Object.keys(saves).length ? { saves } : {}),
     ...(attacksPer > 1 ? { multiattack: attacksPer } : {}),
   };
@@ -176,7 +177,7 @@ export function actorStats(room: Room, token: Token): ActorStats {
     character: true,
     controllerId,
     name: sheet.name.trim() || token.name,
-    abilities: sheet.abilities,
+    abilities: sheetAbilities,
     ac: statNumber(sheet.ac),
     speed: sheet.speed ?? DEFAULT_SPEED,
     senses,

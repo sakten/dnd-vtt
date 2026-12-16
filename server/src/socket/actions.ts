@@ -36,6 +36,7 @@ import { maybeRollAnim } from './rollAnim';
 
 import { useAttackAction } from './actions/attack';
 import { useSpellAction } from './actions/spell';
+import { useItemAction } from './actions/item';
 import { useSpecialAction } from './actions/special';
 import { useGrantedAction } from './actions/granted';
 import { useZoneAction } from './actions/zone';
@@ -116,7 +117,7 @@ function escapeEffect(
 export function registerActionHandlers(ctx: ConnCtx) {
   const { manager, isDm } = ctx;
 
-    ctx.on('action:use', ({ mapId, tokenId, actionId, targetIds, attackIndex, advantage, slot, offhand, cleave, origin, direction, placements, featureAmount, variant }) => {
+    ctx.on('action:use', ({ mapId, tokenId, actionId, targetIds, attackIndex, advantage, slot, offhand, cleave, origin, direction, placements, featureAmount, variant, itemCharges }) => {
       if (!ctx.playerId || typeof actionId !== 'string') return;
       if (rejectIfReaction(ctx)) return;
       const scope = scopedToken(ctx, mapId, tokenId);
@@ -168,6 +169,27 @@ export function registerActionHandlers(ctx: ConnCtx) {
       // Действия зон (перемещение Moonbeam/Flaming Sphere, удар силы Spiritual Weapon).
       if (actionId.startsWith('zone:')) {
         useZoneAction(ctx, room, mapId, actionId, { actor: token, slot, origin, targetIds: requested });
+        return;
+      }
+
+      // Активные предметы из инвентаря персонажа (жезлы/кольца).
+      if (actionId.startsWith('item:')) {
+        const author = room.players.find((p) => p.id === ctx.playerId)?.name ?? '?';
+        useItemAction(ctx, {
+          room,
+          mapId,
+          token,
+          sheet: character?.sheet,
+          actionId,
+          targetIds: requested,
+          advantage,
+          origin,
+          direction,
+          slot,
+          itemCharges,
+          author,
+          playerId: actorId,
+        });
         return;
       }
 

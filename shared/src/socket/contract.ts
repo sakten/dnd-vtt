@@ -188,6 +188,8 @@ export interface ClientToServerEvents {
     featureAmount?: number;
     /** Выбор варианта применения черты (Обольщающая магия: «charmed»/«frightened»). */
     variant?: string;
+    /** Активный предмет: сколько зарядов потратить (апкаст жезла: 1–3). */
+    itemCharges?: number;
   }) => void;
   'spell:cast': (payload: {
     mapId: string;

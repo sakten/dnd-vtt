@@ -20,6 +20,9 @@ import {
   isBanished,
   isIncapacitated,
   isTriggeredAbility,
+  itemActionKey,
+  itemByKey,
+  itemInvisibilityKey,
   LARGE_FORM_ACTION,
   LARGE_FORM_END_ACTION,
   loadoutOf,
@@ -30,6 +33,8 @@ import {
 import { attackIsActive } from 'shared';
 import { useGameStore } from '../store/useGameStore';
 import { t } from '../i18n';
+import { itemDisplayName } from '../i18n/items';
+import { spellDisplayName } from '../i18n/names';
 import { useActiveMap } from '../store/hooks';
 import { characterTokenOf, tokenById } from '../store/selectors';
 import { canControlTokenWith, characterNameOf, isCharacterTokenWith, useIsDm } from './control';
@@ -210,9 +215,39 @@ export function useActionContext(): ActionContext | null {
           },
         ]
       : [];
+    // Активные действия надетых предметов (жезлы/кольца): встают в секции по стоимости.
+    const itemActions: ActionDef[] = [];
+    if (fromSheet && sheet) {
+      for (const item of sheet.inventory ?? []) {
+        if (!item.equipped) continue;
+        const def = itemByKey(item.key);
+        if (!def?.activeActions?.length) continue;
+        const invisible = token.effects.some((effect) => effect.sourceKey === itemInvisibilityKey(item.id));
+        for (const action of def.activeActions) {
+          if (action.effect === 'invisibility' && invisible) continue;
+          if (action.effect === 'endInvisibility' && !invisible) continue;
+          const spell = action.spellKey ? spells?.find((entry) => entry.key === action.spellKey) : undefined;
+          const name = action.spellKey
+            ? `${spell ? spellDisplayName(spell) : action.spellKey} — ${itemDisplayName(def)}`
+            : action.effect === 'invisibility'
+              ? t('ui.item.action.invisibility')
+              : t('ui.item.action.endInvisibility');
+          itemActions.push({
+            id: itemActionKey(item.id, action.id),
+            name,
+            source: 'basic',
+            costs: [action.cost],
+            ...(action.charges?.length
+              ? { resourceKey: `item:${item.id}`, resourceAmount: Math.min(...action.charges) }
+              : {}),
+          });
+        }
+      }
+    }
     const features = [
       ...(isCharacter && sheet ? classFeatures(sheet.classes, sheet.choices) : []),
       ...(isCharacter && sheet ? raceActions(sheet.race, sheet.classes) : []),
+      ...itemActions,
       ...escapeActions,
       ...grantedActions,
       ...(token.effects.some((e) => e.sourceKey === LARGE_FORM_ACTION)
