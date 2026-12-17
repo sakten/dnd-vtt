@@ -205,7 +205,7 @@ export function saveBonusForToken(room: Room, token: Token, ability: AbilityKey)
     return abilityMod(stats.abilities?.[ability] ?? 10);
   }
   if (sheet) {
-    const mod = abilityMod(effectiveAbilities(sheet)[ability] ?? 10);
+    const mod = abilityMod(effectiveAbilities(sheet, token.effects)[ability] ?? 10);
     return sheet.saves[ability] ? mod + sheetProficiencyBonus(sheet) : mod;
   }
   const sb = token.statblock;
@@ -376,6 +376,7 @@ export function finalizeRemovedEffects(
   const ended: string[] = [];
   for (const effect of effects) {
     changeMaxHp(m, room, token, effect, -1);
+    releaseTempHp(m, room, token, effect);
     releaseDomination(token, effect);
     if (effect.size) {
       const map = room.scene.maps.find((candidate) => candidate.tokens.includes(token));
@@ -474,19 +475,40 @@ export function changeMaxHp(m: EffectsDeps, room: Room, token: Token, effect: Ef
 /**
  * Выдаёт временные HP (не складываются: сохраняется большее значение).
  * Персонажу — в ресурсы с зеркалом в токены, монстру — в токен.
+ * true — значение увеличило текущие временные HP (ими владеет источник).
  */
-export function grantTempHp(m: EffectsDeps, room: Room, token: Token, amount: number): void {
+export function grantTempHp(m: EffectsDeps, room: Room, token: Token, amount: number): boolean {
   const value = Math.max(0, Math.round(amount));
-  if (!value) return;
+  if (!value) return false;
   const controllerId = controllerIdOfToken(room, token);
   const res = controllerId ? room.resources[controllerId] : undefined;
   if (controllerId && res) {
-    res.hp.temp = Math.max(res.hp.temp, value);
+    if (value <= res.hp.temp) return false;
+    res.hp.temp = value;
+    m.saveSoon(room);
+    m.characterTokens(room, controllerId);
+    return true;
+  }
+  if (value <= token.hpTemp) return false;
+  token.hpTemp = value;
+  m.saveSoon(room);
+  return true;
+}
+
+/** Снимает оставшиеся временные HP, выданные эффектом (Heroism: истечение срока). */
+function releaseTempHp(m: EffectsDeps, room: Room, token: Token, effect: EffectInstance): void {
+  const amount = effect.tempHpGranted;
+  if (!amount || amount <= 0) return;
+  const controllerId = controllerIdOfToken(room, token);
+  const res = controllerId ? room.resources[controllerId] : undefined;
+  if (controllerId && res) {
+    if (res.hp.temp <= 0) return;
+    res.hp.temp = Math.max(0, res.hp.temp - amount);
     m.saveSoon(room);
     m.characterTokens(room, controllerId);
     return;
   }
-  token.hpTemp = Math.max(token.hpTemp, value);
+  if (token.hpTemp > 0) token.hpTemp = Math.max(0, token.hpTemp - amount);
   m.saveSoon(room);
 }
 

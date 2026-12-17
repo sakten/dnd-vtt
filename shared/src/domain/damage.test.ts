@@ -41,4 +41,16 @@ describe('applyDamageToParts', () => {
     const result = applyDamageToParts([{ damageType: 'fire', amount: 4 }, { amount: 9 }], undefined);
     expect(result.amount).toBe(13);
   });
+
+  it('сопротивление «*» снижает урон любого типа (Potion of Invulnerability)', () => {
+    const result = applyDamageToParts(
+      [
+        { damageType: 'fire', amount: 10 },
+        { damageType: 'slashing', amount: 7 },
+      ],
+      [defense('resistance', '*')]
+    );
+    expect(result.amount).toBe(5 + 3);
+    expect(result.note).toBe('resistance');
+  });
 });

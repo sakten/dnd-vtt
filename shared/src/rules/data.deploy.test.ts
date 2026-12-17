@@ -42,7 +42,7 @@ const HASHES = {
   subclassSpells: '0538db9846fc0bec',
   features: 'd78e880ad9f8c0c4',
   weapons: '7910a91430bd729f',
-  items: '2ce6400fa85d5901',
+  items: '553f2484a82e5d49',
   feats: 'cb87367a9f7e75e5',
   bestiary: 'b1692a1f409a3026',
   invocations: '7efff7e520cc92ad',
@@ -337,7 +337,18 @@ describe('снимок данных', () => {
         use?: {
           cost: string;
           heal?: string;
-          effect?: { durationRounds?: number; modifiers?: { target: string; mode: string; filter?: { damageType?: string } }[] };
+          effect?: {
+            durationRounds?: number;
+            modifiers?: { target: string; mode: string; filter?: { damageType?: string } }[];
+            abilitySet?: Record<string, number>;
+            tempHp?: number;
+            conditions?: string[];
+            triggers?: { on: string; endEffect?: boolean }[];
+            actions?: { id: string; name?: string; cost: string }[];
+            charges?: { count: number };
+            fixedDc?: number;
+          };
+          spellEffect?: { spellKey: string; durationRounds?: number; stripOnEnd?: boolean };
           throw?: {
             rangeFeet: number;
             area: { shape: string; size: number };
@@ -349,10 +360,10 @@ describe('снимок данных', () => {
       }[];
     };
     expect(data.items.length).toBe(data.count);
-    expect(data.count).toBe(41);
+    expect(data.count).toBe(55);
     const slots = new Set(['head', 'eyes', 'neck', 'cloak', 'hands', 'feet', 'belt', 'ring', 'held', 'trinket']);
     const rarities = new Set(['common', 'uncommon', 'rare', 'very rare', 'legendary', 'artifact']);
-    const targets = new Set(['ac', 'save', 'check', 'damage']);
+    const targets = new Set(['attack', 'ac', 'save', 'check', 'damage']);
     const modes = new Set(['add', 'advantage', 'resistance', 'immunity']);
     const bad: string[] = [];
     const keys = new Set<string>();
@@ -369,9 +380,22 @@ describe('снимок данных', () => {
         if (!item.use || !['action', 'bonus', 'free'].includes(item.use.cost)) bad.push(`${item.key}: применение`);
         const useMods = item.use?.effect?.modifiers ?? [];
         const throwDef = item.use?.throw;
-        if (!item.use?.heal && useMods.length === 0 && !throwDef) bad.push(`${item.key}: нет эффекта расходника`);
+        if (!item.use?.heal && useMods.length === 0 && !item.use?.effect && !item.use?.spellEffect && !throwDef) {
+          bad.push(`${item.key}: нет эффекта расходника`);
+        }
         if (item.use?.effect?.durationRounds !== undefined && item.use.effect.durationRounds <= 0) {
           bad.push(`${item.key}: длительность`);
+        }
+        if (item.use?.spellEffect && (!item.use.spellEffect.spellKey || (item.use.spellEffect.durationRounds ?? 1) <= 0)) {
+          bad.push(`${item.key}: эффект заклинания`);
+        }
+        for (const [ability, value] of Object.entries(item.use?.effect?.abilitySet ?? {})) {
+          if (!['str', 'dex', 'con', 'int', 'wis', 'cha'].includes(ability) || !(value > 0)) {
+            bad.push(`${item.key}: abilitySet ${ability}`);
+          }
+        }
+        if (item.use?.effect?.fixedDc !== undefined && !(item.use.effect.fixedDc > 0)) {
+          bad.push(`${item.key}: fixedDc`);
         }
         for (const mod of useMods) {
           if (!targets.has(mod.target)) bad.push(`${item.key}: цель ${mod.target}`);

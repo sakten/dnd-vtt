@@ -280,6 +280,12 @@ export interface EffectInstance {
   /** Extended Spell: преимущество на спасброски концентрации этого каста. */
   concentrationAdvantage?: boolean;
   modifiers: Modifier[];
+  /** Установка характеристики не ниже значения, пока эффект активен (Potion of Giant Strength). */
+  abilitySet?: Partial<Record<AbilityKey, number>>;
+  /** Фиксированная СЛ спасброска выданных действий эффекта (Potion of Fire Breath). */
+  fixedDc?: number;
+  /** Сколько временных HP выдал эффект при наложении (снимается при его окончании). */
+  tempHpGranted?: number;
   /** Ключи накладываемых состояний. */
   conditions?: ConditionKey[];
   /** Эффект досрочно оканчивается, когда носитель получает любое из состояний (Bladesong). */

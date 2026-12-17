@@ -220,7 +220,17 @@ export function useGrantedAction(
   // Ключ для поиска класса — родительское заклинание эффекта: у под-действий
   // (Eyebite: Сон, Holy Weapon: Разряд) своего класса в листе нет.
   const caster = effect.sourceId ? ctx.manager.findToken(room, mapId, effect.sourceId) ?? undefined : undefined;
-  const stats = caster ? casterStatsFor(room, caster, effect.sourceKey ?? def.key) : null;
+  const casterStats = caster ? casterStatsFor(room, caster, effect.sourceKey ?? def.key) : null;
+  // Фиксированная СЛ от предмета (Potion of Fire Breath: DC 13) не зависит от листа носителя.
+  const stats =
+    effect.fixedDc !== undefined
+      ? {
+          ability: casterStats?.ability ?? ('con' as AbilityKey),
+          mod: casterStats?.mod ?? 0,
+          dc: effect.fixedDc,
+          attack: casterStats?.attack ?? 0,
+        }
+      : casterStats;
   if ((def.save || def.attack) && !stats) {
     fail(ctx, def.save ? 'spellNoDc' : 'spellNoAttack');
     return;

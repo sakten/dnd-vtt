@@ -1,4 +1,4 @@
-import { MAX_CONDITIONS, MAX_EFFECTS, MAX_MODIFIERS } from '../domain/core';
+import { MAX_CONDITIONS, MAX_EFFECTS, MAX_MODIFIERS, type AbilityKey } from '../domain/core';
 import type {
   ConditionInstance,
   ConditionKey,
@@ -455,6 +455,22 @@ export function normalizeEffects(raw: unknown): EffectInstance[] {
           ...(charges.on === 'rangedWeaponAttack' ? { on: 'rangedWeaponAttack' as const } : {}),
         };
       }
+    }
+    if (e.abilitySet && typeof e.abilitySet === 'object') {
+      const set: Partial<Record<AbilityKey, number>> = {};
+      for (const [key, value] of Object.entries(e.abilitySet as Record<string, unknown>)) {
+        if (isAbilityKey(key) && typeof value === 'number' && Number.isFinite(value)) {
+          set[key] = clampInt(value, 1, 30, 10);
+        }
+      }
+      if (Object.keys(set).length) effect.abilitySet = set;
+    }
+    if (typeof e.fixedDc === 'number' && Number.isFinite(e.fixedDc)) {
+      effect.fixedDc = clampInt(e.fixedDc, 1, 40, 10);
+    }
+    if (typeof e.tempHpGranted === 'number' && Number.isFinite(e.tempHpGranted)) {
+      const granted = clampInt(e.tempHpGranted, 0, 999, 0);
+      if (granted > 0) effect.tempHpGranted = granted;
     }
     if (e.zephyrStrike && typeof e.zephyrStrike === 'object') {
       const z = e.zephyrStrike as { dice?: unknown; damageType?: unknown; speedFeet?: unknown };

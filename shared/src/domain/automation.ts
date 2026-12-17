@@ -139,6 +139,10 @@ export interface AutomationEffect {
   escalate?: EffectEscalation;
   /** Временные HP, выдаваемые при наложении (Fighting Spirit и подобные). */
   tempHp?: number;
+  /** Установка характеристики не ниже значения, пока эффект активен (Potion of Giant Strength). */
+  abilitySet?: Partial<Record<AbilityKey, number>>;
+  /** Фиксированная СЛ спасброска выданных действий эффекта (Potion of Fire Breath: 13). */
+  fixedDc?: number;
   /**
    * Heroes' Feast: бонус `dice` к максимуму HP (и текущим HP) — кости бросаются
    * один раз при наложении эффекта; откат при снятии идёт по тому же числу.
@@ -269,6 +273,8 @@ export function effectFieldsFromDef(def: AutomationEffect): Partial<EffectInstan
     consumeOnSourceAttack: def.consumeOnSourceAttack,
     consumeOnSave: def.consumeOnSave,
     light: def.light ? { ...def.light } : undefined,
+    abilitySet: def.abilitySet ? { ...def.abilitySet } : undefined,
+    fixedDc: def.fixedDc,
     conditionImmunities: def.conditionImmunities ? [...def.conditionImmunities] : undefined,
     conditionImmunitiesFrom: def.conditionImmunitiesFrom
       ? { conditions: [...def.conditionImmunitiesFrom.conditions], types: [...def.conditionImmunitiesFrom.types] }

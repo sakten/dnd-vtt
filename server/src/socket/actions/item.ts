@@ -3,11 +3,14 @@ import {
   gridOfMap,
   type ActionCost,
   type AutomationDef,
+  type AutomationEffect,
   type CharacterSheet,
   type InventoryItem,
+  type ItemDef,
   type Token,
 } from 'shared/domain';
 import {
+  automationForSpell,
   characterLevel,
   gridDistanceFeet,
   hasFreeHand,
@@ -68,6 +71,29 @@ function spendConsumableStack(
   room.sheets[playerId] = updated;
   ctx.emitTo(room, playerId, 'sheet:update', { sheet: updated });
   if (ctx.playerId && ctx.playerId !== playerId) ctx.socket.emit('sheet:update', { sheet: updated });
+}
+
+/**
+ * Эффект расходника из заклинания-источника (Speed = Haste, Fly, Greater Invisibility):
+ * компилируем эффект заклинания, снимаем концентрацию и перекрываем длительность.
+ */
+function spellUseEffectDef(room: Room, def: ItemDef): AutomationEffect | null {
+  const ref = def.use?.spellEffect;
+  if (!ref) return null;
+  const spell = findSpell(ref.spellKey, room);
+  if (!spell) return null;
+  const automation = automationForSpell(spell);
+  const effect = automation.effects?.[0];
+  if (!effect) return null;
+  const clone = structuredClone(effect);
+  clone.name = def.name;
+  const rounds = ref.durationRounds;
+  if (typeof rounds === 'number' && Number.isFinite(rounds) && rounds > 0) {
+    clone.duration = { type: 'rounds', rounds: Math.round(rounds) };
+  }
+  delete clone.concentration;
+  if (ref.stripOnEnd) delete clone.onEnd;
+  return clone;
 }
 
 /** Применение расходника (зелье): выпить самому или дать союзнику в 5 фт. */
@@ -199,6 +225,21 @@ function useConsumableItem(
     return;
   }
   const turn = isActive ? ctx.manager.turnForToken(room, mapId, token) : null;
+  // Эффекты готовим до траты слота действия: битая ссылка на заклинание не тратит ход.
+  const useEffects: { sourceKey: string; effectDef: AutomationEffect }[] = [];
+  const baseEffect = itemUseEffectDef(def);
+  if (baseEffect) useEffects.push({ sourceKey: `item-potion:${item.id}`, effectDef: baseEffect });
+  if (use.spellEffect) {
+    const spellEffect = spellUseEffectDef(room, def);
+    if (!spellEffect) {
+      fail(ctx, 'itemUnavailable');
+      return;
+    }
+    useEffects.push({
+      sourceKey: useEffects.length ? `item-potion:${item.id}:spell` : `item-potion:${item.id}`,
+      effectDef: spellEffect,
+    });
+  }
   const chosen = chooseSlot(turn, [use.cost], slot);
   if (!ctx.manager.spendSlot(room, mapId, token, chosen)) {
     fail(ctx, 'noActions');
@@ -216,9 +257,7 @@ function useConsumableItem(
       params: { subject: def.name },
     });
   }
-  const effectDef = itemUseEffectDef(def);
-  if (effectDef) {
-    const sourceKey = `item-potion:${item.id}`;
+  for (const { sourceKey, effectDef } of useEffects) {
     applyEffectTo(ctx, room, { sourceKey, sourceId: sourceKey, mapId, effectDef, target });
   }
   spendConsumableStack(ctx, room, playerId, sheet, item.id);

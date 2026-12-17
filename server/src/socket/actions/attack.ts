@@ -59,7 +59,7 @@ export function useAttackAction(ctx: ConnCtx, input: AttackActionInput): void {
     attacks: fromSheet ? fromSheet.attacks : shapeAttacks(token),
     hands: fromSheet?.hands,
     effects: token.effects,
-    ...weaponContextOf(sheet),
+    ...weaponContextOf(sheet, token.effects),
   });
   const attacks: AttackEntry[] = loadout.attacks;
   const entry = action.id === 'unarmedStrike' ? unarmedStrikeEntry(ctx, room, token, sheet) : attacks[index];

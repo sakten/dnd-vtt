@@ -70,6 +70,11 @@ export function itemUseEffectDef(def: ItemDef): AutomationEffect | null {
   const effect = def.use?.effect;
   if (!effect) return null;
   const rounds = effect.durationRounds;
+  const abilitySet = effect.abilitySet
+    ? Object.fromEntries(
+        Object.entries(effect.abilitySet).filter(([, value]) => typeof value === 'number' && Number.isFinite(value))
+      )
+    : undefined;
   return {
     name: def.name,
     duration:
@@ -81,7 +86,45 @@ export function itemUseEffectDef(def: ItemDef): AutomationEffect | null {
       ...(mod.filter ? { filter: { ...mod.filter } } : {}),
     })),
     ...(effect.conditions?.length ? { conditions: [...effect.conditions] } : {}),
+    ...(effect.conditionImmunities?.length ? { conditionImmunities: [...effect.conditionImmunities] } : {}),
+    ...(effect.endsOnConditions?.length ? { endsOnConditions: [...effect.endsOnConditions] } : {}),
+    ...(typeof effect.tempHp === 'number' && Number.isFinite(effect.tempHp) && effect.tempHp > 0
+      ? { tempHp: Math.round(effect.tempHp) }
+      : {}),
+    ...(abilitySet && Object.keys(abilitySet).length ? { abilitySet } : {}),
+    ...(effect.triggers?.length ? { triggers: structuredClone(effect.triggers) } : {}),
+    ...(effect.actions?.length ? { actions: structuredClone(effect.actions) } : {}),
+    ...(effect.charges ? { charges: structuredClone(effect.charges) } : {}),
+    ...(typeof effect.fixedDc === 'number' && Number.isFinite(effect.fixedDc) ? { fixedDc: effect.fixedDc } : {}),
   };
+}
+
+/** Применяет `abilitySet` (максимум) к характеристикам: ниже базового не опускает. */
+export function applyAbilitySet(
+  base: Record<AbilityKey, number>,
+  set: Partial<Record<AbilityKey, number>> | undefined
+): Record<AbilityKey, number> {
+  if (!set) return base;
+  let out = base;
+  for (const key of Object.keys(set) as AbilityKey[]) {
+    const value = set[key];
+    if (typeof value === 'number' && Number.isFinite(value) && Math.round(value) > (out[key] ?? 0)) {
+      if (out === base) out = { ...base };
+      out[key] = Math.round(value);
+    }
+  }
+  return out;
+}
+
+/** Учитывает `abilitySet` активных эффектов токена (берётся максимум с базой). */
+export function applyEffectAbilitySets(
+  base: Record<AbilityKey, number> | undefined,
+  effects: readonly { abilitySet?: Partial<Record<AbilityKey, number>> }[] | undefined
+): Record<AbilityKey, number> | undefined {
+  if (!base) return undefined;
+  let out = base;
+  for (const effect of effects ?? []) out = applyAbilitySet(out, effect.abilitySet);
+  return out;
 }
 
 /**
@@ -89,21 +132,16 @@ export function itemUseEffectDef(def: ItemDef): AutomationEffect | null {
  * с `abilitySet` (берётся наибольшее значение; ниже базового не опускает).
  */
 export function effectiveAbilities(
-  sheet?: { abilities: Record<AbilityKey, number>; inventory?: InventoryItem[] } | null
+  sheet?: { abilities: Record<AbilityKey, number>; inventory?: InventoryItem[] } | null,
+  effects?: readonly { abilitySet?: Partial<Record<AbilityKey, number>> }[] | null
 ): Record<AbilityKey, number> {
   if (!sheet) return {} as Record<AbilityKey, number>;
-  const out: Record<AbilityKey, number> = { ...DEFAULT_ABILITIES, ...(sheet.abilities ?? {}) };
+  let out: Record<AbilityKey, number> = { ...DEFAULT_ABILITIES, ...(sheet.abilities ?? {}) };
   for (const item of sheet.inventory ?? []) {
     if (!item.equipped) continue;
-    const set = itemByKey(item.key)?.mechanics.abilitySet;
-    if (!set) continue;
-    for (const key of Object.keys(set) as AbilityKey[]) {
-      const value = set[key];
-      if (typeof value === 'number' && Number.isFinite(value) && value > (out[key] ?? 0)) {
-        out[key] = value;
-      }
-    }
+    out = applyAbilitySet(out, itemByKey(item.key)?.mechanics.abilitySet);
   }
+  for (const effect of effects ?? []) out = applyAbilitySet(out, effect.abilitySet);
   return out;
 }
 

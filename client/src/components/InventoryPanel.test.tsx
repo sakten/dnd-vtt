@@ -57,7 +57,7 @@ describe('InventoryPanel: рюкзак, пояс и слоты', () => {
     render(<Harness />);
     fireEvent.click(screen.getByTestId('inventory-add'));
     const options = within(picker()).getAllByTestId('inventory-catalog-option');
-    expect(options.length).toBe(41);
+    expect(options.length).toBe(55);
     expect(options.some((el) => el.getAttribute('data-key') === 'XDMG:Potion of Healing')).toBe(true);
 
     fireEvent.click(catalogOption('XDMG:Ring of Protection'));
@@ -76,7 +76,7 @@ describe('InventoryPanel: рюкзак, пояс и слоты', () => {
     const search = screen.getByTestId('inventory-search');
     const filter = screen.getByTestId('inventory-slot-filter');
 
-    expect(within(picker()).getAllByTestId('inventory-catalog-option')).toHaveLength(41);
+    expect(within(picker()).getAllByTestId('inventory-catalog-option')).toHaveLength(55);
 
     fireEvent.change(search, { target: { value: 'интеллект' } });
     expect(within(picker()).getAllByTestId('inventory-catalog-option').map((el) => el.getAttribute('data-key'))).toEqual([
@@ -93,7 +93,7 @@ describe('InventoryPanel: рюкзак, пояс и слоты', () => {
     expect(within(picker()).getAllByTestId('inventory-catalog-option')).toHaveLength(3);
 
     fireEvent.change(filter, { target: { value: 'consumable' } });
-    expect(within(picker()).getAllByTestId('inventory-catalog-option')).toHaveLength(16);
+    expect(within(picker()).getAllByTestId('inventory-catalog-option')).toHaveLength(30);
     fireEvent.change(search, { target: { value: 'огню' } });
     expect(within(picker()).getAllByTestId('inventory-catalog-option').map((el) => el.getAttribute('data-key'))).toEqual([
       'XDMG:Potion of Fire Resistance',
@@ -117,7 +117,7 @@ describe('InventoryPanel: рюкзак, пояс и слоты', () => {
     fireEvent.change(screen.getByTestId('inventory-slot-filter'), { target: { value: 'head' } });
     fireEvent.click(screen.getByRole('button', { name: 'Отмена' }));
     fireEvent.click(screen.getByTestId('inventory-add'));
-    expect(within(picker()).getAllByTestId('inventory-catalog-option')).toHaveLength(41);
+    expect(within(picker()).getAllByTestId('inventory-catalog-option')).toHaveLength(55);
     expect((screen.getByTestId('inventory-search') as HTMLInputElement).value).toBe('');
     expect((screen.getByTestId('inventory-slot-filter') as HTMLSelectElement).value).toBe('all');
   });

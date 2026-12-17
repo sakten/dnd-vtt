@@ -1,6 +1,7 @@
+import type { GrantedAction } from './automation';
 import type { ActionCost, AreaSpec, ConditionKey } from './base';
 import type { AbilityKey } from './core';
-import type { Modifier } from './effects';
+import type { Modifier, TriggerInstance } from './effects';
 import type { Sense } from './sense';
 
 /** Слоты экипировки: ring вмещает два кольца, остальные — по одному предмету. */
@@ -57,6 +58,29 @@ export interface ItemUseEffectDef {
   durationRounds?: number;
   modifiers?: ItemModifierDef[];
   conditions?: ConditionKey[];
+  conditionImmunities?: ConditionKey[];
+  endsOnConditions?: ConditionKey[];
+  /** Временные HP при наложении (Heroism: 10 на 1 час). */
+  tempHp?: number;
+  /** Установка характеристики не ниже значения (Giant Strength: str: 21..29). */
+  abilitySet?: Partial<Record<AbilityKey, number>>;
+  /** Триггеры эффекта (Invisibility: обрыв по атаке/заклинанию/урону). */
+  triggers?: TriggerInstance[];
+  /** Выданные действия (Fire Breath: выдох огнём). */
+  actions?: GrantedAction[];
+  /** Заряды выданных действий (Fire Breath: 3 использования). */
+  charges?: { count: number; on?: 'rangedWeaponAttack' };
+  /** Фиксированная СЛ спасброска выданных действий. */
+  fixedDc?: number;
+}
+
+/** Ссылка на эффект существующего заклинания для расходника (без концентрации). */
+export interface ItemSpellEffectDef {
+  spellKey: string;
+  /** Длительность в раундах (перекрывает длительность эффекта заклинания). */
+  durationRounds?: number;
+  /** Убрать `onEnd` эффекта (Potion of Speed: Haste без вялости). */
+  stripOnEnd?: boolean;
 }
 
 /** Бросок гранаты: точка в радиусе, область, спасбросок/урон и/или зона. */
@@ -79,6 +103,8 @@ export interface ItemUseDef {
   /** Формула лечения выпившего (`2d4 + 2`). */
   heal?: string;
   effect?: ItemUseEffectDef;
+  /** Эффект существующего заклинания без концентрации (Speed = Haste, Fly, Greater Invisibility). */
+  spellEffect?: ItemSpellEffectDef;
   throw?: ItemThrowDef;
 }
 

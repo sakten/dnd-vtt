@@ -168,7 +168,8 @@ export function applyEffectTo(ctx: ConnCtx, room: Room, args: ApplyEffectArgs): 
     endShapeToken(ctx, room, mapId, target);
   }
   if (effectDef.tempHp) {
-    ctx.manager.grantTempHp(room, target, effectDef.tempHp);
+    const granted = ctx.manager.grantTempHp(room, target, effectDef.tempHp);
+    if (granted) effect.tempHpGranted = Math.round(effectDef.tempHp);
     const controllerId = ctx.manager.controllerOfToken(room, target);
     if (controllerId) ctx.emitResources(room, controllerId);
   }

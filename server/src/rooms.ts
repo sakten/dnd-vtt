@@ -398,8 +398,8 @@ export class RoomManager {
     return Hp.syncCharacterMaxHp(room, playerId, opts);
   }
 
-  grantTempHp(room: Room, token: Token, amount: number) {
-    Effects.grantTempHp(this, room, token, amount);
+  grantTempHp(room: Room, token: Token, amount: number): boolean {
+    return Effects.grantTempHp(this, room, token, amount);
   }
 
   tickEffects(

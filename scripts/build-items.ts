@@ -1,6 +1,7 @@
 import { mkdirSync, writeFileSync } from 'node:fs';
 import { dirname, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
+import type { ItemUseDef } from 'shared/domain';
 
 /**
  * Сборка стартового каталога магических предметов
@@ -29,28 +30,11 @@ interface ActiveAction {
   effect?: 'invisibility' | 'endInvisibility';
 }
 
-interface CuratedUse {
-  cost: 'action' | 'bonus' | 'free';
-  heal?: string;
-  effect?: {
-    durationRounds?: number;
-    modifiers?: ItemModifier[];
-    conditions?: string[];
-  };
-  throw?: {
-    rangeFeet: number;
-    area: { shape: string; size: number };
-    save?: { ability: string; dc: number; half?: boolean };
-    damage?: { dice: string; types: string[] };
-    zone?: { durationRounds: number; flags?: { obscured?: 'light' | 'heavy' }; name?: string };
-  };
-}
-
 interface CuratedItem {
   name: string;
   slot?: string;
   consumable?: 'potion' | 'grenade';
-  use?: CuratedUse;
+  use?: ItemUseDef;
   extra?: {
     modifiers?: ItemModifier[];
     senseBonus?: { type: string; range: number }[];
@@ -191,6 +175,132 @@ const RESISTANCE_POTIONS: CuratedItem[] = [
   },
 }));
 
+const GIANT_STRENGTH_POTIONS: CuratedItem[] = [
+  ['Hill', 21],
+  ['Frost', 23],
+  ['Stone', 23],
+  ['Fire', 25],
+  ['Cloud', 27],
+  ['Storm', 29],
+].map(([label, str]) => ({
+  name: `Potion of ${label} Giant Strength`,
+  consumable: 'potion',
+  use: {
+    cost: 'bonus',
+    effect: {
+      durationRounds: 600,
+      abilitySet: { str: str as number },
+    },
+  },
+}));
+
+const UTILITY_POTIONS: CuratedItem[] = [
+  {
+    name: 'Potion of Speed',
+    consumable: 'potion',
+    use: {
+      cost: 'bonus',
+      spellEffect: { spellKey: 'XPHB:Haste', durationRounds: 10, stripOnEnd: true },
+    },
+  },
+  {
+    name: 'Potion of Flying',
+    consumable: 'potion',
+    use: {
+      cost: 'bonus',
+      spellEffect: { spellKey: 'XPHB:Fly', durationRounds: 600 },
+    },
+  },
+  {
+    name: 'Potion of Greater Invisibility',
+    consumable: 'potion',
+    use: {
+      cost: 'bonus',
+      spellEffect: { spellKey: 'XPHB:Greater Invisibility', durationRounds: 600 },
+    },
+  },
+  {
+    name: 'Potion of Invisibility',
+    consumable: 'potion',
+    use: {
+      cost: 'bonus',
+      effect: {
+        durationRounds: 600,
+        conditions: ['invisible'],
+        triggers: [
+          { on: 'ownAttackRoll', endEffect: true },
+          { on: 'ownSpellCast', endEffect: true },
+          { on: 'ownDamageDealt', endEffect: true },
+        ],
+      },
+    },
+  },
+  {
+    name: 'Potion of Heroism',
+    consumable: 'potion',
+    use: {
+      cost: 'bonus',
+      effect: {
+        durationRounds: 600,
+        tempHp: 10,
+        modifiers: [
+          { target: 'attack', mode: 'add', value: '1d4' },
+          { target: 'save', mode: 'add', value: '1d4' },
+        ],
+      },
+    },
+  },
+  {
+    name: 'Potion of Invulnerability',
+    consumable: 'potion',
+    use: {
+      cost: 'bonus',
+      effect: {
+        durationRounds: 10,
+        modifiers: [{ target: 'damage', mode: 'resistance' }],
+      },
+    },
+  },
+  {
+    name: 'Potion of Pugilism',
+    consumable: 'potion',
+    use: {
+      cost: 'bonus',
+      effect: {
+        durationRounds: 100,
+        modifiers: [{ target: 'damage', mode: 'add', value: '1d6force', filter: { unarmed: true } }],
+      },
+    },
+  },
+  {
+    name: 'Potion of Fire Breath',
+    consumable: 'potion',
+    use: {
+      cost: 'bonus',
+      effect: {
+        durationRounds: 600,
+        charges: { count: 3 },
+        fixedDc: 13,
+        actions: [
+          {
+            id: 'breath',
+            name: 'Выдох огнём',
+            cost: 'bonus',
+            def: {
+              key: 'XDMG:Potion of Fire Breath:breath',
+              name: 'Выдох огнём',
+              resolution: 'save',
+              save: { ability: 'dex', half: true },
+              damage: { dice: '4d6', types: ['fire'] },
+              targeting: { kind: 'creature', range: 30 },
+            },
+          },
+        ],
+      },
+    },
+  },
+];
+
 const GRENADES: CuratedItem[] = [
   {
     name: 'Fragmentation Grenade',
@@ -227,7 +337,13 @@ const GRENADES: CuratedItem[] = [
   },
 ];
 
-const CONSUMABLES: CuratedItem[] = [...HEALING_POTIONS, ...RESISTANCE_POTIONS, ...GRENADES];
+const CONSUMABLES: CuratedItem[] = [
+  ...HEALING_POTIONS,
+  ...RESISTANCE_POTIONS,
+  ...GIANT_STRENGTH_POTIONS,
+  ...UTILITY_POTIONS,
+  ...GRENADES,
+];
 
 const RARITIES = new Set(['common', 'uncommon', 'rare', 'very rare', 'legendary', 'artifact']);
 

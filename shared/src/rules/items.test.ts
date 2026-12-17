@@ -38,14 +38,16 @@ const weapon = (id: string, weaponKey: string): AttackEntry => ({
 });
 
 describe('каталог предметов', () => {
-  it('41 предмет: 25 магических + 14 зелий + 2 гранаты, уникальные ключи и механика', () => {
-    expect(ITEMS).toHaveLength(41);
-    expect(new Set(ITEMS.map((item) => item.key)).size).toBe(41);
+  it('55 предметов: 25 магических + 28 зелий + 2 гранаты, уникальные ключи и механика', () => {
+    expect(ITEMS).toHaveLength(55);
+    expect(new Set(ITEMS.map((item) => item.key)).size).toBe(55);
     const slots: ItemSlot[] = ['head', 'eyes', 'neck', 'cloak', 'hands', 'feet', 'belt', 'ring', 'held', 'trinket'];
     const potions = ITEMS.filter((item) => item.consumable === 'potion');
-    expect(potions).toHaveLength(14);
+    expect(potions).toHaveLength(28);
     expect(potions.filter((item) => item.use?.heal)).toHaveLength(4);
-    expect(potions.filter((item) => item.use?.effect?.modifiers?.some((m) => m.mode === 'resistance'))).toHaveLength(10);
+    expect(
+      potions.filter((item) => item.use?.effect?.modifiers?.some((m) => m.mode === 'resistance' && m.filter?.damageType))
+    ).toHaveLength(10);
     const grenades = ITEMS.filter((item) => item.consumable === 'grenade');
     expect(grenades).toHaveLength(2);
     expect(grenades.every((item) => item.rarity === 'uncommon' && item.use?.cost === 'action' && item.use?.throw)).toBe(true);
@@ -72,7 +74,7 @@ describe('каталог предметов', () => {
           continue;
         }
         expect(item.use?.cost).toBe('bonus');
-        expect(item.use?.heal || item.use?.effect?.modifiers?.length).toBeTruthy();
+        expect(item.use?.heal || item.use?.effect || item.use?.spellEffect).toBeTruthy();
         continue;
       }
       expect(slots).toContain(item.slot);
@@ -91,6 +93,54 @@ describe('каталог предметов', () => {
     expect(itemUseEffectDef(itemByKey('XDMG:Potion of Fire Resistance')!)).toMatchObject({
       duration: { type: 'rounds', rounds: 600 },
       modifiers: [{ target: 'damage', mode: 'resistance', filter: { damageType: 'fire' } }],
+    });
+    expect(itemUseEffectDef(itemByKey('XDMG:Potion of Hill Giant Strength')!)).toMatchObject({
+      duration: { type: 'rounds', rounds: 600 },
+      abilitySet: { str: 21 },
+    });
+    expect(itemUseEffectDef(itemByKey('XDMG:Potion of Heroism')!)).toMatchObject({
+      duration: { type: 'rounds', rounds: 600 },
+      tempHp: 10,
+      modifiers: [
+        { target: 'attack', mode: 'add', value: '1d4' },
+        { target: 'save', mode: 'add', value: '1d4' },
+      ],
+    });
+    expect(itemUseEffectDef(itemByKey('XDMG:Potion of Invisibility')!)).toMatchObject({
+      duration: { type: 'rounds', rounds: 600 },
+      conditions: ['invisible'],
+      triggers: [
+        { on: 'ownAttackRoll', endEffect: true },
+        { on: 'ownSpellCast', endEffect: true },
+        { on: 'ownDamageDealt', endEffect: true },
+      ],
+    });
+    expect(itemUseEffectDef(itemByKey('XDMG:Potion of Invulnerability')!)).toMatchObject({
+      duration: { type: 'rounds', rounds: 10 },
+      modifiers: [{ target: 'damage', mode: 'resistance' }],
+    });
+    expect(itemUseEffectDef(itemByKey('XDMG:Potion of Pugilism')!)).toMatchObject({
+      duration: { type: 'rounds', rounds: 100 },
+      modifiers: [{ target: 'damage', mode: 'add', value: '1d6force', filter: { unarmed: true } }],
+    });
+    expect(itemUseEffectDef(itemByKey('XDMG:Potion of Fire Breath')!)).toMatchObject({
+      duration: { type: 'rounds', rounds: 600 },
+      charges: { count: 3 },
+      fixedDc: 13,
+      actions: [{ id: 'breath', cost: 'bonus' }],
+    });
+    expect(itemByKey('XDMG:Potion of Speed')?.use?.spellEffect).toEqual({
+      spellKey: 'XPHB:Haste',
+      durationRounds: 10,
+      stripOnEnd: true,
+    });
+    expect(itemByKey('XDMG:Potion of Flying')?.use?.spellEffect).toEqual({
+      spellKey: 'XPHB:Fly',
+      durationRounds: 600,
+    });
+    expect(itemByKey('XDMG:Potion of Greater Invisibility')?.use?.spellEffect).toEqual({
+      spellKey: 'XPHB:Greater Invisibility',
+      durationRounds: 600,
     });
     expect(itemByKey('missing')).toBeUndefined();
   });
@@ -203,6 +253,9 @@ describe('эффекты надетых предметов', () => {
     expect(eff.con).toBe(19);
     expect(eff.dex).toBe(10);
     expect(effectiveAbilities({ ...sheet, inventory: [] }).str).toBe(8);
+    // Эффект-зелье Giant Strength: максимум с базой, не понижает выше и откатывается без эффекта.
+    expect(effectiveAbilities({ ...sheet, inventory: [] }, [{ abilitySet: { str: 25 } }]).str).toBe(25);
+    expect(effectiveAbilities(sheet, [{ abilitySet: { str: 15 } }]).str).toBe(21);
   });
 
   it('свободная рука: двуручное и щит занимают руки, без оружия обе свободны', () => {

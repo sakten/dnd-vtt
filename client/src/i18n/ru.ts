@@ -1832,6 +1832,8 @@ export const ru = {
   'domain.effect.takesExtraDamage': 'доп. урон {damage} ({type}) от атак источника',
   'domain.effect.elementalBane': 'нет сопротивления {type}; первый урон {type} за ход: +{damage}',
   'domain.effect.charges': 'зарядов: {n}',
+  'domain.effect.abilitySet': '{ability} {value}',
+  'domain.effect.tempHp': 'временные HP: {value}',
   'domain.effect.immuneFrom': 'нельзя получить {conditions} от: {types}',
   'domain.effect.sanctuary': 'атакующие должны пройти спас Мдр или потерять атаку',
   'domain.creatureType.aberration': 'Аберрация',

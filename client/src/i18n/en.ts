@@ -1835,6 +1835,8 @@ export const en: Partial<Record<MessageKey, string>> = {
   'domain.effect.takesExtraDamage': 'extra {damage} ({type}) from the source’s attacks',
   'domain.effect.elementalBane': 'no resistance to {type}; first {type} damage each turn: +{damage}',
   'domain.effect.charges': 'charges: {n}',
+  'domain.effect.abilitySet': '{ability} {value}',
+  'domain.effect.tempHp': 'temporary HP: {value}',
   'domain.effect.immuneFrom': 'can’t gain {conditions} from: {types}',
   'domain.effect.sanctuary': 'attackers must pass a Wisdom save or lose the attack',
   'domain.creatureType.aberration': 'Aberration',

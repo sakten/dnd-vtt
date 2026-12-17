@@ -553,8 +553,7 @@ export function effectDefenses(effects: EffectInstance[] | undefined): DamageDef
     for (const mod of effect.modifiers) {
       if (mod.mode !== 'resistance' && mod.mode !== 'immunity' && mod.mode !== 'vulnerability') continue;
       const damageType = mod.filter?.damageType;
-      if (!damageType) continue;
-      out.push({ id: `${mod.id}:${mod.mode}`, type: mod.mode, damageType });
+      out.push({ id: `${mod.id}:${mod.mode}`, type: mod.mode, damageType: damageType ?? '*' });
     }
   }
   return out;
@@ -626,6 +625,14 @@ export function effectSummaryParts(effect: EffectInstance): EffectTextPart[] {
   }
   if (effect.immuneToSpeedReduction) parts.push({ key: 'domain.effect.noSpeedReduction' });
   if (effect.ignoresDifficultTerrain) parts.push({ key: 'domain.effect.ignoreDifficult' });
+  if (effect.tempHpGranted) {
+    parts.push({ key: 'domain.effect.tempHp', params: { value: effect.tempHpGranted } });
+  }
+  for (const [ability, value] of Object.entries(effect.abilitySet ?? {})) {
+    if (typeof value === 'number') {
+      parts.push({ key: 'domain.effect.abilitySet', params: { ability, value } });
+    }
+  }
   const startTurn = triggerOn(effect, 'startOfTurn')?.turn;
   if (startTurn?.damage) {
     parts.push({

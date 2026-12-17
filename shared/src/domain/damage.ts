@@ -43,7 +43,8 @@ export function applyDamageDefenses(
   defenses: DamageDefense[] | undefined
 ): DamageDefenseResult {
   if (!damageType || amount <= 0 || !defenses?.length) return { amount };
-  const matches = defenses.filter((d) => d.damageType === damageType);
+  // `*` — сопротивление/иммунитет ко всем типам урона (Potion of Invulnerability).
+  const matches = defenses.filter((d) => d.damageType === damageType || d.damageType === '*');
   if (!matches.length) return { amount };
   if (matches.some((d) => d.type === 'immunity')) return { amount: 0, note: 'immunity' };
   const resistant = matches.some((d) => d.type === 'resistance');

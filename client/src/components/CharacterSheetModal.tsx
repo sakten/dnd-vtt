@@ -346,7 +346,7 @@ export default function CharacterSheetModal({
                 <h4 className="sheet-card-title">{t('ui.common.abilities')}</h4>
                 <div className="ability-grid">
                   {(() => {
-                    const effective = effectiveAbilities(draft);
+                    const effective = effectiveAbilities(draft, characterToken?.effects);
                     return ABILITIES.map((a) => {
                       const base = draft.abilities[a.key];
                       const value = effective[a.key] ?? base;

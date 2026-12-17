@@ -1,5 +1,6 @@
 import { describe, expect, it, vi } from 'vitest';
 import { normalizeSheet, type CharacterSheet, type Token } from 'shared';
+import { itemByKey } from 'shared/rules';
 import { makeConnCtx } from '../test/ctx';
 import { makeCombatRoom, makeResources, makeToken } from '../test/fixtures';
 import { combatOf } from '../test/handlers';
@@ -219,5 +220,156 @@ describe('расходники: зелья', () => {
     });
     expect(lastError(f)).toBe('itemNotOnBelt');
     expect(combatOf(room).turns.e1!.bonusActionUsed).toBe(false);
+  });
+});
+
+describe('расходники: зелья автоматизации', () => {
+  const use = (
+    f: ReturnType<typeof setup>['f'],
+    actionId = 'item:p1:use',
+    extra: Record<string, unknown> = {}
+  ) => f.invoke('action:use', { mapId: 'm1', tokenId: 't1', actionId, ...extra });
+
+  const refreshBonus = (room: ReturnType<typeof setup>['room']) => {
+    combatOf(room).turns.e1!.bonusActionUsed = false;
+  };
+
+  it('Potion of Speed: эффект Haste без концентрации и вялости на 10 раундов', () => {
+    const { room, caster, f } = setup([{ id: 'p1', key: 'XDMG:Potion of Speed', qty: 1, beltSlot: 1 }]);
+    use(f);
+    expect(lastError(f)).toBeUndefined();
+    const effect = caster.effects.find((e) => e.sourceKey === 'item-potion:p1')!;
+    expect(effect.name).toBe('Potion of Speed');
+    expect(effect.duration).toEqual({ type: 'rounds', rounds: 10 });
+    expect(effect.concentration).toBeUndefined();
+    expect(effect.onEnd).toBeUndefined();
+    expect(effect.modifiers.map((m) => m.target)).toEqual(
+      expect.arrayContaining(['ac', 'speed', 'extraActions', 'save'])
+    );
+    expect(combatOf(room).turns.e1!.bonusActionUsed).toBe(true);
+  });
+
+  it('Potion of Flying: эффект Fly (flying + скорость 60) на 1 час', () => {
+    const { caster, f } = setup([{ id: 'p1', key: 'XDMG:Potion of Flying', qty: 1, beltSlot: 1 }]);
+    use(f);
+    const effect = caster.effects.find((e) => e.sourceKey === 'item-potion:p1')!;
+    expect(effect.duration).toEqual({ type: 'rounds', rounds: 600 });
+    expect(effect.conditions).toEqual(['flying']);
+    expect(effect.modifiers).toEqual([expect.objectContaining({ target: 'speed', mode: 'set', value: 60 })]);
+    expect(caster.conditions.some((c) => c.key === 'flying')).toBe(true);
+  });
+
+  it('Potion of Greater Invisibility: невидимость на 1 час без обрыва', () => {
+    const { caster, f } = setup([{ id: 'p1', key: 'XDMG:Potion of Greater Invisibility', qty: 1, beltSlot: 1 }]);
+    use(f);
+    const effect = caster.effects.find((e) => e.sourceKey === 'item-potion:p1')!;
+    expect(effect.duration).toEqual({ type: 'rounds', rounds: 600 });
+    expect(effect.conditions).toEqual(['invisible']);
+    expect(effect.triggers).toBeUndefined();
+    expect(caster.conditions.some((c) => c.key === 'invisible')).toBe(true);
+  });
+
+  it('Potion of Invisibility: обрывается по атаке, заклинанию и нанесённому урону', () => {
+    const { caster, f } = setup([{ id: 'p1', key: 'XDMG:Potion of Invisibility', qty: 1, beltSlot: 1 }]);
+    use(f);
+    const effect = caster.effects.find((e) => e.sourceKey === 'item-potion:p1')!;
+    expect(effect.conditions).toEqual(['invisible']);
+    expect(effect.triggers?.map((t) => [t.on, t.endEffect])).toEqual([
+      ['ownAttackRoll', true],
+      ['ownSpellCast', true],
+      ['ownDamageDealt', true],
+    ]);
+  });
+
+  it('Potion of Heroism: 10 временных HP, +1d4 к атакам и спасброскам; HP снимаются с окончанием', () => {
+    const { room, caster, f } = setup([{ id: 'p1', key: 'XDMG:Potion of Heroism', qty: 1, beltSlot: 1 }]);
+    use(f);
+    const effect = caster.effects.find((e) => e.sourceKey === 'item-potion:p1')!;
+    expect(effect.duration).toEqual({ type: 'rounds', rounds: 600 });
+    expect(room.resources.p1!.hp.temp).toBe(10);
+    expect(effect.tempHpGranted).toBe(10);
+    expect(effect.modifiers).toEqual(
+      expect.arrayContaining([
+        expect.objectContaining({ target: 'attack', mode: 'add', value: '1d4' }),
+        expect.objectContaining({ target: 'save', mode: 'add', value: '1d4' }),
+      ])
+    );
+    f.manager.removeEffect(room, caster, effect.id);
+    expect(room.resources.p1!.hp.temp).toBe(0);
+  });
+
+  it('Potion of Giant Strength: Сила растёт до значения зелья, не понижает выше и откатывается', () => {
+    const { room, caster, f } = setup([{ id: 'p1', key: 'XDMG:Potion of Hill Giant Strength', qty: 1, beltSlot: 1 }]);
+    expect(f.manager.abilitiesForToken(room, caster)?.str).toBe(10);
+    use(f);
+    expect(f.manager.abilitiesForToken(room, caster)?.str).toBe(21);
+    const effect = caster.effects.find((e) => e.sourceKey === 'item-potion:p1')!;
+    f.manager.removeEffect(room, caster, effect.id);
+    expect(f.manager.abilitiesForToken(room, caster)?.str).toBe(10);
+
+    const stronger = setup([{ id: 'p1', key: 'XDMG:Potion of Hill Giant Strength', qty: 1, beltSlot: 1 }]);
+    stronger.room.sheets.p1!.abilities.str = 24;
+    use(stronger.f);
+    expect(stronger.f.manager.abilitiesForToken(stronger.room, stronger.caster)?.str).toBe(24);
+  });
+
+  it('Potion of Invulnerability: сопротивление всем типам урона на 1 минуту', () => {
+    const { caster, f } = setup([{ id: 'p1', key: 'XDMG:Potion of Invulnerability', qty: 1, beltSlot: 1 }]);
+    use(f);
+    const effect = caster.effects.find((e) => e.sourceKey === 'item-potion:p1')!;
+    expect(effect.duration).toEqual({ type: 'rounds', rounds: 10 });
+    expect(effect.modifiers).toEqual([expect.objectContaining({ target: 'damage', mode: 'resistance' })]);
+  });
+
+  it('Potion of Pugilism: +1d6 силового урона безоружным ударам 10 минут', () => {
+    const { caster, f } = setup([{ id: 'p1', key: 'XDMG:Potion of Pugilism', qty: 1, beltSlot: 1 }]);
+    use(f);
+    const effect = caster.effects.find((e) => e.sourceKey === 'item-potion:p1')!;
+    expect(effect.duration).toEqual({ type: 'rounds', rounds: 100 });
+    expect(effect.modifiers).toEqual([
+      expect.objectContaining({ target: 'damage', mode: 'add', value: '1d6force', filter: { unarmed: true } }),
+    ]);
+  });
+
+  it('Potion of Fire Breath: бонусное действие, DC 13, 4d6 огня, 3 выдоха и снятие эффекта', () => {
+    const rand = vi.spyOn(Math, 'random').mockReturnValue(0);
+    const { room, caster, f } = setup(
+      [{ id: 'p1', key: 'XDMG:Potion of Fire Breath', qty: 1, beltSlot: 1 }],
+      { extra: [makeToken('t2', { x: 150, y: 100, hpMax: '100', hpCurrent: 100, faction: 'enemy' })] }
+    );
+    use(f);
+    expect(lastError(f)).toBeUndefined();
+    const effect = caster.effects.find((e) => e.sourceKey === 'item-potion:p1')!;
+    expect(effect.duration).toEqual({ type: 'rounds', rounds: 600 });
+    expect(effect.charges).toMatchObject({ remaining: 3 });
+    expect(effect.fixedDc).toBe(13);
+    expect(effect.actions?.[0]?.id).toBe('breath');
+    expect(effect.actions?.[0]?.cost).toBe('bonus');
+
+    const target = room.scene.maps[0]!.tokens.find((t) => t.id === 't2')!;
+    for (let i = 0; i < 3; i++) {
+      refreshBonus(room);
+      use(f, `spell:${effect.id}:breath`, { targetIds: ['t2'] });
+      expect(lastError(f)).toBeUndefined();
+    }
+    expect(target.hpCurrent).toBe(100 - 12);
+    expect(caster.effects.some((e) => e.id === effect.id)).toBe(false);
+    rand.mockRestore();
+  });
+
+  it('Potion of Speed недоступен, если эффект-заклинание не найден (без траты действия)', () => {
+    const { room, f } = setup([{ id: 'p1', key: 'XDMG:Potion of Heroism', qty: 1, beltSlot: 1 }]);
+    // Подменяем данные предмета: ссылка на несуществующее заклинание.
+    const def = itemByKey('XDMG:Potion of Heroism')!;
+    const original = def.use;
+    (def as { use?: unknown }).use = { cost: 'bonus', spellEffect: { spellKey: 'XPHB:Missing Spell', durationRounds: 10 } };
+    try {
+      use(f);
+      expect(lastError(f)).toBe('itemUnavailable');
+      expect(combatOf(room).turns.e1!.bonusActionUsed).toBe(false);
+      expect(room.sheets.p1!.inventory?.[0]?.qty).toBe(1);
+    } finally {
+      (def as { use?: unknown }).use = original;
+    }
   });
 });

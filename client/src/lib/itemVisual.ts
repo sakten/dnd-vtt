@@ -27,8 +27,28 @@ const LIQUID_COLORS: Record<string, string> = {
   thunder: '#b39cff',
 };
 
-/** Цвет жидкости зелья сопротивления (по типу урона); по умолчанию — красный. */
+/** Цвета жидкости именных зелий XDMG (вне сопротивлений). */
+const POTION_COLORS: Record<string, string> = {
+  'XDMG:Potion of Hill Giant Strength': '#c98a5a',
+  'XDMG:Potion of Frost Giant Strength': '#9fe0ff',
+  'XDMG:Potion of Stone Giant Strength': '#b0a89c',
+  'XDMG:Potion of Fire Giant Strength': '#ff6b4a',
+  'XDMG:Potion of Cloud Giant Strength': '#d6e1f2',
+  'XDMG:Potion of Storm Giant Strength': '#b39cff',
+  'XDMG:Potion of Speed': '#f2d24b',
+  'XDMG:Potion of Flying': '#e8f4ff',
+  'XDMG:Potion of Invisibility': '#cbd5e1',
+  'XDMG:Potion of Greater Invisibility': '#aebce0',
+  'XDMG:Potion of Heroism': '#4a9eff',
+  'XDMG:Potion of Invulnerability': '#8b8f98',
+  'XDMG:Potion of Pugilism': '#8bd450',
+  'XDMG:Potion of Fire Breath': '#ff7a3c',
+};
+
+/** Цвет жидкости зелья: именные, сопротивления (по типу урона), по умолчанию — красный. */
 export function potionLiquidColor(item: Pick<ItemDef, 'key' | 'use'>): string {
+  const named = POTION_COLORS[item.key];
+  if (named) return named;
   const damageType = item.use?.effect?.modifiers?.find((mod) => mod.filter?.damageType)?.filter?.damageType;
   return (damageType && LIQUID_COLORS[damageType]) || '#ff5c6c';
 }

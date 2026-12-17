@@ -136,7 +136,7 @@ export function useActionContext(): ActionContext | null {
       attacks: fromSheet ? fromSheet.attacks : token.attacks,
       hands: fromSheet?.hands,
       effects: token.effects,
-      ...weaponContextOf(fromSheet),
+      ...weaponContextOf(fromSheet, token.effects),
     });
     const weapons: { entry: AttackEntry; index: number }[] = loadout.attacks
       .map((entry, index) => ({ entry, index }))

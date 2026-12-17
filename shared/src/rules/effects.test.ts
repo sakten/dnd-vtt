@@ -643,6 +643,8 @@ describe('effectFieldsFromDef ↔ normalizeEffects (замок от потери
       extraDamageDealt: { amount: 3, damageType: 'radiant', oncePerTurn: true },
       seesInvisible: true,
       dominates: true,
+      abilitySet: { str: 21 },
+      fixedDc: 13,
       charges: { count: 12, on: 'rangedWeaponAttack' },
       zephyrStrike: { dice: '1d8', damageType: 'force', speedFeet: 30 },
       onEnd: {

@@ -9,7 +9,13 @@ import {
   type Token,
   type TokenStatblock,
 } from 'shared/domain';
-import { attacksPerAction, effectiveAbilities, invocationSenses, sheetProficiencyBonus } from 'shared/rules';
+import {
+  applyEffectAbilitySets,
+  attacksPerAction,
+  effectiveAbilities,
+  invocationSenses,
+  sheetProficiencyBonus,
+} from 'shared/rules';
 import type { Room } from '../roomTypes';
 import { controllerIdOfToken } from './helpers';
 import { formOf, mergeShapeAbilities, revertShape, shapeGrid } from './shape';
@@ -74,7 +80,7 @@ export function actorStats(room: Room, token: Token): ActorStats {
         character: false,
         controllerId,
         name: form.fields.name,
-        abilities: form.entry.abilities,
+        abilities: applyEffectAbilitySets(form.entry.abilities, token.effects),
         ac: form.ac,
         speed: form.entry.speed,
         senses: [...form.entry.senses],
@@ -93,7 +99,7 @@ export function actorStats(room: Room, token: Token): ActorStats {
       character: false,
       controllerId,
       name: token.name,
-      abilities: token.statblock?.abilities,
+      abilities: applyEffectAbilitySets(token.statblock?.abilities, token.effects),
       ac: statNumber(token.ac),
       speed: token.speed ?? DEFAULT_SPEED,
       senses: token.senses ?? [],
@@ -107,7 +113,7 @@ export function actorStats(room: Room, token: Token): ActorStats {
       statblock: token.statblock,
     };
   }
-  const sheetAbilities = effectiveAbilities(sheet);
+  const sheetAbilities = effectiveAbilities(sheet, token.effects);
   // Форма (Wild Shape/Polymorph): статы — зверя (резолвер), свои — HP и владения.
   if (token.shape) {
     const form = formOf(token);
@@ -115,9 +121,11 @@ export function actorStats(room: Room, token: Token): ActorStats {
       const polymorph = token.shape.kind === 'polymorph';
       const pb = sheetProficiencyBonus(sheet);
       // Polymorph (XPHB 2024): статы целиком из статблока зверя, свои владения не сохраняются.
-      const abilities = polymorph
-        ? form.entry.abilities
-        : mergeShapeAbilities(sheetAbilities, form.entry.abilities) ?? sheetAbilities;
+      const abilities =
+        applyEffectAbilitySets(
+          polymorph ? form.entry.abilities : mergeShapeAbilities(sheetAbilities, form.entry.abilities) ?? sheetAbilities,
+          token.effects
+        ) ?? sheetAbilities;
       const saves: Partial<Record<AbilityKey, number>> = {};
       if (polymorph) {
         for (const [key, value] of Object.entries(form.entry.saves ?? {}) as [AbilityKey, number][]) {

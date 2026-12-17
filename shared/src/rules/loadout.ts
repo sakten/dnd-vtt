@@ -21,9 +21,12 @@ import {
 } from './weapons';
 
 /** Контекст оружия из листа персонажа (характеристики, классы, выборы). */
-export function weaponContextOf(sheet?: CharacterSheet | null): WeaponContext {
+export function weaponContextOf(
+  sheet?: CharacterSheet | null,
+  effects?: readonly { abilitySet?: Partial<Record<AbilityKey, number>> }[] | null
+): WeaponContext {
   return {
-    abilities: effectiveAbilities(sheet),
+    abilities: effectiveAbilities(sheet, effects),
     classes: sheet?.classes ?? [],
     ...(sheet?.choices ? { choices: sheet.choices } : {}),
     ...(sheet ? { proficiency: sheetProficiencyExpr(sheet) } : {}),
