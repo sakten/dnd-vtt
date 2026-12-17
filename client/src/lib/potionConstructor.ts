@@ -5,12 +5,13 @@ import type {
   ItemDef,
   ItemRarity,
   ItemSpellEffectDef,
+  ItemUseDef,
   ItemUseEffectDef,
   ModifierMode,
   ModifierTarget,
 } from 'shared/domain';
 import { DAMAGE_TYPES, parseDiceExpression } from 'shared';
-import { CONDITION_KEYS, POTION_SPELL_EFFECTS, customItemKey } from 'shared/rules';
+import { CONDITION_KEYS, POTION_SPELL_EFFECTS, customItemKey, isLegacyCustomItemDescription } from 'shared/rules';
 
 /** Состояния, доступные в конструкторе зелий (без служебных и «мёртв»). */
 export const POTION_CONDITIONS: ConditionKey[] = CONDITION_KEYS.filter(
@@ -20,6 +21,8 @@ export const POTION_DAMAGE_TYPES = DAMAGE_TYPES.map((type) => type.key);
 export const POTION_ABILITIES: AbilityKey[] = ['str', 'dex', 'con', 'int', 'wis', 'cha'];
 export const POTION_RARITIES: ItemRarity[] = ['common', 'uncommon', 'rare', 'very rare', 'legendary'];
 export const POTION_COSTS = ['bonus', 'action', 'free'] as const;
+export const POTION_DAMAGE_DEFENSES = ['resistance', 'immunity', 'vulnerability'] as const;
+export type PotionDamageDefense = (typeof POTION_DAMAGE_DEFENSES)[number];
 export const POTION_SPELL_KEYS = POTION_SPELL_EFFECTS.map((option) => option.key);
 export const POTION_MODIFIER_TARGETS = [
   'ac',
@@ -40,7 +43,7 @@ export const POTION_MODIFIER_TARGETS = [
 export type PotionCost = (typeof POTION_COSTS)[number];
 export type PotionBreak = 'attack' | 'spell' | 'damage';
 export type PotionComponentKind =
-  | 'resistance'
+  | 'defense'
   | 'abilitySet'
   | 'tempHp'
   | 'condition'
@@ -49,13 +52,13 @@ export type PotionComponentKind =
   | 'spell';
 
 export type PotionComponent =
-  | { kind: 'resistance'; damageType: string; durationMin: number }
-  | { kind: 'abilitySet'; ability: AbilityKey; value: number; durationMin: number }
-  | { kind: 'tempHp'; amount: number; durationMin: number }
-  | { kind: 'condition'; condition: ConditionKey; breakOn: PotionBreak[]; durationMin: number }
-  | { kind: 'modifier'; target: (typeof POTION_MODIFIER_TARGETS)[number]; mode: 'add' | 'advantage' | 'disadvantage'; value: string; durationMin: number }
-  | { kind: 'action'; name: string; cost: PotionCost; rangeFeet: number; save: AbilityKey; half: boolean; dc: number; dice: string; damageType: string; charges: number; durationMin: number }
-  | { kind: 'spell'; spellKey: string; durationMin: number; stripOnEnd: boolean };
+  | { kind: 'defense'; mode: PotionDamageDefense; damageType: string }
+  | { kind: 'abilitySet'; ability: AbilityKey; value: number }
+  | { kind: 'tempHp'; amount: number }
+  | { kind: 'condition'; condition: ConditionKey; breakOn: PotionBreak[] }
+  | { kind: 'modifier'; target: (typeof POTION_MODIFIER_TARGETS)[number]; mode: 'add' | 'advantage' | 'disadvantage'; value: string }
+  | { kind: 'action'; name: string; cost: PotionCost; rangeFeet: number; save: AbilityKey; half: boolean; dc: number; dice: string; damageType: string; charges: number }
+  | { kind: 'spell'; spellKey: string; stripOnEnd: boolean };
 
 export interface PotionDraft {
   /** Ключ существующего кастомного зелья (при редактировании). */
@@ -65,8 +68,30 @@ export interface PotionDraft {
   rarity: ItemRarity;
   color: string;
   cost: PotionCost;
+  /** Единая длительность зелья в минутах (общая для всех эффектов). */
+  durationMin: number;
   heal: string;
   components: PotionComponent[];
+}
+
+/** Длительность нового зелья по умолчанию, мин. */
+export const DEFAULT_POTION_DURATION_MIN = 60;
+
+/** Общая длительность зелья в раундах: `use.durationRounds` или минимальная из эффектов. */
+export function potionDurationRounds(use?: ItemUseDef): number | undefined {
+  if (!use) return undefined;
+  if (typeof use.durationRounds === 'number' && Number.isFinite(use.durationRounds) && use.durationRounds > 0) {
+    return Math.max(1, Math.round(use.durationRounds));
+  }
+  const durations = [
+    ...(use.effect ? [use.effect] : []),
+    ...(use.effects ?? []),
+    ...(use.spellEffect ? [use.spellEffect] : []),
+    ...(use.spellEffects ?? []),
+  ]
+    .map((entry) => entry.durationRounds)
+    .filter((value): value is number => typeof value === 'number' && Number.isFinite(value) && value > 0);
+  return durations.length ? Math.min(...durations) : undefined;
 }
 
 export type PotionValidationError = 'name' | 'empty' | 'heal' | 'component';
@@ -78,6 +103,7 @@ export function blankPotionDraft(): PotionDraft {
     rarity: 'uncommon',
     color: '#ff5c6c',
     cost: 'bonus',
+    durationMin: DEFAULT_POTION_DURATION_MIN,
     heal: '',
     components: [],
   };
@@ -85,16 +111,16 @@ export function blankPotionDraft(): PotionDraft {
 
 export function blankComponent(kind: PotionComponentKind): PotionComponent {
   switch (kind) {
-    case 'resistance':
-      return { kind, damageType: 'fire', durationMin: 60 };
+    case 'defense':
+      return { kind, mode: 'resistance', damageType: 'fire' };
     case 'abilitySet':
-      return { kind, ability: 'str', value: 21, durationMin: 60 };
+      return { kind, ability: 'str', value: 21 };
     case 'tempHp':
-      return { kind, amount: 10, durationMin: 60 };
+      return { kind, amount: 10 };
     case 'condition':
-      return { kind, condition: 'invisible', breakOn: ['attack', 'spell', 'damage'], durationMin: 60 };
+      return { kind, condition: 'invisible', breakOn: ['attack', 'spell', 'damage'] };
     case 'modifier':
-      return { kind, target: 'ac', mode: 'add', value: '2', durationMin: 10 };
+      return { kind, target: 'ac', mode: 'add', value: '2' };
     case 'action':
       return {
         kind,
@@ -107,11 +133,10 @@ export function blankComponent(kind: PotionComponentKind): PotionComponent {
         dice: '4d6',
         damageType: 'fire',
         charges: 3,
-        durationMin: 60,
       };
     case 'spell': {
       const option = POTION_SPELL_EFFECTS[0]!;
-      return { kind, spellKey: option.key, durationMin: 10, stripOnEnd: option.allowStripOnEnd === true };
+      return { kind, spellKey: option.key, stripOnEnd: option.allowStripOnEnd === true };
     }
   }
 }
@@ -134,20 +159,19 @@ function breakTriggers(breakOn: PotionBreak[]): ItemUseEffectDef['triggers'] {
   return triggers.length ? triggers : undefined;
 }
 
-function componentToParts(component: PotionComponent, key: string): {
+function componentToParts(component: PotionComponent, key: string, durationRounds: number): {
   effect?: ItemUseEffectDef;
   spell?: ItemSpellEffectDef;
 } {
-  const durationRounds = roundsOf(component.durationMin);
   switch (component.kind) {
-    case 'resistance':
+    case 'defense':
       return {
         effect: {
           durationRounds,
           modifiers: [
             {
               target: 'damage',
-              mode: 'resistance',
+              mode: component.mode,
               ...(component.damageType ? { filter: { damageType: component.damageType } } : {}),
             },
           ],
@@ -224,8 +248,9 @@ export function draftToItem(draft: PotionDraft): ItemDef {
   const key = draft.key?.trim() ? draft.key.trim() : customItemKey(name);
   const effects: ItemUseEffectDef[] = [];
   const spellEffects: ItemSpellEffectDef[] = [];
+  const durationRounds = roundsOf(draft.durationMin);
   for (const component of draft.components) {
-    const parts = componentToParts(component, key);
+    const parts = componentToParts(component, key, durationRounds);
     if (parts.effect) effects.push(parts.effect);
     if (parts.spell) spellEffects.push(parts.spell);
   }
@@ -236,11 +261,12 @@ export function draftToItem(draft: PotionDraft): ItemDef {
     source: 'CUSTOM',
     rarity: draft.rarity,
     consumable: 'potion',
-    description: draft.description.trim() || `Зелье «${name}».`,
+    description: draft.description.trim(),
     ...(draft.color ? { color: draft.color } : {}),
     mechanics: {},
     use: {
       cost: draft.cost,
+      durationRounds,
       ...(heal ? { heal } : {}),
       ...(effects.length ? { effects } : {}),
       ...(spellEffects.length ? { spellEffects } : {}),
@@ -250,7 +276,6 @@ export function draftToItem(draft: PotionDraft): ItemDef {
 
 function effectToComponents(effect: ItemUseEffectDef): PotionComponent[] {
   const out: PotionComponent[] = [];
-  const durationMin = minutesOf(effect.durationRounds);
   if (effect.actions?.length) {
     const action = effect.actions[0]!;
     const def = action.def;
@@ -267,18 +292,17 @@ function effectToComponents(effect: ItemUseEffectDef): PotionComponent[] {
       dice: def?.damage?.dice ?? '4d6',
       damageType,
       charges: effect.charges?.count ?? 1,
-      durationMin,
     });
   }
   if (effect.abilitySet) {
     for (const [ability, value] of Object.entries(effect.abilitySet)) {
       if (typeof value === 'number') {
-        out.push({ kind: 'abilitySet', ability: ability as AbilityKey, value, durationMin });
+        out.push({ kind: 'abilitySet', ability: ability as AbilityKey, value });
       }
     }
   }
   if (effect.tempHp && !effect.actions?.length) {
-    out.push({ kind: 'tempHp', amount: effect.tempHp, durationMin });
+    out.push({ kind: 'tempHp', amount: effect.tempHp });
   }
   if (effect.conditions?.length && !effect.modifiers?.length && !effect.actions?.length) {
     const breakOn: PotionBreak[] = [];
@@ -289,14 +313,17 @@ function effectToComponents(effect: ItemUseEffectDef): PotionComponent[] {
       if (trigger.on === 'ownDamageDealt') breakOn.push('damage');
     }
     for (const condition of effect.conditions) {
-      out.push({ kind: 'condition', condition, breakOn: [...breakOn], durationMin });
+      out.push({ kind: 'condition', condition, breakOn: [...breakOn] });
     }
   }
   for (const mod of effect.modifiers ?? []) {
     if (mod.target === 'damage' && (mod.mode === 'resistance' || mod.mode === 'immunity' || mod.mode === 'vulnerability')) {
-      if (mod.mode === 'resistance') {
-        out.push({ kind: 'resistance', damageType: mod.filter?.damageType ?? '', durationMin });
-      }
+      const damageType = mod.filter?.damageType;
+      out.push({
+        kind: 'defense',
+        mode: mod.mode,
+        damageType: !damageType || damageType === '*' ? '' : damageType,
+      });
       continue;
     }
     const mode: 'add' | 'advantage' | 'disadvantage' =
@@ -308,7 +335,6 @@ function effectToComponents(effect: ItemUseEffectDef): PotionComponent[] {
         : 'ac') as (typeof POTION_MODIFIER_TARGETS)[number],
       mode,
       value: mod.value !== undefined ? String(mod.value) : '',
-      durationMin,
     });
   }
   return out;
@@ -325,26 +351,24 @@ export function itemToDraft(item: ItemDef): PotionDraft {
     components.push({
       kind: 'spell',
       spellKey: spell.spellKey,
-      durationMin: minutesOf(spell.durationRounds),
       stripOnEnd: spell.stripOnEnd === true && option?.allowStripOnEnd === true,
     });
   }
+  const rounds = potionDurationRounds(item.use);
   return {
     key: item.key || undefined,
     name: item.name,
-    description: item.description,
+    description: isLegacyCustomItemDescription(item.description, item.name) ? '' : item.description,
     rarity: item.rarity,
     color: item.color ?? '#ff5c6c',
     cost: item.use?.cost ?? 'bonus',
+    durationMin: rounds ? minutesOf(rounds) : DEFAULT_POTION_DURATION_MIN,
     heal: item.use?.heal ?? '',
     components,
   };
 }
 
 function validateComponent(component: PotionComponent): boolean {
-  if (!Number.isFinite(component.durationMin) || component.durationMin < 1 || component.durationMin > 1440) {
-    return false;
-  }
   switch (component.kind) {
     case 'abilitySet':
       return Number.isFinite(component.value) && component.value >= 1 && component.value <= 30;
@@ -368,8 +392,11 @@ function validateComponent(component: PotionComponent): boolean {
       const option = POTION_SPELL_EFFECTS.find((entry) => entry.key === component.spellKey);
       return !(component.stripOnEnd && option?.allowStripOnEnd !== true);
     }
-    case 'resistance':
-      return component.damageType === '' || POTION_DAMAGE_TYPES.includes(component.damageType);
+    case 'defense':
+      return (
+        POTION_DAMAGE_DEFENSES.includes(component.mode) &&
+        (component.damageType === '' || POTION_DAMAGE_TYPES.includes(component.damageType))
+      );
     case 'condition':
       return POTION_CONDITIONS.includes(component.condition);
   }
@@ -378,6 +405,7 @@ function validateComponent(component: PotionComponent): boolean {
 /** Проверка черновика до отправки на сервер (сервер валидирует повторно). */
 export function validatePotionDraft(draft: PotionDraft): PotionValidationError | null {
   if (!draft.name.trim()) return 'name';
+  if (!Number.isFinite(draft.durationMin) || draft.durationMin < 1 || draft.durationMin > 1440) return 'component';
   if (draft.heal.trim()) {
     try {
       parseDiceExpression(draft.heal.trim());

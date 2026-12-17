@@ -8,9 +8,9 @@ import {
   type ItemRarity,
   type ItemSlot,
 } from 'shared/domain';
-import { ITEMS, findItemDef, itemQty, itemSlotCapacity } from 'shared/rules';
+import { CUSTOM_ITEM_PREFIX, ITEMS, findItemDef, itemQty, itemSlotCapacity } from 'shared/rules';
 import { t, type MessageKey } from '../i18n';
-import { itemDisplayDescription, itemDisplayName } from '../i18n/items';
+import { customPotionDisplayParts, itemDisplayDescription, itemDisplayName } from '../i18n/items';
 import { newId } from '../lib/id';
 import { itemArtUrl, potionLiquidColor } from '../lib/itemVisual';
 import { useGameStore } from '../store/useGameStore';
@@ -330,7 +330,13 @@ export default function InventoryPanel({ inventory, onChange }: Props) {
               data-testid={`inventory-slot-${slot.key}`}
               data-slot={slot.key}
               aria-label={def ? `${label}: ${itemDisplayName(def)}` : label}
-              title={def ? `${itemDisplayName(def)}\n${itemDisplayDescription(def)}` : label}
+              title={
+                def
+                  ? def.key.startsWith(CUSTOM_ITEM_PREFIX)
+                    ? itemDisplayDescription(def)
+                    : `${itemDisplayName(def)}\n${itemDisplayDescription(def)}`
+                  : label
+              }
               draggable={!!item}
               onDragStart={(e) => item && handleDragStart(e, item.id)}
               onDragEnd={handleDragEnd}
@@ -431,7 +437,11 @@ export default function InventoryPanel({ inventory, onChange }: Props) {
                   data-id={item.id}
                   data-key={def.key}
                   aria-label={`${itemDisplayName(def)}${consumable ? ` ×${itemQty(item)}` : ''}`}
-                  title={`${itemDisplayName(def)}${consumable ? ` ×${itemQty(item)}` : ''}\n${itemDisplayDescription(def)}`}
+                  title={
+                    def.key.startsWith(CUSTOM_ITEM_PREFIX)
+                      ? itemDisplayDescription(def)
+                      : `${itemDisplayName(def)}${consumable ? ` ×${itemQty(item)}` : ''}\n${itemDisplayDescription(def)}`
+                  }
                   onDragStart={(e) => handleDragStart(e, item.id)}
                   onDragEnd={handleDragEnd}
                   onClick={() => (consumable ? assignBelt(item.id) : equipItem(item.id))}
@@ -522,29 +532,52 @@ export default function InventoryPanel({ inventory, onChange }: Props) {
                 {t('ui.inventory.nothingFound')}
               </p>
             )}
-            {catalogItems.map((def) => (
-              <button
-                key={def.key}
-                type="button"
-                className="inv-picker-option"
-                data-testid="inventory-catalog-option"
-                data-key={def.key}
-                onClick={() => addFromCatalog(def)}
-              >
-                <span className="inv-picker-name">
-                  {itemDisplayName(def)}
-                  <em>
-                    {def.consumable === 'grenade'
-                      ? t('ui.inventory.kind.grenade')
-                      : def.consumable
-                        ? t('ui.inventory.kind.potion')
-                        : t('ui.inventory.kind.equipment')}{' '}
-                    · {t(RARITY_LABEL[def.rarity])}
-                  </em>
-                </span>
-                <span className="inv-picker-desc">{itemDisplayDescription(def)}</span>
-              </button>
-            ))}
+            {catalogItems.map((def) => {
+              const potionParts = customPotionDisplayParts(def, {
+                omitHeaderName: def.key.startsWith(CUSTOM_ITEM_PREFIX),
+              });
+              return (
+                <button
+                  key={def.key}
+                  type="button"
+                  className="inv-picker-option"
+                  data-testid="inventory-catalog-option"
+                  data-key={def.key}
+                  onClick={() => addFromCatalog(def)}
+                >
+                  <span className="inv-picker-name">
+                    {itemDisplayName(def)}
+                    <em>
+                      {def.consumable === 'grenade'
+                        ? t('ui.inventory.kind.grenade')
+                        : def.consumable
+                          ? t('ui.inventory.kind.potion')
+                          : t('ui.inventory.kind.equipment')}{' '}
+                      · {t(RARITY_LABEL[def.rarity])}
+                    </em>
+                  </span>
+                  {potionParts ? (
+                    <span className="inv-picker-desc potion-desc">
+                      {potionParts.dm && <span className="potion-desc-dm">{potionParts.dm}</span>}
+                      <span className="potion-desc-header">
+                        {potionParts.header.map((line) => (
+                          <span key={line}>{line}</span>
+                        ))}
+                      </span>
+                      <span className="potion-desc-body">
+                        {potionParts.body.map((line, index) => (
+                          <span key={index}>{line}</span>
+                        ))}
+                      </span>
+                    </span>
+                  ) : (
+                    <span className="inv-picker-desc">
+                      {itemDisplayDescription(def, { omitHeaderName: def.key.startsWith(CUSTOM_ITEM_PREFIX) })}
+                    </span>
+                  )}
+                </button>
+              );
+            })}
           </div>
         )}
       </section>

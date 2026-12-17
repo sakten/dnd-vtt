@@ -36,7 +36,7 @@ import { maybeRollAnim } from './rollAnim';
 
 import { useAttackAction } from './actions/attack';
 import { useSpellAction } from './actions/spell';
-import { useItemAction } from './actions/item';
+import { applyPotionToToken, useItemAction } from './actions/item';
 import { useSpecialAction } from './actions/special';
 import { useGrantedAction } from './actions/granted';
 import { useZoneAction } from './actions/zone';
@@ -116,6 +116,10 @@ function escapeEffect(
 
 export function registerActionHandlers(ctx: ConnCtx) {
   const { manager, isDm } = ctx;
+
+    ctx.on('token:applyPotion', ({ mapId, tokenId, itemKey }) => {
+      applyPotionToToken(ctx, mapId, tokenId, itemKey);
+    });
 
     ctx.on('action:use', ({ mapId, tokenId, actionId, targetIds, attackIndex, advantage, slot, offhand, cleave, origin, direction, placements, featureAmount, variant, itemCharges }) => {
       if (!ctx.playerId || typeof actionId !== 'string') return;

@@ -22,6 +22,7 @@ beforeEach(() => {
     selfId: 'p1',
     role: 'player',
     testMode: false,
+    customItems: [],
     scene: makeScene([map], 'm1'),
     viewMapId: 'm1',
     selectedTokenId: 't1',
@@ -332,6 +333,8 @@ describe('действия расходников (зелий)', () => {
     expect(heal.querySelector('img')?.getAttribute('src')).toContain('potion-of-healing.svg');
     expect(heal.querySelector('.ap-consumable-badge')).toBeTruthy();
     expect(heal.querySelector('.ap-item-badge')).toBeNull();
+    expect(heal.getAttribute('data-tip')).toContain('Зелье лечения (2)');
+    expect(heal.getAttribute('data-tip')).toContain('восстанавливаете 2к4 + 2 хитов');
     const resist = screen.getByRole('button', { name: 'Зелье сопротивления огню (1)' });
     expect(resist.querySelector('svg.ap-icon')).toBeTruthy();
     expect(resist.querySelector('.ap-consumable-badge')).toBeTruthy();
@@ -339,6 +342,36 @@ describe('действия расходников (зелий)', () => {
     fireEvent.click(heal);
     const use = emitted.find((e) => e.event === 'action:use');
     expect(use?.payload).toMatchObject({ tokenId: 't1', actionId: 'item:p1:use', slot: 'bonus' });
+  });
+
+  it('кастомное зелье: подсказка на панели содержит авто-описание без дубля названия', () => {
+    const { socket } = fakeSocket();
+    const sheet = useGameStore.getState().sheet!;
+    const customItems = [
+      {
+        key: 'CUSTOM:Тестовое зелье',
+        name: 'Тестовое зелье',
+        source: 'CUSTOM',
+        rarity: 'rare' as const,
+        consumable: 'potion' as const,
+        description: 'Из конструктора',
+        mechanics: {},
+        use: { cost: 'bonus' as const, durationRounds: 600, effects: [{ durationRounds: 600, tempHp: 5 }] },
+      },
+    ];
+    useGameStore.setState({
+      socket,
+      customItems,
+      sheet: { ...sheet, inventory: [{ id: 'p1', key: 'CUSTOM:Тестовое зелье', qty: 1, beltSlot: 1 }] },
+    });
+    render(<ActionPanel />);
+    const btn = screen.getByRole('button', { name: 'Тестовое зелье (1)' });
+    const tip = btn.getAttribute('data-tip') ?? '';
+    expect(tip).toContain('Из конструктора');
+    expect(tip).toContain('Длительность: 1 час');
+    expect(tip).toContain('5 временных хитов');
+    expect(tip.match(/Тестовое зелье/g)).toHaveLength(1);
+    useGameStore.setState({ customItems: [] });
   });
 
   it('кнопка «Дать» со стрелкой вправо запускает прицел по союзнику', () => {

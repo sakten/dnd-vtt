@@ -12,7 +12,10 @@ import {
   itemSlotCapacity,
   itemUseEffectDef,
   ITEMS,
+  POTION_SPELL_EFFECTS,
 } from './items';
+import spellsData from '../spellsData';
+import { automationForSpell } from './automation';
 import { applyRest, autoResourceDefs, emptyResources, syncResources } from './resources';
 import { tokenSenses } from './vision';
 
@@ -143,6 +146,14 @@ describe('каталог предметов', () => {
       durationRounds: 600,
     });
     expect(itemByKey('missing')).toBeUndefined();
+  });
+
+  it('allowlist зелий: все заклинания есть в каталоге и дают эффект автоматизации', () => {
+    for (const option of POTION_SPELL_EFFECTS) {
+      const spell = spellsData.spells.find((entry) => entry.key === option.key);
+      expect(spell, option.key).toBeTruthy();
+      expect(automationForSpell(spell!).effects?.[0], option.key).toBeTruthy();
+    }
   });
 
   it('вместимость слотов: два кольца, остальные по одному', () => {

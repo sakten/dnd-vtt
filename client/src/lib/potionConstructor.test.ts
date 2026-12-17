@@ -15,13 +15,14 @@ describe('конструктор зелий: сериализация', () => {
       name: 'Огненный спринт',
       description: 'Моё зелье',
       color: '#ff7a3c',
+      durationMin: 60,
       heal: '1d4',
       components: [
-        { kind: 'resistance', damageType: 'fire', durationMin: 60 },
-        { kind: 'abilitySet', ability: 'str', value: 21, durationMin: 60 },
-        { kind: 'tempHp', amount: 5, durationMin: 60 },
-        { kind: 'condition', condition: 'invisible', breakOn: ['attack', 'damage'], durationMin: 60 },
-        { kind: 'modifier', target: 'ac', mode: 'add', value: '2', durationMin: 10 },
+        { kind: 'defense', mode: 'resistance', damageType: 'fire' },
+        { kind: 'abilitySet', ability: 'str', value: 21 },
+        { kind: 'tempHp', amount: 5 },
+        { kind: 'condition', condition: 'invisible', breakOn: ['attack', 'damage'] },
+        { kind: 'modifier', target: 'ac', mode: 'add', value: '2' },
         {
           kind: 'action',
           name: 'Выдох',
@@ -33,9 +34,8 @@ describe('конструктор зелий: сериализация', () => {
           dice: '2d6',
           damageType: 'fire',
           charges: 2,
-          durationMin: 60,
         },
-        { kind: 'spell', spellKey: 'XPHB:Haste', stripOnEnd: true, durationMin: 10 },
+        { kind: 'spell', spellKey: 'XPHB:Haste', stripOnEnd: true },
       ],
     };
     const item = draftToItem(draft);
@@ -45,9 +45,10 @@ describe('конструктор зелий: сериализация', () => {
       source: 'CUSTOM',
       consumable: 'potion',
       color: '#ff7a3c',
-      use: { cost: 'bonus', heal: '1d4' },
+      use: { cost: 'bonus', durationRounds: 600, heal: '1d4' },
     });
     expect(item.use?.effects).toHaveLength(6);
+    expect(item.use?.effects?.every((effect) => effect.durationRounds === 600)).toBe(true);
     expect(item.use?.effects?.[0]?.modifiers).toEqual([
       { target: 'damage', mode: 'resistance', filter: { damageType: 'fire' } },
     ]);
@@ -80,12 +81,12 @@ describe('конструктор зелий: сериализация', () => {
       ],
     });
     expect(item.use?.spellEffects).toEqual([
-      { spellKey: 'XPHB:Haste', durationRounds: 100, stripOnEnd: true },
+      { spellKey: 'XPHB:Haste', durationRounds: 600, stripOnEnd: true },
     ]);
 
     const back = itemToDraft(item);
     expect(back.components.map((component) => component.kind)).toEqual([
-      'resistance',
+      'defense',
       'abilitySet',
       'tempHp',
       'condition',
@@ -95,12 +96,58 @@ describe('конструктор зелий: сериализация', () => {
     ]);
     expect(back.key).toBe(item.key);
     expect(back.heal).toBe('1d4');
+    expect(back.durationMin).toBe(60);
+  });
+
+  it('защита от урона: сопротивления, иммунитеты и уязвимости (в т.ч. все типы)', () => {
+    const item = draftToItem({
+      ...blankPotionDraft(),
+      name: 'Защиты',
+      components: [
+        { kind: 'defense', mode: 'immunity', damageType: 'fire' },
+        { kind: 'defense', mode: 'vulnerability', damageType: '' },
+      ],
+    });
+    expect(item.use?.effects?.[0]?.modifiers).toEqual([
+      { target: 'damage', mode: 'immunity', filter: { damageType: 'fire' } },
+    ]);
+    expect(item.use?.effects?.[1]?.modifiers).toEqual([{ target: 'damage', mode: 'vulnerability' }]);
+    expect(itemToDraft(item).components).toEqual([
+      { kind: 'defense', mode: 'immunity', damageType: 'fire' },
+      { kind: 'defense', mode: 'vulnerability', damageType: '' },
+    ]);
+  });
+
+  it('старое зелье с разными длительностями: в конструктор попадает минимальная', () => {
+    const legacy = draftToItem({ ...blankPotionDraft(), name: 'Старое' });
+    legacy.description = 'Зелье «Старое».';
+    legacy.use = {
+      cost: 'bonus',
+      effects: [
+        { durationRounds: 600, tempHp: 5 },
+        { durationRounds: 100, abilitySet: { str: 21 } },
+      ],
+      spellEffects: [{ spellKey: 'XPHB:Haste', durationRounds: 10, stripOnEnd: true }],
+    };
+    const draft = itemToDraft(legacy);
+    expect(draft.durationMin).toBe(1);
+    expect(draft.description).toBe('');
+    const resaved = draftToItem({ ...draft, durationMin: 15 });
+    expect(resaved.use?.durationRounds).toBe(150);
+    expect(resaved.use?.effects?.map((effect) => effect.durationRounds)).toEqual([150, 150]);
+    expect(resaved.use?.spellEffects?.[0]?.durationRounds).toBe(150);
+  });
+
+  it('описание ДМ хранится отдельно от авто-блока (пустое допустимо)', () => {
+    const item = draftToItem({ ...blankPotionDraft(), name: 'Пустое описание' });
+    expect(item.description).toBe('');
   });
 
   it('валидация: имя, пустое зелье, формула лечения и параметры эффектов', () => {
     expect(validatePotionDraft(blankPotionDraft())).toBe('name');
     expect(validatePotionDraft({ ...blankPotionDraft(), name: 'Пустое' })).toBe('empty');
     expect(validatePotionDraft({ ...blankPotionDraft(), name: 'Тест', heal: 'abc' })).toBe('heal');
+    expect(validatePotionDraft({ ...blankPotionDraft(), name: 'Тест', durationMin: 0 })).toBe('component');
     const brokenAction = {
       ...blankPotionDraft(),
       name: 'Тест',

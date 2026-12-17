@@ -5,6 +5,7 @@ import {
   type AutomationDef,
   type AutomationEffect,
   type CharacterSheet,
+  type ConditionKey,
   type InventoryItem,
   type ItemDef,
   type ItemSpellEffectDef,
@@ -31,7 +32,7 @@ import { executeAutomation } from '../automation';
 import { areaTokens } from '../areaTokens';
 import type { ConnCtx } from '../context';
 import { applyDamage } from '../damage';
-import { applyEffectTo } from '../effectsApply';
+import { applyEffectTo, removeConditionInstances } from '../effectsApply';
 import { fail } from '../errors';
 import { rejectIfSpellsBlocked } from '../guards';
 import { resolveSpellCastWithReactions } from '../reactions';
@@ -79,7 +80,12 @@ function spendConsumableStack(
  * Эффект расходника из заклинания-источника (Speed = Haste, Fly, Greater Invisibility):
  * компилируем эффект заклинания, снимаем концентрацию и перекрываем длительность.
  */
-function spellUseEffectDef(room: Room, def: ItemDef, ref: ItemSpellEffectDef): AutomationEffect | null {
+interface ResolvedPotionSpellEffect {
+  effect: AutomationEffect;
+  endConditions: ConditionKey[];
+}
+
+function spellUseEffectDef(room: Room, def: ItemDef, ref: ItemSpellEffectDef): ResolvedPotionSpellEffect | null {
   const spell = findSpell(ref.spellKey, room);
   if (!spell) return null;
   const automation = automationForSpell(spell);
@@ -93,7 +99,84 @@ function spellUseEffectDef(room: Room, def: ItemDef, ref: ItemSpellEffectDef): A
   }
   delete clone.concentration;
   if (ref.stripOnEnd) delete clone.onEnd;
-  return clone;
+  return { effect: clone, endConditions: [...(automation.endConditions ?? [])] };
+}
+
+/** Эффекты расходника (включая эффекты заклинаний) и снимаемые состояния; null — битая ссылка. */
+function resolvePotionEffects(
+  room: Room,
+  def: ItemDef
+): { effects: AutomationEffect[]; endConditions: ConditionKey[] } | null {
+  const effects: AutomationEffect[] = itemUseEffectDefs(def);
+  const endConditions: ConditionKey[] = [];
+  for (const ref of itemUseSpellEffectDefs(def)) {
+    const spellEffect = spellUseEffectDef(room, def, ref);
+    if (!spellEffect) return null;
+    effects.push(spellEffect.effect);
+    for (const condition of spellEffect.endConditions) {
+      if (!endConditions.includes(condition)) endConditions.push(condition);
+    }
+  }
+  return { effects, endConditions };
+}
+
+/** Лечение и эффекты зелья на цель (без списания стопки/траты слота). */
+function applyPotionEffects(
+  ctx: ConnCtx,
+  room: Room,
+  mapId: string,
+  def: ItemDef,
+  target: Token,
+  resolved: { effects: AutomationEffect[]; endConditions: ConditionKey[] },
+  sourcePrefix: string,
+  author: string
+): void {
+  const use = def.use;
+  if (!use) return;
+  if (resolved.endConditions.length) {
+    removeConditionInstances(ctx, room, mapId, target, resolved.endConditions);
+  }
+  if (use.heal) {
+    const roll = rollDice(use.heal);
+    applyDamage(ctx, {
+      target,
+      mapId,
+      amount: roll.total,
+      kind: 'heal',
+      roll,
+      author,
+      params: { subject: def.name },
+    });
+  }
+  resolved.effects.forEach((effectDef, index) => {
+    const sourceKey = resolved.effects.length === 1 ? sourcePrefix : `${sourcePrefix}:${index}`;
+    applyEffectTo(ctx, room, { sourceKey, sourceId: sourceKey, mapId, effectDef, target });
+  });
+}
+
+/** DM применяет любое зелье к любому токену без инвентаря и траты хода. */
+export function applyPotionToToken(ctx: ConnCtx, mapId: string, tokenId: string, itemKey: string): void {
+  const room = ctx.dmRoom();
+  if (!room) return;
+  if (typeof mapId !== 'string' || typeof tokenId !== 'string' || typeof itemKey !== 'string') {
+    fail(ctx, 'itemUnavailable');
+    return;
+  }
+  const token = ctx.manager.findToken(room, mapId, tokenId);
+  const def = findItemDef(itemKey, room.customItems);
+  if (!token || !def || def.consumable !== 'potion' || !def.use) {
+    fail(ctx, 'itemUnavailable');
+    return;
+  }
+  const resolvedEffects = resolvePotionEffects(room, def);
+  if (!resolvedEffects) {
+    fail(ctx, 'itemUnavailable');
+    return;
+  }
+  const author = room.players.find((p) => p.id === ctx.playerId)?.name ?? 'DM';
+  applyPotionEffects(ctx, room, mapId, def, token, resolvedEffects, `item-potion:dm:${def.key}`, author);
+  ctx.emitChanged(room, [{ mapId, token }]);
+  ctx.syncCombat(room, mapId);
 }
 
 /** Применение расходника (зелье): выпить самому или дать союзнику в 5 фт. */
@@ -226,39 +309,17 @@ function useConsumableItem(
   }
   const turn = isActive ? ctx.manager.turnForToken(room, mapId, token) : null;
   // Эффекты готовим до траты слота действия: битая ссылка на заклинание не тратит ход.
-  const resolvedEffects: AutomationEffect[] = itemUseEffectDefs(def);
-  for (const ref of itemUseSpellEffectDefs(def)) {
-    const spellEffect = spellUseEffectDef(room, def, ref);
-    if (!spellEffect) {
-      fail(ctx, 'itemUnavailable');
-      return;
-    }
-    resolvedEffects.push(spellEffect);
+  const resolvedEffects = resolvePotionEffects(room, def);
+  if (!resolvedEffects) {
+    fail(ctx, 'itemUnavailable');
+    return;
   }
-  const useEffects = resolvedEffects.map((effectDef, index) => ({
-    sourceKey: resolvedEffects.length === 1 ? `item-potion:${item.id}` : `item-potion:${item.id}:${index}`,
-    effectDef,
-  }));
   const chosen = chooseSlot(turn, [use.cost], slot);
   if (!ctx.manager.spendSlot(room, mapId, token, chosen)) {
     fail(ctx, 'noActions');
     return;
   }
-  if (use.heal) {
-    const roll = rollDice(use.heal);
-    applyDamage(ctx, {
-      target,
-      mapId,
-      amount: roll.total,
-      kind: 'heal',
-      roll,
-      author,
-      params: { subject: def.name },
-    });
-  }
-  for (const { sourceKey, effectDef } of useEffects) {
-    applyEffectTo(ctx, room, { sourceKey, sourceId: sourceKey, mapId, effectDef, target });
-  }
+  applyPotionEffects(ctx, room, mapId, def, target, resolvedEffects, `item-potion:${item.id}`, author);
   spendConsumableStack(ctx, room, playerId, sheet, item.id);
   ctx.emitChanged(room, target.id === token.id ? [{ mapId, token }] : [{ mapId, token: target }, { mapId, token }]);
   ctx.syncCombat(room, mapId);

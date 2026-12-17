@@ -100,6 +100,8 @@ export interface ItemThrowDef {
 /** Применение расходника (зелье/граната): стоимость, лечение, эффект или бросок. */
 export interface ItemUseDef {
   cost: Extract<ActionCost, 'action' | 'bonus' | 'free'>;
+  /** Общая длительность зелья конструктора в раундах (общая для всех его эффектов). */
+  durationRounds?: number;
   /** Формула лечения выпившего (`2d4 + 2`). */
   heal?: string;
   effect?: ItemUseEffectDef;

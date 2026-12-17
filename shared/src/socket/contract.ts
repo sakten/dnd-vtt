@@ -153,6 +153,8 @@ export interface ClientToServerEvents {
   'token:patch': (payload: { mapId: string; id: string; patch: Partial<Token> }) => void;
   /** Быстрое изменение HP токена (только DM): delta>0 — лечение, <0 — урон. */
   'token:hp': (payload: { mapId: string; id: string; delta: number }) => void;
+  /** DM применяет любое зелье к любому токену без списания из инвентаря и траты хода. */
+  'token:applyPotion': (payload: { mapId: string; tokenId: string; itemKey: string }) => void;
   'token:remove': (payload: { mapId: string; id: string }) => void;
   /** Принять форму Wild Shape (друид, известная форма из листа). */
   'token:shape': (payload: { mapId: string; id: string; formKey: string }) => void;

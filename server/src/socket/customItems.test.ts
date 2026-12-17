@@ -100,10 +100,44 @@ describe('кастомные зелья комнаты (конструктор)'
     expect(room.customItems).toHaveLength(1);
     expect(room.customItems[0]).toMatchObject({ key: POTION.key, name: 'Огненный спринт', rarity: 'rare' });
     expect(room.customItems[0]!.use?.effects).toHaveLength(4);
+    // Старая запись без use.durationRounds: общая длительность — минимальная из эффектов (10).
+    expect(room.customItems[0]!.use?.durationRounds).toBe(10);
+    expect(room.customItems[0]!.use?.effects?.every((effect) => effect.durationRounds === 10)).toBe(true);
     expect(room.customItems[0]!.use?.spellEffects).toEqual([
       { spellKey: 'XPHB:Haste', durationRounds: 10, stripOnEnd: true },
     ]);
     expect(f.emitted.some((e) => e.event === 'room:customItems')).toBe(true);
+  });
+
+  it('единая длительность: use.durationRounds перекрывает разнобой эффектов; пустое описание ДМ допустимо', () => {
+    const { room, f } = dmSetup();
+    f.invoke('customItem:import', {
+      json: JSON.stringify({
+        ...POTION,
+        description: '',
+        use: { ...POTION.use, durationRounds: 300 },
+      }),
+    });
+    expect(room.customItems).toHaveLength(1);
+    expect(room.customItems[0]!.description).toBe('');
+    expect(room.customItems[0]!.use?.durationRounds).toBe(300);
+    expect(room.customItems[0]!.use?.effects?.every((effect) => effect.durationRounds === 300)).toBe(true);
+    expect(room.customItems[0]!.use?.spellEffects?.[0]?.durationRounds).toBe(300);
+    expect(room.customItems[0]!.use?.spellEffects?.[0]?.spellKey).toBe('XPHB:Haste');
+  });
+
+  it('описание ДМ длиннее 1000 символов обрезается; старая заглушка очищается; неверная длительность отклоняется', () => {
+    const { room, f } = dmSetup();
+    f.invoke('customItem:import', { json: JSON.stringify({ ...POTION, description: 'я'.repeat(1200) }) });
+    expect(room.customItems[0]!.description).toHaveLength(1000);
+    f.invoke('customItem:import', {
+      json: JSON.stringify({ ...POTION, description: 'Зелье «Огненный спринт».' }),
+    });
+    expect(room.customItems[0]!.description).toBe('');
+    f.invoke('customItem:import', {
+      json: JSON.stringify({ ...POTION, use: { ...POTION.use, durationRounds: 0 } }),
+    });
+    expect(lastError(f)).toBe('customInvalid');
   });
 
   it('игрок импортировать/удалять не может; битые записи — customInvalid', () => {
@@ -193,6 +227,86 @@ describe('кастомные зелья комнаты (конструктор)'
     expect(target.hpCurrent).toBeLessThan(100);
     expect(caster.effects.find((e) => e.id === actionEffect.id)?.charges?.remaining).toBe(1);
     rand.mockRestore();
+  });
+
+  it('DM применяет любое зелье к любому токену без инвентаря и траты хода', () => {
+    const caster = makeToken('t1', { libraryItemId: 'lib1', x: 100, y: 100, hpMax: '40', hpCurrent: 20, faction: 'ally' });
+    const target = makeToken('t2', { x: 500, y: 500, hpMax: '100', hpCurrent: 50, faction: 'enemy' });
+    const room = makeCombatRoom([caster, target], { p1: 'lib1' });
+    room.customItems = [POTION];
+    const f = makeConnCtx(room, { dm: true });
+    registerActionHandlers(f.ctx);
+
+    f.invoke('token:applyPotion', { mapId: 'm1', tokenId: 't2', itemKey: POTION.key });
+
+    expect(lastError(f)).toBeUndefined();
+    expect(target.hpCurrent).toBeGreaterThan(50);
+    expect(target.effects).toHaveLength(5);
+    expect(target.effects.find((e) => e.abilitySet?.str === 21)).toBeTruthy();
+    expect(target.effects.some((e) => e.modifiers.some((m) => m.mode === 'resistance'))).toBe(true);
+    expect(target.effects.some((e) => e.modifiers.some((m) => m.target === 'extraActions'))).toBe(true);
+    expect(target.effects.find((e) => e.tempHpGranted === 5)).toBeTruthy();
+    expect(target.hpTemp).toBe(5);
+    expect(caster.effects).toHaveLength(0);
+    // Боевой слот активного токена не тратился — DM применяет вне хода.
+    expect(room.scene.maps[0]!.combat!.turns.e1!.actionUsed).toBe(false);
+  });
+
+  it('игрок не может применять зелья произвольному токену; битое зелье — itemUnavailable', () => {
+    const caster = makeToken('t1', { libraryItemId: 'lib1', hpMax: '40', hpCurrent: 20 });
+    const target = makeToken('t2', { x: 500, y: 500, hpMax: '100', hpCurrent: 50 });
+    const room = makeCombatRoom([caster, target], { p1: 'lib1' });
+    room.customItems = [POTION];
+    const player = makeConnCtx(room, { playerId: 'p1' });
+    registerActionHandlers(player.ctx);
+    player.invoke('token:applyPotion', { mapId: 'm1', tokenId: 't2', itemKey: POTION.key });
+    expect(target.effects).toHaveLength(0);
+    expect(target.hpCurrent).toBe(50);
+
+    const dm = makeConnCtx(room, { dm: true });
+    registerActionHandlers(dm.ctx);
+    dm.invoke('token:applyPotion', { mapId: 'm1', tokenId: 't2', itemKey: 'XDMG:Smoke Grenade' });
+    expect(lastError(dm)).toBe('itemUnavailable');
+    expect(target.effects).toHaveLength(0);
+  });
+
+  it('новые заклинания зелий: Protection from Poison импортируется и снимает отравление', () => {
+    const { room, f } = dmSetup();
+    const caster = makeToken('t1', { libraryItemId: 'lib1', x: 100, y: 100, hpMax: '40', hpCurrent: 20 });
+    const target = makeToken('t2', {
+      x: 500,
+      y: 500,
+      hpMax: '100',
+      hpCurrent: 50,
+      conditions: [{ key: 'poisoned', name: 'Отравлен', rounds: null }],
+    });
+    room.scene.maps[0]!.tokens = [caster, target];
+    const potion = {
+      key: 'CUSTOM:Щит от яда',
+      name: 'Щит от яда',
+      source: 'CUSTOM',
+      rarity: 'uncommon',
+      consumable: 'potion',
+      description: '',
+      mechanics: {},
+      use: { cost: 'bonus', spellEffects: [{ spellKey: 'XPHB:Protection from Poison' }] },
+    };
+    f.invoke('customItem:import', { json: JSON.stringify(potion) });
+    expect(room.customItems).toHaveLength(1);
+    registerActionHandlers(f.ctx);
+    f.invoke('token:applyPotion', { mapId: 'm1', tokenId: 't2', itemKey: 'CUSTOM:Щит от яда' });
+    expect(lastError(f)).toBeUndefined();
+    expect(target.conditions.some((condition) => condition.key === 'poisoned')).toBe(false);
+    expect(
+      target.effects.some((effect) =>
+        effect.modifiers.some((mod) => mod.mode === 'resistance' && mod.filter?.damageType === 'poison')
+      )
+    ).toBe(true);
+    expect(
+      target.effects.some((effect) =>
+        effect.modifiers.some((mod) => mod.target === 'save' && mod.mode === 'advantage')
+      )
+    ).toBe(true);
   });
 
   it('инвентарь с кастомным зельем переживает нормализацию листа и загрузку комнаты', () => {

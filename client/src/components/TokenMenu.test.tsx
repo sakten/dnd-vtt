@@ -102,6 +102,21 @@ describe('TokenMenu', () => {
     expect(useGameStore.getState().tokenMenuId).toBeNull();
   });
 
+  it('DM применяет выбранное зелье к токену кнопкой справа от «Это токен игрока»', () => {
+    render(<TokenMenu />);
+    fireEvent.click(screen.getByRole('button', { name: 'Применить зелье' }));
+    expect(screen.getByTestId('apply-potion-modal')).toBeTruthy();
+    const options = screen.getAllByTestId('apply-potion-option');
+    expect(options.length).toBeGreaterThan(0);
+    fireEvent.click(options.find((el) => el.getAttribute('data-key') === 'XDMG:Potion of Healing')!);
+    expect(emitted.find((e) => e.event === 'token:applyPotion')?.payload).toEqual({
+      mapId: 'm1',
+      tokenId: 't1',
+      itemKey: 'XDMG:Potion of Healing',
+    });
+    expect(screen.queryByTestId('apply-potion-modal')).toBeNull();
+  });
+
   it('закрытие без сохранения не отправляет token:update', () => {
     render(<TokenMenu />);
 

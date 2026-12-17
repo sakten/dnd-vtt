@@ -2,13 +2,14 @@ import { useState } from 'react';
 import type { AbilityKey, ConditionKey, ItemDef } from 'shared/domain';
 import { POTION_SPELL_EFFECTS } from 'shared/rules';
 import { t, type MessageKey } from '../i18n';
-import { abilityName, conditionLabel, damageLabel } from '../i18n/domain';
+import { abilityName, conditionLabel, damageLabel, defenseLabel } from '../i18n/domain';
 import { spellDisplayName } from '../i18n/names';
 import { useSpells } from '../lib/useSpells';
 import {
   POTION_ABILITIES,
   POTION_CONDITIONS,
   POTION_COSTS,
+  POTION_DAMAGE_DEFENSES,
   POTION_DAMAGE_TYPES,
   POTION_MODIFIER_TARGETS,
   POTION_RARITIES,
@@ -21,6 +22,7 @@ import {
   type PotionComponent,
   type PotionComponentKind,
   type PotionCost,
+  type PotionDamageDefense,
   type PotionDraft,
   type PotionValidationError,
 } from '../lib/potionConstructor';
@@ -35,7 +37,7 @@ interface Props {
 }
 
 const COMPONENT_KINDS: PotionComponentKind[] = [
-  'resistance',
+  'defense',
   'abilitySet',
   'tempHp',
   'condition',
@@ -89,18 +91,6 @@ export default function PotionConstructorModal({ initial, onClose }: Props) {
     return spell ? spellDisplayName(spell) : spellDisplayName({ key, name: key });
   };
 
-  const durationField = (component: PotionComponent, index: number) => (
-    <Field label={t('ui.potion.durationMin')}>
-      <input
-        type="number"
-        min={1}
-        max={1440}
-        value={component.durationMin}
-        onChange={(e) => patchComponent(index, { durationMin: Math.max(1, Math.round(Number(e.target.value) || 1)) })}
-      />
-    </Field>
-  );
-
   const save = () => {
     const problem = validatePotionDraft(draft);
     if (problem) {
@@ -152,6 +142,18 @@ export default function PotionConstructorModal({ initial, onClose }: Props) {
             </Field>
           </div>
           <div className="field-row">
+            <Field label={t('ui.potion.durationMin')}>
+              <input
+                type="number"
+                min={1}
+                max={1440}
+                value={draft.durationMin}
+                data-testid="potion-duration"
+                onChange={(e) =>
+                  patch({ durationMin: Math.min(1440, Math.max(1, Math.round(Number(e.target.value) || 1))) })
+                }
+              />
+            </Field>
             <Field label={t('ui.potion.heal')}>
               <input
                 value={draft.heal}
@@ -172,8 +174,22 @@ export default function PotionConstructorModal({ initial, onClose }: Props) {
                 </button>
               </div>
               <div className="field-row">
-                {component.kind === 'resistance' && (
+                {component.kind === 'defense' && (
                   <>
+                    <Field label={t('ui.potion.defenseMode')}>
+                      <select
+                        value={component.mode}
+                        onChange={(e) =>
+                          patchComponent(index, { mode: e.target.value as PotionDamageDefense })
+                        }
+                      >
+                        {POTION_DAMAGE_DEFENSES.map((mode) => (
+                          <option key={mode} value={mode}>
+                            {defenseLabel(mode)}
+                          </option>
+                        ))}
+                      </select>
+                    </Field>
                     <Field label={t('ui.potion.damageType')}>
                       <select
                         value={component.damageType}
@@ -187,7 +203,6 @@ export default function PotionConstructorModal({ initial, onClose }: Props) {
                         ))}
                       </select>
                     </Field>
-                    {durationField(component, index)}
                   </>
                 )}
                 {component.kind === 'abilitySet' && (
@@ -213,7 +228,6 @@ export default function PotionConstructorModal({ initial, onClose }: Props) {
                         onChange={(e) => patchComponent(index, { value: Math.round(Number(e.target.value) || 1) })}
                       />
                     </Field>
-                    {durationField(component, index)}
                   </>
                 )}
                 {component.kind === 'tempHp' && (
@@ -227,7 +241,6 @@ export default function PotionConstructorModal({ initial, onClose }: Props) {
                         onChange={(e) => patchComponent(index, { amount: Math.round(Number(e.target.value) || 1) })}
                       />
                     </Field>
-                    {durationField(component, index)}
                   </>
                 )}
                 {component.kind === 'condition' && (
@@ -246,7 +259,6 @@ export default function PotionConstructorModal({ initial, onClose }: Props) {
                         ))}
                       </select>
                     </Field>
-                    {durationField(component, index)}
                     <div className="potion-breaks">
                       {BREAKS.map((event) => (
                         <CheckboxRow
@@ -308,7 +320,6 @@ export default function PotionConstructorModal({ initial, onClose }: Props) {
                         />
                       </Field>
                     )}
-                    {durationField(component, index)}
                   </>
                 )}
                 {component.kind === 'action' && (
@@ -399,7 +410,6 @@ export default function PotionConstructorModal({ initial, onClose }: Props) {
                         onChange={(e) => patchComponent(index, { charges: Math.round(Number(e.target.value) || 1) })}
                       />
                     </Field>
-                    {durationField(component, index)}
                   </>
                 )}
                 {component.kind === 'spell' && (
@@ -423,7 +433,6 @@ export default function PotionConstructorModal({ initial, onClose }: Props) {
                         ))}
                       </select>
                     </Field>
-                    {durationField(component, index)}
                     {POTION_SPELL_EFFECTS.find((entry) => entry.key === component.spellKey)?.allowStripOnEnd && (
                       <CheckboxRow
                         className="inline"
@@ -460,6 +469,7 @@ export default function PotionConstructorModal({ initial, onClose }: Props) {
           <textarea
             className="room-custom-json"
             data-testid="potion-description"
+            maxLength={1000}
             value={draft.description}
             onChange={(e) => patch({ description: e.target.value })}
           />

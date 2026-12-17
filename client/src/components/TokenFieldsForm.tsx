@@ -121,22 +121,27 @@ interface PlayerProps {
   isDm: boolean;
   /** Может ли текущий игрок менять пометку «токен игрока» (автор предмета или DM). */
   canMark?: boolean;
+  /** Доп. элемент справа от галки «Это токен игрока» (например, «Применить зелье»). */
+  extra?: ReactNode;
 }
 
 /** Признак токена игрока, владелец и видимость статов. */
-export function TokenPlayerFields({ value, onChange, isDm, canMark = true }: PlayerProps) {
+export function TokenPlayerFields({ value, onChange, isDm, canMark = true, extra }: PlayerProps) {
   return (
     <>
-      <CheckboxRow
-        checked={value.isPlayerToken}
-        disabled={!canMark}
-        title={!canMark ? t('ui.tokenFields.playerTokenAuthorOnly') : undefined}
-        onChange={(isPlayerToken) =>
-          onChange({ isPlayerToken, ...(isPlayerToken ? {} : { owner: '' }) })
-        }
-      >
-        {t('ui.tokenFields.isPlayerToken')}
-      </CheckboxRow>
+      <div className="token-player-row">
+        <CheckboxRow
+          checked={value.isPlayerToken}
+          disabled={!canMark}
+          title={!canMark ? t('ui.tokenFields.playerTokenAuthorOnly') : undefined}
+          onChange={(isPlayerToken) =>
+            onChange({ isPlayerToken, ...(isPlayerToken ? {} : { owner: '' }) })
+          }
+        >
+          {t('ui.tokenFields.isPlayerToken')}
+        </CheckboxRow>
+        {extra}
+      </div>
       {value.isPlayerToken && (
         <Field label={t('ui.tokenFields.owner')}>
           <input

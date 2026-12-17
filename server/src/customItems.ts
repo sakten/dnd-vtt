@@ -16,7 +16,14 @@ import type {
 } from 'shared/domain';
 import { modifierModeAllowed } from 'shared/domain';
 import { DAMAGE_TYPES, parseDiceExpression } from 'shared';
-import { CONDITION_KEYS, CUSTOM_ITEM_PREFIX, POTION_SPELL_EFFECTS, potionSpellEffectOption } from 'shared/rules';
+import {
+  CONDITION_KEYS,
+  CUSTOM_ITEM_DESCRIPTION_MAX,
+  CUSTOM_ITEM_PREFIX,
+  POTION_SPELL_EFFECTS,
+  isLegacyCustomItemDescription,
+  potionSpellEffectOption,
+} from 'shared/rules';
 
 /**
  * Кастомные зелья комнаты (`room.customItems`, ключ `CUSTOM:`): запись `ItemDef`
@@ -239,11 +246,12 @@ function spellEffectDef(raw: unknown): ItemSpellEffectDef {
   const spellKey = text(r.spellKey, 'spellEffect.spellKey', 120);
   const option = potionSpellEffectOption(spellKey);
   if (!SPELL_KEYS.has(spellKey) || !option) bad(`spellEffect.spellKey: ${spellKey}`);
-  const durationRounds = intIn(r.durationRounds, 'spellEffect.durationRounds', 1, 9999);
+  const durationRounds =
+    r.durationRounds !== undefined ? intIn(r.durationRounds, 'spellEffect.durationRounds', 1, 9999) : undefined;
   if (r.stripOnEnd === true && !option.allowStripOnEnd) bad(`spellEffect.stripOnEnd недоступен для ${spellKey}`);
   return {
     spellKey,
-    durationRounds,
+    ...(durationRounds !== undefined ? { durationRounds } : {}),
     ...(r.stripOnEnd === true ? { stripOnEnd: true } : {}),
   };
 }
@@ -264,13 +272,15 @@ export function buildCustomItem(raw: unknown): ItemDef {
     if (!/^#[0-9a-f]{6}$/i.test(colorText)) bad('color — формат #rrggbb');
     color = colorText.toLowerCase();
   }
-  const description =
-    typeof r.description === 'string' && r.description.trim()
-      ? r.description.trim().slice(0, 1000)
-      : `Зелье «${name}».`;
+  const rawDescription = typeof r.description === 'string' ? r.description.trim() : '';
+  const description = isLegacyCustomItemDescription(rawDescription, name)
+    ? ''
+    : rawDescription.slice(0, CUSTOM_ITEM_DESCRIPTION_MAX);
   const useRaw = rec(r.use, 'use');
   const cost = text(useRaw.cost, 'use.cost', 12);
   if (!COSTS.includes(cost as (typeof COSTS)[number])) bad('use.cost');
+  const rawDuration =
+    useRaw.durationRounds !== undefined ? intIn(useRaw.durationRounds, 'use.durationRounds', 1, 9999) : undefined;
   let heal: string | undefined;
   if (useRaw.heal !== undefined) heal = dice(useRaw.heal, 'use.heal');
 
@@ -293,8 +303,18 @@ export function buildCustomItem(raw: unknown): ItemDef {
   const spellEffects = rawSpells.map(spellEffectDef);
   if (!heal && !effects.length && !spellEffects.length) bad('нужен хотя бы один эффект или лечение');
 
+  // Единая длительность зелья: явная `use.durationRounds`, иначе минимальная из эффектов
+  // (старые записи), иначе 1 час. Все эффекты выравниваются по ней.
+  const declaredDurations = [...effects, ...spellEffects]
+    .map((entry) => entry.durationRounds)
+    .filter((value): value is number => typeof value === 'number' && Number.isFinite(value) && value > 0);
+  const durationRounds = rawDuration ?? (declaredDurations.length ? Math.min(...declaredDurations) : 600);
+  for (const effect of effects) effect.durationRounds = durationRounds;
+  for (const spell of spellEffects) spell.durationRounds = durationRounds;
+
   const use: ItemUseDef = {
     cost: cost as ItemUseDef['cost'],
+    durationRounds,
     ...(heal ? { heal } : {}),
     ...(effects.length ? { effects } : {}),
     ...(spellEffects.length ? { spellEffects } : {}),

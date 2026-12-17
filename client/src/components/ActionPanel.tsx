@@ -78,6 +78,7 @@ import { useActiveMap } from '../store/hooks';
 import { spellMechanics } from '../lib/spellText';
 import { t } from '../i18n';
 import { baseActionLabel, masteryLabel } from '../i18n/domain';
+import { itemDisplayDescription } from '../i18n/items';
 import { featureDisplayName } from '../i18n/names';
 import { itemArtUrl, potionLiquidColor } from '../lib/itemVisual';
 import { useDragSize } from '../lib/useDragSize';
@@ -745,11 +746,15 @@ export default function ActionPanel() {
     const itemDef = itemInv ? findItemDef(itemInv.key, customItems) : undefined;
     const consumableDef = itemDef?.consumable ? itemDef : undefined;
     const consumableArt = consumableDef ? itemArtUrl(consumableDef) : undefined;
+    const consumableDesc = consumableDef
+      ? itemDisplayDescription(consumableDef, { omitHeaderName: true }).trim()
+      : '';
+    const tip = consumableDesc ? `${label}\n\n${consumableDesc}` : label;
     return (
       <button
         key={f.id}
         className="ap-icon-btn"
-        data-tip={label}
+        data-tip={tip}
         aria-label={label}
         disabled={!canUseFeature(f, turnCtx, resourceLeft(f)) || inactive}
         onClick={() => {

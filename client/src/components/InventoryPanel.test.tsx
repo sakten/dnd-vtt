@@ -62,9 +62,19 @@ describe('InventoryPanel: рюкзак, пояс и слоты', () => {
       ],
     });
     render(<Harness />);
-    addFromCatalog('CUSTOM:Тестовое зелье');
-    expect(backpackItem('CUSTOM:Тестовое зелье')).toBeTruthy();
-    fireEvent.click(backpackItem('CUSTOM:Тестовое зелье'));
+    fireEvent.click(screen.getByTestId('inventory-add'));
+    const option = catalogOption('CUSTOM:Тестовое зелье');
+    const pickerDesc = option.querySelector('.inv-picker-desc')?.textContent ?? '';
+    expect(pickerDesc).toContain('Из конструктора');
+    expect(pickerDesc).toContain('Длительность: 1 час');
+    expect(pickerDesc).not.toContain('Тестовое зелье');
+    expect(option.querySelector('.potion-desc-header')?.textContent).toContain('Редкость: редкий');
+    expect(option.querySelector('.potion-desc-body')?.textContent).toContain('5 временных хитов');
+    fireEvent.click(option);
+    const backpack = backpackItem('CUSTOM:Тестовое зелье');
+    expect(backpack).toBeTruthy();
+    expect(backpack.getAttribute('title')?.match(/Тестовое зелье/g)).toHaveLength(1);
+    fireEvent.click(backpack);
     expect(state()).toMatchObject([{ key: 'CUSTOM:Тестовое зелье', qty: 1, beltSlot: 1 }]);
   });
   it('показывает слоты экипировки, два слота пояса и пустой рюкзак', () => {

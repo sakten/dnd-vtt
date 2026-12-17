@@ -9,10 +9,11 @@ import {
   type TokenFields,
   type TokenStatblock,
 } from 'shared/domain';
-import { druidLevelOf, effectiveAbilities, hasMoonCircle, valuesEqual } from 'shared/rules';
+import { ITEMS, druidLevelOf, effectiveAbilities, hasMoonCircle, valuesEqual } from 'shared/rules';
 import { useGameStore } from '../store/useGameStore';
 import { acBreakdownOf, acTipOf } from '../lib/ac';
 import { t, type MessageKey } from '../i18n';
+import { itemDisplayDescription, itemDisplayName } from '../i18n/items';
 import { effectDurationText, effectSummaryText } from '../i18n/domain';
 import { useMapToken } from '../store/hooks';
 import { useCanControlId, useIsDm, useIsRealDm } from '../lib/control';
@@ -50,6 +51,7 @@ export default function TokenMenu() {
   const revertShape = useGameStore((s) => s.revertShape);
   const setCurrentCharacter = useGameStore((s) => s.setCurrentCharacter);
   const sheet = useGameStore((s) => s.sheet);
+  const customItems = useGameStore((s) => s.customItems);
   const currentCharacterId = useGameStore((s) => s.currentCharacterId);
   const socket = useGameStore((s) => s.socket);
   const viewMapId = useGameStore((s) => s.viewMapId);
@@ -81,6 +83,8 @@ export default function TokenMenu() {
   const [shapeOpen, setShapeOpen] = useState(false);
   const [playerSheet, setPlayerSheet] = useState<{ sheet: CharacterSheet; playerName?: string } | null>(null);
   const [sheetMissing, setSheetMissing] = useState(false);
+  const [potionPickerOpen, setPotionPickerOpen] = useState(false);
+  const [potionQuery, setPotionQuery] = useState('');
 
   useEffect(() => {
     if (!menuId || !token) return;
@@ -97,6 +101,8 @@ export default function TokenMenu() {
     setVisible(snapshot.visible);
     setConditions(structuredClone(snapshot.conditions));
     setStatblock(snapshot.statblock ? structuredClone(snapshot.statblock) : undefined);
+    setPotionPickerOpen(false);
+    setPotionQuery('');
     setTab('main');
     // eslint-disable-next-line react-hooks/exhaustive-deps -- черновик инициализируется при открытии меню
   }, [menuId]);
@@ -248,6 +254,21 @@ export default function TokenMenu() {
     setConditions(nextConditions);
   };
 
+  const potionList = [...ITEMS, ...customItems].filter((def) => def.consumable === 'potion' && def.use);
+  const potionFilter = potionQuery.trim().toLowerCase();
+  const filteredPotions = potionFilter
+    ? potionList.filter((def) =>
+        `${itemDisplayName(def)} ${itemDisplayDescription(def)}`.toLowerCase().includes(potionFilter)
+      )
+    : potionList;
+
+  const applyPotion = (itemKey: string) => {
+    if (!socket || !token || !viewMapId) return;
+    socket.emit('token:applyPotion', { mapId: viewMapId, tokenId: token.id, itemKey });
+    setPotionPickerOpen(false);
+    setPotionQuery('');
+  };
+
   const openPlayerSheet = () => {
     if (!socket || !token || !viewMapId) return;
     setSheetMissing(false);
@@ -393,7 +414,21 @@ export default function TokenMenu() {
                       </button>
                     </div>
                   </div>
-                  <TokenPlayerFields value={draft} onChange={patchDraft} isDm />
+                  <TokenPlayerFields
+                    value={draft}
+                    onChange={patchDraft}
+                    isDm
+                    extra={
+                      <button
+                        type="button"
+                        className="tm-apply-potion"
+                        data-testid="token-apply-potion"
+                        onClick={() => setPotionPickerOpen(true)}
+                      >
+                        {t('ui.token.applyPotion')}
+                      </button>
+                    }
+                  />
                 </>
               )}
               {!isDm && setCurrentCharacter && currentCharacterId !== null && currentCharacterId === token.libraryItemId && (
@@ -636,6 +671,42 @@ export default function TokenMenu() {
           </button>
         </div>
     </Modal>
+    {potionPickerOpen && (
+      <Modal
+        onClose={() => setPotionPickerOpen(false)}
+        title={t('ui.token.applyPotionTitle', { name: draft.name || token.name })}
+        className="potion-apply-modal"
+        testId="apply-potion-modal"
+      >
+        <input
+          type="search"
+          className="inventory-picker-search"
+          data-testid="apply-potion-search"
+          placeholder={t('ui.token.applyPotionSearch')}
+          aria-label={t('ui.token.applyPotionSearch')}
+          value={potionQuery}
+          onChange={(e) => setPotionQuery(e.target.value)}
+        />
+        {filteredPotions.length === 0 && <p className="hint">{t('ui.token.applyPotionEmpty')}</p>}
+        <div className="potion-apply-list">
+          {filteredPotions.map((def) => (
+            <button
+              key={def.key}
+              type="button"
+              className="inv-picker-option"
+              data-testid="apply-potion-option"
+              data-key={def.key}
+              onClick={() => applyPotion(def.key)}
+            >
+              <span className="inv-picker-name">{itemDisplayName(def)}</span>
+              <span className="inv-picker-desc">
+                {itemDisplayDescription(def, { omitHeaderName: true })}
+              </span>
+            </button>
+          ))}
+        </div>
+      </Modal>
+    )}
     {playerSheet && (
       <CharacterSheetModal
         open
