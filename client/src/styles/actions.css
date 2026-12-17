@@ -531,6 +531,85 @@ input.lay-amount {
   z-index: 1;
 }
 
+/* Маленькая иконка зелья в правом верхнем углу кнопки действия расходника. */
+.ap-consumable-badge {
+  position: absolute;
+  top: 1px;
+  right: 1px;
+  width: 17px;
+  height: 17px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: rgba(13, 17, 22, 0.9);
+  border: 1px solid rgba(220, 230, 245, 0.35);
+  border-radius: 5px;
+  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.6);
+  pointer-events: none;
+  z-index: 1;
+}
+
+.ap-consumable-badge svg {
+  width: 13px;
+  height: 13px;
+  display: block;
+}
+
+/* Маленькая иконка гранаты в правом верхнем углу кнопки действия расходника. */
+.ap-grenade-badge {
+  position: absolute;
+  top: 1px;
+  right: 1px;
+  width: 17px;
+  height: 17px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: rgba(13, 17, 22, 0.9);
+  border: 1px solid rgba(255, 190, 110, 0.5);
+  border-radius: 5px;
+  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.6);
+  pointer-events: none;
+  z-index: 1;
+}
+
+.ap-grenade-badge svg {
+  width: 13px;
+  height: 13px;
+  display: block;
+}
+
+.ap-potion-art {
+  display: block;
+  object-fit: cover;
+  border-radius: 10px;
+}
+
+/* Стрелка вправо на кнопке «Дать зелье союзнику». */
+.ap-give-arrow {
+  position: absolute;
+  bottom: 2px;
+  right: 2px;
+  width: 18px;
+  height: 18px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  border-radius: 50%;
+  border: 1px solid var(--gold, #c9a227);
+  background: rgba(13, 17, 22, 0.92);
+  color: #ffd76a;
+  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.65);
+  pointer-events: none;
+  z-index: 1;
+}
+
+.ap-give-arrow svg {
+  width: 12px;
+  height: 12px;
+  display: block;
+}
+
 .ap-count.legendary {
   color: #ffd76a;
 }

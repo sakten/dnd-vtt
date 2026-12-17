@@ -79,12 +79,16 @@ import { spellMechanics } from '../lib/spellText';
 import { t } from '../i18n';
 import { baseActionLabel, masteryLabel } from '../i18n/domain';
 import { featureDisplayName } from '../i18n/names';
+import { itemArtUrl, potionLiquidColor } from '../lib/itemVisual';
 import { useDragSize } from '../lib/useDragSize';
 import { orderByCustom, usePanelOrder } from '../lib/usePanelOrder';
 import { useSpellByKey } from '../lib/useSpells';
 import ActionIcon from './ActionIcon';
 import ActionGlyph, { hasActionIcon } from './actionIcons';
+import ConsumableActionBadge from './ConsumableActionBadge';
+import GrenadeActionBadge from './GrenadeActionBadge';
 import ItemActionBadge from './ItemActionBadge';
+import PotionGlyph from './PotionGlyph';
 import ConditionChips from './ConditionChips';
 import EffectChips from './EffectChips';
 import FeatureIcon from './featureIcons';
@@ -561,6 +565,24 @@ export default function ActionPanel() {
       const parsed = parseItemActionKey(f.id);
       const invItem = parsed ? sheet?.inventory?.find((entry) => entry.id === parsed.itemId) : undefined;
       const def = invItem ? itemByKey(invItem.key) : undefined;
+      if (invItem && def?.consumable && (parsed?.actionId === 'use' || parsed?.actionId === 'give')) {
+        const slot = featureSlot(f, turnCtx);
+        if (parsed.actionId === 'use' && def.use?.throw) {
+          startAim({
+            tokenId: token.id,
+            actionId: f.id,
+            slot,
+            spec: def.use.throw.area,
+            originKind: 'point',
+            rangeFeet: def.use.throw.rangeFeet,
+          });
+        } else if (parsed.actionId === 'give') {
+          startTargeting({ kind: 'action', tokenId: token.id, actionId: f.id, slot, label: f.name });
+        } else {
+          runAction(token.id, f.id, { slot });
+        }
+        return;
+      }
       const action = parsed && def?.activeActions?.find((entry) => entry.id === parsed.actionId);
       if (!invItem || !def || !action) return;
       const slot = featureSlot(f, turnCtx);
@@ -717,6 +739,11 @@ export default function ActionPanel() {
     const label = left !== null ? `${base} (${left})` : base;
     const inactive =
       !!f.requiresEffect && !token.effects.some((e) => e.sourceKey === f.requiresEffect);
+    const itemParsed = f.id.startsWith('item:') ? parseItemActionKey(f.id) : undefined;
+    const itemInv = itemParsed ? sheet?.inventory?.find((entry) => entry.id === itemParsed.itemId) : undefined;
+    const itemDef = itemInv ? itemByKey(itemInv.key) : undefined;
+    const consumableDef = itemDef?.consumable ? itemDef : undefined;
+    const consumableArt = consumableDef ? itemArtUrl(consumableDef) : undefined;
     return (
       <button
         key={f.id}
@@ -734,12 +761,37 @@ export default function ActionPanel() {
           activateFeature(f);
         }}
       >
-        {hasActionIcon(f.iconKey) ? (
+        {consumableDef ? (
+          consumableArt ? (
+            <img src={consumableArt} className="ap-icon ap-potion-art" alt="" draggable={false} />
+          ) : (
+            <PotionGlyph className="ap-icon" color={potionLiquidColor(consumableDef)} />
+          )
+        ) : hasActionIcon(f.iconKey) ? (
           <ActionGlyph iconKey={f.iconKey} className="ap-icon" />
         ) : (
           <FeatureIcon id={f.id} fallback={featureIconId(f)} className="ap-icon" />
         )}
-        {f.id.startsWith('item:') && <ItemActionBadge />}
+        {consumableDef ? (
+          <>
+            {consumableDef.consumable === 'grenade' ? <GrenadeActionBadge /> : <ConsumableActionBadge />}
+            {itemParsed?.actionId === 'give' && (
+              <span className="ap-give-arrow" aria-hidden="true">
+                <svg viewBox="0 0 16 16" fill="none" aria-hidden="true">
+                  <path
+                    d="M2.5 8h10M9 4.5 12.5 8 9 11.5"
+                    stroke="currentColor"
+                    strokeWidth="1.8"
+                    strokeLinecap="round"
+                    strokeLinejoin="round"
+                  />
+                </svg>
+              </span>
+            )}
+          </>
+        ) : (
+          f.id.startsWith('item:') && <ItemActionBadge />
+        )}
       </button>
     );
   };

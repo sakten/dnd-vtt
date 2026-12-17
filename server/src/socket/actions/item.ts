@@ -1,16 +1,31 @@
-import type { ActionCost, CharacterSheet, Token } from 'shared/domain';
+import { normalizeSheet, rollDice } from 'shared';
+import {
+  gridOfMap,
+  type ActionCost,
+  type AutomationDef,
+  type CharacterSheet,
+  type InventoryItem,
+  type Token,
+} from 'shared/domain';
 import {
   characterLevel,
+  gridDistanceFeet,
   hasFreeHand,
+  isBanished,
   itemByKey,
   itemChargeKey,
   itemInvisibilityKey,
+  itemQty,
+  itemUseEffectDef,
   parseItemActionKey,
   type SpellStats,
 } from 'shared/rules';
 import type { Room } from '../../roomTypes';
 import { findSpell } from '../../spells';
+import { executeAutomation } from '../automation';
+import { areaTokens } from '../areaTokens';
 import type { ConnCtx } from '../context';
+import { applyDamage } from '../damage';
 import { applyEffectTo } from '../effectsApply';
 import { fail } from '../errors';
 import { rejectIfSpellsBlocked } from '../guards';
@@ -36,16 +51,204 @@ export interface ItemActionInput {
   playerId: string;
 }
 
-/** Использование активного предмета из инвентаря (жезл/кольцо): заклинание или встроенный эффект. */
+/** Уменьшает стопку расходника в листе на 1 и рассылает обновление листа. */
+function spendConsumableStack(
+  ctx: ConnCtx,
+  room: Room,
+  playerId: string,
+  sheet: CharacterSheet,
+  itemId: string
+): void {
+  const inventory: InventoryItem[] = (sheet.inventory ?? []).flatMap((entry) => {
+    if (entry.id !== itemId) return [entry];
+    const left = itemQty(entry) - 1;
+    return left > 0 ? [{ ...entry, qty: left }] : [];
+  });
+  const updated = normalizeSheet({ ...sheet, inventory });
+  room.sheets[playerId] = updated;
+  ctx.emitTo(room, playerId, 'sheet:update', { sheet: updated });
+  if (ctx.playerId && ctx.playerId !== playerId) ctx.socket.emit('sheet:update', { sheet: updated });
+}
+
+/** Применение расходника (зелье): выпить самому или дать союзнику в 5 фт. */
+function useConsumableItem(
+  ctx: ConnCtx,
+  args: ItemActionInput,
+  item: InventoryItem,
+  sheet: CharacterSheet,
+  mode: 'use' | 'give'
+): void {
+  const { room, mapId, token, playerId, slot, author } = args;
+  const def = itemByKey(item.key);
+  const use = def?.use;
+  if (!def || !use) {
+    fail(ctx, 'itemUnavailable');
+    return;
+  }
+  if (token.shape) {
+    fail(ctx, 'shapeInForm');
+    return;
+  }
+  if (use.throw) {
+    if (mode !== 'use') {
+      fail(ctx, 'itemUnavailable');
+      return;
+    }
+    const throwDef = use.throw;
+    const origin = args.origin;
+    const map = ctx.manager.findMap(room, mapId);
+    if (!origin || !Number.isFinite(origin.x) || !Number.isFinite(origin.y) || !map) {
+      fail(ctx, 'noAreaPoint');
+      return;
+    }
+    const grid = gridOfMap(map, room.scene.grid);
+    const feet = (Math.hypot(origin.x - token.x, origin.y - token.y) / grid.size) * 5;
+    if (feet > throwDef.rangeFeet) {
+      fail(ctx, 'outOfRange', { feet: Math.round(feet) });
+      return;
+    }
+    const combat = ctx.manager.combatOf(room, mapId);
+    if (combat?.active && !item.beltSlot) {
+      fail(ctx, 'itemNotOnBelt');
+      return;
+    }
+    const isActive = !combat?.active || ctx.manager.isActiveToken(room, mapId, token.id);
+    if (combat?.active && !isActive && !ctx.isDm()) {
+      fail(ctx, 'notYourTurn');
+      return;
+    }
+    const turn = isActive ? ctx.manager.turnForToken(room, mapId, token) : null;
+    const chosen = chooseSlot(turn, [use.cost], slot);
+    if (!ctx.manager.spendSlot(room, mapId, token, chosen)) {
+      fail(ctx, 'noActions');
+      return;
+    }
+    const automation: AutomationDef = {
+      key: `item:${def.key}`,
+      name: def.name,
+      resolution: throwDef.save ? 'save' : 'manual',
+      area: throwDef.area,
+      ...(throwDef.save
+        ? { save: { ability: throwDef.save.ability, half: throwDef.save.half === true } }
+        : {}),
+      ...(throwDef.damage ? { damage: { dice: throwDef.damage.dice, types: [...throwDef.damage.types] } } : {}),
+      ...(throwDef.zone
+        ? {
+            zone: {
+              area: throwDef.area,
+              origin: 'point' as const,
+              duration: { type: 'rounds' as const, rounds: throwDef.zone.durationRounds },
+              ...(throwDef.zone.flags ? { flags: { ...throwDef.zone.flags } } : {}),
+            },
+          }
+        : {}),
+    };
+    const saveStats = throwDef.save
+      ? { ability: throwDef.save.ability, mod: 0, dc: throwDef.save.dc, attack: 0 }
+      : null;
+    executeAutomation(ctx, {
+      caster: token,
+      mapId,
+      def: automation,
+      targets: areaTokens(ctx, room, mapId, throwDef.area, origin),
+      stats: saveStats,
+      author,
+      origin,
+      area: throwDef.area,
+    });
+    spendConsumableStack(ctx, room, playerId, sheet, item.id);
+    ctx.emitChanged(room, [{ mapId, token }]);
+    ctx.syncCombat(room, mapId);
+    return;
+  }
+  let target = token;
+  if (mode === 'give') {
+    const targetId = Array.isArray(args.targetIds)
+      ? args.targetIds.find((id): id is string => typeof id === 'string')
+      : undefined;
+    const map = ctx.manager.findMap(room, mapId);
+    const found = targetId ? ctx.manager.findToken(room, mapId, targetId) : undefined;
+    if (!targetId || !map || !found || found.id === token.id || isBanished(found)) {
+      fail(ctx, 'itemGiveNoTarget');
+      return;
+    }
+    if (found.faction !== token.faction) {
+      fail(ctx, 'itemGiveNotAlly');
+      return;
+    }
+    if (found.conditions?.some((condition) => condition.key === 'dead')) {
+      fail(ctx, 'itemGiveDead');
+      return;
+    }
+    const grid = gridOfMap(map, room.scene.grid);
+    const feet = gridDistanceFeet(token, found, grid.size);
+    if (feet > 5) {
+      fail(ctx, 'itemGiveTooFar', { feet: Math.round(feet) });
+      return;
+    }
+    target = found;
+  }
+  const combat = ctx.manager.combatOf(room, mapId);
+  if (combat?.active && !item.beltSlot) {
+    fail(ctx, 'itemNotOnBelt');
+    return;
+  }
+  const isActive = !combat?.active || ctx.manager.isActiveToken(room, mapId, token.id);
+  if (combat?.active && !isActive && !ctx.isDm()) {
+    fail(ctx, 'notYourTurn');
+    return;
+  }
+  const turn = isActive ? ctx.manager.turnForToken(room, mapId, token) : null;
+  const chosen = chooseSlot(turn, [use.cost], slot);
+  if (!ctx.manager.spendSlot(room, mapId, token, chosen)) {
+    fail(ctx, 'noActions');
+    return;
+  }
+  if (use.heal) {
+    const roll = rollDice(use.heal);
+    applyDamage(ctx, {
+      target,
+      mapId,
+      amount: roll.total,
+      kind: 'heal',
+      roll,
+      author,
+      params: { subject: def.name },
+    });
+  }
+  const effectDef = itemUseEffectDef(def);
+  if (effectDef) {
+    const sourceKey = `item-potion:${item.id}`;
+    applyEffectTo(ctx, room, { sourceKey, sourceId: sourceKey, mapId, effectDef, target });
+  }
+  spendConsumableStack(ctx, room, playerId, sheet, item.id);
+  ctx.emitChanged(room, target.id === token.id ? [{ mapId, token }] : [{ mapId, token: target }, { mapId, token }]);
+  ctx.syncCombat(room, mapId);
+}
+
+/** Использование предмета из инвентаря: активные (жезл/кольцо) или расходники (зелья). */
 export function useItemAction(ctx: ConnCtx, args: ItemActionInput): void {
   const { room, mapId, token, sheet, actionId, targetIds, advantage, origin, direction, slot, author, playerId } =
     args;
   const parsed = parseItemActionKey(actionId);
   if (!parsed) return;
-  const item = sheet?.inventory?.find((entry) => entry.id === parsed.itemId && entry.equipped);
+  const currentSheet = room.sheets[playerId] ?? sheet;
+  const item = currentSheet?.inventory?.find((entry) => entry.id === parsed.itemId);
   const def = item ? itemByKey(item.key) : undefined;
+  if (item && def?.consumable && currentSheet) {
+    if ((parsed.actionId !== 'use' && parsed.actionId !== 'give') || !def.use) {
+      fail(ctx, 'itemUnavailable');
+      return;
+    }
+    if (parsed.actionId === 'give' && def.consumable !== 'potion') {
+      fail(ctx, 'itemUnavailable');
+      return;
+    }
+    useConsumableItem(ctx, args, item, currentSheet, parsed.actionId);
+    return;
+  }
   const action = def?.activeActions?.find((entry) => entry.id === parsed.actionId);
-  if (!item || !def || !action) {
+  if (!item || !item.equipped || !def || !action) {
     fail(ctx, 'itemUnavailable');
     return;
   }

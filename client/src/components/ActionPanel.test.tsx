@@ -1,6 +1,6 @@
 import { fireEvent, render, screen, within } from '@testing-library/react';
 import { beforeEach, describe, expect, it } from 'vitest';
-import { DEFAULT_ABILITIES, type AttackEntry } from 'shared/domain';
+import { DEFAULT_ABILITIES, emptyCombatState, emptyTurnState, type AttackEntry } from 'shared/domain';
 import { emptyResources } from 'shared/rules';
 import { normalizeSheet } from 'shared';
 import { fakeSocket, makeMap, makeScene, makeToken } from '../test/fixtures';
@@ -309,6 +309,180 @@ describe('метка действий предметов', () => {
 
     const baseBtn = screen.getByRole('button', { name: 'Рывок' });
     expect(baseBtn.querySelector('.ap-item-badge')).toBeNull();
+  });
+});
+
+describe('действия расходников (зелий)', () => {
+  it('вне боя зелья из рюкзака и пояса есть в панели, с артом/иконкой и уголковой меткой', () => {
+    const { socket, emitted } = fakeSocket();
+    const sheet = useGameStore.getState().sheet!;
+    useGameStore.setState({
+      socket,
+      sheet: {
+        ...sheet,
+        inventory: [
+          { id: 'p1', key: 'XDMG:Potion of Healing', qty: 2, beltSlot: 1 },
+          { id: 'p2', key: 'XDMG:Potion of Fire Resistance', qty: 1 },
+        ],
+      },
+    });
+    render(<ActionPanel />);
+
+    const heal = screen.getByRole('button', { name: 'Зелье лечения (2)' });
+    expect(heal.querySelector('img')?.getAttribute('src')).toContain('potion-of-healing.svg');
+    expect(heal.querySelector('.ap-consumable-badge')).toBeTruthy();
+    expect(heal.querySelector('.ap-item-badge')).toBeNull();
+    const resist = screen.getByRole('button', { name: 'Зелье сопротивления огню (1)' });
+    expect(resist.querySelector('svg.ap-icon')).toBeTruthy();
+    expect(resist.querySelector('.ap-consumable-badge')).toBeTruthy();
+
+    fireEvent.click(heal);
+    const use = emitted.find((e) => e.event === 'action:use');
+    expect(use?.payload).toMatchObject({ tokenId: 't1', actionId: 'item:p1:use', slot: 'bonus' });
+  });
+
+  it('кнопка «Дать» со стрелкой вправо запускает прицел по союзнику', () => {
+    const { socket, emitted } = fakeSocket();
+    const sheet = useGameStore.getState().sheet!;
+    useGameStore.setState({
+      socket,
+      interaction: null,
+      sheet: {
+        ...sheet,
+        inventory: [{ id: 'p1', key: 'XDMG:Potion of Healing', qty: 2, beltSlot: 1 }],
+      },
+    });
+    render(<ActionPanel />);
+
+    const drink = screen.getByRole('button', { name: 'Зелье лечения (2)' });
+    const give = screen.getByRole('button', { name: 'Дать: Зелье лечения (2)' });
+    expect(drink.querySelector('.ap-give-arrow')).toBeNull();
+    expect(give.querySelector('.ap-give-arrow')).toBeTruthy();
+    expect(give.querySelector('.ap-consumable-badge')).toBeTruthy();
+
+    fireEvent.click(give);
+    expect(emitted).toHaveLength(0);
+    const interaction = useGameStore.getState().interaction;
+    expect(interaction?.mode).toBe('target');
+    if (interaction?.mode === 'target' && interaction.target.kind === 'action') {
+      expect(interaction.target.actionId).toBe('item:p1:give');
+      expect(interaction.target.slot).toBe('bonus');
+    }
+
+    useGameStore.getState().resolveTargeting('t2');
+    const use = emitted.find((e) => e.event === 'action:use');
+    expect(use?.payload).toMatchObject({
+      tokenId: 't1',
+      actionId: 'item:p1:give',
+      targetIds: ['t2'],
+      slot: 'bonus',
+    });
+  });
+
+  it('в бою в панели только зелья с пояса, рюкзачные скрыты', () => {
+    const token = makeToken('t1', { name: 'Бард', libraryItemId: 'lib1', isPlayerToken: true });
+    const map = makeMap('m1', [token]);
+    map.combat = {
+      ...emptyCombatState(),
+      active: true,
+      round: 1,
+      currentIndex: 0,
+      entries: [{ id: 'e1', tokenId: 't1', name: 'Бард', imageUrl: '', initiative: 10, bonus: '' }],
+      turns: { e1: emptyTurnState(30) },
+    };
+    const sheet = useGameStore.getState().sheet!;
+    useGameStore.setState({
+      scene: makeScene([map], 'm1'),
+      viewMapId: 'm1',
+      selectedTokenId: 't1',
+      sheet: {
+        ...sheet,
+        inventory: [
+          { id: 'p1', key: 'XDMG:Potion of Healing', qty: 2, beltSlot: 1 },
+          { id: 'p2', key: 'XDMG:Potion of Fire Resistance', qty: 1 },
+        ],
+      },
+    });
+    render(<ActionPanel />);
+
+    expect(screen.getByRole('button', { name: 'Зелье лечения (2)' })).toBeTruthy();
+    expect(screen.getByRole('button', { name: 'Дать: Зелье лечения (2)' })).toBeTruthy();
+    expect(screen.queryByRole('button', { name: 'Зелье сопротивления огню (1)' })).toBeNull();
+    expect(screen.queryByRole('button', { name: 'Дать: Зелье сопротивления огню (1)' })).toBeNull();
+  });
+});
+
+describe('действия расходников: гранаты', () => {
+  it('кнопка гранаты запускает прицел по точке, без «Дать» и с иконкой гранаты', () => {
+    const { socket, emitted } = fakeSocket();
+    const sheet = useGameStore.getState().sheet!;
+    useGameStore.setState({
+      socket,
+      interaction: null,
+      sheet: {
+        ...sheet,
+        inventory: [{ id: 'g1', key: 'XDMG:Fragmentation Grenade', qty: 2 }],
+      },
+    });
+    render(<ActionPanel />);
+
+    const grenade = screen.getByRole('button', { name: 'Осколочная граната (2)' });
+    expect(grenade.querySelector('img')?.getAttribute('src')).toContain('fragmentation-grenade.svg');
+    expect(grenade.querySelector('.ap-grenade-badge')).toBeTruthy();
+    expect(grenade.querySelector('.ap-consumable-badge')).toBeNull();
+    expect(grenade.querySelector('.ap-give-arrow')).toBeNull();
+    expect(screen.queryByRole('button', { name: 'Дать: Осколочная граната (2)' })).toBeNull();
+
+    fireEvent.click(grenade);
+    expect(emitted).toHaveLength(0);
+    const interaction = useGameStore.getState().interaction;
+    expect(interaction?.mode).toBe('aim');
+    if (interaction?.mode === 'aim') {
+      expect(interaction.aim.actionId).toBe('item:g1:use');
+      expect(interaction.aim.originKind).toBe('point');
+      expect(interaction.aim.rangeFeet).toBe(60);
+      expect(interaction.aim.spec).toEqual({ shape: 'sphere', size: 20 });
+    }
+
+    useGameStore.getState().aimToCursor({ x: 200, y: 100 });
+    useGameStore.getState().confirmAim();
+    const use = emitted.find((e) => e.event === 'action:use');
+    expect(use?.payload).toMatchObject({
+      tokenId: 't1',
+      actionId: 'item:g1:use',
+      slot: 'action',
+      origin: { x: 200, y: 100 },
+    });
+  });
+
+  it('в бою граната из рюкзака не показывается, с пояса — показывается', () => {
+    const token = makeToken('t1', { name: 'Бард', libraryItemId: 'lib1', isPlayerToken: true });
+    const map = makeMap('m1', [token]);
+    map.combat = {
+      ...emptyCombatState(),
+      active: true,
+      round: 1,
+      currentIndex: 0,
+      entries: [{ id: 'e1', tokenId: 't1', name: 'Бард', imageUrl: '', initiative: 10, bonus: '' }],
+      turns: { e1: emptyTurnState(30) },
+    };
+    const sheet = useGameStore.getState().sheet!;
+    useGameStore.setState({
+      scene: makeScene([map], 'm1'),
+      viewMapId: 'm1',
+      selectedTokenId: 't1',
+      sheet: {
+        ...sheet,
+        inventory: [
+          { id: 'g1', key: 'XDMG:Smoke Grenade', qty: 1, beltSlot: 1 },
+          { id: 'g2', key: 'XDMG:Fragmentation Grenade', qty: 1 },
+        ],
+      },
+    });
+    render(<ActionPanel />);
+
+    expect(screen.getByRole('button', { name: 'Дымовая граната (1)' })).toBeTruthy();
+    expect(screen.queryByRole('button', { name: 'Осколочная граната (1)' })).toBeNull();
   });
 });
 

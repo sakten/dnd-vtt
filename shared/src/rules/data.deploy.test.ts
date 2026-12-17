@@ -42,7 +42,7 @@ const HASHES = {
   subclassSpells: '0538db9846fc0bec',
   features: 'd78e880ad9f8c0c4',
   weapons: '7910a91430bd729f',
-  items: 'ce9c576155bd6d30',
+  items: '2ce6400fa85d5901',
   feats: 'cb87367a9f7e75e5',
   bestiary: 'b1692a1f409a3026',
   invocations: '7efff7e520cc92ad',
@@ -316,7 +316,8 @@ describe('снимок данных', () => {
         key: string;
         name: string;
         rarity: string;
-        slot: string;
+        slot?: string;
+        consumable?: string;
         description: string;
         mechanics: {
           modifiers?: { target: string; mode: string; value?: number; filter?: { damageType?: string; skill?: string; magical?: boolean } }[];
@@ -333,10 +334,22 @@ describe('снимок данных', () => {
           dc?: number;
           effect?: string;
         }[];
+        use?: {
+          cost: string;
+          heal?: string;
+          effect?: { durationRounds?: number; modifiers?: { target: string; mode: string; filter?: { damageType?: string } }[] };
+          throw?: {
+            rangeFeet: number;
+            area: { shape: string; size: number };
+            save?: { ability: string; dc: number; half?: boolean };
+            damage?: { dice: string; types: string[] };
+            zone?: { durationRounds: number; flags?: { obscured?: string }; name?: string };
+          };
+        };
       }[];
     };
     expect(data.items.length).toBe(data.count);
-    expect(data.count).toBe(25);
+    expect(data.count).toBe(41);
     const slots = new Set(['head', 'eyes', 'neck', 'cloak', 'hands', 'feet', 'belt', 'ring', 'held', 'trinket']);
     const rarities = new Set(['common', 'uncommon', 'rare', 'very rare', 'legendary', 'artifact']);
     const targets = new Set(['ac', 'save', 'check', 'damage']);
@@ -347,8 +360,35 @@ describe('снимок данных', () => {
       if (!item.key.startsWith('XDMG:') || keys.has(item.key)) bad.push(`${item.key}: ключ`);
       keys.add(item.key);
       if (!item.name || !item.description) bad.push(`${item.key}: имя/описание`);
-      if (!slots.has(item.slot)) bad.push(`${item.key}: слот ${item.slot}`);
       if (!rarities.has(item.rarity)) bad.push(`${item.key}: редкость ${item.rarity}`);
+      if (item.consumable) {
+        if (item.slot !== undefined) bad.push(`${item.key}: расходник со слотом ${item.slot}`);
+        if (item.consumable !== 'potion' && item.consumable !== 'grenade') {
+          bad.push(`${item.key}: вид расходника ${item.consumable}`);
+        }
+        if (!item.use || !['action', 'bonus', 'free'].includes(item.use.cost)) bad.push(`${item.key}: применение`);
+        const useMods = item.use?.effect?.modifiers ?? [];
+        const throwDef = item.use?.throw;
+        if (!item.use?.heal && useMods.length === 0 && !throwDef) bad.push(`${item.key}: нет эффекта расходника`);
+        if (item.use?.effect?.durationRounds !== undefined && item.use.effect.durationRounds <= 0) {
+          bad.push(`${item.key}: длительность`);
+        }
+        for (const mod of useMods) {
+          if (!targets.has(mod.target)) bad.push(`${item.key}: цель ${mod.target}`);
+          if (!modes.has(mod.mode)) bad.push(`${item.key}: режим ${mod.mode}`);
+        }
+        if (throwDef) {
+          if (!(throwDef.rangeFeet > 0)) bad.push(`${item.key}: дальность броска`);
+          if (throwDef.area.shape !== 'sphere' || !(throwDef.area.size > 0)) bad.push(`${item.key}: область броска`);
+          if (throwDef.save && (!['str', 'dex', 'con', 'int', 'wis', 'cha'].includes(throwDef.save.ability) || throwDef.save.dc <= 0)) {
+            bad.push(`${item.key}: спасбросок броска`);
+          }
+          if (throwDef.damage && !throwDef.damage.dice) bad.push(`${item.key}: урон броска`);
+          if (throwDef.zone && !(throwDef.zone.durationRounds > 0)) bad.push(`${item.key}: зона броска`);
+        }
+        continue;
+      }
+      if (!slots.has(item.slot ?? '')) bad.push(`${item.key}: слот ${item.slot}`);
       const modifiers = item.mechanics.modifiers ?? [];
       const hasEffect =
         modifiers.length > 0 ||

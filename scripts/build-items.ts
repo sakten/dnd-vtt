@@ -5,8 +5,7 @@ import { fileURLToPath } from 'node:url';
 /**
  * Сборка стартового каталога магических предметов
  * `shared/src/data/items.json` из данных 5e.tools (XDMG, SRD 5.2).
- * Только простые пассивные предметы: слоты, описания и механика,
- * выражаемая модификаторами/иммунитетами/чувствами существующего движка эффектов.
+ * Пассивные предметы, предметы с активными действиями и зелья лечения/сопротивления.
  * Запуск: `npm run items`.
  */
 
@@ -30,9 +29,28 @@ interface ActiveAction {
   effect?: 'invisibility' | 'endInvisibility';
 }
 
+interface CuratedUse {
+  cost: 'action' | 'bonus' | 'free';
+  heal?: string;
+  effect?: {
+    durationRounds?: number;
+    modifiers?: ItemModifier[];
+    conditions?: string[];
+  };
+  throw?: {
+    rangeFeet: number;
+    area: { shape: string; size: number };
+    save?: { ability: string; dc: number; half?: boolean };
+    damage?: { dice: string; types: string[] };
+    zone?: { durationRounds: number; flags?: { obscured?: 'light' | 'heavy' }; name?: string };
+  };
+}
+
 interface CuratedItem {
   name: string;
-  slot: string;
+  slot?: string;
+  consumable?: 'potion' | 'grenade';
+  use?: CuratedUse;
   extra?: {
     modifiers?: ItemModifier[];
     senseBonus?: { type: string; range: number }[];
@@ -142,6 +160,75 @@ const CURATED: CuratedItem[] = [
   },
 ];
 
+const HEALING_POTIONS: CuratedItem[] = [
+  { name: 'Potion of Healing', consumable: 'potion', use: { cost: 'bonus', heal: '2d4 + 2' } },
+  { name: 'Potion of Greater Healing', consumable: 'potion', use: { cost: 'bonus', heal: '4d4 + 4' } },
+  { name: 'Potion of Superior Healing', consumable: 'potion', use: { cost: 'bonus', heal: '8d4 + 8' } },
+  { name: 'Potion of Supreme Healing', consumable: 'potion', use: { cost: 'bonus', heal: '10d4 + 20' } },
+];
+
+const RESISTANCE_POTIONS: CuratedItem[] = [
+  ['Acid', 'acid'],
+  ['Cold', 'cold'],
+  ['Fire', 'fire'],
+  ['Force', 'force'],
+  ['Lightning', 'lightning'],
+  ['Necrotic', 'necrotic'],
+  ['Poison', 'poison'],
+  ['Psychic', 'psychic'],
+  ['Radiant', 'radiant'],
+  ['Thunder', 'thunder'],
+].map(([label, damageType]) => ({
+  name: `Potion of ${label} Resistance`,
+  consumable: 'potion',
+  description: `When you drink this potion, you have Resistance to ${damageType} damage for 1 hour.`,
+  use: {
+    cost: 'bonus',
+    effect: {
+      durationRounds: 600,
+      modifiers: [{ target: 'damage', mode: 'resistance', filter: { damageType } }],
+    },
+  },
+}));
+
+const GRENADES: CuratedItem[] = [
+  {
+    name: 'Fragmentation Grenade',
+    consumable: 'grenade',
+    description:
+      'As an action, you can throw a grenade at a point up to 60 feet away. The grenade explodes in a ' +
+      '20-foot-radius Sphere. Each creature in the Sphere makes a DC 15 Dexterity saving throw, taking ' +
+      '5d6 Piercing damage on a failed save or half as much damage on a successful one.',
+    use: {
+      cost: 'action',
+      throw: {
+        rangeFeet: 60,
+        area: { shape: 'sphere', size: 20 },
+        save: { ability: 'dex', dc: 15, half: true },
+        damage: { dice: '5d6', types: ['piercing'] },
+      },
+    },
+  },
+  {
+    name: 'Smoke Grenade',
+    consumable: 'grenade',
+    description:
+      'As an action, you can throw a grenade at a point up to 60 feet away. The grenade explodes in a ' +
+      '20-foot-radius Sphere, creating an area Heavily Obscured by smoke for 1 minute. A strong wind ' +
+      'disperses the smoke.',
+    use: {
+      cost: 'action',
+      throw: {
+        rangeFeet: 60,
+        area: { shape: 'sphere', size: 20 },
+        zone: { durationRounds: 10, flags: { obscured: 'heavy' }, name: 'Smoke Grenade' },
+      },
+    },
+  },
+];
+
+const CONSUMABLES: CuratedItem[] = [...HEALING_POTIONS, ...RESISTANCE_POTIONS, ...GRENADES];
+
 const RARITIES = new Set(['common', 'uncommon', 'rare', 'very rare', 'legendary', 'artifact']);
 
 interface RawItem {
@@ -223,11 +310,13 @@ function buildItem(raw: RawItem, curated: CuratedItem) {
     name,
     source: SOURCE,
     rarity: raw.rarity && RARITIES.has(raw.rarity) ? raw.rarity : 'uncommon',
-    slot: curated.slot,
+    ...(curated.slot ? { slot: curated.slot } : {}),
+    ...(curated.consumable ? { consumable: curated.consumable } : {}),
     description: describe(raw, curated),
     mechanics,
     ...(charges ? { charges } : {}),
     ...(curated.activeActions?.length ? { activeActions: structuredClone(curated.activeActions) } : {}),
+    ...(curated.use ? { use: structuredClone(curated.use) } : {}),
   };
 }
 
@@ -237,7 +326,8 @@ async function main() {
   if (!res.ok) throw new Error(`Не удалось скачать ${url}: ${res.status} ${res.statusText}`);
   const data = (await res.json()) as { item?: RawItem[]; itemGroup?: RawItem[] };
   const all = [...(data.item ?? []), ...(data.itemGroup ?? [])];
-  const items = CURATED.map((curated) => {
+  const curatedAll = [...CURATED, ...CONSUMABLES];
+  const items = curatedAll.map((curated) => {
     const raw = all.find((entry) => entry.name === curated.name && entry.source === SOURCE);
     if (!raw) throw new Error(`В ${url} нет ${SOURCE}:${curated.name}`);
     return buildItem(raw, curated);
@@ -246,7 +336,7 @@ async function main() {
   const output = {
     attribution:
       'SRD 5.2 content © Wizards of the Coast LLC, licensed under CC-BY-4.0. ' +
-      'Starter catalog of simple passive magic items (XDMG): passive effects only.',
+      'Starter catalog of magic items (XDMG): passive items, charged item actions, potions and grenades.',
     count: items.length,
     items,
   };

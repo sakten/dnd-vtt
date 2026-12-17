@@ -1,0 +1,830 @@
+/* ==========================================================================
+   Карточка персонажа: крупное окно, три варианта оформления (лаба ?sheet-lab)
+   ========================================================================== */
+
+.modal.sheet-modal {
+  width: min(1416px, 96vw);
+  max-width: 96vw;
+  height: min(1060px, 96vh);
+  padding: 0;
+  gap: 0;
+  border: 0;
+  border-radius: 21.6px;
+  background: transparent;
+  box-shadow: none;
+  overflow: visible;
+}
+
+.sheet-ui {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  width: 100%;
+  height: 100%;
+  min-height: 0;
+  overflow: hidden;
+  isolation: isolate;
+  border-radius: 21.6px;
+  color: var(--text);
+  font-family: 'Segoe UI', system-ui, sans-serif;
+  font-size: 16.8px;
+  background-color: var(--sheet-bg-color);
+  background-image: var(--sheet-bg-image);
+  background-size: var(--sheet-bg-size);
+  background-blend-mode: var(--sheet-bg-blend);
+  box-shadow:
+    0 38.4px 108px rgba(0, 0, 0, 0.7),
+    0 0 0 1.2px var(--sheet-border-strong),
+    inset 0 1.2px 0 rgba(255, 255, 255, 0.06);
+}
+
+.sheet-ui > * {
+  position: relative;
+  z-index: 1;
+}
+
+.sheet-ui .sheet-hero,
+.sheet-ui .sheet-tabs,
+.sheet-ui .sheet-footer {
+  flex-shrink: 0;
+}
+
+/* ---------- ТЕМА A: ГРИМУАР (тёмная кожа, золото, бордо) ---------- */
+.sheet-ui.sheet-theme-tome {
+  color-scheme: dark;
+  --sheet-bg-color: #171015;
+  --sheet-bg-image:
+    radial-gradient(120% 85% at 50% -10%, rgba(178, 72, 80, 0.3), transparent 62%),
+    radial-gradient(95% 80% at 100% 105%, rgba(0, 0, 0, 0.55), transparent 65%),
+    url('/ui/leather.svg');
+  --sheet-bg-size: auto, auto, 216px 216px;
+  --sheet-bg-blend: normal, normal, soft-light;
+  --text: #eadccb;
+  --text-bright: #f4ddab;
+  --text-dim: #b9a58d;
+  --panel: #24161d;
+  --panel-2: #2a1a22;
+  --panel-3: #39242d;
+  --panel-border: rgba(201, 162, 88, 0.28);
+  --panel-border-2: rgba(226, 184, 103, 0.5);
+  --accent: #d6a94f;
+  --accent-2: #f2cd7c;
+  --ink: #21140c;
+  --gold: #c9a258;
+  --warn: #f2cd7c;
+  --ok: #8fe0a4;
+  --danger: #ff8a8a;
+  --sheet-border-strong: rgba(226, 184, 103, 0.65);
+  --sheet-heading: #f4ddab;
+  --sheet-muted: #b9a58d;
+  --sheet-card-bg: rgba(27, 17, 22, 0.82);
+  --sheet-input-bg: rgba(14, 9, 12, 0.62);
+  --sheet-title-font: Georgia, 'Palatino Linotype', 'Times New Roman', serif;
+  --sheet-radius: 14.4px;
+  --sheet-tab-active-bg: linear-gradient(180deg, #e3bc66 0%, #a7782b 100%);
+  --sheet-tab-active-ink: #21140c;
+  --sheet-good: #8fe0a4;
+  --sheet-bad: #ff8a8a;
+  font-family: 'Segoe UI', system-ui, sans-serif;
+}
+
+.sheet-ui.sheet-theme-tome::before {
+  content: '';
+  position: absolute;
+  inset: 9.6px;
+  border: 1.2px solid rgba(226, 184, 103, 0.22);
+  border-radius: 15.6px;
+  box-shadow: inset 0 0 0 3.6px rgba(0, 0, 0, 0.14);
+  pointer-events: none;
+  z-index: 0;
+}
+
+.sheet-theme-tome .sheet-hero {
+  background:
+    radial-gradient(120% 160% at 8% 0%, rgba(201, 162, 88, 0.16), transparent 55%),
+    linear-gradient(180deg, rgba(64, 26, 33, 0.78), rgba(24, 15, 20, 0.42));
+  border-bottom: 1.2px solid rgba(226, 184, 103, 0.32);
+}
+
+.sheet-theme-tome .sheet-hero::after {
+  content: '';
+  position: absolute;
+  left: 28.8px;
+  right: 28.8px;
+  bottom: 7.2px;
+  height: 1.2px;
+  background: linear-gradient(90deg, transparent, rgba(226, 184, 103, 0.42), transparent);
+  pointer-events: none;
+}
+
+.sheet-theme-tome .sheet-hero-name {
+  font-family: Georgia, 'Palatino Linotype', 'Times New Roman', serif;
+  letter-spacing: 0.02em;
+  text-shadow: 0 2.4px 12px rgba(0, 0, 0, 0.55);
+}
+
+.sheet-theme-tome .sheet-card {
+  background:
+    linear-gradient(180deg, rgba(48, 29, 36, 0.5), rgba(22, 14, 18, 0.78)),
+    var(--sheet-card-bg);
+  border: 1.2px solid rgba(201, 162, 88, 0.3);
+  box-shadow:
+    inset 0 0 0 1.2px rgba(255, 224, 160, 0.05),
+    0 12px 28.8px rgba(0, 0, 0, 0.32);
+}
+
+.sheet-theme-tome .sheet-card::after {
+  content: '';
+  position: absolute;
+  top: 8.4px;
+  right: 8.4px;
+  width: 10.8px;
+  height: 10.8px;
+  border-top: 1.2px solid rgba(226, 184, 103, 0.65);
+  border-right: 1.2px solid rgba(226, 184, 103, 0.65);
+  pointer-events: none;
+}
+
+.sheet-theme-tome .sheet-card-title {
+  font-family: Georgia, 'Palatino Linotype', 'Times New Roman', serif;
+  color: #f0d7a2;
+  letter-spacing: 0.04em;
+}
+
+.sheet-theme-tome .sheet-tabs {
+  border-bottom: 1.2px solid rgba(226, 184, 103, 0.22);
+  background: linear-gradient(180deg, rgba(28, 16, 21, 0.65), rgba(17, 11, 14, 0.25));
+}
+
+.sheet-theme-tome .sheet-tabs button {
+  border-radius: 12px 12px 0 0;
+  font-family: Georgia, 'Palatino Linotype', 'Times New Roman', serif;
+  letter-spacing: 0.02em;
+}
+
+.sheet-theme-tome .sheet-tabs button.active {
+  background: linear-gradient(180deg, #e3bc66 0%, #a7782b 100%);
+  color: #21140c;
+  border-color: rgba(255, 231, 176, 0.75);
+  box-shadow:
+    0 0 21.6px rgba(214, 169, 79, 0.25),
+    inset 0 1.2px 0 rgba(255, 255, 255, 0.45);
+}
+
+.sheet-theme-tome .sheet-footer {
+  background: linear-gradient(180deg, rgba(20, 13, 16, 0.35), rgba(24, 15, 20, 0.85));
+  border-top: 1.2px solid rgba(226, 184, 103, 0.28);
+}
+
+/* ---------- Общие элементы нового окна ---------- */
+.sheet-hero {
+  position: relative;
+  display: flex;
+  align-items: center;
+  gap: 19.2px;
+  padding: 21.6px 76.8px 21.6px 28.8px;
+  min-height: 124.8px;
+}
+
+.sheet-portrait {
+  flex: 0 0 auto;
+  width: 91.2px;
+  height: 91.2px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  overflow: hidden;
+  border-radius: 50%;
+  border: 2.4px solid var(--sheet-border-strong);
+  background: var(--panel-2);
+  color: var(--sheet-heading);
+  font-family: var(--sheet-title-font);
+  font-size: 38.4px;
+  font-weight: 700;
+  box-shadow: 0 7.2px 21.6px rgba(0, 0, 0, 0.35);
+}
+
+.sheet-portrait img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  display: block;
+}
+
+.sheet-title-block {
+  flex: 1 1 auto;
+  min-width: 0;
+}
+
+.sheet-eyebrow {
+  font-size: 13.2px;
+  font-weight: 700;
+  letter-spacing: 0.2em;
+  text-transform: uppercase;
+  color: var(--sheet-accent, var(--accent));
+}
+
+.sheet-hero-name {
+  margin: 2.4px 0 6px;
+  font-family: var(--sheet-title-font);
+  font-size: 36px;
+  line-height: 1.1;
+  color: var(--sheet-heading);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.sheet-hero-meta {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 7.2px;
+}
+
+.sheet-chip {
+  padding: 2.4px 10.8px;
+  border-radius: 1198.8px;
+  border: 1.2px solid var(--panel-border-2, var(--panel-border));
+  background: var(--panel-2);
+  color: var(--text);
+  font-size: 14.4px;
+  line-height: 1.35;
+}
+
+.sheet-chip-soft {
+  opacity: 0.85;
+}
+
+.sheet-hero-stats {
+  display: flex;
+  gap: 12px;
+  flex: 0 0 auto;
+}
+
+.sheet-stat {
+  min-width: 91.2px;
+  padding: 7.2px 12px 8.4px;
+  text-align: center;
+  border: 1.2px solid var(--panel-border-2, var(--panel-border));
+  border-radius: 12px;
+  background: var(--panel-2);
+}
+
+.sheet-stat span {
+  display: block;
+  font-size: 12px;
+  font-weight: 700;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+  color: var(--text-dim);
+}
+
+.sheet-stat strong {
+  display: block;
+  margin-top: 2.4px;
+  font-family: var(--sheet-title-font);
+  font-size: 27.6px;
+  line-height: 1.05;
+  color: var(--sheet-heading);
+}
+
+.sheet-close-x {
+  position: absolute;
+  top: 16.8px;
+  right: 19.2px;
+  width: 33.6px;
+  height: 33.6px;
+  padding: 0;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  border-radius: 50%;
+  border: 1.2px solid var(--panel-border);
+  background: transparent;
+  color: var(--text-dim);
+  font-size: 24px;
+  line-height: 1;
+  cursor: pointer;
+}
+
+.sheet-close-x:hover {
+  color: var(--text-bright);
+  border-color: var(--accent);
+  background: var(--panel-2);
+}
+
+.sheet-tabs {
+  display: flex;
+  align-items: flex-end;
+  gap: 7.2px;
+  margin: 0;
+  padding: 12px 28.8px 0;
+}
+
+.sheet-tabs button {
+  flex: 0 1 216px;
+  margin: 0;
+  padding: 10.8px 16.8px 12px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8.4px;
+  border-radius: 12px 12px 0 0;
+  border: 1.2px solid transparent;
+  border-bottom: 0;
+  background: transparent;
+  color: var(--text-dim);
+  font-size: 16.8px;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.sheet-tabs button:hover:not(.active) {
+  color: var(--text-bright);
+  background: var(--panel-2);
+}
+
+.sheet-tab-glyph {
+  font-size: 14.4px;
+  opacity: 0.7;
+}
+
+.sheet-body {
+  flex: 1 1 auto;
+  min-height: 0;
+  overflow-y: auto;
+  overflow-x: hidden;
+  padding: 21.6px 28.8px 24px;
+  scrollbar-color: var(--panel-border-2, var(--panel-border)) transparent;
+}
+
+.sheet-readonly {
+  display: block;
+  flex: 0 0 auto;
+  border: 0;
+  margin: 0;
+  padding: 0;
+  min-width: 0;
+}
+
+.sheet-main-grid {
+  display: grid;
+  grid-template-columns: minmax(0, 1.05fr) minmax(0, 0.95fr);
+  grid-template-areas:
+    'identity abilities'
+    'vitals skills'
+    'combat combat';
+  gap: 16.8px;
+  align-items: start;
+}
+
+.sheet-card-identity { grid-area: identity; }
+.sheet-card-vitals { grid-area: vitals; }
+.sheet-card-abilities { grid-area: abilities; }
+.sheet-card-skills { grid-area: skills; }
+.sheet-card-combat { grid-area: combat; }
+
+.sheet-card {
+  position: relative;
+  min-width: 0;
+  padding: 16.8px 19.2px 19.2px;
+  border-radius: var(--sheet-radius, 14.4px);
+  background: var(--sheet-card-bg);
+  border: 1.2px solid var(--panel-border);
+  box-shadow: 0 9.6px 24px rgba(0, 0, 0, 0.22);
+}
+
+.sheet-card-title {
+  display: flex;
+  align-items: center;
+  gap: 9.6px;
+  margin: 0 0 14.4px;
+  font-size: 18px;
+  font-weight: 700;
+  color: var(--sheet-heading);
+}
+
+.sheet-card-title::before {
+  content: '';
+  width: 7.2px;
+  height: 7.2px;
+  flex: 0 0 auto;
+  transform: rotate(45deg);
+  background: var(--accent);
+  box-shadow: 0 0 9.6px var(--accent);
+}
+
+.sheet-subsection-title {
+  margin: 14.4px 0 8.4px;
+  font-size: 13.2px;
+  font-weight: 700;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+  color: var(--text-dim);
+}
+
+.sheet-ui .sheet-section-title {
+  color: var(--text-dim);
+  font-size: 13.2px;
+  letter-spacing: 0.1em;
+}
+
+.sheet-ui .field {
+  display: flex;
+  flex-direction: column;
+  gap: 4.8px;
+  font-size: 14.4px;
+  color: var(--text-dim);
+}
+
+.sheet-ui .field > span {
+  font-size: 14.4px;
+  color: var(--text-dim);
+}
+
+.sheet-ui .sheet-card .field + .field,
+.sheet-ui .race-form,
+.sheet-ui .race-form + .field,
+.sheet-ui .sheet-card > .field + .sheet-subsection-title {
+  margin-top: 9.6px;
+}
+
+.sheet-ui input[type='text'],
+.sheet-ui input[type='number'],
+.sheet-ui select,
+.sheet-ui textarea {
+  width: 100%;
+  padding: 8.4px 12px;
+  border-radius: 8.4px;
+  border: 1.2px solid var(--panel-border);
+  background: var(--sheet-input-bg);
+  color: var(--text);
+  font-size: 15.6px;
+}
+
+.sheet-ui input[type='text']:focus,
+.sheet-ui input[type='number']:focus,
+.sheet-ui select:focus,
+.sheet-ui textarea:focus {
+  outline: none;
+  border-color: var(--accent);
+  box-shadow: 0 0 0 2.4px color-mix(in srgb, var(--accent) 25%, transparent);
+}
+
+.sheet-ui input::placeholder,
+.sheet-ui textarea::placeholder {
+  color: var(--text-dim);
+  opacity: 0.7;
+}
+
+.sheet-ui .class-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  gap: 9.6px;
+  margin-top: 9.6px;
+}
+
+.sheet-ui .class-row .field {
+  flex: 1 1 144px;
+  min-width: 0;
+}
+
+.sheet-ui .class-row .class-level {
+  flex: 0 0 93.6px;
+}
+
+.sheet-ui .class-row .subclass-field {
+  flex: 1 1 192px;
+}
+
+.sheet-ui .class-remove {
+  flex: 0 0 auto;
+  align-self: flex-end;
+  height: 37.2px;
+  padding: 0 10.8px;
+}
+
+.sheet-ui .class-add {
+  width: 100%;
+  margin-top: 9.6px;
+}
+
+.sheet-ui .sheet-vitals-grid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 12px;
+}
+
+.sheet-ui .ability-grid {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 9.6px;
+}
+
+.sheet-ui .ability-cell {
+  padding: 7.2px 12px;
+  border-radius: 9.6px;
+  border: 1.2px solid var(--panel-border);
+  background: var(--panel-2);
+}
+
+.sheet-ui .ability-cell input {
+  flex: 0 0 64.8px;
+  background: var(--sheet-input-bg);
+}
+
+.sheet-ui .ability-name {
+  color: var(--text);
+  font-size: 15.6px;
+}
+
+.sheet-ui .mod-badge.pos {
+  color: var(--sheet-good);
+}
+
+.sheet-ui .mod-badge.neg {
+  color: var(--sheet-bad);
+}
+
+.sheet-ui .sheet-pair {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  gap: 12px;
+  margin-top: 12px;
+}
+
+.sheet-ui .save-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 7.2px 12px;
+}
+
+.sheet-ui .checkbox-row {
+  display: flex;
+  align-items: center;
+  gap: 7.2px;
+  padding: 6px 9.6px;
+  border: 1.2px solid var(--panel-border);
+  border-radius: 7.2px;
+  background: var(--panel-2);
+  color: var(--text);
+  font-size: 14.4px;
+}
+
+.sheet-ui .checkbox-row .mod-badge {
+  margin-left: auto;
+}
+
+.sheet-ui .skills-list {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 4.8px 12px;
+  max-height: none;
+  overflow: visible;
+  padding: 0;
+}
+
+.sheet-ui .skill-row {
+  padding: 6px 9.6px;
+  border-radius: 7.2px;
+  border: 1.2px solid transparent;
+  color: var(--text);
+}
+
+.sheet-ui .skill-row:hover {
+  background: var(--panel-2);
+  border-color: var(--panel-border);
+}
+
+.sheet-ui .skill-row.level-1 {
+  background: var(--panel-2);
+  border-color: var(--panel-border-2, var(--panel-border));
+}
+
+.sheet-ui .skill-row.level-2 {
+  background: var(--panel-2);
+  border-color: var(--accent);
+}
+
+.sheet-ui .skill-name {
+  font-size: 15px;
+}
+
+.sheet-ui .skill-ability {
+  width: auto;
+  min-width: 28.8px;
+  font-size: 12px;
+  color: var(--text-dim);
+}
+
+.sheet-ui .skill-bonus {
+  min-width: 43.2px;
+  font-size: 13.8px;
+  color: var(--sheet-heading);
+}
+
+.sheet-ui .sheet-combat-grid {
+  display: grid;
+  grid-template-columns: minmax(0, 1.2fr) minmax(0, 0.8fr);
+  gap: 21.6px;
+  align-items: start;
+}
+
+.sheet-ui .weapon-block {
+  background: var(--panel-2);
+  border-color: var(--panel-border);
+  border-radius: 9.6px;
+}
+
+.sheet-ui .weapon-head {
+  color: var(--text-dim);
+}
+
+.sheet-ui .weapon-tag {
+  background: transparent;
+  border-color: var(--panel-border);
+  color: var(--text-dim);
+}
+
+.sheet-ui .weapon-tag.mastery {
+  border-color: var(--panel-border-2, var(--gold));
+  color: var(--warn);
+}
+
+.sheet-ui .defense-row select {
+  background: var(--sheet-input-bg);
+}
+
+.sheet-ui .defenses .sheet-section-title {
+  margin-top: 0;
+}
+
+.sheet-ui .field-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  gap: 9.6px;
+}
+
+.sheet-ui .sheet-pane {
+  display: flex;
+  flex-direction: column;
+  gap: 16.8px;
+}
+
+.sheet-ui .sheet-pane-inventory .inventory-panel {
+  display: grid;
+  grid-template-columns: minmax(360px, 408px) minmax(0, 1fr);
+  gap: 21.6px;
+  align-items: start;
+}
+
+.sheet-ui .sheet-pane-inventory .inventory-doll {
+  grid-column: 1;
+  grid-row: 1;
+}
+
+.sheet-ui .sheet-pane-inventory .inventory-belt {
+  grid-column: 1;
+  grid-row: 2;
+  justify-content: flex-start;
+}
+
+.sheet-ui .sheet-pane-inventory .inventory-backpack {
+  grid-column: 2;
+  grid-row: 1 / span 2;
+}
+
+.sheet-ui .sheet-pane-inventory .inventory-doll {
+  background: color-mix(in srgb, var(--panel) 55%, transparent);
+  border: 1.2px solid var(--panel-border);
+  border-radius: var(--sheet-radius, 14.4px);
+  padding: 12px 7.2px;
+}
+
+.sheet-ui .sheet-pane-inventory .inventory-belt {
+  background: color-mix(in srgb, var(--panel) 45%, transparent);
+  border: 1.2px solid var(--panel-border);
+  border-radius: var(--sheet-radius, 14.4px);
+  padding: 12px 14.4px;
+}
+
+.sheet-ui .sheet-pane-inventory .inventory-backpack {
+  background: color-mix(in srgb, var(--panel) 50%, transparent);
+  border-color: var(--panel-border);
+  border-radius: var(--sheet-radius, 14.4px);
+}
+
+.sheet-ui .inventory-picker-filters {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 9.6px;
+  margin-bottom: 2.4px;
+}
+
+.sheet-ui .inventory-picker-search {
+  flex: 1 1 240px;
+  min-width: 0;
+  font-size: 14.4px;
+  padding: 7.2px 10.8px;
+  border: 1.2px solid var(--panel-border);
+  border-radius: 7.2px;
+  background: var(--sheet-input-bg);
+  color: var(--text);
+}
+
+.sheet-ui .inventory-picker-search:focus {
+  outline: none;
+  border-color: var(--accent);
+}
+
+.sheet-ui .inventory-picker-filter {
+  flex: 0 1 230px;
+  width: auto;
+  min-width: 170px;
+  font-size: 14.4px;
+  padding: 7.2px 9.6px;
+}
+
+.sheet-footer {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 14.4px;
+  padding: 14.4px 28.8px;
+}
+
+.sheet-footer-note {
+  font-size: 14.4px;
+  color: var(--text-dim);
+  opacity: 0.85;
+}
+
+.sheet-footer-actions {
+  display: flex;
+  align-items: center;
+  gap: 9.6px;
+}
+
+.sheet-btn-ghost {
+  padding: 9.6px 19.2px;
+  background: transparent;
+  color: var(--text-dim);
+  border: 1.2px solid var(--panel-border);
+  border-radius: 9.6px;
+  cursor: pointer;
+}
+
+.sheet-btn-ghost:hover {
+  color: var(--text-bright);
+  border-color: var(--accent);
+}
+
+.sheet-ui button.primary.sheet-save,
+.sheet-ui button.primary {
+  padding: 9.6px 26.4px;
+  border-radius: 9.6px;
+  border: 1.2px solid var(--accent);
+  background: var(--accent);
+  color: var(--ink);
+  font-weight: 700;
+  box-shadow: 0 4.8px 16.8px rgba(0, 0, 0, 0.25);
+}
+
+.sheet-ui button.primary.sheet-save:hover:not(:disabled),
+.sheet-ui button.primary:hover:not(:disabled) {
+  background: var(--accent-2);
+  border-color: var(--accent-2);
+  filter: none;
+}
+
+@media (max-width: 1104px) {
+  .sheet-main-grid {
+    grid-template-columns: minmax(0, 1fr);
+    grid-template-areas:
+      'identity'
+      'abilities'
+      'vitals'
+      'skills'
+      'combat';
+  }
+
+  .sheet-ui .sheet-combat-grid,
+  .sheet-ui .sheet-pane-inventory .inventory-panel {
+    display: flex;
+    flex-direction: column;
+  }
+
+  .sheet-hero {
+    flex-wrap: wrap;
+    padding-right: 62.4px;
+  }
+
+  .sheet-hero-stats {
+    width: 100%;
+  }
+
+  .sheet-tabs {
+    overflow-x: auto;
+  }
+}

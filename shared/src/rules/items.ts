@@ -1,7 +1,7 @@
 import raw from '../data/items.json';
 import type { AutomationEffect } from '../domain/automation';
 import { DEFAULT_ABILITIES, type AbilityKey } from '../domain/core';
-import type { InventoryItem, ItemDef, ItemSlot } from '../domain/items';
+import type { BeltSlot, InventoryItem, ItemDef, ItemSlot } from '../domain/items';
 
 interface ItemData {
   attribution: string;
@@ -11,7 +11,7 @@ interface ItemData {
 
 const data = raw as unknown as ItemData;
 
-/** Каталог магических предметов (`npm run items`): простые пассивные предметы XDMG. */
+/** Каталог магических предметов (`npm run items`): пассивные/активные предметы и зелья XDMG. */
 export const ITEMS: ItemDef[] = data.items;
 
 export function itemByKey(key: string): ItemDef | undefined {
@@ -33,6 +33,11 @@ export function itemActionKey(itemId: string, actionId: string): string {
   return `item:${itemId}:${actionId}`;
 }
 
+/** id действия «применить расходник» (зелье/граната) для предмета инвентаря. */
+export function consumableUseActionId(item: Pick<InventoryItem, 'id'>): string {
+  return itemActionKey(item.id, 'use');
+}
+
 export function parseItemActionKey(id: string): { itemId: string; actionId: string } | undefined {
   if (!id.startsWith('item:')) return undefined;
   const rest = id.slice('item:'.length);
@@ -44,6 +49,39 @@ export function parseItemActionKey(id: string): { itemId: string; actionId: stri
 /** Вместимость слота: два кольца, остальные по одному. */
 export function itemSlotCapacity(slot: ItemSlot): number {
   return slot === 'ring' ? 2 : 1;
+}
+
+/** Количество в стопке расходника (минимум 1). */
+export function itemQty(item: Pick<InventoryItem, 'qty'>): number {
+  const qty = item.qty;
+  return typeof qty === 'number' && Number.isFinite(qty) ? Math.max(1, Math.round(qty)) : 1;
+}
+
+/** Расходник в слоте быстрого доступа пояса (1/2). */
+export function beltConsumable(inventory: readonly InventoryItem[] | undefined, slot: BeltSlot): InventoryItem | undefined {
+  return (inventory ?? []).find((item) => item.beltSlot === slot && itemByKey(item.key)?.consumable);
+}
+
+/**
+ * Эффект расходника для наложения на выпившего (сопротивление урону и т.п.).
+ * null — у предмета нет длительного эффекта.
+ */
+export function itemUseEffectDef(def: ItemDef): AutomationEffect | null {
+  const effect = def.use?.effect;
+  if (!effect) return null;
+  const rounds = effect.durationRounds;
+  return {
+    name: def.name,
+    duration:
+      typeof rounds === 'number' && Number.isFinite(rounds) && rounds > 0
+        ? { type: 'rounds', rounds: Math.round(rounds) }
+        : { type: 'permanent' },
+    modifiers: (effect.modifiers ?? []).map((mod) => ({
+      ...mod,
+      ...(mod.filter ? { filter: { ...mod.filter } } : {}),
+    })),
+    ...(effect.conditions?.length ? { conditions: [...effect.conditions] } : {}),
+  };
 }
 
 /**
@@ -100,7 +138,7 @@ export function equippedItemEffects(
   for (const item of inventory ?? []) {
     if (!item.equipped) continue;
     const def = itemByKey(item.key);
-    if (!def) continue;
+    if (!def || def.consumable) continue;
     const mechanics = def.mechanics;
     const modifiers = mechanics.modifiers ?? [];
     if (

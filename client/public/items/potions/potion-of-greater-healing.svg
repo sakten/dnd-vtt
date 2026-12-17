@@ -1,0 +1,59 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 256 256">
+  <defs>
+    <radialGradient id="bg" cx="50%" cy="42%" r="78%">
+      <stop offset="0" stop-color="#2b3244"/>
+      <stop offset="1" stop-color="#11151c"/>
+    </radialGradient>
+    <radialGradient id="glow" cx="50%" cy="58%" r="58%">
+      <stop offset="0" stop-color="#ff4f8b" stop-opacity=".48"/>
+      <stop offset=".6" stop-color="#ff4f6b" stop-opacity=".16"/>
+      <stop offset="1" stop-color="#ff4f6b" stop-opacity="0"/>
+    </radialGradient>
+    <linearGradient id="liquid" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#ff8fb1"/>
+      <stop offset=".45" stop-color="#f03a6a"/>
+      <stop offset="1" stop-color="#8f123e"/>
+    </linearGradient>
+    <linearGradient id="cork" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#d3a678"/>
+      <stop offset="1" stop-color="#7c5432"/>
+    </linearGradient>
+    <linearGradient id="silver" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#f1f6ff"/>
+      <stop offset=".45" stop-color="#aebfd6"/>
+      <stop offset="1" stop-color="#62748f"/>
+    </linearGradient>
+    <clipPath id="body">
+      <path d="M104 66h48v26l32 26c10 8 16 22 16 36v34c0 23-19 42-42 42h-60c-23 0-42-19-42-42v-34c0-14 6-28 16-36l32-26z"/>
+    </clipPath>
+  </defs>
+  <rect width="256" height="256" rx="28" fill="url(#bg)"/>
+  <circle cx="128" cy="152" r="98" fill="url(#glow)"/>
+  <ellipse cx="128" cy="228" rx="62" ry="10" fill="#000" opacity=".4"/>
+
+  <rect x="102" y="38" width="52" height="32" rx="8" fill="url(#cork)"/>
+  <rect x="106" y="41" width="11" height="25" rx="4" fill="#ecc9a2" opacity=".5"/>
+  <ellipse cx="128" cy="68" rx="34" ry="8" fill="#3a4a60" opacity=".65"/>
+
+  <path d="M104 66h48v26l32 26c10 8 16 22 16 36v34c0 23-19 42-42 42h-60c-23 0-42-19-42-42v-34c0-14 6-28 16-36l32-26z" fill="#d4c4ff" fill-opacity=".08"/>
+  <g clip-path="url(#body)">
+    <path d="M32 150c30-14 64-12 96-3s64 10 96-3v90H32z" fill="url(#liquid)"/>
+    <path d="M32 150c30-14 64-12 96-3s64 10 96-3" fill="none" stroke="#ffc0d3" stroke-width="4" opacity=".75"/>
+    <ellipse cx="128" cy="198" rx="46" ry="20" fill="#ffb3c9" opacity=".2"/>
+    <circle cx="97" cy="170" r="5.5" fill="#ffe0e8" opacity=".55"/>
+    <circle cx="153" cy="182" r="4.5" fill="#ffe0e8" opacity=".45"/>
+    <circle cx="120" cy="200" r="3" fill="#ffe0e8" opacity=".5"/>
+    <path d="M112 160c8-4 18-5 27-2" stroke="#fff" stroke-width="3" stroke-linecap="round" opacity=".3"/>
+  </g>
+  <path d="M104 66h48v26l32 26c10 8 16 22 16 36v34c0 23-19 42-42 42h-60c-23 0-42-19-42-42v-34c0-14 6-28 16-36l32-26z" fill="none" stroke="#dbe7fa" stroke-width="5" stroke-opacity=".9" stroke-linejoin="round"/>
+
+  <rect x="98" y="93" width="60" height="13" rx="5" fill="url(#silver)" stroke="#e8f0ff" stroke-opacity=".5"/>
+  <circle cx="128" cy="99.5" r="3.6" fill="#334058" stroke="#e8f0ff" stroke-opacity=".65"/>
+
+  <path d="M84 150c-9 14-11 30-4 46" fill="none" stroke="#fff" stroke-width="6" stroke-linecap="round" opacity=".3"/>
+  <path d="M166 118c6 5 10 11 13 17" fill="none" stroke="#fff" stroke-width="4" stroke-linecap="round" opacity=".22"/>
+
+  <path d="M192 86l6 15 15 6-15 6-6 15-6-15-15-6 15-6z" fill="#ffe0ea" opacity=".9"/>
+  <path d="M62 112l4 10 10 4-10 4-4 10-4-10-10-4 10-4z" fill="#ffe0ea" opacity=".65"/>
+  <circle cx="78" cy="86" r="3" fill="#ffe0ea" opacity=".5"/>
+</svg>

@@ -26,6 +26,8 @@ import { useGameStore } from '../store/useGameStore';
 import { useCharacterToken } from '../store/hooks';
 import { t } from '../i18n';
 import { abilityName, classLabel, conditionLabel, skillName, subclassLabel } from '../i18n/domain';
+import { raceDisplayName } from '../i18n/names';
+import { thumbUrl } from '../lib/imageVariants';
 import { bonusPart, defaultSheet, skillPreview } from '../lib/sheet';
 import ConditionIcon from './ConditionIcon';
 import SensesForm from './SensesForm';
@@ -139,318 +141,420 @@ export default function CharacterSheetModal({
   const removeClassLevel = (index: number) =>
     setDraft((d) => (d ? { ...d, classes: d.classes.filter((_, i) => i !== index) } : d));
 
-  return (
-    <Modal onClose={onClose} title={t('ui.sheet.title')} className="sheet-modal" testId="sheet-modal">
-        <div className="sheet-tabs">
-          <button type="button" className={tab === 'main' ? 'active' : ''} onClick={() => setTab('main')}>
-            {t('ui.common.main')}
-          </button>
-          <button type="button" className={tab === 'spells' ? 'active' : ''} onClick={() => setTab('spells')}>
-            {t('ui.common.spells')}
-          </button>
-          <button type="button" className={tab === 'talents' ? 'active' : ''} onClick={() => setTab('talents')}>
-            {t('ui.sheet.talents')}
-          </button>
-          <button type="button" className={tab === 'inventory' ? 'active' : ''} onClick={() => setTab('inventory')}>
-            {t('ui.sheet.inventory')}
-          </button>
+  const heroClasses = draft.classes
+    .filter((cl) => cl.className)
+    .map((cl) => {
+      const name = CLASS_LIST.find((entry) => entry.key === cl.className)?.name ?? cl.className;
+      return `${classLabel(cl.className, name)} ${cl.level}`;
+    });
+  const heroRace = draft.race?.key ? raceDisplayName(draft.race.key, draft.race.key) : null;
+  const heroHp = draft.hpMax.trim() || String(computedMaxHp(draft.classes, draft.abilities));
+  const portrait = characterToken?.imageUrl;
+
+  const content = (
+    <div className="sheet-ui sheet-theme-tome">
+      <header className="sheet-hero">
+        <div className="sheet-portrait" aria-hidden="true">
+          {portrait ? (
+            <img src={thumbUrl(portrait)} alt="" />
+          ) : (
+            <span>{(draft.name.trim().slice(0, 1) || '?').toUpperCase()}</span>
+          )}
         </div>
-        <div className="sheet-body">
-        <fieldset className="sheet-readonly" disabled={readOnly}>
-        {tab === 'main' && (
-        <>
-        <label className="field">
-          <span>{t('ui.sheet.name')}</span>
-          <input
-            type="text"
-            value={draft.name}
-            maxLength={40}
-            placeholder={t('ui.sheet.namePlaceholder')}
-            onChange={(e) => setDraft({ ...draft, name: e.target.value })}
-          />
-        </label>
-
-        <RaceForm value={draft.race} onChange={setRace} />
-
-        <div className="sheet-section-title">{t('ui.sheet.classes', { max: MAX_CLASSES })}</div>
-        {draft.classes.map((cl, i) => (
-          <div className="class-row" key={i}>
-            <label className="field">
-              <span>{t('ui.sheet.class')}</span>
-              <select value={cl.className} onChange={(e) => setClassLevel(i, { className: e.target.value })}>
-                <option value="">{t('ui.common.notChosen')}</option>
-                {CLASS_LIST.map((c) => (
-                  <option key={c.key} value={c.key}>
-                    {classLabel(c.key, c.name)}
-                  </option>
-                ))}
-              </select>
-            </label>
-            <label className="field class-level">
-              <span>{t('ui.common.levelShort')}</span>
-              <input
-                type="number"
-                min={1}
-                max={20}
-                value={cl.level}
-                onChange={(e) =>
-                  setClassLevel(i, { level: Math.min(20, Math.max(1, Number(e.target.valueAsNumber) || 1)) })
-                }
-              />
-            </label>
-            {cl.className && cl.level >= 3 && subclassList(cl.className).length > 0 && (
-              <label className="field subclass-field">
-                <span>{t('ui.sheet.subclass')}</span>
-                <select
-                  value={cl.subclass ?? ''}
-                  onChange={(e) => setClassLevel(i, { subclass: e.target.value || undefined })}
-                >
-                  <option value="">{t('ui.common.notChosen')}</option>
-                  {subclassList(cl.className).map((s) => (
-                    <option key={s.key} value={s.key}>
-                      {subclassLabel(cl.className, s.key, s.name)} ({s.source})
-                    </option>
-                  ))}
-                </select>
-              </label>
+        <div className="sheet-title-block">
+          <div className="sheet-eyebrow">{t('ui.sheet.title')}</div>
+          <h2 className="sheet-hero-name">{draft.name.trim() || t('ui.sheet.namePlaceholder')}</h2>
+          <div className="sheet-hero-meta">
+            {heroClasses.map((label, i) => (
+              <span className="sheet-chip" key={`${label}-${i}`}>
+                {label}
+              </span>
+            ))}
+            {heroRace && <span className="sheet-chip sheet-chip-soft">{heroRace}</span>}
+            {!heroClasses.length && !heroRace && (
+              <span className="sheet-chip sheet-chip-soft">{t('ui.common.notChosen')}</span>
             )}
-            <button className="class-remove" title={t('ui.sheet.removeClass')} onClick={() => removeClassLevel(i)}>
-              ✕
-            </button>
           </div>
-        ))}
-        {draft.classes.length < MAX_CLASSES && (
-          <button className="class-add" onClick={addClassLevel}>
-            {t('ui.sheet.addClass')}
+        </div>
+        <div className="sheet-hero-stats">
+          <div className="sheet-stat">
+            <span>{t('ui.sheet.heroAc')}</span>
+            <strong>{draft.ac.trim() || '—'}</strong>
+          </div>
+          <div className="sheet-stat">
+            <span>{t('ui.sheet.heroHp')}</span>
+            <strong>{heroHp || '—'}</strong>
+          </div>
+          <div className="sheet-stat">
+            <span>{t('ui.sheet.heroSpeed')}</span>
+            <strong>{draft.speed}</strong>
+          </div>
+        </div>
+        {!readOnly && (
+          <button
+            type="button"
+            className="sheet-close-x"
+            aria-label={t('ui.common.close')}
+            title={t('ui.common.close')}
+            onClick={onClose}
+          >
+            ×
           </button>
         )}
+      </header>
 
-        <label className="field">
-          <span>{t('ui.sheet.hpMaxHint')}</span>
-          <input
-            type="text"
-            value={draft.hpMax}
-            placeholder={String(computedMaxHp(draft.classes, draft.abilities))}
-            maxLength={10}
-            onChange={(e) => setDraft({ ...draft, hpMax: e.target.value })}
-          />
-        </label>
+      <nav className="sheet-tabs">
+        <button type="button" className={tab === 'main' ? 'active' : ''} onClick={() => setTab('main')}>
+          <span className="sheet-tab-glyph" aria-hidden="true">✧</span>
+          {t('ui.common.main')}
+        </button>
+        <button type="button" className={tab === 'spells' ? 'active' : ''} onClick={() => setTab('spells')}>
+          <span className="sheet-tab-glyph" aria-hidden="true">✦</span>
+          {t('ui.common.spells')}
+        </button>
+        <button type="button" className={tab === 'talents' ? 'active' : ''} onClick={() => setTab('talents')}>
+          <span className="sheet-tab-glyph" aria-hidden="true">❖</span>
+          {t('ui.sheet.talents')}
+        </button>
+        <button type="button" className={tab === 'inventory' ? 'active' : ''} onClick={() => setTab('inventory')}>
+          <span className="sheet-tab-glyph" aria-hidden="true">▣</span>
+          {t('ui.sheet.inventory')}
+        </button>
+      </nav>
 
-        <label className="field">
-          <span>{t('ui.common.ac')}</span>
-          <input
-            type="number"
-            min={0}
-            max={99}
-            value={draft.ac}
-            placeholder="13"
-            onChange={(e) => setDraft({ ...draft, ac: e.target.value })}
-          />
-        </label>
-
-        <label className="field">
-          <span>{t('ui.common.speedFeet')}</span>
-          <input
-            type="number"
-            min={0}
-            max={1000}
-            value={draft.speed}
-            placeholder="30"
-            onChange={(e) =>
-              setDraft({ ...draft, speed: Math.max(0, Math.round(Number(e.target.valueAsNumber) || 0)) })
-            }
-          />
-        </label>
-
-        <div className="sheet-section-title">{t('ui.common.senses')}</div>
-        <SensesForm value={draft.senses} onChange={(senses) => setDraft({ ...draft, senses })} />
-
-        <div className="sheet-section-title">{t('ui.common.abilities')}</div>
-        <div className="ability-grid">
-          {(() => {
-            const effective = effectiveAbilities(draft);
-            return ABILITIES.map((a) => {
-              const base = draft.abilities[a.key];
-              const value = effective[a.key] ?? base;
-              const mod = abilityMod(value);
-              return (
-                <div className="ability-cell" data-testid="ability-cell" key={a.key}>
-                  <span className="ability-name">
-                    {abilityName(a.key)}
-                    {value !== base && (
-                      <em className="ability-effective" title={t('ui.sheet.abilityEffective')}>
-                        {' '}
-                        {base}→{value}
-                      </em>
-                    )}
-                  </span>
+      <div className="sheet-body">
+        <fieldset className="sheet-readonly" disabled={readOnly}>
+          {tab === 'main' && (
+            <div className="sheet-main-grid">
+              <section className="sheet-card sheet-card-identity">
+                <h4 className="sheet-card-title">{t('ui.sheet.identity')}</h4>
+                <label className="field">
+                  <span>{t('ui.sheet.name')}</span>
                   <input
-                    type="number"
-                    min={0}
-                    max={30}
-                    aria-label={abilityName(a.key)}
-                    value={base}
-                    onChange={(e) => setAbility(a.key, e.target.valueAsNumber)}
+                    type="text"
+                    value={draft.name}
+                    maxLength={40}
+                    placeholder={t('ui.sheet.namePlaceholder')}
+                    onChange={(e) => setDraft({ ...draft, name: e.target.value })}
                   />
-                  <span className={`mod-badge ${mod >= 0 ? 'pos' : 'neg'}`}>
-                    {mod >= 0 ? '+' : ''}
-                    {mod}
-                  </span>
+                </label>
+
+                <RaceForm value={draft.race} onChange={setRace} />
+
+                <div className="sheet-subsection-title">{t('ui.sheet.classes', { max: MAX_CLASSES })}</div>
+                {draft.classes.map((cl, i) => (
+                  <div className="class-row" key={i}>
+                    <label className="field">
+                      <span>{t('ui.sheet.class')}</span>
+                      <select value={cl.className} onChange={(e) => setClassLevel(i, { className: e.target.value })}>
+                        <option value="">{t('ui.common.notChosen')}</option>
+                        {CLASS_LIST.map((c) => (
+                          <option key={c.key} value={c.key}>
+                            {classLabel(c.key, c.name)}
+                          </option>
+                        ))}
+                      </select>
+                    </label>
+                    <label className="field class-level">
+                      <span>{t('ui.common.levelShort')}</span>
+                      <input
+                        type="number"
+                        min={1}
+                        max={20}
+                        value={cl.level}
+                        onChange={(e) =>
+                          setClassLevel(i, { level: Math.min(20, Math.max(1, Number(e.target.valueAsNumber) || 1)) })
+                        }
+                      />
+                    </label>
+                    {cl.className && cl.level >= 3 && subclassList(cl.className).length > 0 && (
+                      <label className="field subclass-field">
+                        <span>{t('ui.sheet.subclass')}</span>
+                        <select
+                          value={cl.subclass ?? ''}
+                          onChange={(e) => setClassLevel(i, { subclass: e.target.value || undefined })}
+                        >
+                          <option value="">{t('ui.common.notChosen')}</option>
+                          {subclassList(cl.className).map((s) => (
+                            <option key={s.key} value={s.key}>
+                              {subclassLabel(cl.className, s.key, s.name)} ({s.source})
+                            </option>
+                          ))}
+                        </select>
+                      </label>
+                    )}
+                    <button
+                      type="button"
+                      className="class-remove"
+                      title={t('ui.sheet.removeClass')}
+                      onClick={() => removeClassLevel(i)}
+                    >
+                      ✕
+                    </button>
+                  </div>
+                ))}
+                {draft.classes.length < MAX_CLASSES && (
+                  <button type="button" className="class-add" onClick={addClassLevel}>
+                    {t('ui.sheet.addClass')}
+                  </button>
+                )}
+              </section>
+
+              <section className="sheet-card sheet-card-vitals">
+                <h4 className="sheet-card-title">{t('ui.sheet.combat')}</h4>
+                <div className="sheet-vitals-grid">
+                  <label className="field">
+                    <span>{t('ui.sheet.hpMaxHint')}</span>
+                    <input
+                      type="text"
+                      value={draft.hpMax}
+                      placeholder={String(computedMaxHp(draft.classes, draft.abilities))}
+                      maxLength={10}
+                      onChange={(e) => setDraft({ ...draft, hpMax: e.target.value })}
+                    />
+                  </label>
+                  <label className="field">
+                    <span>{t('ui.common.ac')}</span>
+                    <input
+                      type="number"
+                      min={0}
+                      max={99}
+                      value={draft.ac}
+                      placeholder="13"
+                      onChange={(e) => setDraft({ ...draft, ac: e.target.value })}
+                    />
+                  </label>
+                  <label className="field">
+                    <span>{t('ui.common.speedFeet')}</span>
+                    <input
+                      type="number"
+                      min={0}
+                      max={1000}
+                      value={draft.speed}
+                      placeholder="30"
+                      onChange={(e) =>
+                        setDraft({ ...draft, speed: Math.max(0, Math.round(Number(e.target.valueAsNumber) || 0)) })
+                      }
+                    />
+                  </label>
                 </div>
-              );
-            });
-          })()}
-        </div>
+                <div className="sheet-subsection-title">{t('ui.common.senses')}</div>
+                <SensesForm value={draft.senses} onChange={(senses) => setDraft({ ...draft, senses })} />
+              </section>
 
-        <label className="field">
-          <span>{t('ui.sheet.spellAbility')}</span>
-          <select
-            value={draft.spellAbility ?? ''}
-            onChange={(e) =>
-              setDraft({ ...draft, spellAbility: (e.target.value || undefined) as AbilityKey | undefined })
-            }
-          >
-            <option value="">{t('ui.sheet.spellAbilityAuto')}</option>
-            <option value="int">{abilityName('int')}</option>
-            <option value="wis">{abilityName('wis')}</option>
-            <option value="cha">{abilityName('cha')}</option>
-          </select>
-        </label>
+              <section className="sheet-card sheet-card-abilities">
+                <h4 className="sheet-card-title">{t('ui.common.abilities')}</h4>
+                <div className="ability-grid">
+                  {(() => {
+                    const effective = effectiveAbilities(draft);
+                    return ABILITIES.map((a) => {
+                      const base = draft.abilities[a.key];
+                      const value = effective[a.key] ?? base;
+                      const mod = abilityMod(value);
+                      return (
+                        <div className="ability-cell" data-testid="ability-cell" key={a.key}>
+                          <span className="ability-name">
+                            {abilityName(a.key)}
+                            {value !== base && (
+                              <em className="ability-effective" title={t('ui.sheet.abilityEffective')}>
+                                {' '}
+                                {base}→{value}
+                              </em>
+                            )}
+                          </span>
+                          <input
+                            type="number"
+                            min={0}
+                            max={30}
+                            aria-label={abilityName(a.key)}
+                            value={base}
+                            onChange={(e) => setAbility(a.key, e.target.valueAsNumber)}
+                          />
+                          <span className={`mod-badge ${mod >= 0 ? 'pos' : 'neg'}`}>
+                            {mod >= 0 ? '+' : ''}
+                            {mod}
+                          </span>
+                        </div>
+                      );
+                    });
+                  })()}
+                </div>
 
-        <label className="field">
-          <span>{t('ui.sheet.proficiency')}</span>
-          <input
-            type="text"
-            value={draft.proficiencyBonus}
-            maxLength={10}
-            onChange={(e) => setDraft({ ...draft, proficiencyBonus: e.target.value })}
-          />
-        </label>
+                <div className="sheet-pair">
+                  <label className="field">
+                    <span>{t('ui.sheet.spellAbility')}</span>
+                    <select
+                      value={draft.spellAbility ?? ''}
+                      onChange={(e) =>
+                        setDraft({ ...draft, spellAbility: (e.target.value || undefined) as AbilityKey | undefined })
+                      }
+                    >
+                      <option value="">{t('ui.sheet.spellAbilityAuto')}</option>
+                      <option value="int">{abilityName('int')}</option>
+                      <option value="wis">{abilityName('wis')}</option>
+                      <option value="cha">{abilityName('cha')}</option>
+                    </select>
+                  </label>
 
-        <div className="sheet-section-title">{t('ui.sheet.saves')}</div>
-        <div className="save-grid" data-testid="save-grid">
-          {ABILITIES.map((a) => {
-            const mod = abilityMod(draft.abilities[a.key]);
-            return (
-              <label className="checkbox-row" key={a.key}>
-                <input
-                  type="checkbox"
-                  checked={draft.saves[a.key] === true}
-                  onChange={(e) =>
-                    setDraft({ ...draft, saves: { ...draft.saves, [a.key]: e.target.checked } })
-                  }
-                />
-                {abilityName(a.key)}{' '}
-                <span className="mod-badge pos">
-                  {mod >= 0 ? '+' : ''}
-                  {mod}
-                  {draft.saves[a.key] ? bonusPart(draft.proficiencyBonus, 1) : ''}
-                </span>
-              </label>
-            );
-          })}
-        </div>
+                  <label className="field">
+                    <span>{t('ui.sheet.proficiency')}</span>
+                    <input
+                      type="text"
+                      value={draft.proficiencyBonus}
+                      maxLength={10}
+                      onChange={(e) => setDraft({ ...draft, proficiencyBonus: e.target.value })}
+                    />
+                  </label>
+                </div>
 
-        <div className="sheet-section-title">{t('ui.sheet.skills')}</div>
-        <div className="skills-list">
-          {SKILLS.map((s) => {
-            const level = draft.skills[s.key] ?? 0;
-            return (
-              <div
-                className={`skill-row level-${level}`}
-                data-testid="skill-row"
-                key={s.key}
-                title={t('ui.sheet.skillTitle')}
-                onClick={() => cycleSkill(s.key)}
-              >
-                <span className="skill-name">{skillName(s.key)}</span>
-                <span className="skill-ability">{abilityName(s.ability)}</span>
-                <span className="skill-bonus">{skillPreview(draft, s.key)}</span>
-              </div>
-            );
-          })}
-        </div>
+                <div className="sheet-subsection-title">{t('ui.sheet.saves')}</div>
+                <div className="save-grid" data-testid="save-grid">
+                  {ABILITIES.map((a) => {
+                    const mod = abilityMod(draft.abilities[a.key]);
+                    return (
+                      <label className="checkbox-row" key={a.key}>
+                        <input
+                          type="checkbox"
+                          checked={draft.saves[a.key] === true}
+                          onChange={(e) =>
+                            setDraft({ ...draft, saves: { ...draft.saves, [a.key]: e.target.checked } })
+                          }
+                        />
+                        {abilityName(a.key)}{' '}
+                        <span className="mod-badge pos">
+                          {mod >= 0 ? '+' : ''}
+                          {mod}
+                          {draft.saves[a.key] ? bonusPart(draft.proficiencyBonus, 1) : ''}
+                        </span>
+                      </label>
+                    );
+                  })}
+                </div>
+              </section>
 
-        <AttacksForm
-          attacks={draft.attacks}
-          title={t('ui.sheet.weapons')}
-          itemLabel={t('ui.sheet.weapon')}
-          namePlaceholder={t('ui.sheet.weaponPlaceholder')}
-          weaponContext={{
-            abilities: draft.abilities,
-            classes: draft.classes,
-            choices: draft.choices,
-            proficiency: sheetProficiencyExpr(draft),
-          }}
-          onChange={(attacks) => setDraft((d) => (d ? { ...d, attacks } : d))}
-        />
-        <DamageDefensesForm
-          value={draft.damageDefenses ?? []}
-          onChange={(damageDefenses) => setDraft((d) => (d ? { ...d, damageDefenses } : d))}
-        />
-        {immuneConditions.length > 0 && (
-          <div>
-            <div className="sheet-section-title">{t('ui.statblock.conditionImmunities')}</div>
-            <div className="cond-immunity-grid">
-              {immuneConditions.map((key) => (
-                <span key={key} className="checkbox-row cond-immunity-item">
-                  <ConditionIcon condition={key} className="cond-immunity-icon" />
-                  <span>{conditionLabel(key)}</span>
-                </span>
-              ))}
+              <section className="sheet-card sheet-card-skills">
+                <h4 className="sheet-card-title">{t('ui.sheet.skills')}</h4>
+                <div className="skills-list">
+                  {SKILLS.map((s) => {
+                    const level = draft.skills[s.key] ?? 0;
+                    return (
+                      <div
+                        className={`skill-row level-${level}`}
+                        data-testid="skill-row"
+                        key={s.key}
+                        title={t('ui.sheet.skillTitle')}
+                        onClick={() => cycleSkill(s.key)}
+                      >
+                        <span className="skill-name">{skillName(s.key)}</span>
+                        <span className="skill-ability">{abilityName(s.ability)}</span>
+                        <span className="skill-bonus">{skillPreview(draft, s.key)}</span>
+                      </div>
+                    );
+                  })}
+                </div>
+              </section>
+
+              <section className="sheet-card sheet-card-combat">
+                <h4 className="sheet-card-title">{t('ui.sheet.combatGear')}</h4>
+                <div className="sheet-combat-grid">
+                  <div className="sheet-combat-weapons">
+                    <AttacksForm
+                      attacks={draft.attacks}
+                      title={t('ui.sheet.weapons')}
+                      itemLabel={t('ui.sheet.weapon')}
+                      namePlaceholder={t('ui.sheet.weaponPlaceholder')}
+                      weaponContext={{
+                        abilities: draft.abilities,
+                        classes: draft.classes,
+                        choices: draft.choices,
+                        proficiency: sheetProficiencyExpr(draft),
+                      }}
+                      onChange={(attacks) => setDraft((d) => (d ? { ...d, attacks } : d))}
+                    />
+                  </div>
+                  <div className="sheet-combat-defenses">
+                    <DamageDefensesForm
+                      value={draft.damageDefenses ?? []}
+                      onChange={(damageDefenses) => setDraft((d) => (d ? { ...d, damageDefenses } : d))}
+                    />
+                    {immuneConditions.length > 0 && (
+                      <div>
+                        <div className="sheet-section-title">{t('ui.statblock.conditionImmunities')}</div>
+                        <div className="cond-immunity-grid">
+                          {immuneConditions.map((key) => (
+                            <span key={key} className="checkbox-row cond-immunity-item">
+                              <ConditionIcon condition={key} className="cond-immunity-icon" />
+                              <span>{conditionLabel(key)}</span>
+                            </span>
+                          ))}
+                        </div>
+                      </div>
+                    )}
+                  </div>
+                </div>
+              </section>
             </div>
-          </div>
-        )}
-        </>
-        )}
+          )}
 
-        {tab === 'spells' && (
-          <SpellsPanel sheet={draft} onChange={(spells) => setDraft((d) => (d ? { ...d, spells } : d))} />
-        )}
+          {tab === 'spells' && (
+            <div className="sheet-pane sheet-pane-spells">
+              <SpellsPanel sheet={draft} onChange={(spells) => setDraft((d) => (d ? { ...d, spells } : d))} />
+            </div>
+          )}
 
-        {tab === 'inventory' && (
-          <InventoryPanel
-            inventory={draft.inventory ?? []}
-            onChange={(inventory) => setDraft((d) => (d ? { ...d, inventory } : d))}
-          />
-        )}
+          {tab === 'inventory' && (
+            <div className="sheet-pane sheet-pane-inventory">
+              <InventoryPanel
+                inventory={draft.inventory ?? []}
+                onChange={(inventory) => setDraft((d) => (d ? { ...d, inventory } : d))}
+              />
+            </div>
+          )}
 
-        {tab === 'talents' && (
-          <>
-            <WildShapeForm
-              sheet={draft}
-              onChange={(known) => setDraft((d) => (d ? { ...d, wildShape: { known } } : d))}
-            />
-            <InvocationsForm
-              sheet={draft}
-              onChange={(invocations) => setDraft((d) => (d ? { ...d, invocations } : d))}
-            />
-            <ManeuversForm
-              sheet={draft}
-              onChange={(choices) => setDraft((d) => (d ? { ...d, choices } : d))}
-            />
-            <MetamagicForm
-              sheet={draft}
-              onChange={(choices) => setDraft((d) => (d ? { ...d, choices } : d))}
-            />
-            <FeatsForm
-              choices={draft.choices ?? []}
-              classes={draft.classes}
-              onChange={(choices) => setDraft((d) => (d ? { ...d, choices } : d))}
-            />
-          </>
-        )}
+          {tab === 'talents' && (
+            <div className="sheet-pane sheet-pane-talents">
+              <WildShapeForm
+                sheet={draft}
+                onChange={(known) => setDraft((d) => (d ? { ...d, wildShape: { known } } : d))}
+              />
+              <InvocationsForm
+                sheet={draft}
+                onChange={(invocations) => setDraft((d) => (d ? { ...d, invocations } : d))}
+              />
+              <ManeuversForm
+                sheet={draft}
+                onChange={(choices) => setDraft((d) => (d ? { ...d, choices } : d))}
+              />
+              <MetamagicForm
+                sheet={draft}
+                onChange={(choices) => setDraft((d) => (d ? { ...d, choices } : d))}
+              />
+              <FeatsForm
+                choices={draft.choices ?? []}
+                classes={draft.classes}
+                onChange={(choices) => setDraft((d) => (d ? { ...d, choices } : d))}
+              />
+            </div>
+          )}
         </fieldset>
-        </div>
+      </div>
 
-        <div className="modal-actions">
+      <footer className="sheet-footer">
+        <span className="sheet-footer-note">{t('ui.sheet.footerNote')}</span>
+        <div className="sheet-footer-actions">
+          {!readOnly && (
+            <button type="button" className="sheet-btn-ghost" onClick={onClose}>
+              {t('ui.common.cancel')}
+            </button>
+          )}
           {readOnly ? (
-            <button className="primary" onClick={onClose}>
+            <button type="button" className="primary sheet-save" onClick={onClose}>
               {t('ui.common.close')}
             </button>
           ) : (
             <button
-              className="primary"
+              type="button"
+              className="primary sheet-save"
               onClick={() => {
                 if (baseRef.current) setSheet(draft, baseRef.current);
                 onClose();
@@ -460,6 +564,13 @@ export default function CharacterSheetModal({
             </button>
           )}
         </div>
+      </footer>
+    </div>
+  );
+
+  return (
+    <Modal onClose={onClose} className="sheet-modal sheet-theme-tome" testId="sheet-modal">
+      {content}
     </Modal>
   );
 }

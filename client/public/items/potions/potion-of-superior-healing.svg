@@ -1,0 +1,61 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 256 256">
+  <defs>
+    <radialGradient id="bg" cx="50%" cy="42%" r="78%">
+      <stop offset="0" stop-color="#2c3247"/>
+      <stop offset="1" stop-color="#10141b"/>
+    </radialGradient>
+    <radialGradient id="glow" cx="50%" cy="56%" r="60%">
+      <stop offset="0" stop-color="#ff4a6e" stop-opacity=".5"/>
+      <stop offset=".55" stop-color="#ffb347" stop-opacity=".2"/>
+      <stop offset="1" stop-color="#ffb347" stop-opacity="0"/>
+    </radialGradient>
+    <linearGradient id="liquid" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#ff8a7a"/>
+      <stop offset=".45" stop-color="#e8204b"/>
+      <stop offset="1" stop-color="#830f33"/>
+    </linearGradient>
+    <linearGradient id="gold" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#fff2b8"/>
+      <stop offset=".4" stop-color="#e8b43c"/>
+      <stop offset="1" stop-color="#8f6518"/>
+    </linearGradient>
+    <linearGradient id="glass" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#e9f1ff" stop-opacity=".35"/>
+      <stop offset=".5" stop-color="#bcd4ff" stop-opacity=".08"/>
+      <stop offset="1" stop-color="#7e9ac8" stop-opacity=".2"/>
+    </linearGradient>
+    <clipPath id="body">
+      <path d="M112 58h32v34l28 22c12 10 18 24 18 40v34c0 16-7 28-18 36l-10 8h-68l-10-8c-11-8-18-20-18-36v-34c0-16 6-30 18-40l28-22z"/>
+    </clipPath>
+  </defs>
+  <rect width="256" height="256" rx="28" fill="url(#bg)"/>
+  <circle cx="128" cy="150" r="102" fill="url(#glow)"/>
+  <ellipse cx="128" cy="230" rx="60" ry="10" fill="#000" opacity=".42"/>
+
+  <path d="M120 26l8-8 8 8 6 12-14 8-14-8z" fill="url(#gold)" stroke="#fff0bf" stroke-opacity=".7" stroke-width="2"/>
+  <rect x="111" y="44" width="34" height="18" rx="5" fill="url(#gold)"/>
+  <rect x="114" y="47" width="8" height="12" rx="3" fill="#fff5cc" opacity=".5"/>
+
+  <path d="M112 58h32v34l28 22c12 10 18 24 18 40v34c0 16-7 28-18 36l-10 8h-68l-10-8c-11-8-18-20-18-36v-34c0-16 6-30 18-40l28-22z" fill="url(#glass)"/>
+  <g clip-path="url(#body)">
+    <path d="M28 146c30-16 64-14 100-4s68 12 100-3v100H28z" fill="url(#liquid)"/>
+    <path d="M28 146c30-16 64-14 100-4s68 12 100-3" fill="none" stroke="#ffd0b8" stroke-width="4" opacity=".8"/>
+    <ellipse cx="128" cy="188" rx="48" ry="28" fill="#ffb15c" opacity=".22"/>
+    <ellipse cx="128" cy="190" rx="22" ry="14" fill="#fff0c2" opacity=".25"/>
+    <circle cx="94" cy="166" r="6" fill="#ffe4cf" opacity=".6"/>
+    <circle cx="158" cy="180" r="5" fill="#ffe4cf" opacity=".5"/>
+    <circle cx="122" cy="202" r="3.5" fill="#ffe4cf" opacity=".55"/>
+    <circle cx="148" cy="204" r="2.5" fill="#ffe4cf" opacity=".4"/>
+  </g>
+  <path d="M112 58h32v34l28 22c12 10 18 24 18 40v34c0 16-7 28-18 36l-10 8h-68l-10-8c-11-8-18-20-18-36v-34c0-16 6-30 18-40l28-22z" fill="none" stroke="#e3edff" stroke-width="5" stroke-opacity=".92" stroke-linejoin="round"/>
+
+  <rect x="105" y="86" width="46" height="11" rx="4" fill="url(#gold)" stroke="#fff0bf" stroke-opacity=".65"/>
+  <path d="M80 176c0 18 4 30 12 38" fill="none" stroke="#fff5cc" stroke-width="4" stroke-linecap="round" opacity=".65"/>
+  <path d="M176 176c0 18-4 30-12 38" fill="none" stroke="#fff5cc" stroke-width="4" stroke-linecap="round" opacity=".45"/>
+  <path d="M78 146c7-16 18-28 32-38" fill="none" stroke="#fff" stroke-width="6" stroke-linecap="round" opacity=".28"/>
+
+  <path d="M192 86l7 18 18 7-18 7-7 18-7-18-18-7 18-7z" fill="#fff2c2" opacity=".95"/>
+  <path d="M66 104l4 11 11 4-11 4-4 11-4-11-11-4 11-4z" fill="#fff2c2" opacity=".7"/>
+  <circle cx="76" cy="82" r="3.2" fill="#fff2c2" opacity=".6"/>
+  <circle cx="188" cy="138" r="2.6" fill="#fff2c2" opacity=".55"/>
+</svg>

@@ -12,6 +12,7 @@ import {
   casterClasses,
   choiceSpellGrants,
   classFeatures,
+  consumableUseActionId,
   druidLevelOf,
   featSpellGrants,
   grantedSpells,
@@ -23,6 +24,7 @@ import {
   itemActionKey,
   itemByKey,
   itemInvisibilityKey,
+  itemQty,
   LARGE_FORM_ACTION,
   LARGE_FORM_END_ACTION,
   loadoutOf,
@@ -215,13 +217,35 @@ export function useActionContext(): ActionContext | null {
           },
         ]
       : [];
-    // Активные действия надетых предметов (жезлы/кольца): встают в секции по стоимости.
+    // Активные предметы (жезлы/кольца) и расходники (зелья): встают в секции по стоимости.
+    // В бою расходники доступны только с двух слотов пояса; вне боя — из рюкзака и с пояса.
     const itemActions: ActionDef[] = [];
     if (fromSheet && sheet) {
       for (const item of sheet.inventory ?? []) {
-        if (!item.equipped) continue;
         const def = itemByKey(item.key);
-        if (!def?.activeActions?.length) continue;
+        if (!def) continue;
+        if (def.consumable && def.use) {
+          if (combat.active && !item.beltSlot) continue;
+          const qty = itemQty(item);
+          itemActions.push({
+            id: consumableUseActionId(item),
+            name: `${itemDisplayName(def)} (${qty})`,
+            source: 'basic',
+            costs: [def.use.cost],
+            iconKey: def.consumable === 'grenade' ? 'grenade' : 'potion',
+          });
+          if (def.consumable === 'potion') {
+            itemActions.push({
+              id: itemActionKey(item.id, 'give'),
+              name: `${t('ui.item.action.give', { name: itemDisplayName(def) })} (${qty})`,
+              source: 'basic',
+              costs: [def.use.cost],
+              iconKey: 'potion',
+            });
+          }
+          continue;
+        }
+        if (!item.equipped || !def.activeActions?.length) continue;
         const invisible = token.effects.some((effect) => effect.sourceKey === itemInvisibilityKey(item.id));
         for (const action of def.activeActions) {
           if (action.effect === 'invisibility' && invisible) continue;

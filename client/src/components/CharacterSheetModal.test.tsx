@@ -60,13 +60,14 @@ describe('CharacterSheetModal', () => {
     expect(sheet.speed).toBe(35);
   });
 
-  it('инвентарь: выбор предмета в окне слота уходит в sheet:patch надетым', () => {
+  it('инвентарь: предмет из каталога попадает в рюкзак и надевается кликом перед сохранением', () => {
     render(<CharacterSheetModal open onClose={vi.fn()} />);
     fireEvent.click(screen.getByRole('button', { name: 'Инвентарь' }));
-    fireEvent.click(screen.getByTestId('inventory-slot-ring1'));
+    fireEvent.click(screen.getByTestId('inventory-add'));
     fireEvent.click(
       screen.getByTestId('inventory-picker').querySelector('[data-key="XDMG:Ring of Protection"]')!
     );
+    fireEvent.click(screen.getByTestId('inventory-item'));
     fireEvent.click(screen.getByRole('button', { name: 'Сохранить' }));
 
     const payload = emitted.find((e) => e.event === 'sheet:patch')!.payload as { sheet: CharacterSheet };

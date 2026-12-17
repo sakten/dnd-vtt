@@ -10,6 +10,7 @@ import {
   equippedSlotCounts,
   itemByKey,
   itemSlotCapacity,
+  itemUseEffectDef,
   ITEMS,
 } from './items';
 import { applyRest, autoResourceDefs, emptyResources, syncResources } from './resources';
@@ -37,15 +38,44 @@ const weapon = (id: string, weaponKey: string): AttackEntry => ({
 });
 
 describe('каталог предметов', () => {
-  it('25 предметов: уникальные ключи, слоты и механика', () => {
-    expect(ITEMS).toHaveLength(25);
-    expect(new Set(ITEMS.map((item) => item.key)).size).toBe(25);
+  it('41 предмет: 25 магических + 14 зелий + 2 гранаты, уникальные ключи и механика', () => {
+    expect(ITEMS).toHaveLength(41);
+    expect(new Set(ITEMS.map((item) => item.key)).size).toBe(41);
     const slots: ItemSlot[] = ['head', 'eyes', 'neck', 'cloak', 'hands', 'feet', 'belt', 'ring', 'held', 'trinket'];
+    const potions = ITEMS.filter((item) => item.consumable === 'potion');
+    expect(potions).toHaveLength(14);
+    expect(potions.filter((item) => item.use?.heal)).toHaveLength(4);
+    expect(potions.filter((item) => item.use?.effect?.modifiers?.some((m) => m.mode === 'resistance'))).toHaveLength(10);
+    const grenades = ITEMS.filter((item) => item.consumable === 'grenade');
+    expect(grenades).toHaveLength(2);
+    expect(grenades.every((item) => item.rarity === 'uncommon' && item.use?.cost === 'action' && item.use?.throw)).toBe(true);
+    expect(itemByKey('XDMG:Fragmentation Grenade')?.use?.throw).toMatchObject({
+      rangeFeet: 60,
+      area: { shape: 'sphere', size: 20 },
+      save: { ability: 'dex', dc: 15, half: true },
+      damage: { dice: '5d6', types: ['piercing'] },
+    });
+    expect(itemByKey('XDMG:Smoke Grenade')?.use?.throw?.zone).toEqual({
+      durationRounds: 10,
+      flags: { obscured: 'heavy' },
+      name: 'Smoke Grenade',
+    });
     for (const item of ITEMS) {
       expect(item.key).toMatch(/^XDMG:/);
-      expect(slots).toContain(item.slot);
       expect(item.name).toBeTruthy();
       expect(item.description).toBeTruthy();
+      if (item.consumable) {
+        expect(item.slot).toBeUndefined();
+        if (item.consumable === 'grenade') {
+          expect(item.use?.throw?.rangeFeet).toBe(60);
+          expect(item.use?.throw?.area).toEqual({ shape: 'sphere', size: 20 });
+          continue;
+        }
+        expect(item.use?.cost).toBe('bonus');
+        expect(item.use?.heal || item.use?.effect?.modifiers?.length).toBeTruthy();
+        continue;
+      }
+      expect(slots).toContain(item.slot);
       const mechanics = item.mechanics;
       const hasEffect =
         (mechanics.modifiers?.length ?? 0) > 0 ||
@@ -57,6 +87,11 @@ describe('каталог предметов', () => {
       expect(hasEffect, item.key).toBe(true);
     }
     expect(itemByKey('XDMG:Cloak of Protection')?.slot).toBe('cloak');
+    expect(itemByKey('XDMG:Potion of Healing')?.use?.heal).toBe('2d4 + 2');
+    expect(itemUseEffectDef(itemByKey('XDMG:Potion of Fire Resistance')!)).toMatchObject({
+      duration: { type: 'rounds', rounds: 600 },
+      modifiers: [{ target: 'damage', mode: 'resistance', filter: { damageType: 'fire' } }],
+    });
     expect(itemByKey('missing')).toBeUndefined();
   });
 
@@ -103,6 +138,21 @@ describe('нормализация инвентаря', () => {
     });
     expect(sheet.inventory).toEqual([{ id: 'i1', key: 'XDMG:Periapt of Proof against Poison', equipped: true }]);
     expect(normalizeSheet({ name: 'Тест', inventory: [{ id: 'x', key: 'bad' }] }).inventory).toBeUndefined();
+  });
+
+  it('расходники: стопка qty и уникальные слоты пояса; экипировка игнорирует qty/beltSlot', () => {
+    const inventory = normalizeInventory([
+      { id: 'p1', key: 'XDMG:Potion of Healing', qty: 3, beltSlot: 1 },
+      { id: 'p2', key: 'XDMG:Potion of Greater Healing', qty: 0, beltSlot: 1 },
+      { id: 'p3', key: 'XDMG:Potion of Fire Resistance', beltSlot: 2, equipped: true },
+      { id: 'c1', key: 'XDMG:Cloak of Protection', qty: 5, beltSlot: 2, equipped: true },
+    ]);
+    expect(inventory).toEqual([
+      { id: 'p1', key: 'XDMG:Potion of Healing', qty: 3, beltSlot: 1 },
+      { id: 'p2', key: 'XDMG:Potion of Greater Healing', qty: 1 },
+      { id: 'p3', key: 'XDMG:Potion of Fire Resistance', qty: 1, beltSlot: 2 },
+      { id: 'c1', key: 'XDMG:Cloak of Protection', equipped: true },
+    ]);
   });
 });
 
