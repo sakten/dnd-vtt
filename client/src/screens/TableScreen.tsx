@@ -12,6 +12,8 @@ import RoomSettingsModal from '../components/RoomSettingsModal';
 import OptionalRulesModal from '../components/OptionalRulesModal';
 import TokenMenu from '../components/TokenMenu';
 import DoorMenu from '../components/DoorMenu';
+import ChestMenu from '../components/ChestMenu';
+import ChestModal from '../components/ChestModal';
 import FogPanel from '../components/FogPanel';
 import WallsPanel from '../components/WallsPanel';
 import LightPanel from '../components/LightPanel';
@@ -76,6 +78,8 @@ export default function TableScreen() {
       {optionalRulesOpen && <OptionalRulesModal />}
       <TokenMenu />
       <DoorMenu />
+      <ChestMenu />
+      <ChestModal />
       <RollOverlay />
       <CritOverlay />
     </div>

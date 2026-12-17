@@ -5,8 +5,8 @@ import type { SpellFxPayload } from '../domain/fx';
 import type { CombatState } from '../domain/combat';
 import type { Player, RollAnimPayload, RoomView, OptionalRules } from '../domain/room';
 import type { SpellDef } from '../domain/spell';
-import type { ItemDef } from '../domain/items';
-import type { FogState, GridSettings, LightArea, MapInfo, MapLight, VisionSettings, Wall, DrawStroke, DeploymentSettings } from '../domain/scene';
+import type { ChestContents, ItemDef } from '../domain/items';
+import type { Chest, FogState, GridSettings, LightArea, MapInfo, MapLight, VisionSettings, Wall, DrawStroke, DeploymentSettings } from '../domain/scene';
 import type { CharacterSheet, PlayerResources } from '../domain/sheet';
 import type { LibraryItem, Token, TokenFields } from '../domain/token';
 
@@ -40,6 +40,10 @@ export interface ServerToClientEvents {
   'map:bring': (payload: { activeMapId: string }) => void;
   'fog:update': (payload: { mapId: string; fog: FogState }) => void;
   'walls:update': (payload: { mapId: string; walls: Wall[] }) => void;
+  /** Сундуки карты (состояние/настройки/удаление; содержимое сюда не входит). */
+  'chests:update': (payload: { mapId: string; chests: Chest[] }) => void;
+  /** Содержимое сундука изменилось: открытые окна перезапрашивают его через chest:view. */
+  'chest:changed': (payload: { mapId: string; chestId: string }) => void;
   'vision:update': (payload: { mapId: string; vision: VisionSettings }) => void;
   'areas:update': (payload: { mapId: string; lightAreas: LightArea[] }) => void;
   /** Размещённые DM источники света карты. */
@@ -140,6 +144,31 @@ export interface ClientToServerEvents {
   'draw:stroke': (payload: DrawStroke) => void;
   /** Настройки двери (только DM): «только для ведущего» и Сл взлома. */
   'door:update': (payload: { mapId: string; wallId: string; patch: { dmOnly?: boolean; pickDc?: number } }) => void;
+  /** Поставить сундук на клетку (только DM). */
+  'chest:add': (payload: { mapId: string; x: number; y: number }) => void;
+  /** Удалить сундук (только DM). */
+  'chest:remove': (payload: { mapId: string; chestId: string }) => void;
+  /** Настройки сундука (только DM): «только для ведущего» и Сл взлома. */
+  'chest:update': (payload: { mapId: string; chestId: string; patch: { dmOnly?: boolean; pickDc?: number } }) => void;
+  /** Открыть/закрыть сундук (DM — всегда; игрок — только закрыть→открыть, рядом и вне боя). */
+  'chest:toggle': (payload: { mapId: string; chestId: string; advantage?: 'a' | 'd' }) => void;
+  /** Содержимое сундука: DM — всегда, игрок — по открытому сундуку с соседней клетки вне боя. */
+  'chest:view': (payload: { mapId: string; chestId: string }, cb: Ack<{ contents: ChestContents }>) => void;
+  /** Забрать стопку или всё содержимое в лист персонажа. */
+  'chest:take': (
+    payload: { mapId: string; chestId: string; itemId?: string; all?: boolean },
+    cb: Ack<{ contents: ChestContents }>
+  ) => void;
+  /** DM кладёт предмет в сундук (с количеством для стопки). */
+  'chest:put': (
+    payload: { mapId: string; chestId: string; itemKey: string; qty?: number },
+    cb: Ack<{ contents: ChestContents }>
+  ) => void;
+  /** DM убирает предмет из сундука. */
+  'chest:removeItem': (
+    payload: { mapId: string; chestId: string; itemId: string },
+    cb: Ack<{ contents: ChestContents }>
+  ) => void;
   'player:remove': (payload: { id: string }) => void;
   'token:create': (payload: { mapId: string; libraryItemId: string; x: number; y: number }) => void;
   'token:move': (payload: { mapId: string; id: string; x: number; y: number }) => void;

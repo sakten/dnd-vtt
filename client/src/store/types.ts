@@ -4,6 +4,8 @@ import type {
   ChatMessage,
   PromptOffer,
   PromptResponse,
+  Chest,
+  ChestContents,
   DrawStroke,
   DeploymentSettings,
   ErrorPayload,
@@ -85,6 +87,14 @@ export interface DeploymentMode {
 /** Штрих рисования в сторе: когда исчезнет (performance.now). */
 export interface MapStroke extends DrawStroke {
   expiresAt: number;
+}
+
+/** Открытое окно содержимого сундука (содержимое приходит только по запросу с сервера). */
+export interface ChestModalState {
+  mapId: string;
+  chestId: string;
+  contents: ChestContents;
+  busy: boolean;
 }
 
 export interface MovingToken {
@@ -177,6 +187,12 @@ export interface GameState {
   tokenMenuId: string | null;
   /** Дверь, у которой открыт мини-UI (id стены). */
   doorMenuId: string | null;
+  /** Сундук, у которого открыт мини-UI. */
+  chestMenuId: string | null;
+  /** Режим установки сундука (DM): следующий клик по карте ставит сундук. */
+  chestPlace: boolean;
+  /** Открытое окно содержимого сундука. */
+  chestModal: ChestModalState | null;
   fogMode: FogMode;
   wallsMode: WallsMode;
   lightMode: LightMode;
@@ -295,6 +311,22 @@ export interface GameState {
   removeCustomSpell: (key: string) => void;
   setTokenMenu: (id: string | null) => void;
   setDoorMenu: (id: string | null) => void;
+  onChestsUpdate: (payload: { mapId: string; chests: Chest[] }) => void;
+  onChestChanged: (payload: { mapId: string; chestId: string }) => void;
+  addChest: (mapId: string, x: number, y: number) => void;
+  removeChest: (mapId: string, chestId: string) => void;
+  updateChest: (mapId: string, chestId: string, patch: { dmOnly?: boolean; pickDc?: number }) => void;
+  /** Открыть/закрыть сундук на активной карте (права проверит сервер). */
+  toggleChest: (chestId: string) => void;
+  setChestMenu: (id: string | null) => void;
+  setChestPlace: (active: boolean) => void;
+  /** Запросить содержимое сундука и открыть окно (игроку — только открытый рядом). */
+  openChestView: (mapId: string, chestId: string) => void;
+  closeChestModal: () => void;
+  takeChestItem: (itemId: string) => void;
+  takeAllChestItems: () => void;
+  putChestItem: (itemKey: string, qty?: number) => void;
+  removeChestItem: (itemId: string) => void;
   setFogMode: (patch: Partial<FogMode>) => void;
   updateFog: (mapId: string, fog: FogState) => void;
   setWallsMode: (patch: Partial<WallsMode>) => void;

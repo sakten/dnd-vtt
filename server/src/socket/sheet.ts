@@ -17,46 +17,60 @@ import { rejectIfReaction } from './guards';
 import { syncItemEffects } from './itemEffects';
 import { playerScope } from './scope';
 
+/**
+ * Сохранить нормализованный лист персонажа: имя, ресурсы, эффекты предметов/черт.
+ * Возвращает изменённых персонажей (для рассылки токенов); события листа шлют вызывающие.
+ */
+export function saveCharacterSheet(
+  ctx: ConnCtx,
+  room: Room,
+  playerId: string,
+  normalized: CharacterSheet
+): ReturnType<ConnCtx['manager']['characterTokens']> {
+  const previous = room.sheets[playerId];
+  room.sheets[playerId] = normalized;
+  // Имя персонажа из листа — в имя игрока в списке комнаты.
+  const charName = normalized.name.trim();
+  const selfPlayer = room.players.find((p) => p.id === playerId);
+  if (selfPlayer && charName && selfPlayer.name !== charName) {
+    selfPlayer.name = charName.slice(0, 30);
+  }
+  const mode = ctx.classIdentity(previous?.classes) === ctx.classIdentity(normalized.classes) ? 'soft' : 'full';
+  const prevRes = room.resources[playerId];
+  const synced = syncResources(
+    prevRes ?? emptyResources(),
+    normalized.classes,
+    sheetMods(effectiveAbilities(normalized)),
+    mode,
+    normalized.choices,
+    normalized.race,
+    normalized.inventory
+  );
+  const hpMax = effectiveCharacterMaxHp(normalized);
+  synced.hp = {
+    ...synced.hp,
+    max: hpMax,
+    current: prevRes ? synced.hp.current : hpMax,
+  };
+  room.resources[playerId] = synced;
+  // Сначала учитываем уже висящие maxHp-эффекты (Aid и т.п.), затем
+  // добавляем/снимаем фичевые эффекты: иначе их бонус посчитается дважды.
+  ctx.manager.syncCharacterMaxHp(room, playerId);
+  const changed = ctx.manager.characterTokens(room, playerId);
+  for (const c of changed) {
+    syncFeatureEffects(ctx, room, c.mapId, c.token, normalized.classes, normalized.choices, normalized.race);
+    syncItemEffects(ctx, room, c.mapId, c.token, normalized.inventory);
+  }
+  ctx.manager.syncCharacterMaxHp(room, playerId);
+  return changed;
+}
+
 export function registerSheetHandlers(ctx: ConnCtx) {
-  const { socket, manager, emitChanged, classIdentity } = ctx;
+  const { socket, emitChanged } = ctx;
 
   /** Общая часть сохранения листа: имя, ресурсы, эффекты, рассылка. */
   const applySheet = (room: Room, playerId: string, normalized: CharacterSheet) => {
-    const previous = room.sheets[playerId];
-    room.sheets[playerId] = normalized;
-    // Имя персонажа из листа — в имя игрока в списке комнаты.
-    const charName = normalized.name.trim();
-    const selfPlayer = room.players.find((p) => p.id === playerId);
-    if (selfPlayer && charName && selfPlayer.name !== charName) {
-      selfPlayer.name = charName.slice(0, 30);
-    }
-    const mode = classIdentity(previous?.classes) === classIdentity(normalized.classes) ? 'soft' : 'full';
-    const prevRes = room.resources[playerId];
-    const synced = syncResources(
-      prevRes ?? emptyResources(),
-      normalized.classes,
-      sheetMods(effectiveAbilities(normalized)),
-      mode,
-      normalized.choices,
-      normalized.race,
-      normalized.inventory
-    );
-    const hpMax = effectiveCharacterMaxHp(normalized);
-    synced.hp = {
-      ...synced.hp,
-      max: hpMax,
-      current: prevRes ? synced.hp.current : hpMax,
-    };
-    room.resources[playerId] = synced;
-    // Сначала учитываем уже висящие maxHp-эффекты (Aid и т.п.), затем
-    // добавляем/снимаем фичевые эффекты: иначе их бонус посчитается дважды.
-    manager.syncCharacterMaxHp(room, playerId);
-    const changed = manager.characterTokens(room, playerId);
-    for (const c of changed) {
-      syncFeatureEffects(ctx, room, c.mapId, c.token, normalized.classes, normalized.choices, normalized.race);
-      syncItemEffects(ctx, room, c.mapId, c.token, normalized.inventory);
-    }
-    manager.syncCharacterMaxHp(room, playerId);
+    const changed = saveCharacterSheet(ctx, room, playerId, normalized);
     socket.emit('sheet:update', { sheet: normalized });
     ctx.emitResources(room, playerId);
     emitChanged(room, changed);

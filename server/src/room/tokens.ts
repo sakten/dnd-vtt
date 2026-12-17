@@ -42,6 +42,7 @@ export function addMap(
     id: randomUUID(),
     tokens: [],
     zones: [],    walls: [],
+    chests: [],
     vision: { los: false, darkness: false },
     lightAreas: [],
     lights: [],

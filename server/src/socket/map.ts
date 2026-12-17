@@ -183,7 +183,14 @@ export function registerMapHandlers(ctx: ConnCtx) {
           token.y = snapToGrid(token.y, next.offsetY, next.size, token.cells);
         }
       }
+      if (next.snap) {
+        for (const chest of map.chests ?? []) {
+          chest.x = snapToGrid(chest.x, next.offsetX, next.size, 1);
+          chest.y = snapToGrid(chest.y, next.offsetY, next.size, 1);
+        }
+      }
       broadcast('grid:update', { mapId, grid: next });
+      if (map.chests?.length) broadcastAll('chests:update', { mapId, chests: map.chests });
       for (const token of map.tokens) emitToken(room, 'token:update', map.id, token);
     });
 

@@ -17,6 +17,12 @@
 
 Источники света: `lights:update` (`server/src/socket/map.ts`), `MapLight`/`MAX_MAP_LIGHTS` (`shared/src/domain/scene.ts`), клиент `LightLayer.tsx`; `LightPanel` — готовые источники (свеча/факел/фонарь/костёр) и области тьмы/мглы. Маркеры источников видны игрокам над туманом, но под вуалью обзора.
 
+Сундуки (`MapInfo.chests`, `Chest`): DM ставит объект 1×1 (`chest:add`/`chest:remove`/`chest:update`), внутри сетка 4×4 (`CHEST_SLOTS`,
+`shared/src/rules/chests.ts`) со стопками; инвентарь хранится на сервере (`Room.chestItems`, persists отдельно от `RoomState`) и отдаётся только по `chest:view`
+(DM — всегда; игрок — открытый сундук с соседней клетки, вне боя; `chest:toggle`/`chest:take`/`chest:put`/`chest:removeItem`). Закрывает только DM;
+игроки забирают (`chest:take` в лист персонажа), DM кладёт/убирает; блокируют движение (`planWalk`), но не обзор; клиент — `ChestView.tsx`, `ChestMenu.tsx`,
+`ChestModal.tsx`, кнопка тулбара «Сундук».
+
 Расстановка: `MapInfo.deployment` (`enabled` + прямоугольные зоны, лимит 20) нормализуется в `normalize/scene.ts`; `deployment:update` — только DM.
 `DeploymentPanel` включает галку «скрывать карту до расстановки» и рисует зоны (`lib/useDeploymentBrush.ts`).
 `lib/deployment.ts` скрывает карту игроку, у которого нет своего токена на карте, но есть доступный токен в библиотеке;

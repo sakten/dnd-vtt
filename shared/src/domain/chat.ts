@@ -38,9 +38,14 @@ export interface AttackSource {
   sourceKey?: string;
 }
 
+/** Известные субъекты бросков, локализуемые на клиенте (RU/EN). */
+export type RollSubjectKey = 'chestPick' | 'doorPick';
+
 export interface RollLabelParams {
   /** Название атаки/спасброска/проверки (для атак — с префиксом источника). */
   subject?: string;
+  /** Ключ локализуемого субъекта; клиент переводит его по i18n, `subject` — fallback. */
+  subjectKey?: RollSubjectKey;
   distanceFeet?: number;
   hit?: 'hit' | 'miss';
   disadvantage?: 'adjacent' | 'long';

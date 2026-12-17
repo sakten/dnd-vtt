@@ -3,6 +3,7 @@ import { DEFAULT_GRID } from 'shared/domain';
 import type { GameState } from './types';
 import { createRoomSlice } from './slices/room';
 import { createMapSlice } from './slices/maps';
+import { createChestSlice } from './slices/chests';
 import { createLibrarySlice } from './slices/library';
 import { createCombatSlice } from './slices/combat';
 import { createActionSlice } from './slices/actions';
@@ -22,6 +23,7 @@ import { createSettingsSlice } from './slices/settings';
 export const useGameStore = create<GameState>()((set, get) => ({
   ...createRoomSlice(set, get),
   ...createMapSlice(set, get),
+  ...createChestSlice(set, get),
   ...createLibrarySlice(set, get),
   ...createCombatSlice(set, get),
   ...createActionSlice(set, get),
@@ -73,6 +75,9 @@ export const useGameStore = create<GameState>()((set, get) => ({
     optionalRulesOpen: false,
     tokenMenuId: null,
     doorMenuId: null,
+    chestMenuId: null,
+    chestPlace: false,
+    chestModal: null,
     fogMode: { active: false, tool: 'brush', action: 'hide', brush: 2 },
     wallsMode: { active: false, tool: 'wall', start: null },
     lightMode: { active: false, kind: 'darkness', place: null },

@@ -4,6 +4,7 @@ import { registerAdminHandlers } from './socket/admin';
 import { registerRoomHandlers } from './socket/room';
 import { registerMapHandlers } from './socket/map';
 import { registerDoorHandlers } from './socket/doors';
+import { registerChestHandlers } from './socket/chests';
 import { registerDrawHandlers } from './socket/draw';
 import { registerLibraryHandlers } from './socket/library';
 import { registerCombatHandlers } from './socket/combat';
@@ -30,6 +31,7 @@ export function registerHandlers(ctx: ConnCtx) {
   registerRoomHandlers(ctx);
   registerMapHandlers(ctx);
   registerDoorHandlers(ctx);
+  registerChestHandlers(ctx);
   registerDrawHandlers(ctx);
   registerLibraryHandlers(ctx);
   registerCombatHandlers(ctx);

@@ -150,7 +150,12 @@ export function registerDoorHandlers(ctx: ConnCtx) {
           author: actor.name,
           roll,
           kind: 'check',
-          params: { subject: 'Взлом двери', dc, checkOutcome: success ? 'success' : 'fail' },
+          params: {
+            subject: 'Взлом двери',
+            subjectKey: 'doorPick',
+            dc,
+            checkOutcome: success ? 'success' : 'fail',
+          },
         });
         maybeRollAnim(ctx, roll);
         if (!success) return;

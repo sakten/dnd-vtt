@@ -331,6 +331,7 @@ describe('RoomManager ход', () => {
               }),
             ],
             zones: [],            walls: [],
+            chests: [],
             vision: { los: false, darkness: false },
             lightAreas: [],
             lights: [],

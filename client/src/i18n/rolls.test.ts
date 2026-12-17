@@ -35,4 +35,19 @@ describe('rollLabelText (i18n)', () => {
     expect(rollMessageLabel({ rollKind: 'damage', labelParams: { subject: 'Топор' }, label: 'Старое' })).toBe('Урон: Топор');
     expect(rollMessageLabel({ label: 'Атака: Меч' })).toBe('Атака: Меч');
   });
+
+  it('subjectKey локализует «Взлом сундука»/«Взлом двери» на RU и EN', () => {
+    setLocale('ru');
+    expect(rollLabelText('check', { subject: 'Взлом сундука', subjectKey: 'chestPick', dc: 15, checkOutcome: 'success' })).toBe(
+      'Проверка: Взлом сундука · Сл 15 — Успех'
+    );
+    setLocale('en');
+    expect(rollLabelText('check', { subject: 'Взлом сундука', subjectKey: 'chestPick', dc: 15, checkOutcome: 'success' })).toBe(
+      'Check: Lockpicking a chest · DC 15 — Success'
+    );
+    expect(rollLabelText('check', { subject: 'Взлом двери', subjectKey: 'doorPick', dc: 12, checkOutcome: 'fail' })).toBe(
+      'Check: Lockpicking a door · DC 12 — Failure'
+    );
+    setLocale('ru');
+  });
 });

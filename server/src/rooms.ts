@@ -111,6 +111,7 @@ export class RoomManager {
       players: [],
       nextZ: 0,
       resources: {},
+      chestItems: {},
       controllers: {},
       customSpecs: [],
       customItems: [],
@@ -140,6 +141,9 @@ export class RoomManager {
 
   removeMap(room: Room, id: string) {
     Tokens.removeMap(this, room, id);
+    for (const key of Object.keys(room.chestItems)) {
+      if (key.startsWith(`${id}:`)) delete room.chestItems[key];
+    }
   }
 
   renameMap(room: Room, id: string, name: string) {
@@ -588,7 +592,7 @@ export class RoomManager {
 
   /** Наружу — только `RoomState`: рантайм-поля комнаты (листы, ресурсы, nextZ) отсекаются. */
   toState(room: Room): RoomState {
-    const { sheets, resources, players, nextZ: _nextZ, ...rest } = room;
+    const { sheets, resources, players, nextZ: _nextZ, chestItems: _chestItems, ...rest } = room;
     return {
       ...rest,
       players: players.map((p) => {

@@ -2,6 +2,7 @@ import { useMemo } from 'react';
 import { Line, Rect, Group } from 'react-konva';
 import type { LightArea, MapInfo, Wall } from 'shared/domain';
 import DoorView from '../DoorView';
+import ChestView from '../ChestView';
 import type { CellRect, RectPreview } from '../../lib/fog';
 import { visibleWallPieces, type WallGrid } from '../../lib/wallRender';
 
@@ -79,6 +80,9 @@ export default function ObjectsLayer({
             listening={false}
           />
         ))}
+      {map?.chests?.map((c) => (
+        <ChestView key={c.id} chest={c} cellPx={cellPx} scale={viewScale} />
+      ))}
       {map?.walls.map((w) => {
         // Игрокам напрямую рисуются только двери; стены/стекло — ниже, по видимым клеткам.
         if (!isDm && w.kind !== 'door') return null;

@@ -1,5 +1,6 @@
 import {
   snapToGrid,
+  type Chest,
   type CombatState,
   type DeploymentSettings,
   type FogState,
@@ -74,6 +75,10 @@ export function setWalls(scene: Scene, mapId: string, walls: Wall[]): Scene {
   return updateMap(scene, mapId, (m) => ({ ...m, walls }));
 }
 
+export function setChests(scene: Scene, mapId: string, chests: Chest[]): Scene {
+  return updateMap(scene, mapId, (m) => ({ ...m, chests }));
+}
+
 export function setVision(scene: Scene, mapId: string, vision: VisionSettings): Scene {
   return updateMap(scene, mapId, (m) => ({ ...m, vision }));
 }
@@ -111,5 +116,14 @@ export function applyMapGrid(scene: Scene, mapId: string, grid: GridSettings): S
       }
       return resized;
     }),
+    chests: (m.chests ?? []).map((c) =>
+      grid.snap
+        ? {
+            ...c,
+            x: snapToGrid(c.x, grid.offsetX, grid.size, 1),
+            y: snapToGrid(c.y, grid.offsetY, grid.size, 1),
+          }
+        : c
+    ),
   }));
 }

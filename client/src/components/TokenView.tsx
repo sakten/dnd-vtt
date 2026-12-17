@@ -143,6 +143,7 @@ function TokenView({ token, ghost = false }: { token: Token; ghost?: boolean }) 
       mapWidth: map.width,
       mapHeight: map.height,
       walls: map.walls,
+      chests: map.chests ?? [],
       // Изгнанные (Banishment) клетку не держат — ходить можно сквозь них.
       tokens: map.tokens.filter((t) => !isBanished(t)),
       moverId: token.id,

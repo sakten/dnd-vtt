@@ -1,6 +1,7 @@
 import type { CharacterSheet, EffectInstance, Scene } from 'shared/domain';
 import { isRecord, normalizeLibraryItem, normalizeScene, normalizeSheet } from 'shared';
 import { syncChoiceDamage } from 'shared/automation';
+import { normalizeChestContents } from 'shared/rules';
 import type { Room } from './roomTypes';
 import type { PersistedRoom } from './room/state';
 import { isCustomSpellDef } from './customSpells';
@@ -107,6 +108,16 @@ export function hydrateRoom(p: PersistedRoom): Room {
       clearCharacterStats(token);
     }
   }
+  // Инвентари сундуков: только для существующих сундуков и с известными предметами.
+  const chestItems: Room['chestItems'] = {};
+  if (isRecord(p.chestItems)) {
+    const alive = new Set<string>();
+    for (const map of scene.maps) for (const chest of map.chests) alive.add(`${map.id}:${chest.id}`);
+    for (const [key, raw] of Object.entries(p.chestItems)) {
+      if (!alive.has(key)) continue;
+      chestItems[key] = normalizeChestContents(raw, customItems);
+    }
+  }
   const room: Room = {
     code: p.code,
     name:
@@ -133,6 +144,7 @@ export function hydrateRoom(p: PersistedRoom): Room {
       : [],
     nextZ: p.nextZ ?? 0,
     resources: isRecord(p.resources) ? p.resources : {},
+    chestItems,
     controllers,
     customSpecs: Array.isArray(p.customSpecs) ? p.customSpecs.filter(isCustomSpellDef).map(syncChoiceDamage) : [],
     customItems,

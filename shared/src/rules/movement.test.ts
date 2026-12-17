@@ -169,6 +169,14 @@ describe('planWalk', () => {
     expect(path?.feet).toBe(10);
   });
 
+  it('сундук блокирует свою клетку: маршрут обходит, цель на нём недоступна', () => {
+    const chest = { x: 75, y: 75 }; // клетка (1,1)
+    const around = planWalk({ ...base, from: { x: 25, y: 75 }, to: { x: 125, y: 75 }, chests: [chest] });
+    expect(around).not.toBeNull();
+    expect(around!.cells.some((c) => c.cx === 1 && c.cy === 1)).toBe(false);
+    expect(planWalk({ ...base, from: { x: 25, y: 75 }, to: { x: 75, y: 75 }, chests: [chest] })).toBeNull();
+  });
+
   it('2×2 идёт по пересечениям линий', () => {
     const path = planWalk({ ...base, cells: 2, from: { x: 100, y: 100 }, to: { x: 200, y: 100 } });
     expect(path).not.toBeNull();

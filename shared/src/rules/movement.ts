@@ -1,6 +1,6 @@
 import { gridDistanceFeet, type GridBox } from './combat';
 import type { ZoneInstance } from '../domain/automation';
-import { snapToGrid, type Wall } from '../domain/scene';
+import { snapToGrid, type Chest, type Wall } from '../domain/scene';
 import { areaCellKey, areaCellsSpread, cellCenter, footprintCells, footprintHits, pointCell, tokenCells, type AreaGrid } from './areas';
 import { crossesWalls } from './walls';
 import { wallsWithZones } from './zoneWalls';
@@ -338,6 +338,8 @@ export interface PlanWalkInput {
   mapWidth: number;
   mapHeight: number;
   walls: Wall[];
+  /** Сундуки карты: их клетки непроходимы (мешают только движению, не обзору). */
+  chests?: Pick<Chest, 'x' | 'y'>[];
   /** Все токены карты; ходок исключается по `moverId`. */
   tokens: PlanWalkMover[];
   moverId: string;
@@ -387,6 +389,11 @@ export function planWalk(input: PlanWalkInput): FoundPath | null {
   const difficult = new Set<string>();
   const costly = new Map<string, number>();
   const occupied = new Set<string>();
+  for (const chest of input.chests ?? []) {
+    const cell = pointCell(chest, grid);
+    const key = areaCellKey(cell.cx, cell.cy);
+    if (!own.has(key)) blocked.add(key);
+  }
   const passThroughUnits = input.passThroughUnits === true;
   for (const other of input.tokens) {
     if (other.id === input.moverId) continue;

@@ -1,6 +1,7 @@
 import type { ZoneInstance } from '../domain/automation';
+import { MAX_CHESTS_PER_MAP } from '../domain/items';
 import { DEFAULT_GRID, DEFAULT_VISION, MAX_DEPLOYMENT_AREAS, MAX_LIGHT_AREAS, MAX_MAP_LIGHTS, MAX_WALL_SEGMENTS } from '../domain/scene';
-import type { DeploymentArea, DeploymentSettings, FogState, GridSettings, LightArea, LightAreaKind, MapInfo, MapLight, Scene, VisionSettings, Wall, WallKind } from '../domain/scene';
+import type { Chest, DeploymentArea, DeploymentSettings, FogState, GridSettings, LightArea, LightAreaKind, MapInfo, MapLight, Scene, VisionSettings, Wall, WallKind } from '../domain/scene';
 import { normalizeCombatState } from './combat';
 import { isRecord } from './guards';
 import { normalizeToken } from './token';
@@ -149,6 +150,31 @@ export function normalizeWalls(raw: unknown): Wall[] {
   return out;
 }
 
+/** Нормализация сундуков: id, координаты, настройки как у дверей, лимит на карту. */
+export function normalizeChests(raw: unknown): Chest[] {
+  if (!Array.isArray(raw)) return [];
+  const out: Chest[] = [];
+  const seen = new Set<string>();
+  for (const item of raw.slice(0, MAX_CHESTS_PER_MAP)) {
+    if (!isRecord(item)) continue;
+    const id = String(item.id ?? '');
+    const x = Number(item.x);
+    const y = Number(item.y);
+    if (!id || seen.has(id) || ![x, y].every(Number.isFinite)) continue;
+    seen.add(id);
+    const pickDc = Number(item.pickDc);
+    out.push({
+      id,
+      x,
+      y,
+      ...(item.open === true ? { open: true } : {}),
+      ...(item.dmOnly === true ? { dmOnly: true } : {}),
+      ...(Number.isFinite(pickDc) && pickDc > 0 ? { pickDc: Math.min(40, Math.round(pickDc)) } : {}),
+    });
+  }
+  return out;
+}
+
 /** Полная нормализация карты: своя сетка, туман по ней, токены и бой. */
 export function normalizeMapInfo(
   raw: unknown,
@@ -173,6 +199,7 @@ export function normalizeMapInfo(
       ? source.zones.map(normalizeZone).filter((z): z is ZoneInstance => !!z)
       : [],
     walls: normalizeWalls(source.walls),
+    chests: normalizeChests(source.chests),
     vision: normalizeVision(source.vision),
     lightAreas: normalizeLightAreas(source.lightAreas),
     lights: normalizeMapLights(source.lights),

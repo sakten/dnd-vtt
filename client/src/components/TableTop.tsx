@@ -1,7 +1,7 @@
 import { lazy, Suspense, useEffect, useMemo, useRef, useState } from 'react';
 import { Stage, Layer } from 'react-konva';
 import Konva from 'konva';
-import type { AttackSource, Wall, ZoneInstance } from 'shared/domain';
+import type { AttackSource, Chest, Wall, ZoneInstance } from 'shared/domain';
 import { snapToGrid } from 'shared/domain';
 import {
   altitudeDiffers,
@@ -9,6 +9,7 @@ import {
   areaCells,
   attackRange,
   cellNearTargetFeet,
+  inChestReach,
   collectAttackSources,
   creatureTargetIssue,
   distanceWithAltitude,
@@ -126,6 +127,9 @@ export default function TableTop() {
   const wallStart = wallsMode.start;
   const updateWalls = useGameStore((s) => s.updateWalls);
   const lightMode = useGameStore((s) => s.lightMode);
+  const chestPlace = useGameStore((s) => s.chestPlace);
+  const setChestPlace = useGameStore((s) => s.setChestPlace);
+  const addChest = useGameStore((s) => s.addChest);
   const drawMode = useGameStore((s) => s.drawMode);
   const deploymentMode = useGameStore((s) => s.deploymentMode);
   const updateAreas = useGameStore((s) => s.updateAreas);
@@ -777,6 +781,32 @@ export default function TableTop() {
   const doorAt = (world: { x: number; y: number }): Wall | null =>
     activeMap?.walls.find((w) => w.kind === 'door' && distToSegment(world, w) <= 10 / view.scale) ?? null;
 
+  /** Сундук под курсором: его клетка 1×1 с центром в `chest.x/y`. */
+  const chestAt = (world: { x: number; y: number }): Chest | null => {
+    if (!activeMap?.chests?.length) return null;
+    const half = (activeMap.grid.size || 50) / 2;
+    return (
+      activeMap.chests.find(
+        (c) => Math.abs(world.x - c.x) <= half && Math.abs(world.y - c.y) <= half
+      ) ?? null
+    );
+  };
+
+  /** Есть ли у игрока подходящий токен на соседней с сундуком клетке (как на сервере). */
+  const playerChestReach = (chest: Chest): boolean => {
+    const st = useGameStore.getState();
+    const map = activeMapOf(st);
+    if (!map) return false;
+    const cell = map.grid.size || 50;
+    return map.tokens.some(
+      (t) =>
+        (t.isPlayerToken || t.canInteract) &&
+        !isBanished(t) &&
+        canControlWith(st, t) &&
+        inChestReach(t, chest, cell)
+    );
+  };
+
   /** Есть ли у игрока подходящий токен в 5 фт от двери (как на сервере). */
   const playerDoorReach = (door: Wall): boolean => {
     const st = useGameStore.getState();
@@ -804,6 +834,20 @@ export default function TableTop() {
     if (deploymentPending) return;
     // Правая/средняя кнопка не применяет действие (ПКМ в режиме прицела — отмена в onContextMenu).
     if (e.evt instanceof MouseEvent && e.evt.button !== 0) return;
+    if (chestPlace) {
+      if (!isDm || !activeMap) return;
+      const stage = e.target.getStage();
+      const pointer = stage?.getPointerPosition();
+      if (!stage || !pointer) return;
+      const world = toWorld(stage, pointer);
+      const mapGrid = activeMap.grid;
+      const x = snapToGrid(world.x, mapGrid.offsetX, mapGrid.size, 1);
+      const y = snapToGrid(world.y, mapGrid.offsetY, mapGrid.size, 1);
+      if (x < 0 || y < 0 || x > activeMap.width || y > activeMap.height) return;
+      addChest(activeMap.id, x, y);
+      setChestPlace(false);
+      return;
+    }
     if (wallsMode.active) {
       if (!isDm || e.evt.button !== 0) return;
       const stage = e.target.getStage();
@@ -841,29 +885,67 @@ export default function TableTop() {
       const st = useGameStore.getState();
       const stage = e.target.getStage();
       const pointer = stage?.getPointerPosition();
-      const door = stage && pointer ? doorAt(toWorld(stage, pointer)) : null;
+      const world = stage && pointer ? toWorld(stage, pointer) : null;
+      const chest = world ? chestAt(world) : null;
+      if (chest) {
+        st.setDoorMenu(null);
+        if (chest.open) {
+          // Открытый сундук: содержимое видит только тот, кто кликнул по нему с соседней клетки.
+          st.setChestMenu(null);
+          st.openChestView(activeMap.id, chest.id);
+          return;
+        }
+        if (chest.dmOnly || !playerChestReach(chest)) {
+          st.setChestMenu(null);
+          return;
+        }
+        if (chest.pickDc) st.setChestMenu(chest.id);
+        else {
+          st.setChestMenu(null);
+          st.toggleChest(chest.id);
+        }
+        return;
+      }
+      const door = world ? doorAt(world) : null;
       if (!door || door.dmOnly || !playerDoorReach(door)) {
         st.setDoorMenu(null);
+        st.setChestMenu(null);
         return;
       }
       // Незапертая дверь открывается кликом сразу; запертая — меню со взломом.
+      st.setChestMenu(null);
       if (door.pickDc) st.setDoorMenu(door.id);
       else st.toggleDoor(door.id);
       return;
     }
     if (isDm && activeMap && e.evt.button === 0 && !scatter && !fogMode.active && !lightMode.active) {
-      // Клик — открыть/закрыть (незапертую), ПКМ — мини-UI с настройками и удалением.
+      // Клик — открыть/закрыть (незапертую) / содержимое открытого сундука, ПКМ — мини-UI.
       const st = useGameStore.getState();
       const stage = e.target.getStage();
       const pointer = stage?.getPointerPosition();
       if (stage && pointer) {
-        const door = doorAt(toWorld(stage, pointer));
+        const world = toWorld(stage, pointer);
+        const chest = chestAt(world);
+        if (chest) {
+          st.setDoorMenu(null);
+          if (chest.open) {
+            st.setChestMenu(null);
+            st.openChestView(activeMap.id, chest.id);
+          } else {
+            st.setChestMenu(null);
+            st.toggleChest(chest.id);
+          }
+          return;
+        }
+        const door = doorAt(world);
         if (door) {
+          st.setChestMenu(null);
           if (door.pickDc) st.setDoorMenu(door.id);
           else st.toggleDoor(door.id);
           return;
         }
         st.setDoorMenu(null);
+        st.setChestMenu(null);
       }
     }
     if (aim) {
@@ -889,7 +971,7 @@ export default function TableTop() {
   return (
     <div
       ref={containerRef}
-      className={`table-top${aim || targeting || multiTarget || scatter || leapOffer ? ' targeting' : ''}${drawMode.active ? ' drawing' : ''}${doorHover ? ` door-${doorHover.state}` : ''}`}
+      className={`table-top${aim || targeting || multiTarget || scatter || leapOffer ? ' targeting' : ''}${drawMode.active ? ' drawing' : ''}${chestPlace ? ' chest-placing' : ''}${doorHover ? ` door-${doorHover.state}` : ''}`}
       data-testid="table-top"
       onDragOver={onDragOver}
       onDrop={onDrop}
@@ -902,7 +984,7 @@ export default function TableTop() {
           y={view.y}
           scaleX={view.scale}
           scaleY={view.scale}
-          draggable={!fogMode.active && !lightMode.active && !deploymentMode.draw && !aim && !multiTarget && !targeting && !scatter && !leapOffer && !drawMode.active}
+          draggable={!fogMode.active && !lightMode.active && !deploymentMode.draw && !aim && !multiTarget && !targeting && !scatter && !leapOffer && !drawMode.active && !chestPlace}
           onWheel={handleWheel}
           onDragMove={handleStageDrag}
           onDragEnd={handleStageDrag}
@@ -929,6 +1011,11 @@ export default function TableTop() {
             const pointer = stage?.getPointerPosition();
             if (!stage || !pointer) return;
             const p = toWorld(stage, pointer);
+            if (chestPlace) {
+              e.evt.preventDefault();
+              setChestPlace(false);
+              return;
+            }
             if (lightMode.active) {
               e.evt.preventDefault();
               const hit = activeMap.lightAreas.find(
@@ -945,11 +1032,20 @@ export default function TableTop() {
               return;
             }
             if (!wallsMode.active) {
-              // ПКМ по двери — мини-UI с настройками (ЛКМ теперь просто открывает/закрывает).
+              // ПКМ по двери/сундуку — мини-UI с настройками (ЛКМ просто открывает/закрывает).
+              const st = useGameStore.getState();
+              const chest = chestAt(p);
+              if (chest) {
+                e.evt.preventDefault();
+                st.setDoorMenu(null);
+                st.setChestMenu(chest.id);
+                return;
+              }
               const door = doorAt(p);
               if (door) {
                 e.evt.preventDefault();
-                useGameStore.getState().setDoorMenu(door.id);
+                st.setChestMenu(null);
+                st.setDoorMenu(door.id);
               }
               return;
             }

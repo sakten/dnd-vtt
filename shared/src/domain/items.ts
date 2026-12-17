@@ -154,3 +154,17 @@ export interface InventoryItem {
 
 export const MAX_INVENTORY_ITEMS = 100;
 export const MAX_ITEM_STACK = 999;
+
+/** Инвентарь сундука: сетка 4×4 ячейки, в каждой — стопка (расходники) или один предмет. */
+export const CHEST_GRID = 4;
+export const CHEST_SLOTS = CHEST_GRID * CHEST_GRID;
+export const MAX_CHESTS_PER_MAP = 200;
+
+export interface ChestSlotItem {
+  id: string;
+  key: string;
+  qty?: number;
+}
+
+/** Ячейки сундука фиксированной длины `CHEST_SLOTS`; `null` — пустая ячейка. */
+export type ChestContents = (ChestSlotItem | null)[];

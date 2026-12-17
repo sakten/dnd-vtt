@@ -18,14 +18,18 @@ export const createViewSlice: Slice<Pick<GameState, 'setView' | 'setViewport' | 
 
     setOptionalRulesOpen: (optionalRulesOpen) => set({ optionalRulesOpen }),
 
-    setFogMode: (patch) => set((s) => ({ fogMode: { ...s.fogMode, ...patch } })),
+    setFogMode: (patch) =>
+      set((s) => ({
+        fogMode: { ...s.fogMode, ...patch },
+        ...(patch.active === true ? { chestPlace: false } : {}),
+      })),
 
     setWallsMode: (patch) =>
       set((s) => {
         const wallsMode = { ...s.wallsMode, ...patch };
         // Выход из режима всегда завершает цепочку.
         if (patch.active === false) wallsMode.start = null;
-        return { wallsMode };
+        return { wallsMode, ...(patch.active === true ? { chestPlace: false } : {}) };
       }),
 
     setLightMode: (patch) =>
@@ -33,14 +37,14 @@ export const createViewSlice: Slice<Pick<GameState, 'setView' | 'setViewport' | 
         const lightMode = { ...s.lightMode, ...patch };
         // Выключили инструмент — сбрасываем и режим размещения источников.
         if (patch.active === false) lightMode.place = null;
-        return { lightMode };
+        return { lightMode, ...(patch.active === true ? { chestPlace: false } : {}) };
       }),
 
     setDeploymentMode: (patch) =>
       set((s) => {
         const deploymentMode = { ...s.deploymentMode, ...patch };
         if (patch.active === false) deploymentMode.draw = false;
-        return { deploymentMode };
+        return { deploymentMode, ...(patch.active === true ? { chestPlace: false } : {}) };
       }),
 
     setWallCandidates: (wallCandidates) => set({ wallCandidates }),

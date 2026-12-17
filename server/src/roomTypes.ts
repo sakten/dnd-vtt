@@ -1,4 +1,4 @@
-import type { CharacterSheet, Player, PlayerResources, RoomState } from 'shared/domain';
+import type { CharacterSheet, ChestContents, Player, PlayerResources, RoomState } from 'shared/domain';
 
 export interface RoomPlayer extends Player {
   socketId: string | null;
@@ -16,6 +16,8 @@ export interface Room extends Omit<RoomState, 'players'> {
   sheets: Record<string, CharacterSheet>;
   nextZ: number;
   resources: Record<string, PlayerResources>;
+  /** Инвентари сундуков (ключ `${mapId}:${chestId}`), только на сервере и на диске. */
+  chestItems: Record<string, ChestContents>;
 }
 
 

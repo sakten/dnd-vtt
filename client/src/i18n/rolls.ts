@@ -1,4 +1,4 @@
-import type { RollKind, RollLabelParams } from 'shared/domain';
+import type { RollKind, RollLabelParams, RollSubjectKey } from 'shared/domain';
 import { t, type MessageKey } from './index';
 import { damageLabel } from './domain';
 
@@ -9,6 +9,17 @@ const DEATH_OUTCOME_KEY: Record<NonNullable<RollLabelParams['outcome']>, Message
   fail: 'roll.death.fail',
 };
 
+const SUBJECT_KEY: Record<RollSubjectKey, MessageKey> = {
+  chestPick: 'roll.subject.chestPick',
+  doorPick: 'roll.subject.doorPick',
+};
+
+/** Субъект броска: локализуемый ключ важнее готовой строки-фолбэка с сервера. */
+function subjectText(params: RollLabelParams, fallback = ''): string {
+  if (params.subjectKey) return t(SUBJECT_KEY[params.subjectKey]);
+  return params.subject ?? fallback;
+}
+
 /** Готовый текст метки броска из структурных полей (i18n). */
 export function rollLabelText(kind: RollKind, params: RollLabelParams = {}): string {
   switch (kind) {
@@ -16,7 +27,7 @@ export function rollLabelText(kind: RollKind, params: RollLabelParams = {}): str
     case 'damage':
     case 'heal': {
       const head = t(kind === 'attack' ? 'roll.attack' : kind === 'heal' ? 'roll.heal' : 'roll.damage');
-      let out = t('roll.labelSubject', { head, subject: params.subject ?? head });
+      let out = t('roll.labelSubject', { head, subject: subjectText(params, head) });
       if (typeof params.distanceFeet === 'number') out = t('roll.distance', { label: out, feet: Math.round(params.distanceFeet) });
       if (params.disadvantage) {
         const reason = t(params.disadvantage === 'adjacent' ? 'roll.adjacent' : 'roll.long');
@@ -35,12 +46,12 @@ export function rollLabelText(kind: RollKind, params: RollLabelParams = {}): str
       return out;
     }
     case 'save': {
-      let out = t('roll.save', { subject: params.subject ?? '' });
+      let out = t('roll.save', { subject: subjectText(params) });
       if (params.saveOutcome) out = t(params.saveOutcome === 'success' ? 'roll.success' : 'roll.fail', { label: out });
       return out;
     }
     case 'check': {
-      let out = t('roll.check', { subject: params.subject ?? '' });
+      let out = t('roll.check', { subject: subjectText(params) });
       if (typeof params.dc === 'number') out = t('roll.dc', { label: out, dc: params.dc });
       if (params.checkOutcome) out = t(params.checkOutcome === 'success' ? 'roll.success' : 'roll.fail', { label: out });
       return out;
@@ -53,7 +64,7 @@ export function rollLabelText(kind: RollKind, params: RollLabelParams = {}): str
       });
     case 'plain':
     default:
-      return params.subject ?? '';
+      return subjectText(params);
   }
 }
 

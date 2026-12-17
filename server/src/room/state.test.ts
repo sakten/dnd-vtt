@@ -19,6 +19,7 @@ describe('toPersistedRoom', () => {
     expect(Object.keys(persisted).sort()).toEqual(
       [
         'chat',
+        'chestItems',
         'code',
         'controllers',
         'customItems',

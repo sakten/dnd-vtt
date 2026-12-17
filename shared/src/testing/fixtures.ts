@@ -64,6 +64,7 @@ export function makeMap(id: string, tokens: Token[] = [], grid: GridSettings = D
     height: 500,
     tokens,
     zones: [],    walls: [],
+    chests: [],
     vision: { los: false, darkness: false },
     lightAreas: [],
     lights: [],

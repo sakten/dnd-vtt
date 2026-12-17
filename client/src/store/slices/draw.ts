@@ -37,7 +37,11 @@ export const createDrawSlice: Slice<DrawState> = (set, get) => {
     drawMode: { active: false, color: DEFAULT_DRAW_COLOR },
     strokes: [],
 
-    setDrawMode: (patch) => set((s) => ({ drawMode: { ...s.drawMode, ...patch } })),
+    setDrawMode: (patch) =>
+      set((s) => ({
+        drawMode: { ...s.drawMode, ...patch },
+        ...(patch.active === true ? { chestPlace: false } : {}),
+      })),
 
     // Свой штрих: локально сразу (без ожидания эха), остальным — через сервер.
     commitStroke: (points) => {

@@ -1,6 +1,7 @@
 import type {
   CharacterSheet,
   ChatMessage,
+  ChestContents,
   LibraryItem,
   OptionalRules,
   Player,
@@ -30,6 +31,8 @@ export interface PersistedRoom {
   players: PersistedRoomPlayer[];
   nextZ: number;
   resources?: Record<string, PlayerResources>;
+  /** Инвентари сундуков по ключу `${mapId}:${chestId}` (в снимок комнаты не входят). */
+  chestItems?: Record<string, ChestContents>;
   controllers?: Record<string, string>;
   customSpecs: SpellDef[];
   customItems: ItemDef[];
@@ -56,6 +59,7 @@ export function toPersistedRoom(room: Room): PersistedRoom {
     })),
     nextZ: room.nextZ,
     resources: room.resources,
+    chestItems: room.chestItems,
     controllers: room.controllers,
     customSpecs: room.customSpecs,
     customItems: room.customItems,

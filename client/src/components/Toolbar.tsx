@@ -21,6 +21,8 @@ export default function Toolbar() {
   const setDeploymentMode = useGameStore((s) => s.setDeploymentMode);
   const drawActive = useGameStore((s) => s.drawMode.active);
   const setDrawMode = useGameStore((s) => s.setDrawMode);
+  const chestPlace = useGameStore((s) => s.chestPlace);
+  const setChestPlace = useGameStore((s) => s.setChestPlace);
   const setVisionModalOpen = useGameStore((s) => s.setVisionModalOpen);
   const setBestiaryOpen = useGameStore((s) => s.setBestiaryOpen);
   const combatActive = useGameStore((s) => activeMapOf(s)?.combat.active ?? false);
@@ -113,6 +115,17 @@ export default function Toolbar() {
           }}
         >
           {t('ui.toolbar.light')}
+        </button>
+      )}
+      {isDm && (
+        <button
+          className={chestPlace ? 'active' : ''}
+          title={t('ui.toolbar.chestTitle')}
+          disabled={!hasMap}
+          data-testid="toolbar-chest"
+          onClick={() => setChestPlace(!chestPlace)}
+        >
+          {t('ui.toolbar.chest')}
         </button>
       )}
       {isDm && (
