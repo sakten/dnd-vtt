@@ -9,6 +9,7 @@ import type {
   ErrorPayload,
   FogState,
   GridSettings,
+  ItemDef,
   LibraryItem,
   LightArea,
   LightAreaKind,
@@ -143,6 +144,8 @@ export interface GameState {
   optionalRules: OptionalRules;
   /** Кастомные заклинания комнаты (`CUSTOM:`, R16 срез 5) — видны всем игрокам. */
   customSpecs: SpellDef[];
+  /** Кастомные предметы комнаты (зелья конструктора, `CUSTOM:`) — видны всем игрокам. */
+  customItems: ItemDef[];
   players: Player[];
   scene: Scene;
   viewMapId: string | null;
@@ -377,6 +380,9 @@ export interface GameState {
   onRoomRenamed: (payload: Parameters<ServerToClientEvents['room:renamed']>[0]) => void;
   onRoomSettings: (payload: Parameters<ServerToClientEvents['room:settings']>[0]) => void;
   onCustomSpecs: (customSpecs: SpellDef[]) => void;
+  onCustomItems: (customItems: ItemDef[]) => void;
+  importCustomItem: (json: string) => void;
+  removeCustomItem: (key: string) => void;
   onRoomClosed: (message: string) => void;
   onPlayersUpdate: (players: Player[]) => void;
   onMapsUpdate: (payload: Parameters<ServerToClientEvents['maps:update']>[0]) => void;

@@ -48,6 +48,7 @@ export const useGameStore = create<GameState>()((set, get) => ({
     testMode: false,
     optionalRules: { surrounded: false, fogSight: 0 },
     customSpecs: [],
+    customItems: [],
     players: [],
     scene: { maps: [], activeMapId: null, grid: { ...DEFAULT_GRID } },
     viewMapId: null,

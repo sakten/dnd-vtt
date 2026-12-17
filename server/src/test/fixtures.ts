@@ -44,6 +44,7 @@ function baseRoom(tokens: Token[], controllers: Record<string, string>, combat =
     resources: {},
     controllers,
     customSpecs: [],
+    customItems: [],
     testMode: false,
     optionalRules: { surrounded: false, fogSight: 0 },
   };

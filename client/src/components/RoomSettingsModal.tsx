@@ -1,10 +1,11 @@
 import { useEffect, useState } from 'react';
-import type { SpellDef } from 'shared/domain';
+import type { ItemDef, SpellDef } from 'shared/domain';
 import { useGameStore } from '../store/useGameStore';
 import { t } from '../i18n';
 import { blankRecord } from '../lib/spellConstructor';
 import { CheckboxRow } from './Field';
 import Modal from './Modal';
+import PotionConstructorModal from './PotionConstructorModal';
 import SpellConstructorModal from './SpellConstructorModal';
 
 /** Состояние конструктора: черновик, фиксация ключа и стартовый экран. */
@@ -29,13 +30,16 @@ function downloadSpell(def: SpellDef) {
 export default function RoomSettingsModal() {
   const testMode = useGameStore((s) => s.testMode);
   const customSpecs = useGameStore((s) => s.customSpecs);
+  const customItems = useGameStore((s) => s.customItems);
   const apply = useGameStore((s) => s.setRoomSettings);
   const importCustom = useGameStore((s) => s.importCustomSpell);
   const removeCustom = useGameStore((s) => s.removeCustomSpell);
+  const removeCustomItem = useGameStore((s) => s.removeCustomItem);
   const close = useGameStore((s) => s.setRoomSettingsOpen);
   const [draft, setDraft] = useState(testMode);
   const [customJson, setCustomJson] = useState('');
   const [editor, setEditor] = useState<EditorState | null>(null);
+  const [potionEditor, setPotionEditor] = useState<{ item: ItemDef | null } | null>(null);
 
   useEffect(() => {
     setDraft(testMode);
@@ -97,6 +101,33 @@ export default function RoomSettingsModal() {
         </button>
       </section>
 
+      <section className="room-custom">
+        <h4>{t('ui.roomSettings.potionTitle')}</h4>
+        <p className="hint">{t('ui.roomSettings.potionHint')}</p>
+        {customItems.length === 0 ? (
+          <p className="hint">{t('ui.roomSettings.potionEmpty')}</p>
+        ) : (
+          <ul className="room-custom-list">
+            {customItems.map((item) => (
+              <li key={item.key}>
+                <span className="room-custom-name" title={item.key}>
+                  {item.name}
+                </span>
+                <button type="button" onClick={() => setPotionEditor({ item })}>
+                  {t('ui.roomSettings.customEdit')}
+                </button>
+                <button type="button" onClick={() => removeCustomItem(item.key)}>
+                  {t('ui.roomSettings.customRemove')}
+                </button>
+              </li>
+            ))}
+          </ul>
+        )}
+        <button type="button" className="primary" onClick={() => setPotionEditor({ item: null })}>
+          {t('ui.roomSettings.potionCreate')}
+        </button>
+      </section>
+
       <div className="modal-actions">
         <button
           className="primary"
@@ -116,6 +147,9 @@ export default function RoomSettingsModal() {
           start={editor.start}
           onClose={() => setEditor(null)}
         />
+      )}
+      {potionEditor && (
+        <PotionConstructorModal initial={potionEditor.item} onClose={() => setPotionEditor(null)} />
       )}
     </Modal>
   );

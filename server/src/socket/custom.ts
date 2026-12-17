@@ -1,3 +1,4 @@
+import { importCustomItem } from '../customItems';
 import { importCustomSpell } from '../customSpells';
 import { findSpellDef } from '../spells';
 import type { ConnCtx } from './context';
@@ -49,5 +50,44 @@ export function registerCustomHandlers(ctx: ConnCtx) {
     room.customSpecs = next;
     ctx.manager.saveSoon(room);
     ctx.broadcastAll('room:customSpecs', room.customSpecs);
+  });
+
+  // Кастомные предметы комнаты (зелья конструктора): импорт/удаление — только DM.
+  ctx.on('customItem:import', ({ json }) => {
+    const room = ctx.dmRoom();
+    if (!room) return;
+    const text = asString(json, MAX_CUSTOM_JSON);
+    if (!text) {
+      fail(ctx, 'customInvalid');
+      return;
+    }
+    let raw: unknown;
+    try {
+      raw = JSON.parse(text);
+    } catch {
+      fail(ctx, 'customInvalid');
+      return;
+    }
+    let record;
+    try {
+      record = importCustomItem(raw);
+    } catch {
+      fail(ctx, 'customInvalid');
+      return;
+    }
+    room.customItems = [...room.customItems.filter((item) => item.key !== record.key), record];
+    ctx.manager.saveSoon(room);
+    ctx.broadcastAll('room:customItems', room.customItems);
+  });
+
+  ctx.on('customItem:remove', (key) => {
+    const room = ctx.dmRoom();
+    const itemKey = asString(key, 120);
+    if (!room || !itemKey) return;
+    const next = room.customItems.filter((item) => item.key !== itemKey);
+    if (next.length === room.customItems.length) return;
+    room.customItems = next;
+    ctx.manager.saveSoon(room);
+    ctx.broadcastAll('room:customItems', room.customItems);
   });
 }

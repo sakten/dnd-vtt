@@ -7,6 +7,7 @@ import type {
   PlayerResources,
   Scene,
   SpellDef,
+  ItemDef,
 } from 'shared/domain';
 import type { Room } from '../roomTypes';
 
@@ -31,6 +32,7 @@ export interface PersistedRoom {
   resources?: Record<string, PlayerResources>;
   controllers?: Record<string, string>;
   customSpecs: SpellDef[];
+  customItems: ItemDef[];
   testMode: boolean;
   test?: boolean;
   optionalRules: OptionalRules;
@@ -56,6 +58,7 @@ export function toPersistedRoom(room: Room): PersistedRoom {
     resources: room.resources,
     controllers: room.controllers,
     customSpecs: room.customSpecs,
+    customItems: room.customItems,
     testMode: room.testMode,
     ...(room.test ? { test: true } : {}),
     optionalRules: room.optionalRules,

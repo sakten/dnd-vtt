@@ -1,7 +1,7 @@
 import raw from '../data/items.json';
 import type { AutomationEffect } from '../domain/automation';
 import { DEFAULT_ABILITIES, type AbilityKey } from '../domain/core';
-import type { BeltSlot, InventoryItem, ItemDef, ItemSlot } from '../domain/items';
+import type { BeltSlot, InventoryItem, ItemDef, ItemSlot, ItemSpellEffectDef, ItemUseEffectDef } from '../domain/items';
 
 interface ItemData {
   attribution: string;
@@ -16,6 +16,45 @@ export const ITEMS: ItemDef[] = data.items;
 
 export function itemByKey(key: string): ItemDef | undefined {
   return ITEMS.find((item) => item.key === key);
+}
+
+/** Префикс ключей кастомных предметов комнаты (зелья конструктора): `room.customItems`. */
+export const CUSTOM_ITEM_PREFIX = 'CUSTOM:';
+
+/** Ключ кастомного предмета из имени (сервер дополняет префикс, если его нет). */
+export function customItemKey(name: string): string {
+  return `${CUSTOM_ITEM_PREFIX}${name.trim()}`;
+}
+
+/** Поиск предмета: канон каталога, затем кастомные предметы комнаты. */
+export function findItemDef(key: string, customItems?: readonly ItemDef[] | null): ItemDef | undefined {
+  return itemByKey(key) ?? customItems?.find((item) => item.key === key);
+}
+
+/**
+ * Заклинания, чей эффект можно наложить зельем конструктора (без концентрации).
+ * `allowStripOnEnd` — разрешено снимать эффект при снятии носителя (Haste: вялость).
+ */
+export interface PotionSpellEffectOption {
+  key: string;
+  allowStripOnEnd?: boolean;
+}
+
+export const POTION_SPELL_EFFECTS: readonly PotionSpellEffectOption[] = [
+  { key: 'XPHB:Haste', allowStripOnEnd: true },
+  { key: 'XPHB:Fly' },
+  { key: 'XPHB:Greater Invisibility' },
+  { key: 'XPHB:Invisibility' },
+  { key: 'XPHB:Bless' },
+  { key: 'XPHB:Blur' },
+  { key: 'XPHB:Shield of Faith' },
+  { key: 'XPHB:Stoneskin' },
+  { key: 'XPHB:Longstrider' },
+  { key: 'XPHB:Expeditious Retreat' },
+];
+
+export function potionSpellEffectOption(key: string): PotionSpellEffectOption | undefined {
+  return POTION_SPELL_EFFECTS.find((option) => option.key === key);
 }
 
 /** Ключ ресурса зарядов экземпляра предмета. */
@@ -62,13 +101,8 @@ export function beltConsumable(inventory: readonly InventoryItem[] | undefined, 
   return (inventory ?? []).find((item) => item.beltSlot === slot && itemByKey(item.key)?.consumable);
 }
 
-/**
- * Эффект расходника для наложения на выпившего (сопротивление урону и т.п.).
- * null — у предмета нет длительного эффекта.
- */
-export function itemUseEffectDef(def: ItemDef): AutomationEffect | null {
-  const effect = def.use?.effect;
-  if (!effect) return null;
+/** Один эффект `ItemUseEffectDef` → `AutomationEffect` (общий рантайм-формат эффектов). */
+function useEffectToAutomation(name: string, effect: ItemUseEffectDef): AutomationEffect {
   const rounds = effect.durationRounds;
   const abilitySet = effect.abilitySet
     ? Object.fromEntries(
@@ -76,7 +110,7 @@ export function itemUseEffectDef(def: ItemDef): AutomationEffect | null {
       )
     : undefined;
   return {
-    name: def.name,
+    name,
     duration:
       typeof rounds === 'number' && Number.isFinite(rounds) && rounds > 0
         ? { type: 'rounds', rounds: Math.round(rounds) }
@@ -97,6 +131,25 @@ export function itemUseEffectDef(def: ItemDef): AutomationEffect | null {
     ...(effect.charges ? { charges: structuredClone(effect.charges) } : {}),
     ...(typeof effect.fixedDc === 'number' && Number.isFinite(effect.fixedDc) ? { fixedDc: effect.fixedDc } : {}),
   };
+}
+
+/** Все эффекты расходника (одиночный `effect` + массив `effects` конструктора). */
+export function itemUseEffectDefs(def: ItemDef): AutomationEffect[] {
+  const list = [...(def.use?.effect ? [def.use.effect] : []), ...(def.use?.effects ?? [])];
+  return list.map((effect) => useEffectToAutomation(def.name, effect));
+}
+
+/** Все ссылки на эффекты заклинаний (одиночная `spellEffect` + массив `spellEffects`). */
+export function itemUseSpellEffectDefs(def: ItemDef): ItemSpellEffectDef[] {
+  return [...(def.use?.spellEffect ? [def.use.spellEffect] : []), ...(def.use?.spellEffects ?? [])];
+}
+
+/**
+ * Первый эффект расходника для наложения на выпившего (сопротивление урону и т.п.).
+ * null — у предмета нет длительного эффекта.
+ */
+export function itemUseEffectDef(def: ItemDef): AutomationEffect | null {
+  return itemUseEffectDefs(def)[0] ?? null;
 }
 
 /** Применяет `abilitySet` (максимум) к характеристикам: ниже базового не опускает. */

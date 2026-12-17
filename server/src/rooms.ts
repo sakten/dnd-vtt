@@ -113,6 +113,7 @@ export class RoomManager {
       resources: {},
       controllers: {},
       customSpecs: [],
+      customItems: [],
       testMode: false,
       ...(opts.test ? { test: true } : {}),
       optionalRules: { surrounded: false, fogSight: 0 },

@@ -970,6 +970,28 @@
 .constructor-preview-mech {
   font-size: 12px;
 }
+.potion-component {
+  border: 1px solid #4a3a2a;
+  border-radius: 8px;
+  padding: 8px 10px;
+  margin-bottom: 8px;
+  background: rgba(255, 255, 255, 0.02);
+}
+.potion-component-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+.potion-component-head .sheet-section-title {
+  margin: 0;
+}
+.potion-breaks {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
 .constructor-issues {
   margin-top: 10px;
   border: 1px solid #7a3030;

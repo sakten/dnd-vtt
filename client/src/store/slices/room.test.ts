@@ -46,6 +46,7 @@ describe('room slice: подключение и режим тестов', () => 
       chat: [],
       controllers: {},
       customSpecs: [],
+      customItems: [],
       testMode: true,
       optionalRules: { surrounded: false, fogSight: 0 },
     };
@@ -69,6 +70,7 @@ describe('room slice: подключение и режим тестов', () => 
       chat: [],
       controllers: {},
       customSpecs: [],
+      customItems: [],
       testMode: false,
       optionalRules: { surrounded: false, fogSight: 0 },
     };
@@ -152,5 +154,16 @@ describe('room slice: подключение и режим тестов', () => 
 
     useGameStore.getState().removeCustomSpell('CUSTOM:X');
     expect(last('custom:remove')).toBe('CUSTOM:X');
+
+    useGameStore.getState().importCustomItem('{"key":"CUSTOM:Зелье"}');
+    expect(last('customItem:import')).toEqual({ json: '{"key":"CUSTOM:Зелье"}' });
+
+    useGameStore.getState().removeCustomItem('CUSTOM:Зелье');
+    expect(last('customItem:remove')).toBe('CUSTOM:Зелье');
+
+    useGameStore.getState().onCustomItems([
+      { key: 'CUSTOM:Зелье', name: 'Зелье', source: 'CUSTOM', rarity: 'common', consumable: 'potion', description: '', mechanics: {} },
+    ]);
+    expect(useGameStore.getState().customItems).toHaveLength(1);
   });
 });

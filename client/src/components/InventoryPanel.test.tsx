@@ -1,7 +1,8 @@
 import { useState } from 'react';
 import { fireEvent, render, screen, within } from '@testing-library/react';
-import { describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it } from 'vitest';
 import type { InventoryItem } from 'shared/domain';
+import { useGameStore } from '../store/useGameStore';
 import InventoryPanel from './InventoryPanel';
 
 function Harness({ initial = [] }: { initial?: InventoryItem[] }) {
@@ -39,7 +40,33 @@ function dragTo(from: Element, to: Element) {
   fireEvent.drop(to, { dataTransfer });
 }
 
+afterEach(() => {
+  useGameStore.setState({ customItems: [] });
+});
+
 describe('InventoryPanel: рюкзак, пояс и слоты', () => {
+  it('кастомное зелье комнаты видно в каталоге и кладётся в рюкзак/на пояс', () => {
+    useGameStore.setState({
+      customItems: [
+        {
+          key: 'CUSTOM:Тестовое зелье',
+          name: 'Тестовое зелье',
+          source: 'CUSTOM',
+          rarity: 'rare',
+          consumable: 'potion',
+          description: 'Из конструктора',
+          color: '#44aa88',
+          mechanics: {},
+          use: { cost: 'bonus', effects: [{ durationRounds: 600, tempHp: 5 }] },
+        },
+      ],
+    });
+    render(<Harness />);
+    addFromCatalog('CUSTOM:Тестовое зелье');
+    expect(backpackItem('CUSTOM:Тестовое зелье')).toBeTruthy();
+    fireEvent.click(backpackItem('CUSTOM:Тестовое зелье'));
+    expect(state()).toMatchObject([{ key: 'CUSTOM:Тестовое зелье', qty: 1, beltSlot: 1 }]);
+  });
   it('показывает слоты экипировки, два слота пояса и пустой рюкзак', () => {
     render(<Harness />);
     for (const key of ['head', 'eyes', 'neck', 'cloak', 'hands', 'belt', 'ring1', 'ring2', 'held', 'trinket', 'feet']) {

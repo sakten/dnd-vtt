@@ -21,6 +21,7 @@ describe('toPersistedRoom', () => {
         'chat',
         'code',
         'controllers',
+        'customItems',
         'customSpecs',
         'library',
         'name',

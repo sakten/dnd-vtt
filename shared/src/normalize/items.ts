@@ -3,13 +3,19 @@ import {
   MAX_ITEM_STACK,
   type BeltSlot,
   type InventoryItem,
+  type ItemDef,
   type ItemSlot,
 } from '../domain/items';
-import { itemByKey, itemSlotCapacity } from '../rules/items';
+import { findItemDef, itemSlotCapacity } from '../rules/items';
 import { newId } from './internal';
 
-/** Нормализация инвентаря: известные ключи каталога, уникальные id, лимит, слоты, стопки и пояс. */
-export function normalizeInventory(raw: unknown): InventoryItem[] {
+/** Опции нормализации листа/инвентаря: кастомные предметы комнаты (`CUSTOM:`). */
+export interface InventoryNormalizeOptions {
+  customItems?: readonly ItemDef[];
+}
+
+/** Нормализация инвентаря: известные ключи каталога (и кастомы комнаты), уникальные id, лимит, слоты, стопки и пояс. */
+export function normalizeInventory(raw: unknown, opts: InventoryNormalizeOptions = {}): InventoryItem[] {
   if (!Array.isArray(raw)) return [];
   const out: InventoryItem[] = [];
   const seenIds = new Set<string>();
@@ -26,7 +32,7 @@ export function normalizeInventory(raw: unknown): InventoryItem[] {
       beltSlot?: unknown;
     };
     const key = typeof source.key === 'string' ? source.key.trim() : '';
-    const def = itemByKey(key);
+    const def = findItemDef(key, opts.customItems);
     if (!def) continue;
     const rawId = typeof source.id === 'string' && source.id.trim() ? source.id.trim().slice(0, 64) : newId();
     if (seenIds.has(rawId)) continue;

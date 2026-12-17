@@ -1,6 +1,7 @@
 import type { ConditionInstance } from '../domain/effects';
 import type { CharacterSheet } from '../domain/sheet';
 import { normalizeSheet } from '../normalize/sheet';
+import type { InventoryNormalizeOptions } from '../normalize/items';
 
 /** Глубокое сравнение простых данных (объекты/массивы/примитивы). */
 export function valuesEqual(a: unknown, b: unknown): boolean {
@@ -71,7 +72,8 @@ export function mergeConditions(
 export function mergeSheetDraft(
   current: CharacterSheet,
   base: Partial<CharacterSheet>,
-  draft: Partial<CharacterSheet>
+  draft: Partial<CharacterSheet>,
+  opts: InventoryNormalizeOptions = {}
 ): CharacterSheet {
   const merged = { ...current } as Record<string, unknown>;
   const keys = new Set([...Object.keys(base), ...Object.keys(draft)]);
@@ -82,5 +84,5 @@ export function mergeSheetDraft(
     if (next === undefined) delete merged[key];
     else merged[key] = next;
   }
-  return normalizeSheet(merged as Partial<CharacterSheet>);
+  return normalizeSheet(merged as Partial<CharacterSheet>, opts);
 }

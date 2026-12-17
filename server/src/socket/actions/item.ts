@@ -7,19 +7,21 @@ import {
   type CharacterSheet,
   type InventoryItem,
   type ItemDef,
+  type ItemSpellEffectDef,
   type Token,
 } from 'shared/domain';
 import {
   automationForSpell,
   characterLevel,
+  findItemDef,
   gridDistanceFeet,
   hasFreeHand,
   isBanished,
-  itemByKey,
   itemChargeKey,
   itemInvisibilityKey,
   itemQty,
-  itemUseEffectDef,
+  itemUseEffectDefs,
+  itemUseSpellEffectDefs,
   parseItemActionKey,
   type SpellStats,
 } from 'shared/rules';
@@ -67,7 +69,7 @@ function spendConsumableStack(
     const left = itemQty(entry) - 1;
     return left > 0 ? [{ ...entry, qty: left }] : [];
   });
-  const updated = normalizeSheet({ ...sheet, inventory });
+  const updated = normalizeSheet({ ...sheet, inventory }, { customItems: room.customItems });
   room.sheets[playerId] = updated;
   ctx.emitTo(room, playerId, 'sheet:update', { sheet: updated });
   if (ctx.playerId && ctx.playerId !== playerId) ctx.socket.emit('sheet:update', { sheet: updated });
@@ -77,9 +79,7 @@ function spendConsumableStack(
  * Эффект расходника из заклинания-источника (Speed = Haste, Fly, Greater Invisibility):
  * компилируем эффект заклинания, снимаем концентрацию и перекрываем длительность.
  */
-function spellUseEffectDef(room: Room, def: ItemDef): AutomationEffect | null {
-  const ref = def.use?.spellEffect;
-  if (!ref) return null;
+function spellUseEffectDef(room: Room, def: ItemDef, ref: ItemSpellEffectDef): AutomationEffect | null {
   const spell = findSpell(ref.spellKey, room);
   if (!spell) return null;
   const automation = automationForSpell(spell);
@@ -105,7 +105,7 @@ function useConsumableItem(
   mode: 'use' | 'give'
 ): void {
   const { room, mapId, token, playerId, slot, author } = args;
-  const def = itemByKey(item.key);
+  const def = findItemDef(item.key, room.customItems);
   const use = def?.use;
   if (!def || !use) {
     fail(ctx, 'itemUnavailable');
@@ -226,20 +226,19 @@ function useConsumableItem(
   }
   const turn = isActive ? ctx.manager.turnForToken(room, mapId, token) : null;
   // Эффекты готовим до траты слота действия: битая ссылка на заклинание не тратит ход.
-  const useEffects: { sourceKey: string; effectDef: AutomationEffect }[] = [];
-  const baseEffect = itemUseEffectDef(def);
-  if (baseEffect) useEffects.push({ sourceKey: `item-potion:${item.id}`, effectDef: baseEffect });
-  if (use.spellEffect) {
-    const spellEffect = spellUseEffectDef(room, def);
+  const resolvedEffects: AutomationEffect[] = itemUseEffectDefs(def);
+  for (const ref of itemUseSpellEffectDefs(def)) {
+    const spellEffect = spellUseEffectDef(room, def, ref);
     if (!spellEffect) {
       fail(ctx, 'itemUnavailable');
       return;
     }
-    useEffects.push({
-      sourceKey: useEffects.length ? `item-potion:${item.id}:spell` : `item-potion:${item.id}`,
-      effectDef: spellEffect,
-    });
+    resolvedEffects.push(spellEffect);
   }
+  const useEffects = resolvedEffects.map((effectDef, index) => ({
+    sourceKey: resolvedEffects.length === 1 ? `item-potion:${item.id}` : `item-potion:${item.id}:${index}`,
+    effectDef,
+  }));
   const chosen = chooseSlot(turn, [use.cost], slot);
   if (!ctx.manager.spendSlot(room, mapId, token, chosen)) {
     fail(ctx, 'noActions');
@@ -273,7 +272,7 @@ export function useItemAction(ctx: ConnCtx, args: ItemActionInput): void {
   if (!parsed) return;
   const currentSheet = room.sheets[playerId] ?? sheet;
   const item = currentSheet?.inventory?.find((entry) => entry.id === parsed.itemId);
-  const def = item ? itemByKey(item.key) : undefined;
+  const def = item ? findItemDef(item.key, room.customItems) : undefined;
   if (item && def?.consumable && currentSheet) {
     if ((parsed.actionId !== 'use' && parsed.actionId !== 'give') || !def.use) {
       fail(ctx, 'itemUnavailable');

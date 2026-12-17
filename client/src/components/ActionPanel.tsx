@@ -24,7 +24,7 @@ import {
   invocationAtWillSpells,
   isHigh,
   isUnarmedAttack,
-  itemByKey,
+  findItemDef,
   itemChargeKey,
   knownMetamagic,
   LAY_ON_HANDS_ACTION,
@@ -136,6 +136,7 @@ function Dots({ total, remaining, tone }: { total: number; remaining: number; to
 
 export default function ActionPanel() {
   const resources = useGameStore((s) => s.resources);
+  const customItems = useGameStore((s) => s.customItems);
   const sheet = useGameStore((s) => s.sheet);
   const dmActing = useGameStore((s) => s.dmActing);
   const setSheet = useGameStore((s) => s.setSheet);
@@ -564,7 +565,7 @@ export default function ActionPanel() {
     if (f.id.startsWith('item:')) {
       const parsed = parseItemActionKey(f.id);
       const invItem = parsed ? sheet?.inventory?.find((entry) => entry.id === parsed.itemId) : undefined;
-      const def = invItem ? itemByKey(invItem.key) : undefined;
+      const def = invItem ? findItemDef(invItem.key, customItems) : undefined;
       if (invItem && def?.consumable && (parsed?.actionId === 'use' || parsed?.actionId === 'give')) {
         const slot = featureSlot(f, turnCtx);
         if (parsed.actionId === 'use' && def.use?.throw) {
@@ -741,7 +742,7 @@ export default function ActionPanel() {
       !!f.requiresEffect && !token.effects.some((e) => e.sourceKey === f.requiresEffect);
     const itemParsed = f.id.startsWith('item:') ? parseItemActionKey(f.id) : undefined;
     const itemInv = itemParsed ? sheet?.inventory?.find((entry) => entry.id === itemParsed.itemId) : undefined;
-    const itemDef = itemInv ? itemByKey(itemInv.key) : undefined;
+    const itemDef = itemInv ? findItemDef(itemInv.key, customItems) : undefined;
     const consumableDef = itemDef?.consumable ? itemDef : undefined;
     const consumableArt = consumableDef ? itemArtUrl(consumableDef) : undefined;
     return (

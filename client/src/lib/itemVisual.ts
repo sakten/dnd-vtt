@@ -45,8 +45,9 @@ const POTION_COLORS: Record<string, string> = {
   'XDMG:Potion of Fire Breath': '#ff7a3c',
 };
 
-/** Цвет жидкости зелья: именные, сопротивления (по типу урона), по умолчанию — красный. */
-export function potionLiquidColor(item: Pick<ItemDef, 'key' | 'use'>): string {
+/** Цвет жидкости зелья: зелья конструктора, именные, сопротивления (по типу урона), по умолчанию — красный. */
+export function potionLiquidColor(item: Pick<ItemDef, 'key' | 'use' | 'color'>): string {
+  if (item.color) return item.color;
   const named = POTION_COLORS[item.key];
   if (named) return named;
   const damageType = item.use?.effect?.modifiers?.find((mod) => mod.filter?.damageType)?.filter?.damageType;

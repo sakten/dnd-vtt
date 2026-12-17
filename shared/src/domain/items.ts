@@ -103,8 +103,12 @@ export interface ItemUseDef {
   /** Формула лечения выпившего (`2d4 + 2`). */
   heal?: string;
   effect?: ItemUseEffectDef;
+  /** Составное зелье конструктора: несколько эффектов на выпившего/цель. */
+  effects?: ItemUseEffectDef[];
   /** Эффект существующего заклинания без концентрации (Speed = Haste, Fly, Greater Invisibility). */
   spellEffect?: ItemSpellEffectDef;
+  /** Несколько эффектов-заклинаний без концентрации (конструктор зелий). */
+  spellEffects?: ItemSpellEffectDef[];
   throw?: ItemThrowDef;
 }
 
@@ -126,6 +130,8 @@ export interface ItemDef {
   activeActions?: ItemActiveActionDef[];
   /** Применение расходника. */
   use?: ItemUseDef;
+  /** Цвет жидкости зелья конструктора (`#rrggbb`). */
+  color?: string;
 }
 
 /** Быстрый слот на поясе: 1 или 2 (только расходники). */

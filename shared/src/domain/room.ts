@@ -4,6 +4,7 @@ import type { DiceRollResult } from '../dice';
 import type { SpellDef } from './spell';
 import type { Scene } from './scene';
 import type { LibraryItem } from './token';
+import type { ItemDef } from './items';
 
 export interface Player {
   id: string;
@@ -41,6 +42,8 @@ export interface RoomState {
   controllers: Record<string, string>;
   /** Кастомные заклинания комнаты (R16 срез 5): слитые записи `SpellDef` с ключом `CUSTOM:`. */
   customSpecs: SpellDef[];
+  /** Кастомные предметы комнаты (зелья конструктора): записи `ItemDef` с ключом `CUSTOM:`. */
+  customItems: ItemDef[];
   /** Режим тестов: все игроки получают права ведущего внутри комнаты. */
   testMode: boolean;
   /** Комната создана автотестами (smoke/e2e): чистка удаляет только помеченные. */

@@ -69,7 +69,7 @@ export function registerSheetHandlers(ctx: ConnCtx) {
     if (rejectIfReaction(ctx, true)) return;
     const { room, playerId } = scope;
     if (!isRecord(sheet)) return;
-    applySheet(room, playerId, normalizeSheet(sheet));
+    applySheet(room, playerId, normalizeSheet(sheet, { customItems: room.customItems }));
   });
 
   ctx.on('sheet:patch', (payload) => {
@@ -78,11 +78,17 @@ export function registerSheetHandlers(ctx: ConnCtx) {
     if (rejectIfReaction(ctx, true)) return;
     const { room, playerId } = scope;
     if (!isRecord(payload) || !isRecord(payload.sheet) || !isRecord(payload.base)) return;
-    const current = room.sheets[playerId] ?? normalizeSheet({});
+    const customItems = { customItems: room.customItems };
+    const current = room.sheets[playerId] ?? normalizeSheet({}, customItems);
     applySheet(
       room,
       playerId,
-      mergeSheetDraft(current, payload.base as Partial<CharacterSheet>, payload.sheet as Partial<CharacterSheet>)
+      mergeSheetDraft(
+        current,
+        payload.base as Partial<CharacterSheet>,
+        payload.sheet as Partial<CharacterSheet>,
+        customItems
+      )
     );
   });
 

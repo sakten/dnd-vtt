@@ -1,5 +1,5 @@
 import { DEFAULT_ABILITIES, DEFAULT_SPEED, MAX_CLASSES, MAX_FEATURE_CHOICES, MAX_INVOCATIONS, MAX_RACE_CHOICES, MAX_SHEET_SPELLS, MAX_SHAPE_FORMS, type AbilityKey } from '../domain/core';
-import { normalizeInventory } from './items';
+import { normalizeInventory, type InventoryNormalizeOptions } from './items';
 import { normalizeSenses } from './sense';
 import type { FeatureChoice, FeatureChoiceKind } from '../domain/feature';
 import type { RaceSelection } from '../domain/race';
@@ -141,7 +141,7 @@ export function normalizeWildShape(raw: unknown): { known?: string[] } | undefin
   return { ...(known.length ? { known } : {}) };
 }
 
-export function normalizeSheet(raw: Partial<CharacterSheet>): CharacterSheet {
+export function normalizeSheet(raw: Partial<CharacterSheet>, opts: InventoryNormalizeOptions = {}): CharacterSheet {
   const abilities = { ...DEFAULT_ABILITIES };
   if (raw.abilities && typeof raw.abilities === 'object') {
     const source = raw.abilities as Record<string, unknown>;
@@ -158,7 +158,7 @@ export function normalizeSheet(raw: Partial<CharacterSheet>): CharacterSheet {
     ? normalizeInvocations((raw as { invocations?: unknown }).invocations)
     : [];
   const wildShape = normalizeWildShape((raw as { wildShape?: unknown }).wildShape);
-  const inventory = normalizeInventory((raw as { inventory?: unknown }).inventory);
+  const inventory = normalizeInventory((raw as { inventory?: unknown }).inventory, opts);
   const attacks = normalizeAttacks(raw.attacks);
   const hands = normalizeHands((raw as { hands?: unknown }).hands, attacks);
   const spellAbilityRaw = (raw as { spellAbility?: unknown }).spellAbility;

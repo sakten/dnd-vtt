@@ -4,6 +4,7 @@ import { syncChoiceDamage } from 'shared/automation';
 import type { Room } from './roomTypes';
 import type { PersistedRoom } from './room/state';
 import { isCustomSpellDef } from './customSpells';
+import { normalizeStoredCustomItem } from './customItems';
 import { clearCharacterStats } from './room/tokens';
 import { zoneAuraSpellKeys } from './spells';
 
@@ -86,10 +87,14 @@ export function hydrateRoom(p: PersistedRoom): Room {
       if (typeof lid === 'string' && lid) controllers[pid] = lid;
     }
   }
+  // Кастомные предметы (зелья конструктора) — до листов: инвентарь хранит ключи `CUSTOM:`.
+  const customItems = Array.isArray(p.customItems)
+    ? p.customItems.map((item) => normalizeStoredCustomItem(item)).filter((item): item is NonNullable<typeof item> => !!item)
+    : [];
   const sheets: Record<string, CharacterSheet> = {};
   if (isRecord(p.sheets)) {
     for (const [id, sheet] of Object.entries(p.sheets)) {
-      sheets[id] = normalizeSheet(sheet);
+      sheets[id] = normalizeSheet(sheet, { customItems });
     }
   }
   // Статы персонажей больше не хранятся в токенах (резолвит actorStats): чистим
@@ -130,6 +135,7 @@ export function hydrateRoom(p: PersistedRoom): Room {
     resources: isRecord(p.resources) ? p.resources : {},
     controllers,
     customSpecs: Array.isArray(p.customSpecs) ? p.customSpecs.filter(isCustomSpellDef).map(syncChoiceDamage) : [],
+    customItems,
     testMode: p.testMode === true,
     ...(p.test === true ? { test: true } : {}),
     optionalRules: {

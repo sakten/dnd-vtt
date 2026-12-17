@@ -7,7 +7,7 @@ import { clearOptimistic } from '../optimistic';
 import { UI_RESET } from '../uiReset';
 import type { GameState, Slice } from '../types';
 
-export const createRoomSlice: Slice<Pick<GameState, 'init' | 'disposeSocket' | 'onConnected' | 'onConnectError' | 'onDisconnected' | 'onJoinError' | 'onRoomJoined' | 'onRoomRenamed' | 'onRoomSettings' | 'onCustomSpecs' | 'onRoomClosed' | 'onPlayersUpdate' | 'joinRoom' | 'removePlayer' | 'setRoomSettings' | 'setOptionalRules' | 'importCustomSpell' | 'removeCustomSpell'>> = (set, get) => {
+export const createRoomSlice: Slice<Pick<GameState, 'init' | 'disposeSocket' | 'onConnected' | 'onConnectError' | 'onDisconnected' | 'onJoinError' | 'onRoomJoined' | 'onRoomRenamed' | 'onRoomSettings' | 'onCustomSpecs' | 'onCustomItems' | 'onRoomClosed' | 'onPlayersUpdate' | 'joinRoom' | 'removePlayer' | 'setRoomSettings' | 'setOptionalRules' | 'importCustomSpell' | 'removeCustomSpell' | 'importCustomItem' | 'removeCustomItem'>> = (set, get) => {
   return {
     init: () => {
       if (get().socket) return;
@@ -57,6 +57,7 @@ export const createRoomSlice: Slice<Pick<GameState, 'init' | 'disposeSocket' | '
         testMode: room.testMode === true,
         optionalRules: room.optionalRules ?? { surrounded: false, fogSight: 0 },
         customSpecs: room.customSpecs ?? [],
+        customItems: room.customItems ?? [],
         players: room.players,
         scene: room.scene,
         viewMapId: room.scene.activeMapId,
@@ -84,12 +85,22 @@ export const createRoomSlice: Slice<Pick<GameState, 'init' | 'disposeSocket' | '
 
     onCustomSpecs: (customSpecs) => set({ customSpecs }),
 
+    onCustomItems: (customItems) => set({ customItems }),
+
     importCustomSpell: (json) => {
       emit(get, 'custom:import', { json });
     },
 
     removeCustomSpell: (key) => {
       emit(get, 'custom:remove', key);
+    },
+
+    importCustomItem: (json) => {
+      emit(get, 'customItem:import', { json });
+    },
+
+    removeCustomItem: (key) => {
+      emit(get, 'customItem:remove', key);
     },
 
     setRoomSettings: (testMode) => {

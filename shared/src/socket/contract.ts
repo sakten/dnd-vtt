@@ -5,6 +5,7 @@ import type { SpellFxPayload } from '../domain/fx';
 import type { CombatState } from '../domain/combat';
 import type { Player, RollAnimPayload, RoomView, OptionalRules } from '../domain/room';
 import type { SpellDef } from '../domain/spell';
+import type { ItemDef } from '../domain/items';
 import type { FogState, GridSettings, LightArea, MapInfo, MapLight, VisionSettings, Wall, DrawStroke, DeploymentSettings } from '../domain/scene';
 import type { CharacterSheet, PlayerResources } from '../domain/sheet';
 import type { LibraryItem, Token, TokenFields } from '../domain/token';
@@ -30,6 +31,8 @@ export interface ServerToClientEvents {
   'room:settings': (payload: { testMode: boolean; optionalRules: OptionalRules }) => void;
   /** Кастомные заклинания комнаты (R16 срез 5): импорт/удаление DM, видно всем. */
   'room:customSpecs': (customSpecs: SpellDef[]) => void;
+  /** Кастомные предметы комнаты (зелья конструктора): импорт/удаление DM, видно всем. */
+  'room:customItems': (customItems: ItemDef[]) => void;
   'sheet:update': (payload: { sheet: CharacterSheet }) => void;
   'resources:update': (resources: PlayerResources) => void;
   'character:update': (payload: { playerId: string; libraryItemId: string | null }) => void;
@@ -90,6 +93,10 @@ export interface ClientToServerEvents {
   'custom:import': (payload: { json: string }) => void;
   /** Удаление кастомного заклинания комнаты (только DM). */
   'custom:remove': (key: string) => void;
+  /** Импорт/сохранение кастомного предмета комнаты (зелье конструктора, только DM): JSON полной записи. */
+  'customItem:import': (payload: { json: string }) => void;
+  /** Удаление кастомного предмета комнаты (только DM). */
+  'customItem:remove': (key: string) => void;
   'map:add': (payload: { name: string; url: string; width: number; height: number; grid?: GridSettings }) => void;
   'map:remove': (id: string) => void;
   'map:rename': (payload: { id: string; name: string }) => void;

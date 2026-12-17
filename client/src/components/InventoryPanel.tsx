@@ -8,11 +8,12 @@ import {
   type ItemRarity,
   type ItemSlot,
 } from 'shared/domain';
-import { ITEMS, itemByKey, itemQty, itemSlotCapacity } from 'shared/rules';
+import { ITEMS, findItemDef, itemQty, itemSlotCapacity } from 'shared/rules';
 import { t, type MessageKey } from '../i18n';
 import { itemDisplayDescription, itemDisplayName } from '../i18n/items';
 import { newId } from '../lib/id';
 import { itemArtUrl, potionLiquidColor } from '../lib/itemVisual';
+import { useGameStore } from '../store/useGameStore';
 import PotionGlyph from './PotionGlyph';
 
 interface Props {
@@ -79,12 +80,17 @@ function stripSlotFlags(item: InventoryItem): InventoryItem {
 }
 
 /** Раскладывает надетые предметы по окнам слотов (кольца — по порядку инвентаря). */
-function equippedBySlot(inventory: InventoryItem[]): Partial<Record<UiSlot, InventoryItem>> {
+type ItemLookup = (key: string) => ItemDef | undefined;
+
+function equippedBySlot(
+  inventory: InventoryItem[],
+  lookup: ItemLookup
+): Partial<Record<UiSlot, InventoryItem>> {
   const out: Partial<Record<UiSlot, InventoryItem>> = {};
   let rings = 0;
   for (const item of inventory) {
     if (!item.equipped) continue;
-    const def = itemByKey(item.key);
+    const def = lookup(item.key);
     if (!def || !def.slot || def.consumable) continue;
     if (def.slot === 'ring') {
       if (rings === 0) out.ring1 = item;
@@ -105,11 +111,16 @@ function firstFreeBeltSlot(inventory: InventoryItem[]): BeltSlot | undefined {
 }
 
 /** Ставит кольцо в нужное окно (порядок надетых колец = порядок в инвентаре). */
-function orderRing(items: InventoryItem[], chosenId: string, target: 0 | 1): InventoryItem[] {
+function orderRing(
+  items: InventoryItem[],
+  chosenId: string,
+  target: 0 | 1,
+  lookup: ItemLookup
+): InventoryItem[] {
   const chosen = items.find((item) => item.id === chosenId);
   if (!chosen) return items;
   const other = items.find(
-    (item) => item.id !== chosenId && item.equipped && itemByKey(item.key)?.slot === 'ring'
+    (item) => item.id !== chosenId && item.equipped && lookup(item.key)?.slot === 'ring'
   );
   if (!other) return items;
   const rest = items.filter((item) => item.id !== chosenId);
@@ -135,7 +146,9 @@ export default function InventoryPanel({ inventory, onChange }: Props) {
   const [catalogSlot, setCatalogSlot] = useState<CatalogSlotFilter>('all');
   const [dragId, setDragId] = useState<string | null>(null);
   const [overKey, setOverKey] = useState<string | null>(null);
-  const equipped = equippedBySlot(inventory);
+  const customItems = useGameStore((s) => s.customItems);
+  const lookup: ItemLookup = (key) => findItemDef(key, customItems);
+  const equipped = equippedBySlot(inventory, lookup);
   const backpack = inventory.filter((item) => !item.equipped && !item.beltSlot);
 
   const toggleCatalog = () => {
@@ -145,7 +158,7 @@ export default function InventoryPanel({ inventory, onChange }: Props) {
   };
 
   const catalogQueryNorm = catalogQuery.trim().toLowerCase();
-  const catalogItems = ITEMS.filter((def) => {
+  const catalogItems = [...ITEMS, ...customItems].filter((def) => {
     if (catalogSlot === 'consumable') {
       if (!def.consumable) return false;
     } else if (catalogSlot !== 'all') {
@@ -168,7 +181,7 @@ export default function InventoryPanel({ inventory, onChange }: Props) {
 
   const assignBelt = (itemId: string, targetSlot?: BeltSlot) => {
     const item = inventory.find((entry) => entry.id === itemId);
-    const def = item ? itemByKey(item.key) : undefined;
+    const def = item ? lookup(item.key) : undefined;
     if (!item || !def?.consumable) return;
     const slot = targetSlot ?? (item.beltSlot || firstFreeBeltSlot(inventory));
     if (!slot) return;
@@ -183,7 +196,7 @@ export default function InventoryPanel({ inventory, onChange }: Props) {
 
   const equipItem = (itemId: string, targetSlot?: UiSlot) => {
     const item = inventory.find((entry) => entry.id === itemId);
-    const def = item ? itemByKey(item.key) : undefined;
+    const def = item ? lookup(item.key) : undefined;
     if (!item || !def) return;
     if (def.consumable) {
       if (targetSlot) return;
@@ -194,13 +207,13 @@ export default function InventoryPanel({ inventory, onChange }: Props) {
     if (!targetSlot) {
       if (def.slot === 'ring') {
         const rings = inventory.filter(
-          (entry) => entry.equipped && itemByKey(entry.key)?.slot === 'ring'
+          (entry) => entry.equipped && lookup(entry.key)?.slot === 'ring'
         );
         if (rings.length < itemSlotCapacity('ring')) {
           let next = inventory.map((entry) =>
             entry.id === itemId ? { ...stripSlotFlags(entry), equipped: true } : entry
           );
-          if (rings.length > 0) next = orderRing(next, itemId, 1);
+          if (rings.length > 0) next = orderRing(next, itemId, 1, lookup);
           onChange(next);
         } else {
           equipItem(itemId, 'ring1');
@@ -216,10 +229,10 @@ export default function InventoryPanel({ inventory, onChange }: Props) {
     const stripped = inventory.map((entry) => {
       if (entry.id === itemId) return stripSlotFlags(entry);
       if (!entry.equipped) return entry;
-      const entryDef = itemByKey(entry.key);
+      const entryDef = lookup(entry.key);
       if (!entryDef?.slot || entryDef.slot !== def.slot) return entry;
       if (def.slot === 'ring') {
-        const current = equippedBySlot(inventory);
+        const current = equippedBySlot(inventory, lookup);
         const occupant = targetSlot === 'ring1' ? current.ring1 : current.ring2;
         return occupant?.id === entry.id ? stripSlotFlags(entry) : entry;
       }
@@ -229,7 +242,7 @@ export default function InventoryPanel({ inventory, onChange }: Props) {
       entry.id === itemId ? { ...entry, equipped: true } : entry
     );
     if (def.slot === 'ring') {
-      next = orderRing(next, itemId, targetSlot === 'ring2' ? 1 : 0);
+      next = orderRing(next, itemId, targetSlot === 'ring2' ? 1 : 0, lookup);
     }
     onChange(next);
   };
@@ -304,7 +317,7 @@ export default function InventoryPanel({ inventory, onChange }: Props) {
       <div className="inventory-doll">
         {UI_SLOTS.map((slot) => {
           const item = equipped[slot.key];
-          const def = item ? itemByKey(item.key) : undefined;
+          const def = item ? lookup(item.key) : undefined;
           const label = t(slot.label);
           const hasVisual = !!def?.consumable || (def ? itemArtUrl(def) !== undefined : false);
           return (
@@ -344,7 +357,7 @@ export default function InventoryPanel({ inventory, onChange }: Props) {
         <div className="inventory-belt-slots">
           {([1, 2] as const).map((slot) => {
             const item = inventory.find((entry) => entry.beltSlot === slot);
-            const def = item ? itemByKey(item.key) : undefined;
+            const def = item ? lookup(item.key) : undefined;
             const target = `belt${slot}`;
             const label = t('ui.inventory.beltSlot', { n: slot });
             return (
@@ -403,7 +416,7 @@ export default function InventoryPanel({ inventory, onChange }: Props) {
         ) : (
           <div className="inventory-backpack-grid">
             {backpack.map((item) => {
-              const def = itemByKey(item.key);
+              const def = lookup(item.key);
               if (!def) return null;
               const art = itemArtUrl(def);
               const consumable = !!def.consumable;

@@ -22,7 +22,7 @@ import {
   isIncapacitated,
   isTriggeredAbility,
   itemActionKey,
-  itemByKey,
+  findItemDef,
   itemInvisibilityKey,
   itemQty,
   LARGE_FORM_ACTION,
@@ -74,6 +74,7 @@ export function useActionContext(): ActionContext | null {
   const charName = useGameStore((s) => characterNameOf(s, s.currentCharacterId));
   const isDm = useIsDm();
   const sheet = useGameStore((s) => s.sheet);
+  const customItems = useGameStore((s) => s.customItems);
   const spells = useSpells();
 
   const info = useMemo(() => {
@@ -222,7 +223,7 @@ export function useActionContext(): ActionContext | null {
     const itemActions: ActionDef[] = [];
     if (fromSheet && sheet) {
       for (const item of sheet.inventory ?? []) {
-        const def = itemByKey(item.key);
+        const def = findItemDef(item.key, customItems);
         if (!def) continue;
         if (def.consumable && def.use) {
           if (combat.active && !item.beltSlot) continue;
@@ -339,7 +340,7 @@ export function useActionContext(): ActionContext | null {
       legendaryRemaining: turn?.legendaryRemaining ?? 0,
       legendaryMax: turn?.legendaryMax ?? 0,
     };
-  }, [map, selectedTokenId, currentCharacterId, selfId, role, testMode, charName, isDm, sheet, spells]);
+  }, [map, selectedTokenId, currentCharacterId, selfId, role, testMode, charName, isDm, sheet, customItems, spells]);
 
   return info;
 }

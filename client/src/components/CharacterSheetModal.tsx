@@ -65,6 +65,7 @@ export default function CharacterSheetModal({
   const [draft, setDraft] = useState<CharacterSheet | null>(null);
   const baseRef = useRef<CharacterSheet | null>(null);
   const [tab, setTab] = useState<'main' | 'spells' | 'talents' | 'inventory'>('main');
+  const customItems = useGameStore((s) => s.customItems);
   const ownToken = useCharacterToken();
   const characterToken = tokenOverride !== undefined ? tokenOverride : ownToken;
   const sourceSheet = sheetOverride !== undefined ? sheetOverride : stored;
@@ -79,7 +80,7 @@ export default function CharacterSheetModal({
 
   useEffect(() => {
     if (!open) return;
-    const base = sourceSheet ? normalizeSheet(sourceSheet) : defaultSheet();
+    const base = sourceSheet ? normalizeSheet(sourceSheet, { customItems }) : defaultSheet();
     if (!base.name.trim()) {
       const { players, selfId } = useGameStore.getState();
       const me = players.find((p) => p.id === selfId);
