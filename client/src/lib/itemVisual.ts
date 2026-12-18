@@ -68,6 +68,11 @@ const ITEM_ART: Record<string, string> = {
   'XDMG:Ring of Water Walking': '/items/magic/ring-of-water-walking.svg',
   'XDMG:Boots of Levitation': '/items/magic/boots-of-levitation.svg',
   'XDMG:Ring of Telekinesis': '/items/magic/ring-of-telekinesis.svg',
+  'XDMG:Ring of Warmth': '/items/magic/ring-of-warmth.svg',
+  'XDMG:Ring of Free Action': '/items/magic/ring-of-free-action.svg',
+  'XDMG:Ring of Evasion': '/items/magic/ring-of-evasion.svg',
+  'XDMG:Ring of Regeneration': '/items/magic/ring-of-regeneration.svg',
+  'XDMG:Ring of the Ram': '/items/magic/ring-of-the-ram.svg',
 };
 
 export function itemArtUrl(item: Pick<ItemDef, 'key'>): string | undefined {
