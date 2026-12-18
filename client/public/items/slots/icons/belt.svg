@@ -1,0 +1,35 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 256 256" width="256" height="256">
+<defs>
+  <linearGradient id="g" x1="0" y1="0" x2="1" y2="1">
+    <stop offset="0" stop-color="#eadcc2"/><stop offset=".38" stop-color="#bca485"/>
+    <stop offset=".74" stop-color="#7d654a"/><stop offset="1" stop-color="#463425"/>
+  </linearGradient>
+  <linearGradient id="d" x1="0" y1="0" x2="0" y2="1">
+    <stop offset="0" stop-color="#8a7053"/><stop offset="1" stop-color="#493728"/>
+  </linearGradient>
+  <radialGradient id="gem" cx="35%" cy="28%" r="78%">
+    <stop offset="0" stop-color="#fff4db"/><stop offset=".34" stop-color="#d9ba85"/>
+    <stop offset=".74" stop-color="#9a774c"/><stop offset="1" stop-color="#553a23"/>
+  </radialGradient>
+  <radialGradient id="lens" cx="38%" cy="30%" r="75%">
+    <stop offset="0" stop-color="#5f4d3d"/><stop offset=".6" stop-color="#30231d"/><stop offset="1" stop-color="#181014"/>
+  </radialGradient>
+</defs>
+  <rect x="22" y="102" width="212" height="52" rx="6" fill="url(#g)" stroke="#2a1d1a" stroke-width="4.5"/>
+  <path d="M32 112h48M176 112h48M32 144h48M176 144h48" fill="none" stroke="#fff0d4" stroke-width="2.6" stroke-dasharray="2 7" opacity=".45"/>
+  <rect x="94" y="82" width="68" height="92" rx="12" fill="url(#g)" stroke="#2a1d1a" stroke-width="4.5"/>
+  <rect x="107" y="97" width="42" height="62" rx="8" fill="#2a1b18" stroke="#2a1d1a" stroke-width="3.5"/>
+  <path d="M128 86v84" fill="none" stroke="#2a1d1a" stroke-width="4.5" opacity=".7"/>
+  <path d="M128 134h20" fill="none" stroke="#2a1d1a" stroke-width="4"/>
+  <rect x="168" y="94" width="14" height="68" rx="4" fill="url(#d)" stroke="#2a1d1a" stroke-width="4"/>
+  <path d="M182 108l14-8 14 8v20l-14 8-14-8z" fill="url(#g)" stroke="#2a1d1a" stroke-width="3.8"/>
+  <circle cx="44" cy="128" r="3.6" fill="#2a1b18"/>
+  <circle cx="58" cy="128" r="3.6" fill="#2a1b18"/>
+  <circle cx="72" cy="128" r="3.6" fill="#2a1b18"/>
+  <circle cx="84" cy="128" r="3.6" fill="#2a1b18"/>
+  <circle cx="104" cy="90" r="2.8" fill="#f2e3c6" opacity=".85"/>
+  <circle cx="152" cy="90" r="2.8" fill="#f2e3c6" opacity=".85"/>
+  <circle cx="104" cy="166" r="2.8" fill="#f2e3c6" opacity=".85"/>
+  <circle cx="152" cy="166" r="2.8" fill="#f2e3c6" opacity=".85"/>
+  <path d="M196 128l8 6-8 6M210 128l8 6-8 6" fill="none" stroke="#2a1d1a" stroke-width="3" opacity=".65"/>
+</svg>

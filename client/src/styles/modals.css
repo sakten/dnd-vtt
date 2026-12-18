@@ -409,6 +409,15 @@
   display: block;
   object-fit: contain;
 }
+.inv-slot-ghost {
+  width: 100%;
+  height: 100%;
+  display: block;
+  object-fit: contain;
+  opacity: 0.25;
+  pointer-events: none;
+  user-select: none;
+}
 .inv-qty {
   position: absolute;
   top: 2.4px;

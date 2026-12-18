@@ -60,20 +60,23 @@ type UiSlot =
   | 'handLeft'
   | 'trinket';
 
-const UI_SLOTS: { key: UiSlot; itemSlot: ItemSlot; label: MessageKey }[] = [
-  { key: 'head', itemSlot: 'head', label: 'ui.inventory.slot.head' },
-  { key: 'eyes', itemSlot: 'eyes', label: 'ui.inventory.slot.eyes' },
-  { key: 'neck', itemSlot: 'neck', label: 'ui.inventory.slot.neck' },
-  { key: 'cloak', itemSlot: 'cloak', label: 'ui.inventory.slot.cloak' },
-  { key: 'armor', itemSlot: 'armor', label: 'ui.inventory.slot.armor' },
-  { key: 'hands', itemSlot: 'hands', label: 'ui.inventory.slot.hands' },
-  { key: 'belt', itemSlot: 'belt', label: 'ui.inventory.slot.belt' },
-  { key: 'trinket', itemSlot: 'trinket', label: 'ui.inventory.slot.trinket' },
-  { key: 'ring1', itemSlot: 'ring', label: 'ui.inventory.slot.ring1' },
-  { key: 'ring2', itemSlot: 'ring', label: 'ui.inventory.slot.ring2' },
-  { key: 'handRight', itemSlot: 'held', label: 'ui.inventory.slot.handRight' },
-  { key: 'handLeft', itemSlot: 'held', label: 'ui.inventory.slot.handLeft' },
-  { key: 'feet', itemSlot: 'feet', label: 'ui.inventory.slot.feet' },
+/** Подсказка-иконка пустого слота: приглушённый контур-иконка выбранного набора (`?v=4` — сброс immutable-кэша). */
+const slotGhost = (name: string) => `/items/slots/icons/${name}.svg?v=4`;
+
+const UI_SLOTS: { key: UiSlot; itemSlot: ItemSlot; label: MessageKey; ghost: string }[] = [
+  { key: 'head', itemSlot: 'head', label: 'ui.inventory.slot.head', ghost: slotGhost('helm') },
+  { key: 'eyes', itemSlot: 'eyes', label: 'ui.inventory.slot.eyes', ghost: slotGhost('goggles') },
+  { key: 'neck', itemSlot: 'neck', label: 'ui.inventory.slot.neck', ghost: slotGhost('amulet') },
+  { key: 'cloak', itemSlot: 'cloak', label: 'ui.inventory.slot.cloak', ghost: slotGhost('cloak') },
+  { key: 'armor', itemSlot: 'armor', label: 'ui.inventory.slot.armor', ghost: slotGhost('armor') },
+  { key: 'hands', itemSlot: 'hands', label: 'ui.inventory.slot.hands', ghost: slotGhost('gauntlet') },
+  { key: 'belt', itemSlot: 'belt', label: 'ui.inventory.slot.belt', ghost: slotGhost('belt') },
+  { key: 'trinket', itemSlot: 'trinket', label: 'ui.inventory.slot.trinket', ghost: slotGhost('trinket') },
+  { key: 'ring1', itemSlot: 'ring', label: 'ui.inventory.slot.ring1', ghost: slotGhost('ring') },
+  { key: 'ring2', itemSlot: 'ring', label: 'ui.inventory.slot.ring2', ghost: slotGhost('ring') },
+  { key: 'handRight', itemSlot: 'held', label: 'ui.inventory.slot.handRight', ghost: slotGhost('wand') },
+  { key: 'handLeft', itemSlot: 'held', label: 'ui.inventory.slot.handLeft', ghost: slotGhost('shield') },
+  { key: 'feet', itemSlot: 'feet', label: 'ui.inventory.slot.feet', ghost: slotGhost('boot') },
 ];
 
 type CatalogSlotFilter = 'all' | 'consumable' | ItemSlot;
@@ -514,10 +517,20 @@ export default function InventoryPanel({ inventory, onChange, recipients = [], o
               {...dropProps(slot.key)}
             >
               <span className="inv-slot-box">
-                {def && item && hasVisual ? (
-                  <ItemVisual def={def} className="inv-visual" />
+                {def && item ? (
+                  hasVisual ? (
+                    <ItemVisual def={def} className="inv-visual" />
+                  ) : (
+                    itemDisplayName(def)
+                  )
                 ) : (
-                  (def ? itemDisplayName(def) : '+')
+                  <img
+                    src={slot.ghost}
+                    className="inv-slot-ghost"
+                    alt=""
+                    draggable={false}
+                    data-testid={`inventory-slot-ghost-${slot.key}`}
+                  />
                 )}
               </span>
               <span className="inv-slot-label">{label}</span>

@@ -1,0 +1,35 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 256 256" width="256" height="256">
+<defs>
+  <linearGradient id="g" x1="0" y1="0" x2="1" y2="1">
+    <stop offset="0" stop-color="#eadcc2"/><stop offset=".38" stop-color="#bca485"/>
+    <stop offset=".74" stop-color="#7d654a"/><stop offset="1" stop-color="#463425"/>
+  </linearGradient>
+  <linearGradient id="d" x1="0" y1="0" x2="0" y2="1">
+    <stop offset="0" stop-color="#8a7053"/><stop offset="1" stop-color="#493728"/>
+  </linearGradient>
+  <radialGradient id="gem" cx="35%" cy="28%" r="78%">
+    <stop offset="0" stop-color="#fff4db"/><stop offset=".34" stop-color="#d9ba85"/>
+    <stop offset=".74" stop-color="#9a774c"/><stop offset="1" stop-color="#553a23"/>
+  </radialGradient>
+  <radialGradient id="lens" cx="38%" cy="30%" r="75%">
+    <stop offset="0" stop-color="#5f4d3d"/><stop offset=".6" stop-color="#30231d"/><stop offset="1" stop-color="#181014"/>
+  </radialGradient>
+</defs>
+  <path d="M128 28l72 22v70c0 46-30 82-72 108-42-26-72-62-72-108V50z" fill="url(#g)" stroke="#2a1d1a" stroke-width="5"/>
+  <path d="M128 46l56 17v57c0 38-22 68-56 92-34-24-56-54-56-92V63z" fill="url(#d)" stroke="#2a1d1a" stroke-width="4" opacity=".85"/>
+  <path d="M128 46v56M128 140v72" fill="none" stroke="#2a1d1a" stroke-width="4" opacity=".6"/>
+  <path d="M88 86l28 24M168 86l-28 24M96 162l18-16M160 162l-18-16" fill="none" stroke="#d9c4a0" stroke-width="5" stroke-linecap="round" opacity=".65"/>
+  <circle cx="128" cy="124" r="20" fill="url(#gem)" stroke="#2a1d1a" stroke-width="4"/>
+  <circle cx="128" cy="124" r="9" fill="url(#g)" stroke="#2a1d1a" stroke-width="3"/>
+  <circle cx="124" cy="119" r="3" fill="#fff2d8" opacity=".5"/>
+  <circle cx="128" cy="37" r="3.4" fill="#f2e3c6" opacity=".85"/>
+  <circle cx="178" cy="54" r="3.4" fill="#f2e3c6" opacity=".85"/>
+  <circle cx="190" cy="94" r="3.4" fill="#f2e3c6" opacity=".85"/>
+  <circle cx="178" cy="154" r="3.4" fill="#f2e3c6" opacity=".85"/>
+  <circle cx="150" cy="194" r="3.4" fill="#f2e3c6" opacity=".85"/>
+  <circle cx="78" cy="54" r="3.4" fill="#f2e3c6" opacity=".85"/>
+  <circle cx="66" cy="94" r="3.4" fill="#f2e3c6" opacity=".85"/>
+  <circle cx="78" cy="154" r="3.4" fill="#f2e3c6" opacity=".85"/>
+  <circle cx="106" cy="194" r="3.4" fill="#f2e3c6" opacity=".85"/>
+  <path d="M84 76c12-8 24-12 38-15" fill="none" stroke="#fff0d4" stroke-width="3.4" opacity=".35"/>
+</svg>

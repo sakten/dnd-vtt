@@ -78,6 +78,24 @@ describe('InventoryPanel: броня и две руки', () => {
     expect(state().find((i) => i.key === 'XDMG:Wand of Web')).toMatchObject({ equipped: true, hand: 'right' });
   });
 
+  it('пустые слоты показывают иконку-подсказку, занятые — нет', () => {
+    render(<Harness />);
+    expect(screen.getByTestId('inventory-slot-ghost-head').getAttribute('src')).toBe(
+      '/items/slots/icons/helm.svg?v=4'
+    );
+    expect(screen.getByTestId('inventory-slot-ghost-feet').getAttribute('src')).toBe(
+      '/items/slots/icons/boot.svg?v=4'
+    );
+    expect(screen.getByTestId('inventory-slot-ghost-handLeft').getAttribute('src')).toBe(
+      '/items/slots/icons/shield.svg?v=4'
+    );
+
+    addFromCatalog('XPHB:Shield');
+    fireEvent.click(backpackItem('XPHB:Shield'));
+    expect(screen.queryByTestId('inventory-slot-ghost-handLeft')).toBeNull();
+    expect(screen.getByTestId('inventory-slot-ghost-head')).toBeTruthy();
+  });
+
   it('рука с оружием недоступна: двуручное в правой блокирует обе руки, щит нельзя бросить в правую', () => {
     const sword = {
       id: 'gs',
