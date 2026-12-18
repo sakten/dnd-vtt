@@ -345,11 +345,15 @@ export function equippedItemEffects(
     if (!def || def.consumable) continue;
     const mechanics = def.mechanics;
     const modifiers = mechanics.modifiers ?? [];
+    const damageReduction = mechanics.damageReduction ?? [];
     if (
       !modifiers.length &&
       !mechanics.senses?.length &&
       !mechanics.senseBonus?.length &&
-      !mechanics.conditionImmunities?.length
+      !mechanics.conditionImmunities?.length &&
+      !damageReduction.length &&
+      !mechanics.immuneToSpeedReduction &&
+      !mechanics.ignoresDifficultTerrain
     ) {
       continue;
     }
@@ -372,6 +376,16 @@ export function equippedItemEffects(
         ...(mechanics.conditionImmunities?.length
           ? { conditionImmunities: [...mechanics.conditionImmunities] }
           : {}),
+        ...(damageReduction.length
+          ? {
+              triggers: damageReduction.map((entry) => ({
+                on: 'damaged' as const,
+                reduce: { dice: entry.dice, types: [entry.damageType] },
+              })),
+            }
+          : {}),
+        ...(mechanics.immuneToSpeedReduction ? { immuneToSpeedReduction: true } : {}),
+        ...(mechanics.ignoresDifficultTerrain ? { ignoresDifficultTerrain: true } : {}),
         hidden: true,
       },
     });

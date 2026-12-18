@@ -1,9 +1,18 @@
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import { normalizeSheet } from 'shared';
-import { checkRollParts, conditionImmunities, modifiedValue, saveRollParts, tokenSenses } from 'shared/rules';
+import {
+  checkRollParts,
+  conditionImmunities,
+  ignoresDifficultTerrain,
+  immuneToSpeedReduction,
+  modifiedValue,
+  saveRollParts,
+  tokenSenses,
+} from 'shared/rules';
 import { actorStats } from '../room/actor';
 import { makeConnCtx } from '../test/ctx';
 import { makeResources, makeRoom, makeToken } from '../test/fixtures';
+import { applyDamage } from './damage';
 import { syncItemEffectsForItem } from './itemEffects';
 import { registerSheetHandlers } from './sheet';
 
@@ -149,5 +158,36 @@ describe('инвентарь: эффекты надетых предметов',
     for (const token of [t1, t2]) {
       expect(token.effects.some((effect) => effect.sourceKey?.startsWith('item:'))).toBe(false);
     }
+  });
+
+  it('Кольцо тепла снижает урон холодом на 2d8 без зарядов, пока надето', () => {
+    const { room, token, f } = setup();
+    room.resources.p1 = makeResources({
+      hp: { current: 30, max: 30, temp: 0, deathSuccesses: 0, deathFailures: 0 },
+    });
+    f.invoke('sheet:update', sheetWith([{ id: 'warm', key: 'XDMG:Ring of Warmth', equipped: true }]));
+    const warm = token.effects.find((effect) => effect.sourceKey === 'item:warm#0');
+    expect(warm?.triggers?.[0]).toEqual({
+      on: 'damaged',
+      reduce: { dice: '2d8', types: ['cold'] },
+    });
+    expect(warm?.charges).toBeUndefined();
+
+    vi.spyOn(Math, 'random').mockReturnValue(0.5); // 2d8 = 5 + 5 = 10
+    applyDamage(f.ctx, { target: token, mapId: 'm1', amount: 20, damageType: 'cold' });
+    expect(room.resources.p1!.hp.current).toBe(20); // 20 − 10
+    // Урон другого типа не снижается.
+    applyDamage(f.ctx, { target: token, mapId: 'm1', amount: 20, damageType: 'fire' });
+    expect(room.resources.p1!.hp.current).toBe(0);
+    vi.restoreAllMocks();
+  });
+
+  it('Кольцо свободы действий даёт иммунитет к Paralyzed/Restrained и защиту от замедления', () => {
+    const { token, f } = setup();
+    f.invoke('sheet:update', sheetWith([{ id: 'free', key: 'XDMG:Ring of Free Action', equipped: true }]));
+    expect(conditionImmunities(token.effects).has('paralyzed')).toBe(true);
+    expect(conditionImmunities(token.effects).has('restrained')).toBe(true);
+    expect(immuneToSpeedReduction(token.effects)).toBe(true);
+    expect(ignoresDifficultTerrain(token.effects)).toBe(true);
   });
 });

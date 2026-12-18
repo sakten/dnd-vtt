@@ -1,6 +1,8 @@
+import { findItemDef } from 'shared/rules';
 import { useGameStore } from '../store/useGameStore';
 import { t, type MessageKey } from '../i18n';
 import { reactionLabel } from '../i18n/domain';
+import { itemDisplayName } from '../i18n/items';
 import { useIsDm } from '../lib/control';
 import { useSpellByKey } from '../lib/useSpells';
 import { spellDisplayName } from '../i18n/names';
@@ -53,9 +55,14 @@ export default function ReactionPrompt() {
         <>
           {offer.options.map((option) => {
             const spell = option.spellKey ? byKey.get(option.spellKey) : undefined;
+            const itemDef = option.itemKey ? findItemDef(option.itemKey) : undefined;
             // Смайт: один пункт на заклинание, круги — рядом (`levels`), клик по кругу кастует им.
             const levels = option.levels ?? [];
-            const label = spell ? spellDisplayName(spell) : reactionLabel(option.id, option.name);
+            const label = spell
+              ? spellDisplayName(spell)
+              : itemDef
+                ? `${itemDisplayName(itemDef)}${option.chargesLeft !== undefined ? ` (${option.chargesLeft})` : ''}`
+                : reactionLabel(option.id, option.name);
             return (
               <div key={option.id} className="rp-option-row">
                 <button className="rp-option" onClick={() => respond(offer.id, option.id)}>

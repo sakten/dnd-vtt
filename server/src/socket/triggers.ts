@@ -107,7 +107,8 @@ function damageReductionFor(
 ): { effect: EffectInstance; type: string; dice: string } | undefined {
   for (const { effect, trigger } of damageReduceTriggers(target.effects)) {
     const reduce = trigger.reduce;
-    if (!reduce || (effect.charges?.remaining ?? 0) <= 0) continue;
+    // С зарядами — пока не кончились; без зарядов — постоянное снижение (Кольцо тепла).
+    if (!reduce || (effect.charges && effect.charges.remaining <= 0)) continue;
     const type = damageTypes.find((t) => reduce.types.includes(t));
     if (type) return { effect, type, dice: reduce.dice };
   }
@@ -139,7 +140,7 @@ interface DamageStep {
   run: (ctx: ConnCtx, room: Room, e: DamageEvent, apply?: ApplyDamageFn) => void;
 }
 
-/** Снижение урона (Resistance): кость снимается с суммы, заряд тратится. */
+/** Снижение урона (Resistance / Кольцо тепла): кость снимается с суммы, заряд (если есть) тратится. */
 function reduceStep(ctx: ConnCtx, room: Room, e: DamageEvent): void {
   const reduction = e.unreducible ? undefined : damageReductionFor(e.target, e.groupTypes);
   if (!reduction) return;

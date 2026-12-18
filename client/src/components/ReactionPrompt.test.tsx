@@ -41,6 +41,30 @@ describe('ReactionPrompt', () => {
     expect(respond).toHaveBeenCalledWith('r1', 'feature:parry');
   });
 
+  it('вариант предмета показывает локализованное имя и остаток зарядов', () => {
+    const respond = vi.fn();
+    useGameStore.setState({
+      reactionOffer: {
+        ...offer,
+        trigger: 'saveFail',
+        options: [
+          {
+            id: 'item:evasion:ring',
+            name: 'Ring of Evasion (2)',
+            kind: 'feature',
+            itemKey: 'XDMG:Ring of Evasion',
+            chargesLeft: 2,
+          },
+        ],
+      },
+      respondReaction: respond,
+    });
+    render(<ReactionPrompt />);
+
+    fireEvent.click(screen.getByRole('button', { name: 'Кольцо уклонения (2)' }));
+    expect(respond).toHaveBeenCalledWith('r1', 'item:evasion:ring');
+  });
+
   it('зритель видит ожидание без вариантов', () => {
     useGameStore.setState({ reactionOffer: { ...offer, active: false, options: [] } });
     render(<ReactionPrompt />);

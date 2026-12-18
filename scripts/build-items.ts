@@ -30,7 +30,7 @@ interface ActiveAction {
   area?: AreaSpec;
   dc?: number;
   attack?: number;
-  effect?: 'invisibility' | 'endInvisibility';
+  effect?: 'invisibility' | 'endInvisibility' | 'ram';
 }
 
 interface CuratedItem {
@@ -42,10 +42,16 @@ interface CuratedItem {
     modifiers?: ItemModifier[];
     senseBonus?: { type: string; range: number }[];
     abilityBonus?: Record<string, { value: number; max?: number }>;
+    conditionImmunities?: string[];
+    damageReduction?: { damageType: string; dice: string }[];
+    immuneToSpeedReduction?: boolean;
+    ignoresDifficultTerrain?: boolean;
+    saveSuccessReaction?: { ability: string };
   };
   description?: string;
   charges?: number;
   activeActions?: ActiveAction[];
+  byDesign?: boolean;
 }
 
 const CURATED: CuratedItem[] = [
@@ -424,6 +430,37 @@ const CURATED: CuratedItem[] = [
     slot: 'ring',
     activeActions: [{ id: 'telekinesis', spellKey: 'XPHB:Telekinesis', cost: 'action' }],
   },
+  {
+    name: 'Ring of Warmth',
+    slot: 'ring',
+    extra: { damageReduction: [{ damageType: 'cold', dice: '2d8' }] },
+  },
+  {
+    name: 'Ring of Free Action',
+    slot: 'ring',
+    extra: {
+      conditionImmunities: ['paralyzed', 'restrained'],
+      immuneToSpeedReduction: true,
+      ignoresDifficultTerrain: true,
+    },
+  },
+  {
+    name: 'Ring of Evasion',
+    slot: 'ring',
+    charges: 3,
+    extra: { saveSuccessReaction: { ability: 'dex' } },
+  },
+  {
+    name: 'Ring of Regeneration',
+    slot: 'ring',
+    byDesign: true,
+  },
+  {
+    name: 'Ring of the Ram',
+    slot: 'ring',
+    charges: 3,
+    activeActions: [{ id: 'ram', cost: 'action', charges: [1, 2, 3], effect: 'ram', attack: 7 }],
+  },
 ];
 
 const HEALING_POTIONS: CuratedItem[] = [
@@ -741,8 +778,13 @@ function buildItem(raw: RawItem, curated: CuratedItem) {
   }
   if (Object.keys(abilitySet).length) mechanics.abilitySet = abilitySet;
   if (curated.extra?.abilityBonus) mechanics.abilityBonus = structuredClone(curated.extra.abilityBonus);
-  if (raw.conditionImmune?.length) mechanics.conditionImmunities = [...raw.conditionImmune];
+  const conditionImmunities = [...new Set([...(curated.extra?.conditionImmunities ?? []), ...(raw.conditionImmune ?? [])])];
+  if (conditionImmunities.length) mechanics.conditionImmunities = conditionImmunities;
   if (curated.extra?.senseBonus?.length) mechanics.senseBonus = structuredClone(curated.extra.senseBonus);
+  if (curated.extra?.damageReduction?.length) mechanics.damageReduction = structuredClone(curated.extra.damageReduction);
+  if (curated.extra?.immuneToSpeedReduction) mechanics.immuneToSpeedReduction = true;
+  if (curated.extra?.ignoresDifficultTerrain) mechanics.ignoresDifficultTerrain = true;
+  if (curated.extra?.saveSuccessReaction) mechanics.saveSuccessReaction = { ...curated.extra.saveSuccessReaction };
   const charges = raw.charges ?? curated.charges;
   return {
     key: `${SOURCE}:${name}`,
@@ -756,6 +798,7 @@ function buildItem(raw: RawItem, curated: CuratedItem) {
     ...(charges ? { charges } : {}),
     ...(curated.activeActions?.length ? { activeActions: structuredClone(curated.activeActions) } : {}),
     ...(curated.use ? { use: structuredClone(curated.use) } : {}),
+    ...(curated.byDesign ? { byDesign: true } : {}),
   };
 }
 

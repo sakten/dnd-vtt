@@ -171,6 +171,7 @@ export default function ActionPanel() {
   const [tip, setTip] = useState<IconTipState | null>(null);
   const [shapeOpen, setShapeOpen] = useState(false);
   const [sharpen, setSharpen] = useState<ActionDef | null>(null);
+  const [ram, setRam] = useState<{ action: ActionDef; chargesLeft: number; slot: ActionCost } | null>(null);
   const [lay, setLay] = useState<ActionDef | null>(null);
   const [layAmount, setLayAmount] = useState(1);
   const [layPoison, setLayPoison] = useState(false);
@@ -619,6 +620,13 @@ export default function ActionPanel() {
             ...(action.area ? { area: action.area } : {}),
           },
         });
+        return;
+      }
+      if (action.effect === 'ram') {
+        const chargesLeft = action.charges?.length
+          ? (resources?.resources.find((r) => r.key === `item:${invItem.id}`)?.current ?? 0)
+          : 0;
+        setRam({ action: f, chargesLeft, slot });
         return;
       }
       runAction(token.id, f.id, { slot });
@@ -1252,6 +1260,39 @@ export default function ActionPanel() {
               })}
             </span>
             <button type="button" className="icon" onClick={() => setSharpen(null)}>
+              {t('ui.common.close')}
+            </button>
+          </div>
+        </div>
+      )}
+      {ram && (
+        <div className="ap-shape-picker">
+          <div className="sharpen-picker" data-testid="ram-picker">
+            <strong>{t('ui.action.ramTitle')}</strong>
+            <span className="sharpen-amounts">
+              {([1, 2, 3] as const).map((n) => (
+                <button
+                  key={n}
+                  type="button"
+                  className="sharpen-amount"
+                  disabled={ram.chargesLeft < n}
+                  onClick={() => {
+                    startTargeting({
+                      kind: 'action',
+                      tokenId: token.id,
+                      actionId: ram.action.id,
+                      slot: ram.slot,
+                      label: ram.action.name,
+                      itemCharges: n,
+                    });
+                    setRam(null);
+                  }}
+                >
+                  {n === 1 ? t('ui.action.ramCharge1') : n === 2 ? t('ui.action.ramCharge2') : t('ui.action.ramCharge3')}
+                </button>
+              ))}
+            </span>
+            <button type="button" className="icon" onClick={() => setRam(null)}>
               {t('ui.common.close')}
             </button>
           </div>

@@ -42,7 +42,7 @@ const HASHES = {
   subclassSpells: '0538db9846fc0bec',
   features: 'd78e880ad9f8c0c4',
   weapons: '7910a91430bd729f',
-  items: '9b38ef4ce0ebbced',
+  items: 'f9599061639dd078',
   feats: 'cb87367a9f7e75e5',
   bestiary: 'b1692a1f409a3026',
   invocations: '7efff7e520cc92ad',
@@ -325,8 +325,13 @@ describe('снимок данных', () => {
           abilityBonus?: Record<string, { value: number; max?: number }>;
           senseBonus?: { type: string; range: number }[];
           conditionImmunities?: string[];
+          damageReduction?: { damageType: string; dice: string }[];
+          immuneToSpeedReduction?: boolean;
+          ignoresDifficultTerrain?: boolean;
+          saveSuccessReaction?: { ability: string };
         };
         charges?: number;
+        byDesign?: boolean;
         activeActions?: {
           id: string;
           spellKey?: string;
@@ -375,7 +380,7 @@ describe('снимок данных', () => {
       }[];
     };
     expect(data.items.length).toBe(data.count);
-    expect(data.count).toBe(93);
+    expect(data.count).toBe(98);
     const slots = new Set(['head', 'eyes', 'neck', 'cloak', 'hands', 'feet', 'belt', 'ring', 'held', 'trinket']);
     const rarities = new Set(['common', 'uncommon', 'rare', 'very rare', 'legendary', 'artifact']);
     const targets = new Set(['attack', 'ac', 'save', 'check', 'damage', 'spellAttack', 'spellDc']);
@@ -469,8 +474,21 @@ describe('снимок данных', () => {
         Object.keys(item.mechanics.abilitySet ?? {}).length > 0 ||
         Object.keys(item.mechanics.abilityBonus ?? {}).length > 0 ||
         (item.mechanics.senseBonus?.length ?? 0) > 0 ||
-        (item.activeActions?.length ?? 0) > 0;
+        (item.mechanics.damageReduction?.length ?? 0) > 0 ||
+        item.mechanics.immuneToSpeedReduction === true ||
+        item.mechanics.ignoresDifficultTerrain === true ||
+        !!item.mechanics.saveSuccessReaction ||
+        (item.activeActions?.length ?? 0) > 0 ||
+        item.byDesign === true;
       if (!hasEffect) bad.push(`${item.key}: нет механики`);
+      for (const reduction of item.mechanics.damageReduction ?? []) {
+        if (!DAMAGE_KEYS.has(reduction.damageType) || !reduction.dice) {
+          bad.push(`${item.key}: снижение урона ${reduction.damageType}`);
+        }
+      }
+      if (item.mechanics.saveSuccessReaction && !ABILITIES.has(item.mechanics.saveSuccessReaction.ability)) {
+        bad.push(`${item.key}: реакция спасброска ${item.mechanics.saveSuccessReaction.ability}`);
+      }
       for (const mod of modifiers) {
         if (!targets.has(mod.target)) bad.push(`${item.key}: цель ${mod.target}`);
         if (!modes.has(mod.mode)) bad.push(`${item.key}: режим ${mod.mode}`);
@@ -494,6 +512,9 @@ describe('снимок данных', () => {
         }
         if (action.area && (!AREA_SHAPES.has(action.area.shape) || !(action.area.size > 0))) {
           bad.push(`${item.key}: область действия`);
+        }
+        if (action.effect !== undefined && !['invisibility', 'endInvisibility', 'ram'].includes(action.effect)) {
+          bad.push(`${item.key}: эффект действия ${action.effect}`);
         }
       }
       if (

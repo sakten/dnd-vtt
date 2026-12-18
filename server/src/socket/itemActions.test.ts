@@ -323,4 +323,55 @@ describe('активные предметы: action:use', () => {
     expect(combatOf(room).turns.e1!.actionUsed).toBe(true);
     expect(target.x !== 150 || target.y !== 100).toBe(true);
   });
+
+  it('кольцо барана: атака +7, 2d10 силового за заряд, толчок 5 фт за заряд', () => {
+    const { room, target, f } = setup(equip('r1', 'XDMG:Ring of the Ram'));
+    expect(charge(room, 'r1')).toBe(3);
+    // d20: 0.55 → 12 (+7 = 19, попадание); d10: 0.55 → 6 (4d10 = 24).
+    const rand = vi.spyOn(Math, 'random').mockReturnValue(0.55);
+    f.invoke('action:use', {
+      mapId: 'm1',
+      tokenId: 't1',
+      actionId: 'item:r1:ram',
+      targetIds: ['t2'],
+      itemCharges: 2,
+    });
+    rand.mockRestore();
+    expect(lastError(f)).toBeUndefined();
+    expect(combatOf(room).turns.e1!.actionUsed).toBe(true);
+    expect(charge(room, 'r1')).toBe(1);
+    expect(target.hpCurrent).toBe(76);
+    expect(target.x).toBe(250); // оттолкнут на 10 фт от кастера (2 клетки по 50 px)
+
+    // Дальше 60 фт — отказ без траты действия и заряда.
+    const far = setup(equip('r2', 'XDMG:Ring of the Ram'));
+    far.target.x = 1000;
+    far.f.invoke('action:use', {
+      mapId: 'm1',
+      tokenId: 't1',
+      actionId: 'item:r2:ram',
+      targetIds: ['t2'],
+      itemCharges: 1,
+    });
+    expect(lastError(far.f)).toBe('outOfRange');
+    expect(charge(far.room, 'r2')).toBe(3);
+    expect(combatOf(far.room).turns.e1!.actionUsed).toBe(false);
+    expect(far.target.hpCurrent).toBe(100);
+
+    // Промах: урон и толчок не применяются, заряд и действие тратятся.
+    const miss = setup(equip('r3', 'XDMG:Ring of the Ram'));
+    const missRand = vi.spyOn(Math, 'random').mockReturnValue(0.05); // d20 = 2 (+7 = 9 < AC 10)
+    miss.f.invoke('action:use', {
+      mapId: 'm1',
+      tokenId: 't1',
+      actionId: 'item:r3:ram',
+      targetIds: ['t2'],
+      itemCharges: 1,
+    });
+    missRand.mockRestore();
+    expect(lastError(miss.f)).toBeUndefined();
+    expect(charge(miss.room, 'r3')).toBe(2);
+    expect(miss.target.hpCurrent).toBe(100);
+    expect(miss.target.x).toBe(150);
+  });
 });

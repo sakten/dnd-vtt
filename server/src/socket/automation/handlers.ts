@@ -7,6 +7,7 @@ import {
   type AutomationDef,
   type AutomationEffect,
   type AutomationUtility,
+  type ReactionOption,
   type Token,
   type TurnState,
 } from 'shared/domain';
@@ -51,6 +52,7 @@ import { maybeRollAnim } from '../rollAnim';
 import { handleMovementZones } from '../zones';
 import { syncSurrounded } from '../surrounded';
 import { audienceOf, type ReactionChoice } from '../../room/reactionRules';
+import { itemSaveSuccessOptions, parseItemSaveReactionId, spendItemSaveSuccess } from '../itemReactions';
 import { openReactionWindow, type ReactionOfferInput } from '../reactions/queue';
 import {
   applyEffectLight,
@@ -60,9 +62,10 @@ import {
   type AutomationInput,
 } from './core';
 
-/** Результат спасброска цели: хранится для пересчёта Бардовским вдохновением. */
+/** Результат спасброска цели: хранится для пересчёта вдохновением и реакцией Кольца уклонения. */
 export interface TargetSave {
   target: Token;
+  ability: AbilityKey;
   roll: DiceRollResult;
   autoFail: boolean;
   success: boolean;
@@ -89,11 +92,25 @@ export function rollTargetSaveFor(
     ...(disadvantage ? { disadvantage: true } : {}),
   });
   pushSaveMessage(ctx, room, { author, subject: `${def.name} · ${target.name}`, roll, success });
-  return { target, roll, autoFail, success };
+  return { target, ability, roll, autoFail, success };
 }
 
-/** Окно Бардовского вдохновения на проваленные спасброски: кость к d20 и пересчёт успеха. */
-export function openSaveInspiration(
+/** Варианты реакции на провал спасброска: кости вдохновения и Кольцо уклонения. */
+function saveFailOptions(
+  ctx: ConnCtx,
+  room: Room,
+  mapId: string,
+  target: Token,
+  ability: AbilityKey
+): ReactionOption[] {
+  return [
+    ...bonusDieOptions(target),
+    ...itemSaveSuccessOptions(ctx.manager, room, mapId, target, ability),
+  ];
+}
+
+/** Окно реакций на проваленные спасброски: кость вдохновения или заряд Кольца уклонения. */
+export function openSaveWindow(
   ctx: ConnCtx,
   room: Room,
   mapId: string,
@@ -102,37 +119,48 @@ export function openSaveInspiration(
   saves: TargetSave[],
   resume: () => void
 ): boolean {
-  const failed = saves.filter((s) => !s.success && s.target.effects.some((e) => e.bonusDie));
-  if (!failed.length) return false;
-  const offers: ReactionOfferInput[] = failed.map((s) => ({
-    token: s.target,
-    audience: audienceOf(ctx.manager, room, mapId, s.target),
-    options: bonusDieOptions(s.target),
-    apply: (choice: ReactionChoice): boolean => {
-      const currentRoom = ctx.getRoom();
-      const id = choice.optionId ?? '';
-      if (!currentRoom || !id.startsWith('bonusdie:')) return true;
-      const target = ctx.manager.findToken(currentRoom, choice.mapId, choice.tokenId);
-      if (!target) return true;
-      const bonus = spendBonusDie(ctx, currentRoom, choice.mapId, target, id.slice('bonusdie:'.length));
-      if (bonus > 0 && !s.autoFail && s.roll.total + bonus >= dc) {
-        s.success = true;
-        ctx.systemMessage(currentRoom, {
-          code: 'automation.bardicSuccess',
-          params: { name: target.name },
-        });
-      }
-      return true;
-    },
-  }));
-  const opened = openReactionWindow(ctx, room, {
+  const offers: ReactionOfferInput[] = [];
+  for (const s of saves) {
+    if (s.success) continue;
+    const options = saveFailOptions(ctx, room, mapId, s.target, s.ability);
+    if (!options.length) continue;
+    offers.push({
+      token: s.target,
+      audience: audienceOf(ctx.manager, room, mapId, s.target),
+      options,
+      apply: (choice: ReactionChoice): boolean => {
+        const currentRoom = ctx.getRoom();
+        const id = choice.optionId ?? '';
+        if (!currentRoom) return true;
+        const target = ctx.manager.findToken(currentRoom, choice.mapId, choice.tokenId);
+        if (!target) return true;
+        if (id.startsWith('bonusdie:')) {
+          const bonus = spendBonusDie(ctx, currentRoom, choice.mapId, target, id.slice('bonusdie:'.length));
+          if (bonus > 0 && !s.autoFail && s.roll.total + bonus >= dc) {
+            s.success = true;
+            ctx.systemMessage(currentRoom, {
+              code: 'automation.bardicSuccess',
+              params: { name: target.name },
+            });
+          }
+          return true;
+        }
+        const itemId = parseItemSaveReactionId(id);
+        if (itemId && spendItemSaveSuccess(ctx, currentRoom, choice.mapId, target, itemId)) {
+          s.success = true;
+        }
+        return true;
+      },
+    });
+  }
+  if (!offers.length) return false;
+  return openReactionWindow(ctx, room, {
     mapId,
     trigger: 'saveFail',
     sourceName: subject,
     offers,
     done: () => resume(),
   });
-  return opened;
 }
 
 /** Накладывает эффекты заклинания (баффы/дебаффы), включая спасброски целей. */
@@ -270,7 +298,7 @@ export function applyDefEffects(ctx: ConnCtx, input: AutomationInput): void {
   };
 
   const saves = applications.map((a) => a.save).filter((s): s is TargetSave => !!s);
-  if (stats && openSaveInspiration(ctx, room, mapId, stats.dc, def.name, saves, applyAll)) return;
+  if (stats && openSaveWindow(ctx, room, mapId, stats.dc, def.name, saves, applyAll)) return;
   applyAll();
 }
 

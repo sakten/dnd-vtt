@@ -39,6 +39,7 @@ import { rejectIfSpellsBlocked } from '../guards';
 import { pushSaveMessage } from '../messages';
 import { resolveSpellCastWithReactions } from '../reactions';
 import { casterStatsFor, spellStatsFor } from '../spellStats';
+import { validateCreatureTargets } from '../targeting';
 import { collectSpellCast } from '../spellTargeting';
 import { validateSpellCast } from '../spellResolve';
 import { chooseSlot } from './common';
@@ -407,6 +408,7 @@ export function useItemAction(ctx: ConnCtx, args: ItemActionInput): void {
   // Собираем и валидируем заклинание/эффект до траты слота действия.
   let spell: ReturnType<typeof findSpell> | undefined;
   let input: ReturnType<typeof collectSpellCast> | undefined;
+  let ramTarget: Token | undefined;
   if (action.spellKey) {
     spell = findSpell(action.spellKey, room);
     if (!spell) {
@@ -458,6 +460,19 @@ export function useItemAction(ctx: ConnCtx, args: ItemActionInput): void {
       fail(ctx, 'itemUnavailable');
       return;
     }
+  } else if (action.effect === 'ram') {
+    const targetId = targetIds[0];
+    const target = targetId ? ctx.manager.findToken(room, mapId, targetId) : undefined;
+    if (!target || target.id === token.id || isBanished(target)) {
+      fail(ctx, 'spellNoTarget');
+      return;
+    }
+    const issue = validateCreatureTargets(room, mapId, token, [target], { rangeFeet: 60 });
+    if (issue) {
+      fail(ctx, issue.code, issue.params);
+      return;
+    }
+    ramTarget = target;
   } else {
     fail(ctx, 'itemUnavailable');
     return;
@@ -490,6 +505,29 @@ export function useItemAction(ctx: ConnCtx, args: ItemActionInput): void {
   if (input && spell) {
     const result = resolveSpellCastWithReactions(ctx, input);
     if (result.error) ctx.socket.emit('chat:error', result.error);
+    return;
+  }
+
+  if (action.effect === 'ram' && ramTarget) {
+    // Кольцо барана: дальняя атака заклинанием +7, 2d10 силового за заряд и толчок 5 фт за заряд.
+    const ramDef: AutomationDef = {
+      key: `${def.key}:ram`,
+      name: def.name,
+      resolution: 'attack',
+      attack: { rangeType: 'ranged' },
+      damage: { dice: `${charges * 2}d10`, types: ['force'] },
+      force: { kind: 'push', feet: charges * 5 },
+      targeting: { kind: 'creature', range: 60 },
+    };
+    executeAutomation(ctx, {
+      caster: token,
+      mapId,
+      def: ramDef,
+      targets: [ramTarget],
+      stats: { ability: 'int', mod: 0, dc: 10, attack: Math.round(action.attack ?? 7) },
+      author,
+    });
+    ctx.syncCombat(room, mapId);
     return;
   }
 

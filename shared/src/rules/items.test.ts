@@ -87,12 +87,13 @@ describe('передача предметов', () => {
 });
 
 describe('каталог предметов', () => {
-  it('93 предмета: 60 магических + 31 зелье + 2 гранаты, уникальные ключи и механика', () => {
-    expect(ITEMS).toHaveLength(93);
-    expect(new Set(ITEMS.map((item) => item.key)).size).toBe(93);
+  it('98 предметов: 65 магических + 31 зелье + 2 гранаты, уникальные ключи и механика', () => {
+    expect(ITEMS).toHaveLength(98);
+    expect(new Set(ITEMS.map((item) => item.key)).size).toBe(98);
     const slots: ItemSlot[] = ['head', 'eyes', 'neck', 'cloak', 'hands', 'feet', 'belt', 'ring', 'held', 'trinket'];
     const potions = ITEMS.filter((item) => item.consumable === 'potion');
     expect(potions).toHaveLength(31);
+    expect(ITEMS.filter((item) => !item.consumable)).toHaveLength(65);
     expect(potions.filter((item) => item.use?.heal)).toHaveLength(4);
     expect(
       potions.filter((item) => item.use?.effect?.modifiers?.some((m) => m.mode === 'resistance' && m.filter?.damageType))
@@ -142,7 +143,12 @@ describe('каталог предметов', () => {
         Object.keys(mechanics.abilitySet ?? {}).length > 0 ||
         Object.keys(mechanics.abilityBonus ?? {}).length > 0 ||
         (mechanics.conditionImmunities?.length ?? 0) > 0 ||
-        (item.activeActions?.length ?? 0) > 0;
+        (mechanics.damageReduction?.length ?? 0) > 0 ||
+        mechanics.immuneToSpeedReduction === true ||
+        mechanics.ignoresDifficultTerrain === true ||
+        !!mechanics.saveSuccessReaction ||
+        (item.activeActions?.length ?? 0) > 0 ||
+        item.byDesign === true;
       expect(hasEffect, item.key).toBe(true);
     }
     expect(itemByKey('XDMG:Cloak of Protection')?.slot).toBe('cloak');
@@ -217,6 +223,22 @@ describe('каталог предметов', () => {
       spellKey: 'XPHB:Telekinesis',
       cost: 'action',
     });
+    // Партия 3 (кольца): снижение урона, свобода действий, реакция уклонения, баранизация, регенерация.
+    expect(itemByKey('XDMG:Ring of Warmth')?.mechanics.damageReduction).toEqual([
+      { damageType: 'cold', dice: '2d8' },
+    ]);
+    expect(itemByKey('XDMG:Ring of Free Action')?.mechanics).toMatchObject({
+      conditionImmunities: ['paralyzed', 'restrained'],
+      immuneToSpeedReduction: true,
+      ignoresDifficultTerrain: true,
+    });
+    expect(itemByKey('XDMG:Ring of Evasion')?.charges).toBe(3);
+    expect(itemByKey('XDMG:Ring of Evasion')?.mechanics.saveSuccessReaction).toEqual({ ability: 'dex' });
+    expect(itemByKey('XDMG:Ring of Regeneration')?.byDesign).toBe(true);
+    expect(itemByKey('XDMG:Ring of the Ram')?.charges).toBe(3);
+    expect(itemByKey('XDMG:Ring of the Ram')?.activeActions).toEqual([
+      { id: 'ram', cost: 'action', charges: [1, 2, 3], effect: 'ram', attack: 7 },
+    ]);
     expect(itemByKey('XDMG:Ring of Force Resistance')?.mechanics.modifiers).toContainEqual({
       target: 'damage',
       mode: 'resistance',
@@ -404,6 +426,31 @@ describe('эффекты надетых предметов', () => {
     ]);
     const wand = equippedItemEffects([{ id: 'wm', key: 'XDMG:+1 Wand of the War Mage', equipped: true }])[0]!;
     expect(wand.effectDef.modifiers).toEqual([{ target: 'spellAttack', mode: 'add', value: 1 }]);
+  });
+
+  it('Кольцо тепла даёт триггер снижения урона холодом, Кольцо свободы действий — иммунитеты и флаги движения', () => {
+    const warmth = equippedItemEffects([
+      { id: 'warm', key: 'XDMG:Ring of Warmth', equipped: true },
+    ])[0]!;
+    expect(warmth.effectDef.triggers).toEqual([
+      { on: 'damaged', reduce: { dice: '2d8', types: ['cold'] } },
+    ]);
+    expect(warmth.effectDef.hidden).toBe(true);
+
+    const free = equippedItemEffects([
+      { id: 'free', key: 'XDMG:Ring of Free Action', equipped: true },
+    ])[0]!;
+    expect(free.effectDef.conditionImmunities).toEqual(['paralyzed', 'restrained']);
+    expect(free.effectDef.immuneToSpeedReduction).toBe(true);
+    expect(free.effectDef.ignoresDifficultTerrain).toBe(true);
+
+    // Кольцо регенерации и уклонения не вешают пассивных эффектов (регенерация — текстом, уклонение — реакцией).
+    expect(
+      equippedItemEffects([
+        { id: 'regen', key: 'XDMG:Ring of Regeneration', equipped: true },
+        { id: 'eva', key: 'XDMG:Ring of Evasion', equipped: true },
+      ])
+    ).toEqual([]);
   });
 
   it('эффективные характеристики: предметы повышают базу и не понижают её', () => {

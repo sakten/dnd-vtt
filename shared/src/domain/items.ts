@@ -29,6 +29,12 @@ export interface ItemAbilityBonusDef {
   max?: number;
 }
 
+/** Снижение получаемого урона указанного типа (Кольцо тепла: холод −2d8, пока надето). */
+export interface ItemDamageReductionDef {
+  damageType: string;
+  dice: string;
+}
+
 export interface ItemMechanicsDef {
   modifiers?: ItemModifierDef[];
   /** Установка характеристики не ниже значения (Перчатки силы огров: str: 19). */
@@ -40,6 +46,14 @@ export interface ItemMechanicsDef {
   /** Прибавка к дальности чувства (Очки ночного зрения: +60 к тёмному зрению). */
   senseBonus?: Sense[];
   conditionImmunities?: ConditionKey[];
+  /** Снижение входящего урона по типам без зарядов (Кольцо тепла). */
+  damageReduction?: ItemDamageReductionDef[];
+  /** Магические эффекты не снижают скорость (Кольцо свободы действий). */
+  immuneToSpeedReduction?: boolean;
+  /** Труднопроходимая местность не замедляет (Кольцо свободы действий). */
+  ignoresDifficultTerrain?: boolean;
+  /** Реакция на провал спасброска этой характеристики: потратить заряд и преуспеть (Кольцо уклонения). */
+  saveSuccessReaction?: { ability: AbilityKey };
 }
 
 /** Действие активного предмета (жезл/кольцо): заклинание или встроенный эффект. */
@@ -61,7 +75,7 @@ export interface ItemActiveActionDef {
   /** Фиксированный бонус атаки предмета; пусто — бонус атаки персонажа. */
   attack?: number;
   /** Встроенное действие без заклинания. */
-  effect?: 'invisibility' | 'endInvisibility';
+  effect?: 'invisibility' | 'endInvisibility' | 'ram';
 }
 
 /** Вид расходуемого предмета (зелья/гранаты — в будущем). */
@@ -165,6 +179,8 @@ export interface ItemDef {
   use?: ItemUseDef;
   /** Цвет жидкости зелья конструктора (`#rrggbb`). */
   color?: string;
+  /** Ручная механика по решению владельца: автоматизации нет, только описание (Кольцо регенерации). */
+  byDesign?: boolean;
 }
 
 /** Быстрый слот на поясе: 1 или 2 (только расходники). */

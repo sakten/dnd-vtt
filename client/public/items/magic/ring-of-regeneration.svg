@@ -1,0 +1,53 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 256 256" width="256" height="256">
+<defs>
+  <radialGradient id="bg" cx="50%" cy="40%" r="80%">
+    <stop offset="0" stop-color="#29352d"/><stop offset=".55" stop-color="#19221c"/><stop offset="1" stop-color="#0e1511"/>
+  </radialGradient>
+  <radialGradient id="glow" cx="50%" cy="56%" r="58%">
+    <stop offset="0" stop-color="#86ee7d" stop-opacity=".5"/>
+    <stop offset=".55" stop-color="#86ee7d" stop-opacity=".16"/>
+    <stop offset="1" stop-color="#86ee7d" stop-opacity="0"/>
+  </radialGradient>
+  <linearGradient id="gold" x1="0" y1="0" x2="1" y2="1">
+    <stop offset="0" stop-color="#fff8d8"/><stop offset=".28" stop-color="#f5d074"/>
+    <stop offset=".58" stop-color="#cf972f"/><stop offset=".82" stop-color="#9a6616"/><stop offset="1" stop-color="#5e3a08"/>
+  </linearGradient>
+  <linearGradient id="silver" x1="0" y1="0" x2="1" y2="1">
+    <stop offset="0" stop-color="#ffffff"/><stop offset=".3" stop-color="#d6f5d0"/>
+    <stop offset=".65" stop-color="#8fb98a"/><stop offset="1" stop-color="#3d5b3a"/>
+  </linearGradient>
+  <radialGradient id="gem" cx="36%" cy="30%" r="72%">
+    <stop offset="0" stop-color="#ffffff"/><stop offset=".24" stop-color="#e6ffe0"/>
+    <stop offset=".58" stop-color="#7de86f"/><stop offset=".84" stop-color="#1f9a3a"/><stop offset="1" stop-color="#06401c"/>
+  </radialGradient>
+  <radialGradient id="ward" cx="50%" cy="50%" r="50%">
+    <stop offset="0" stop-color="#9bf58e" stop-opacity=".5"/><stop offset="1" stop-color="#9bf58e" stop-opacity="0"/>
+  </radialGradient>
+  <linearGradient id="leaf" x1="0" y1="0" x2="1" y2="1">
+    <stop offset="0" stop-color="#e8ffd8"/><stop offset=".5" stop-color="#8be07a"/><stop offset="1" stop-color="#2f8a3c"/>
+  </linearGradient>
+</defs>
+  <rect width="256" height="256" rx="28" fill="url(#bg)"/>
+  <rect x="2.5" y="2.5" width="251" height="251" rx="26" fill="none" stroke="#ffffff" stroke-opacity=".07" stroke-width="1.5"/>
+  <circle cx="128" cy="138" r="108" fill="url(#glow)"/>
+  <circle cx="128" cy="146" r="102" fill="url(#ward)" opacity=".45"/>
+  <circle cx="128" cy="132" r="86" fill="none" stroke="#a9f59b" stroke-width="1.8" stroke-dasharray="5 10" opacity=".45"/>
+  <circle cx="128" cy="132" r="72" fill="none" stroke="#e2ffd9" stroke-width="1.2" stroke-dasharray="16 8 4 8" opacity=".35"/>
+  <ellipse cx="128" cy="226" rx="58" ry="9" fill="#000" opacity=".42"/>
+  <circle cx="128" cy="174" r="52.5" fill="none" stroke="#0b0d12" stroke-width="25" opacity=".45"/>
+  <circle cx="128" cy="172" r="40" fill="none" stroke="url(#gold)" stroke-width="17"/>
+  <circle cx="128" cy="172" r="33.5" fill="none" stroke="rgba(0,0,0,.32)" stroke-width="2.2"/>
+  <circle cx="128" cy="172" r="47.5" fill="none" stroke="rgba(0,0,0,.28)" stroke-width="1.8"/>
+  <path d="M92.8 152.8 A40 40 0 0 1 141.6 134.4" fill="none" stroke="#fff" stroke-width="5" stroke-linecap="round" opacity=".4"/>
+  <path d="M152.8 141.6 A40 40 0 0 1 165.6 158.4" fill="none" stroke="#fff" stroke-width="2.4" stroke-linecap="round" opacity=".24"/>
+  <g>
+    <circle cx="128" cy="106" r="26" fill="url(#gem)" stroke="#f0ffea" stroke-width="2.2"/>
+    <ellipse cx="118" cy="95" rx="8" ry="5" fill="#fff" opacity=".32" transform="rotate(-28 118 95)"/>
+    <path d="M128 112c-2-10 2-18 12-24-2 12-6 20-12 24Z" fill="url(#leaf)" stroke="#e8ffd8" stroke-width="1.4"/>
+    <path d="M128 112c-8-2-13-8-15-16 8 2 13 8 15 16Z" fill="url(#leaf)" stroke="#e8ffd8" stroke-width="1.4" opacity=".9"/>
+    <path d="M128 116v-14" stroke="#1f6f2e" stroke-width="1.8" stroke-linecap="round" opacity=".6"/>
+    <path d="M92 112c-8 6-12 16-12 26M164 112c8 6 12 16 12 26" fill="none" stroke="#a9f59b" stroke-width="2.4" stroke-linecap="round" opacity=".55"/>
+    <path d="M108 74h10M113 69v10M150 82h8M154 78v8" stroke="#b9f7a8" stroke-width="2.6" stroke-linecap="round" opacity=".7"/>
+  </g>
+  <path d="M52 92 Q52.8 95.2 56 96 Q52.8 96.8 52 100 Q51.2 96.8 48 96 Q51.2 95.2 52 92Z" fill="#d6ffcc" opacity="0.85"/><path d="M202 104 Q202.8 107.2 206 108 Q202.8 108.8 202 112 Q201.2 108.8 198 108 Q201.2 107.2 202 104Z" fill="#d6ffcc" opacity="0.8"/><path d="M66 194 Q66.7 196.6 69.2 197.3 Q66.7 198 66 200.6 Q65.3 198 62.8 197.3 Q65.3 196.6 66 194Z" fill="#a8f29b" opacity="0.8"/><path d="M192 198 Q192.8 201.2 196 202 Q192.8 202.8 192 206 Q191.2 202.8 188 202 Q191.2 201.2 192 198Z" fill="#a8f29b" opacity="0.75"/>
+</svg>

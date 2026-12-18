@@ -313,6 +313,39 @@ describe('метка действий предметов', () => {
   });
 });
 
+describe('Кольцо барана: выбор зарядов', () => {
+  it('открывает выбор 1–3 зарядов и передаёт itemCharges в прицел', () => {
+    const sheet = useGameStore.getState().sheet!;
+    useGameStore.setState({
+      interaction: null,
+      sheet: {
+        ...sheet,
+        inventory: [{ id: 'r1', key: 'XDMG:Ring of the Ram', equipped: true }],
+      },
+      resources: {
+        ...emptyResources(),
+        resources: [{ id: 'r-item', key: 'item:r1', name: 'Кольцо барана', current: 2, max: 3, reset: 'long' }],
+      },
+    });
+    render(<ActionPanel />);
+
+    fireEvent.click(screen.getByRole('button', { name: 'Удар барана — Кольцо барана (2)' }));
+    expect(screen.getByTestId('ram-picker')).toBeTruthy();
+    expect(screen.getByRole('button', { name: '3 заряда' }).hasAttribute('disabled')).toBe(true);
+
+    fireEvent.click(screen.getByRole('button', { name: '2 заряда' }));
+    const interaction = useGameStore.getState().interaction;
+    expect(interaction?.mode).toBe('target');
+    if (interaction?.mode === 'target' && interaction.target.kind === 'action') {
+      expect(interaction.target).toMatchObject({
+        actionId: 'item:r1:ram',
+        slot: 'action',
+        itemCharges: 2,
+      });
+    }
+  });
+});
+
 describe('действия расходников (зелий)', () => {
   it('вне боя зелья из рюкзака и пояса есть в панели, с артом/иконкой и уголковой меткой', () => {
     const { socket, emitted } = fakeSocket();

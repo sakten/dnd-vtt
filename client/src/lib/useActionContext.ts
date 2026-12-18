@@ -256,7 +256,9 @@ export function useActionContext(): ActionContext | null {
             ? `${spell ? spellDisplayName(spell) : action.spellKey} — ${itemDisplayName(def)}`
             : action.effect === 'invisibility'
               ? t('ui.item.action.invisibility')
-              : t('ui.item.action.endInvisibility');
+              : action.effect === 'ram'
+                ? `${t('ui.item.action.ram')} — ${itemDisplayName(def)}`
+                : t('ui.item.action.endInvisibility');
           itemActions.push({
             id: itemActionKey(item.id, action.id),
             name,

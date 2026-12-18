@@ -10,7 +10,8 @@
 - **28** — групповые/табличные записи-указатели (`varies` и списки вариантов), не отдельные предметы: Armor of Resistance (rare), Armor of Vulnerability (rare), Bag of Tricks (uncommon), Belt of Giant Strength (varies), Carpet of Flying (very rare), Dragon Scale Mail (very rare), Elemental Gem (uncommon), Enspelled Armor (varies), Enspelled Staff (varies), Enspelled Weapon (varies), Eye and Hand of Vecna (artifact), Figurine of Wondrous Power (varies), Horn of Valhalla (varies), Instrument of the Bards (varies), Ioun Stone (varies), Manual of Golems (very rare), Potion of Giant Strength (varies), Potion of Resistance (uncommon), Potions of Healing (varies), Quaal's Feather Token (varies), Ring of Elemental Command (legendary), Ring of Resistance (rare), Rod of the Pact Keeper (varies), Scroll of Protection (rare), Scroll of Titan Summoning (legendary), Spell Scroll (varies), Wand of the War Mage (varies), Wraps of Unarmed Power (varies).
 - **435** конкретных магических предметов:
   - **простые: 91** — 53 уже в каталоге (25 снаряжения + 28 зелий) + 20 новых из партии 1 + 15 из партии 2 (поддержаны движком: `abilityBonus`, `baseCharges`, `selfOnly`, активные действия-заклинания) + 3 из партии 3 (`endsConditions`, `damage`+`save`, `maximizeHitDice`);
-  - **сложные: 344** — по категориям: Жезлы-скипетры — 11, Чудесные предметы, фокусы, инструменты — 204, Доспехи и щиты — 19, Оружие — 18, Зелья и масла — 14, Посохи — 22, Кольца — 18, Свитки — 31, Жезлы — 7.
+  - **из сложных реализовано: 5** — кольца партии 4 (снижение урона предметами, реакция на провал спасброска, атака-толчок, флаги движения, `byDesign`);
+  - **сложные: 339** — по категориям: Жезлы-скипетры — 11, Чудесные предметы, фокусы, инструменты — 204, Доспехи и щиты — 19, Оружие — 18, Зелья и масла — 14, Посохи — 22, Кольца — 13, Свитки — 31, Жезлы — 7.
 
 ## Простые — уже в каталоге (53)
 
@@ -29,7 +30,11 @@ Wand of Binding, Wand of Fear, Staff of Healing, Staff of Fire, Staff of Frost, 
 
 Elixir of Health, Potion of Poison, Potion of Vitality
 
-## Сложные (344)
+## Из сложных — кольца партии 4, добавлены (5)
+
+Ring of Warmth (`mechanics.damageReduction` — холод −2d8 без зарядов), Ring of Free Action (`conditionImmunities` + `immuneToSpeedReduction` + `ignoresDifficultTerrain`), Ring of Evasion (`saveSuccessReaction` — реакция на провал DEX-спасброска, 3 заряда), Ring of the Ram (`effect: 'ram'` — атака +7, 2d10 силового за заряд, толчок 5 фт за заряд; ломание предметов — текстом), Ring of Regeneration (`byDesign` — только описание, регенерация вне боя отыгрышем).
+
+## Сложные (339)
 
 Нужны новые механики/подсистемы: оружие и доспехи (нет системы экипировки оружия/брони), свитки (нет расходника-свитка), хранение/призывы/превращения/скорости (плавание, лазание, полёт), реакции, случайные таблицы, выбор типа/существа, владение/языки, лечение вне заклинаний, урон-снижение и т.п.
 
@@ -64,9 +69,9 @@ Oil of Etherealness, Oil of Sharpness, Oil of Slipperiness, Philter of Love, Pot
 
 Enspelled Staff (Cantrip), Enspelled Staff (Level 1), Enspelled Staff (Level 2), Enspelled Staff (Level 3), Enspelled Staff (Level 4), Enspelled Staff (Level 5), Enspelled Staff (Level 6), Enspelled Staff (Level 7), Enspelled Staff (Level 8), Staff of Adornment, Staff of Birdcalls, Staff of Charming, Staff of Flowers, Staff of Power, Staff of Striking, Staff of Swarming Insects, Staff of the Adder, Staff of the Magi, Staff of the Python, Staff of the Woodlands, Staff of Thunder and Lightning, Staff of Withering
 
-### Кольца (18)
+### Кольца (13)
 
-Ring of Djinni Summoning, Ring of Elemental Command (Air), Ring of Elemental Command (Earth), Ring of Elemental Command (Fire), Ring of Elemental Command (Water), Ring of Evasion, Ring of Feather Falling, Ring of Free Action, Ring of Mind Shielding, Ring of Regeneration, Ring of Shooting Stars, Ring of Spell Storing, Ring of Spell Turning, Ring of Swimming, Ring of the Ram, Ring of Three Wishes, Ring of Warmth, Ring of X-ray Vision
+Ring of Djinni Summoning, Ring of Elemental Command (Air), Ring of Elemental Command (Earth), Ring of Elemental Command (Fire), Ring of Elemental Command (Water), Ring of Feather Falling, Ring of Mind Shielding, Ring of Shooting Stars, Ring of Spell Storing, Ring of Spell Turning, Ring of Swimming, Ring of Three Wishes, Ring of X-ray Vision
 
 ### Свитки (31)
 

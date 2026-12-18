@@ -87,7 +87,7 @@ import { dispatchKind } from './dispatch';
 import {
   applyDefEffects,
   applyUtility,
-  openSaveInspiration,
+  openSaveWindow,
   rollTargetSaveFor,
   type TargetSave,
 } from './handlers';
@@ -903,7 +903,7 @@ function runSave(run: AutomationRun, stats: SpellStats): void {
     if (needsDamage && willDamage && withSpellfireDamage(run, expression!, rollAndApply)) return;
     rollAndApply(expression ?? '');
   };
-  if (openSaveInspiration(ctx, room, run.mapId, stats.dc, def.name, saves, afterSaves)) return;
+  if (openSaveWindow(ctx, room, run.mapId, stats.dc, def.name, saves, afterSaves)) return;
   afterSaves();
 }
 
