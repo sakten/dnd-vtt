@@ -19,6 +19,7 @@ import {
   hasFreeHand,
   isBanished,
   itemChargeKey,
+  itemInvulnerabilityKey,
   itemInvisibilityKey,
   itemQty,
   itemUseEffectDefs,
@@ -460,6 +461,8 @@ export function useItemAction(ctx: ConnCtx, args: ItemActionInput): void {
       fail(ctx, 'itemUnavailable');
       return;
     }
+  } else if (action.effect === 'invulnerability') {
+    // Проверок цели нет: эффект на себя; заряд и действие проверяются общим путём.
   } else if (action.effect === 'ram') {
     const targetId = targetIds[0];
     const target = targetId ? ctx.manager.findToken(room, mapId, targetId) : undefined;
@@ -527,6 +530,29 @@ export function useItemAction(ctx: ConnCtx, args: ItemActionInput): void {
       stats: { ability: 'int', mod: 0, dc: 10, attack: Math.round(action.attack ?? 7) },
       author,
     });
+    ctx.syncCombat(room, mapId);
+    return;
+  }
+
+  if (action.effect === 'invulnerability') {
+    // Armor of Invulnerability: иммунитет к B/P/S на 10 минут (100 раундов); снимается вместе с бронёй.
+    const invulnKey = itemInvulnerabilityKey(item.id);
+    applyEffectTo(ctx, room, {
+      sourceKey: invulnKey,
+      sourceId: invulnKey,
+      mapId,
+      target: token,
+      effectDef: {
+        name: def.name,
+        duration: { type: 'rounds', rounds: 100 },
+        modifiers: [
+          { target: 'damage', mode: 'immunity', filter: { damageType: 'bludgeoning' } },
+          { target: 'damage', mode: 'immunity', filter: { damageType: 'piercing' } },
+          { target: 'damage', mode: 'immunity', filter: { damageType: 'slashing' } },
+        ],
+      },
+    });
+    ctx.emitToken(room, 'token:update', mapId, token);
     ctx.syncCombat(room, mapId);
     return;
   }

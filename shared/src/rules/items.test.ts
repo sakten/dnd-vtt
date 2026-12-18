@@ -3,6 +3,7 @@ import { DEFAULT_ABILITIES, type AbilityKey } from '../domain/core';
 import type { AttackEntry, EffectInstance } from '../domain';
 import type { InventoryItem, ItemSlot } from '../domain/items';
 import { normalizeInventory, normalizeSheet } from '../normalize';
+import { attackRollParts } from './effects';
 import { hasFreeHand } from './hands';
 import {
   effectiveAbilities,
@@ -87,9 +88,9 @@ describe('передача предметов', () => {
 });
 
 describe('каталог предметов', () => {
-  it('111 предметов: 65 магических + 13 стандартной брони + 31 зелье + 2 гранаты, уникальные ключи и механика', () => {
-    expect(ITEMS).toHaveLength(111);
-    expect(new Set(ITEMS.map((item) => item.key)).size).toBe(111);
+  it('126 предметов: 80 магических + 13 стандартной брони + 31 зелье + 2 гранаты, уникальные ключи и механика', () => {
+    expect(ITEMS).toHaveLength(126);
+    expect(new Set(ITEMS.map((item) => item.key)).size).toBe(126);
     const slots: ItemSlot[] = [
       'head',
       'eyes',
@@ -107,7 +108,7 @@ describe('каталог предметов', () => {
     const potions = ITEMS.filter((item) => item.consumable === 'potion');
     expect(potions).toHaveLength(31);
     expect(ITEMS.filter((item) => item.standard)).toHaveLength(13);
-    expect(ITEMS.filter((item) => !item.consumable && !item.standard)).toHaveLength(65);
+    expect(ITEMS.filter((item) => !item.consumable && !item.standard)).toHaveLength(80);
     expect(potions.filter((item) => item.use?.heal)).toHaveLength(4);
     expect(
       potions.filter((item) => item.use?.effect?.modifiers?.some((m) => m.mode === 'resistance' && m.filter?.damageType))
@@ -271,6 +272,54 @@ describe('каталог предметов', () => {
     expect(itemByKey('XPHB:Shield')).toMatchObject({
       slot: 'shield',
       standard: true,
+      armor: { category: 'shield', baseAc: 2 },
+    });
+    // Магические доспехи/щиты (партия 5): паспорт armor из raw, бонусы и сопротивления.
+    expect(itemByKey('XDMG:Black Dragon Scale Mail')?.armor).toEqual({
+      category: 'medium',
+      baseAc: 14,
+      dexMax: 2,
+      stealthDisadvantage: true,
+    });
+    expect(itemByKey('XDMG:Black Dragon Scale Mail')?.mechanics.modifiers).toEqual(
+      expect.arrayContaining([
+        { target: 'ac', mode: 'add', value: 1 },
+        { target: 'damage', mode: 'resistance', filter: { damageType: 'acid' } },
+      ])
+    );
+    expect(itemByKey('XDMG:Sentinel Shield')?.mechanics.modifiers).toEqual(
+      expect.arrayContaining([
+        { target: 'initiative', mode: 'advantage' },
+        { target: 'check', mode: 'advantage', filter: { skill: 'perception' } },
+      ])
+    );
+    expect(itemByKey('XDMG:Spellguard Shield')?.mechanics.modifiers).toEqual(
+      expect.arrayContaining([
+        { target: 'save', mode: 'advantage', filter: { magical: true } },
+        { target: 'attack', mode: 'disadvantage', filter: { direction: 'against', weapon: false } },
+      ])
+    );
+    expect(itemByKey('XDMG:Glamoured Studded Leather')).toMatchObject({
+      slot: 'armor',
+      armor: { category: 'light', baseAc: 12 },
+      mechanics: { modifiers: [{ target: 'ac', mode: 'add', value: 1 }] },
+    });
+    // Armor of Invulnerability: постоянное сопротивление B/P/S, без ложного иммунитета из raw.immune.
+    const invuln = itemByKey('XDMG:Armor of Invulnerability');
+    expect(invuln?.armor).toEqual({
+      category: 'heavy',
+      baseAc: 18,
+      strength: 15,
+      stealthDisadvantage: true,
+    });
+    expect(invuln?.mechanics.modifiers?.filter((m) => m.mode === 'immunity')).toEqual([]);
+    expect(invuln?.mechanics.modifiers?.filter((m) => m.mode === 'resistance')).toHaveLength(3);
+    expect(invuln?.charges).toBe(1);
+    expect(invuln?.activeActions).toEqual([
+      { id: 'metal-shell', cost: 'action', charges: [1], effect: 'invulnerability' },
+    ]);
+    expect(itemByKey('XDMG:Shield of Expression')).toMatchObject({
+      slot: 'shield',
       armor: { category: 'shield', baseAc: 2 },
     });
     expect(itemByKey('XDMG:Ring of Force Resistance')?.mechanics.modifiers).toContainEqual({
@@ -493,6 +542,37 @@ describe('эффекты надетых предметов', () => {
     expect(specs[0]!.effectDef.modifiers).toEqual([
       { target: 'check', mode: 'disadvantage', filter: { skill: 'stealth' } },
     ]);
+  });
+
+  it('магические доспехи/щиты: Dragon Scale Mail, Spellguard Shield, Armor of Invulnerability', () => {
+    const dsm = equippedItemEffects([
+      { id: 'dsm', key: 'XDMG:Red Dragon Scale Mail', equipped: true },
+    ])[0]!;
+    expect(dsm.effectDef.modifiers).toEqual(
+      expect.arrayContaining([
+        { target: 'ac', mode: 'add', value: 1 },
+        { target: 'damage', mode: 'resistance', filter: { damageType: 'fire' } },
+        { target: 'check', mode: 'disadvantage', filter: { skill: 'stealth' } },
+      ])
+    );
+
+    const sg = equippedItemEffects([{ id: 'sg', key: 'XDMG:Spellguard Shield', equipped: true }])[0]!;
+    const sgEffect = {
+      id: 'sg-eff',
+      name: 'Spellguard Shield',
+      duration: { type: 'permanent' },
+      modifiers: sg.effectDef.modifiers.map((m, i) => ({ ...m, id: `m${i}` })),
+    } as EffectInstance;
+    // Помеха броскам атак заклинаниями по носителю, но не оружейным атакам.
+    expect(attackRollParts([], [sgEffect], { rangeType: 'ranged', weapon: false }).mode).toBe('d');
+    expect(attackRollParts([], [sgEffect], { rangeType: 'melee', weapon: true }).mode).toBeUndefined();
+
+    // Armor of Invulnerability: только сопротивление, без постоянного иммунитета.
+    const inv = equippedItemEffects([
+      { id: 'inv', key: 'XDMG:Armor of Invulnerability', equipped: true },
+    ])[0]!;
+    expect(inv.effectDef.modifiers.filter((m) => m.mode === 'immunity')).toEqual([]);
+    expect(inv.effectDef.modifiers.filter((m) => m.mode === 'resistance')).toHaveLength(3);
   });
 
   it('эффективные характеристики: предметы повышают базу и не понижают её', () => {

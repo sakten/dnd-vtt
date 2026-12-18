@@ -325,6 +325,36 @@ describe('активные предметы: action:use', () => {
     expect(target.x !== 150 || target.y !== 100).toBe(true);
   });
 
+  it('доспех неуязвимости: металлическая оболочка — иммунитет B/P/S на 100 раундов, снимается с бронёй', () => {
+    const { room, caster, f } = setup(equip('a1', 'XDMG:Armor of Invulnerability'));
+    expect(charge(room, 'a1')).toBe(1);
+
+    f.invoke('action:use', { mapId: 'm1', tokenId: 't1', actionId: 'item:a1:metal-shell' });
+    expect(lastError(f)).toBeUndefined();
+    const effect = caster.effects.find((e) => e.sourceKey === 'item-invuln:a1');
+    expect(effect?.duration).toEqual({ type: 'rounds', rounds: 100 });
+    expect(effect?.modifiers.filter((m) => m.mode === 'immunity').map((m) => m.filter?.damageType)).toEqual([
+      'bludgeoning',
+      'piercing',
+      'slashing',
+    ]);
+    expect(charge(room, 'a1')).toBe(0);
+    expect(combatOf(room).turns.e1!.actionUsed).toBe(true);
+
+    // Повторно до следующего рассвета (долгого отдыха) нельзя.
+    const turn = combatOf(room).turns.e1!;
+    turn.actionUsed = false;
+    f.invoke('action:use', { mapId: 'm1', tokenId: 't1', actionId: 'item:a1:metal-shell' });
+    expect(lastError(f)).toBe('itemNoCharges');
+
+    // Снятие брони снимает эффект и Immunity.
+    f.invoke('sheet:update', {
+      ...room.sheets.p1!,
+      inventory: [{ id: 'a1', key: 'XDMG:Armor of Invulnerability' }],
+    });
+    expect(caster.effects.some((e) => e.sourceKey === 'item-invuln:a1')).toBe(false);
+  });
+
   it('кольцо барана: атака +7, 2d10 силового за заряд, толчок 5 фт за заряд', () => {
     const { room, target, f } = setup(equip('r1', 'XDMG:Ring of the Ram'));
     expect(charge(room, 'r1')).toBe(3);

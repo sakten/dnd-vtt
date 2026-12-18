@@ -6,13 +6,13 @@
 
 ## Итог
 
-- **Стандартная броня XPHB — 13 предметов** (12 доспехов + щит) добавлена в каталог (`items.json`: `standard: true`, паспорт `armor`; слоты `armor`/`shield`, щит — левая рука; AC — `rules/armor.ts`, галка ручного AC `acManual`). Каталог: 111 предметов (98 XDMG + 13 XPHB).
+- **Стандартная броня XPHB — 13 предметов** (12 доспехов + щит) добавлена в каталог (`items.json`: `standard: true`, паспорт `armor`; слоты `armor`/`shield`, щит — левая рука; AC — `rules/armor.ts`, галка ручного AC `acManual`). Каталог: **126 предметов** (113 XDMG + 13 XPHB).
 - **149** — немагические записи (сокровища, безделушки, провизия, взрывчатка): в каталог магических предметов не входят (две гранаты уже добавлены вручную).
 - **28** — групповые/табличные записи-указатели (`varies` и списки вариантов), не отдельные предметы: Armor of Resistance (rare), Armor of Vulnerability (rare), Bag of Tricks (uncommon), Belt of Giant Strength (varies), Carpet of Flying (very rare), Dragon Scale Mail (very rare), Elemental Gem (uncommon), Enspelled Armor (varies), Enspelled Staff (varies), Enspelled Weapon (varies), Eye and Hand of Vecna (artifact), Figurine of Wondrous Power (varies), Horn of Valhalla (varies), Instrument of the Bards (varies), Ioun Stone (varies), Manual of Golems (very rare), Potion of Giant Strength (varies), Potion of Resistance (uncommon), Potions of Healing (varies), Quaal's Feather Token (varies), Ring of Elemental Command (legendary), Ring of Resistance (rare), Rod of the Pact Keeper (varies), Scroll of Protection (rare), Scroll of Titan Summoning (legendary), Spell Scroll (varies), Wand of the War Mage (varies), Wraps of Unarmed Power (varies).
 - **435** конкретных магических предметов:
   - **простые: 91** — 53 уже в каталоге (25 снаряжения + 28 зелий) + 20 новых из партии 1 + 15 из партии 2 (поддержаны движком: `abilityBonus`, `baseCharges`, `selfOnly`, активные действия-заклинания) + 3 из партии 3 (`endsConditions`, `damage`+`save`, `maximizeHitDice`);
-  - **из сложных реализовано: 5** — кольца партии 4 (снижение урона предметами, реакция на провал спасброска, атака-толчок, флаги движения, `byDesign`);
-  - **сложные: 339** — по категориям: Жезлы-скипетры — 11, Чудесные предметы, фокусы, инструменты — 204, Доспехи и щиты — 19, Оружие — 18, Зелья и масла — 14, Посохи — 22, Кольца — 13, Свитки — 31, Жезлы — 7.
+  - **из сложных реализовано: 20** — кольца партии 4 (5) + магические доспехи/щиты партии 5 (15: паспорт `armor` из raw, активный иммунитет, `initiative`-модификаторы);
+  - **сложные: 324** — по категориям: Жезлы-скипетры — 11, Чудесные предметы, фокусы, инструменты — 204, Доспехи и щиты — 4, Оружие — 18, Зелья и масла — 14, Посохи — 22, Кольца — 13, Свитки — 31, Жезлы — 7.
 
 ## Простые — уже в каталоге (53)
 
@@ -35,7 +35,11 @@ Elixir of Health, Potion of Poison, Potion of Vitality
 
 Ring of Warmth (`mechanics.damageReduction` — холод −2d8 без зарядов), Ring of Free Action (`conditionImmunities` + `immuneToSpeedReduction` + `ignoresDifficultTerrain`), Ring of Evasion (`saveSuccessReaction` — реакция на провал DEX-спасброска, 3 заряда), Ring of the Ram (`effect: 'ram'` — атака +7, 2d10 силового за заряд, толчок 5 фт за заряд; ломание предметов — текстом), Ring of Regeneration (`byDesign` — только описание, регенерация вне боя отыгрышем).
 
-## Сложные (339)
+## Из сложных — магические доспехи/щиты, партия 5, добавлены (15)
+
+Black/Blue/Brass/Bronze/Copper/Gold/Green/Red/Silver/White Dragon Scale Mail (паспорт `armor` среднего доспеха 14+Лов≤2, +1 AC, помеха Скрытности, сопротивление стихии по цвету; преимущество на спасброски против Frightful Presence/дыхания драконов и поиск дракона — текстом), Sentinel Shield (преимущество на инициативу и Восприятие), Spellguard Shield (преимущество на спасброски от магии, помеха атакам заклинаниями по вам), Glamoured Studded Leather (лёгкий доспех 12+Лов, +1 AC; смена облика — текстом), Armor of Invulnerability (тяжёлый 18, сопротивление B/P/S, действие «Металлическая оболочка» — иммунитет B/P/S на 10 мин, 1 заряд/долгий отдых, снимается со снятием брони), Shield of Expression (косметика — текстом). Бросок инициативы теперь учитывает модификаторы `initiative` из эффектов (заодно Звериный инстинкт, Бдительный, Выдающийся атлет).
+
+## Сложные (324)
 
 Нужны новые механики/подсистемы: оружие и доспехи (нет системы экипировки оружия/брони), свитки (нет расходника-свитка), хранение/призывы/превращения/скорости (плавание, лазание, полёт), реакции, случайные таблицы, выбор типа/существа, владение/языки, лечение вне заклинаний, урон-снижение и т.п.
 
@@ -52,9 +56,9 @@ Figurine of Wondrous Power, Serpentine Owl, Figurine of Wondrous Power, Silver R
 Ioun Stone, Mastery, Ioun Stone, Regeneration, Ioun Stone, Reserve, Ioun Stone, Sustenance, Iron Bands of Bilarro, Iron Flask, Keoghtom's Ointment, Lantern of Revealing, Lock of Trickery, Manual of Bodily Health, Manual of Clay Golems, Manual of Flesh Golems, Manual of Gainful Exercise, Manual of Iron Golems, Manual of Quickness of Action, Manual of Stone Golems, Mirror of Life Trapping, Mystery Key, Nature's Mantle, Necklace of Adaptation, Necklace of Fireballs, Necklace of Prayer Beads, Nolzur's Marvelous Pigments, Orb of Direction, Orb of Dragonkind, Orb of Time, Pearl of Power, Perfume of Bewitching, Periapt of Health, Periapt of Wound Closure, Pipe of Smoke Monsters, Pipes of Haunting, Pipes of the Sewers, Pole of Angling, Pole of Collapsing, Portable Hole, Pot of Awakening, Prosthetic Limb, Quaal's Feather Token, Anchor, Quaal's Feather Token, Bird, Quaal's Feather Token, Fan, Quaal's Feather Token, Swan Boat, Quaal's Feather Token, Tree, Quaal's Feather Token, Whip, Quiver of Ehlonna, Rival Coin, Robe of Eyes, Robe of Scintillating Colors, Robe of Stars
 Robe of the Archmagi, Robe of Useful Items, Rope of Climbing, Rope of Entanglement, Rope of Mending, Ruby of the War Mage, Saddle of the Cavalier, Scarab of Protection, Sending Stones, Slippers of Spider Climbing, Sovereign Glue, Sphere of Annihilation, Spirit Board, Stone of Controlling Earth Elementals, Talisman of Pure Good, Talisman of the Sphere, Talisman of Ultimate Evil, Talking Doll, Tankard of Sobriety, Tome of Clear Thought, Tome of Leadership and Influence, Tome of the Stilled Tongue, Tome of Understanding, Universal Solvent, Veteran's Cane, Well of Many Worlds, Wind Fan, Winged Boots, Wings of Flying
 
-### Доспехи и щиты (19)
+### Доспехи и щиты (4)
 
-Animated Shield, Armor of Invulnerability, Arrow-Catching Shield, Black Dragon Scale Mail, Blue Dragon Scale Mail, Brass Dragon Scale Mail, Bronze Dragon Scale Mail, Copper Dragon Scale Mail, Glamoured Studded Leather, Gold Dragon Scale Mail, Green Dragon Scale Mail, Red Dragon Scale Mail, Sentinel Shield, Shield of Expression, Shield of Missile Attraction, Shield of the Cavalier, Silver Dragon Scale Mail, Spellguard Shield, White Dragon Scale Mail
+Animated Shield, Arrow-Catching Shield, Shield of Missile Attraction, Shield of the Cavalier
 
 ### Оружие (18)
 

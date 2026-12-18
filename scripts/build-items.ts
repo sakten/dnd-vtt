@@ -30,7 +30,7 @@ interface ActiveAction {
   area?: AreaSpec;
   dc?: number;
   attack?: number;
-  effect?: 'invisibility' | 'endInvisibility' | 'ram';
+  effect?: 'invisibility' | 'endInvisibility' | 'ram' | 'invulnerability';
 }
 
 interface CuratedItem {
@@ -47,6 +47,8 @@ interface CuratedItem {
     immuneToSpeedReduction?: boolean;
     ignoresDifficultTerrain?: boolean;
     saveSuccessReaction?: { ability: string };
+    /** Не переносить raw.immune (активный иммунитет вроде Armor of Invulnerability). */
+    skipRawImmunity?: boolean;
   };
   description?: string;
   charges?: number;
@@ -461,6 +463,70 @@ const CURATED: CuratedItem[] = [
     charges: 3,
     activeActions: [{ id: 'ram', cost: 'action', charges: [1, 2, 3], effect: 'ram', attack: 7 }],
   },
+  // Магические доспехи/щиты, партия 5 (простые).
+  ...(
+    [
+      ['Black', 'acid', 'black'],
+      ['Blue', 'lightning', 'blue'],
+      ['Brass', 'fire', 'brass'],
+      ['Bronze', 'lightning', 'bronze'],
+      ['Copper', 'acid', 'copper'],
+      ['Gold', 'fire', 'gold'],
+      ['Green', 'poison', 'green'],
+      ['Red', 'fire', 'red'],
+      ['Silver', 'cold', 'silver'],
+      ['White', 'cold', 'white'],
+    ] as const
+  ).map(([label, damage, color]) => ({
+    name: `${label} Dragon Scale Mail`,
+    slot: 'armor',
+    description:
+      'Dragon scale mail is made of the scales of one kind of dragon. While wearing this armor, you gain a +1 ' +
+      `bonus to Armor Class, you have Advantage on saving throws against the Frightful Presence and breath weapons ` +
+      `of dragons, and you have Resistance to ${damage} damage. Additionally, you can take a Magic action to ` +
+      `magically discern the distance and direction to the closest ${color} dragon within 30 miles of you. This ` +
+      'action can\'t be used again until the next dawn.',
+  })),
+  {
+    name: 'Sentinel Shield',
+    slot: 'shield',
+    extra: {
+      modifiers: [
+        { target: 'initiative', mode: 'advantage' },
+        { target: 'check', mode: 'advantage', filter: { skill: 'perception' } },
+      ],
+    },
+  },
+  {
+    name: 'Spellguard Shield',
+    slot: 'shield',
+    extra: {
+      modifiers: [
+        { target: 'save', mode: 'advantage', filter: { magical: true } },
+        { target: 'attack', mode: 'disadvantage', filter: { direction: 'against', weapon: false } },
+      ],
+    },
+  },
+  {
+    name: 'Glamoured Studded Leather',
+    slot: 'armor',
+  },
+  {
+    name: 'Armor of Invulnerability',
+    slot: 'armor',
+    charges: 1,
+    description:
+      'You have Resistance to Bludgeoning, Piercing, and Slashing damage while you wear this armor. ' +
+      'Metal Shell. You can take a Magic action to give yourself Immunity to Bludgeoning, Piercing, and ' +
+      'Slashing damage for 10 minutes or until you are no longer wearing the armor. Once this property is ' +
+      'used, it can\'t be used again until the next dawn.',
+    activeActions: [{ id: 'metal-shell', cost: 'action', charges: [1], effect: 'invulnerability' }],
+    extra: { skipRawImmunity: true },
+  },
+  {
+    name: 'Shield of Expression',
+    slot: 'shield',
+  },
 ];
 
 const HEALING_POTIONS: CuratedItem[] = [
@@ -769,6 +835,10 @@ interface RawItem {
   name?: string;
   source?: string;
   rarity?: string;
+  type?: string;
+  ac?: number;
+  stealth?: boolean;
+  strength?: string;
   bonusAc?: string;
   bonusSavingThrow?: string;
   bonusAbilityCheck?: string;
@@ -780,6 +850,22 @@ interface RawItem {
   charges?: number;
   ability?: { static?: Record<string, number> };
   entries?: unknown[];
+}
+
+/** Паспорт доспеха/щита из типа и полей raw-записи 5e.tools (LA/MA/HA/S). */
+function armorFromRaw(raw: RawItem) {
+  const type = (raw.type ?? '').split('|')[0];
+  const category = type === 'LA' ? 'light' : type === 'MA' ? 'medium' : type === 'HA' ? 'heavy' : type === 'S' ? 'shield' : '';
+  if (!category) return undefined;
+  const baseAc = Number(raw.ac) || 0;
+  const strength = bonus(raw.strength);
+  return {
+    category,
+    baseAc,
+    ...(category === 'medium' ? { dexMax: 2 } : {}),
+    ...(strength !== undefined ? { strength } : {}),
+    ...(raw.stealth === true ? { stealthDisadvantage: true } : {}),
+  };
 }
 
 function stripTags(value: string): string {
@@ -829,8 +915,10 @@ function buildItem(raw: RawItem, curated: CuratedItem) {
   for (const type of raw.resist ?? []) {
     modifiers.push({ target: 'damage', mode: 'resistance', filter: { damageType: type } });
   }
-  for (const type of raw.immune ?? []) {
-    modifiers.push({ target: 'damage', mode: 'immunity', filter: { damageType: type } });
+  if (!curated.extra?.skipRawImmunity) {
+    for (const type of raw.immune ?? []) {
+      modifiers.push({ target: 'damage', mode: 'immunity', filter: { damageType: type } });
+    }
   }
   for (const mod of curated.extra?.modifiers ?? []) modifiers.push(structuredClone(mod));
   const mechanics: Record<string, unknown> = {};
@@ -851,6 +939,7 @@ function buildItem(raw: RawItem, curated: CuratedItem) {
   if (curated.extra?.ignoresDifficultTerrain) mechanics.ignoresDifficultTerrain = true;
   if (curated.extra?.saveSuccessReaction) mechanics.saveSuccessReaction = { ...curated.extra.saveSuccessReaction };
   const charges = raw.charges ?? curated.charges;
+  const armor = armorFromRaw(raw);
   return {
     key: `${SOURCE}:${name}`,
     name,
@@ -860,6 +949,7 @@ function buildItem(raw: RawItem, curated: CuratedItem) {
     ...(curated.consumable ? { consumable: curated.consumable } : {}),
     description: describe(raw, curated),
     mechanics,
+    ...(armor ? { armor } : {}),
     ...(charges ? { charges } : {}),
     ...(curated.activeActions?.length ? { activeActions: structuredClone(curated.activeActions) } : {}),
     ...(curated.use ? { use: structuredClone(curated.use) } : {}),

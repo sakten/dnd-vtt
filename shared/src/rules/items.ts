@@ -99,6 +99,11 @@ export function itemInvisibilityKey(itemId: string): string {
   return `item-invis:${itemId}`;
 }
 
+/** Ключ динамического эффекта предмета (Armor of Invulnerability): `item-invuln:<instanceId>`. */
+export function itemInvulnerabilityKey(itemId: string): string {
+  return `item-invuln:${itemId}`;
+}
+
 /** Ключ действия предмета для `action:use`: `item:<instanceId>:<actionId>`. */
 export function itemActionKey(itemId: string, actionId: string): string {
   return `item:${itemId}:${actionId}`;

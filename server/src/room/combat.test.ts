@@ -1,4 +1,4 @@
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import { makeCombatRoom, makeToken } from '../test/fixtures';
 import { makeConnCtx } from '../test/ctx';
 import { addTokenToCombat, startCombat } from './combat';
@@ -15,6 +15,33 @@ describe('бой: состояние ходов участников', () => {
     for (const entry of combat.entries) {
       expect(combat.turns[entry.id], entry.name).toMatchObject({ actionUsed: false, bonusActionUsed: false });
     }
+  });
+
+  it('бросок инициативы учитывает advantage и плоские модификаторы эффектов', () => {
+    const token = makeToken('t1', {
+      initiativeBonus: '+1',
+      effects: [
+        {
+          id: 'eff1',
+          name: 'Часовой щит',
+          duration: { type: 'permanent' },
+          modifiers: [
+            { id: 'm1', target: 'initiative', mode: 'advantage' },
+            { id: 'm2', target: 'initiative', mode: 'add', value: 2 },
+          ],
+        },
+      ],
+    });
+    const room = makeCombatRoom([token]);
+    const { manager } = makeConnCtx(room);
+    const rand = vi.spyOn(Math, 'random').mockReturnValueOnce(0.1).mockReturnValueOnce(0.8);
+    startCombat(manager, room, 'm1');
+    rand.mockRestore();
+
+    const entry = room.scene.maps[0]!.combat.entries[0]!;
+    // d20a: 3 и 17 → берётся 17; +1 (база) +2 (эффект) = 20.
+    expect(entry.initiative).toBe(20);
+    expect(entry.roll?.total).toBe(20);
   });
 
   it('токен, добавленный в активный бой, сразу получает состояние хода', () => {

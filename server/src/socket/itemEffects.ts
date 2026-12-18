@@ -16,13 +16,17 @@ function pruneItemEffects(
 ): void {
   const desired = new Set(equippedItemEffects(inventory).map((spec) => spec.sourceKey));
   const equippedIds = new Set((inventory ?? []).filter((item) => item.equipped).map((item) => item.id));
-  const invisPrefix = 'item-invis:';
+  const dynamicPrefixes = ['item-invis:', 'item-invuln:'];
   for (const effect of [...token.effects]) {
     const key = effect.sourceKey;
     if (!key) continue;
     if (key.startsWith(ITEM_PREFIX) && !desired.has(key)) {
       ctx.manager.removeEffect(room, token, effect.id);
-    } else if (key.startsWith(invisPrefix) && !equippedIds.has(key.slice(invisPrefix.length))) {
+    } else if (
+      dynamicPrefixes.some(
+        (prefix) => key.startsWith(prefix) && !equippedIds.has(key.slice(prefix.length))
+      )
+    ) {
       ctx.manager.removeEffect(room, token, effect.id);
     }
   }

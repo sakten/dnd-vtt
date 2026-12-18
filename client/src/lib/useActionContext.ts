@@ -259,7 +259,9 @@ export function useActionContext(): ActionContext | null {
               ? t('ui.item.action.invisibility')
               : action.effect === 'ram'
                 ? `${t('ui.item.action.ram')} — ${itemDisplayName(def)}`
-                : t('ui.item.action.endInvisibility');
+                : action.effect === 'invulnerability'
+                  ? `${t('ui.item.action.invulnerability')} — ${itemDisplayName(def)}`
+                  : t('ui.item.action.endInvisibility');
           itemActions.push({
             id: itemActionKey(item.id, action.id),
             name,

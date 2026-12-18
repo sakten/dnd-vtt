@@ -847,6 +847,7 @@ export const en: Partial<Record<MessageKey, string>> = {
   'ui.item.action.invisibility': 'Turn invisible',
   'ui.item.action.endInvisibility': 'Turn visible',
   'ui.item.action.ram': 'Ram attack',
+  'ui.item.action.invulnerability': 'Invulnerability (10 min)',
   'ui.item.action.give': 'Give: {name}',
   'ui.aim.wallChain': 'Wall: {n} of {max} sections',
   'ui.aim.wallStart': 'Click the map to start the wall · Esc to cancel',

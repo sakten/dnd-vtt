@@ -844,6 +844,7 @@ export const ru = {
   'ui.item.action.invisibility': 'Стать невидимым',
   'ui.item.action.endInvisibility': 'Стать видимым',
   'ui.item.action.ram': 'Удар барана',
+  'ui.item.action.invulnerability': 'Неуязвимость (10 минут)',
   'ui.item.action.give': 'Дать: {name}',
   'ui.aim.blocked': 'Нет чистого пути до точки: мешает стена или дверь',
   'ui.aim.wallChain': 'Стена: {n} из {max} секций',

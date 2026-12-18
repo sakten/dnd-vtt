@@ -8,12 +8,14 @@ import {
   type ActionCost,
   type CombatState,
   type InitiativeEntry,
+  type Modifier,
   type Token,
   type TurnState,
 } from 'shared/domain';
 import {
   attackAvailable,
   attacksPerAction,
+  collectModifiers,
   consumeAttackTurn,
   consumeSlotTurn,
   d20Check,
@@ -22,6 +24,7 @@ import {
   minLegendaryCost,
   modifiedValue,
   restrictionsFor,
+  rollParts,
   slotSpendable,
 } from 'shared/rules';
 import { rollDice, type DiceRollResult } from 'shared';
@@ -53,19 +56,29 @@ function initiativeBonusFor(room: Room, token: Token): string {
   return actorStats(room, token).initiativeBonus;
 }
 
-function rollInit(bonus: string): DiceRollResult {
+/** Бросок инициативы: базовый бонус + модификаторы эффектов (advantage/disadvantage/плоские/кости). */
+function rollInit(bonus: string, mods: Modifier[]): DiceRollResult {
+  const parts = rollParts(mods);
   const b = bonus.trim();
-  const expression = !b ? 'd20' : /^[+-]/.test(b) ? `d20${b}` : `d20+${b}`;
+  let expression = !b ? 'd20' : /^[+-]/.test(b) ? `d20${b}` : `d20+${b}`;
+  if (parts.flat) expression += parts.flat > 0 ? `+${parts.flat}` : `${parts.flat}`;
+  for (const die of parts.dice) expression += `+${die}`;
+  if (parts.mode === 'a') expression = expression.replace('d20', 'd20a');
+  else if (parts.mode === 'd') expression = expression.replace('d20', 'd20d');
   try {
     return rollDice(expression);
   } catch {
-    return rollDice('d20');
+    return rollDice(parts.mode === 'a' ? 'd20a' : parts.mode === 'd' ? 'd20d' : 'd20');
   }
+}
+
+function initiativeMods(token: Token | null | undefined): Modifier[] {
+  return collectModifiers(token?.effects, 'initiative');
 }
 
 function makeEntry(room: Room, token: Token): InitiativeEntry {
   const bonus = initiativeBonusFor(room, token);
-  const roll = rollInit(bonus);
+  const roll = rollInit(bonus, initiativeMods(token));
   return {
     id: crypto.randomUUID(),
     tokenId: token.id,
@@ -80,7 +93,7 @@ function makeEntry(room: Room, token: Token): InitiativeEntry {
 function reRollEntry(room: Room, entry: InitiativeEntry) {
   const token = entry.tokenId ? findTokenById(room, entry.tokenId) : null;
   const bonus = token ? initiativeBonusFor(room, token) : entry.bonus;
-  const roll = rollInit(bonus);
+  const roll = rollInit(bonus, initiativeMods(token));
   entry.bonus = bonus;
   entry.initiative = roll.total;
   entry.roll = roll;

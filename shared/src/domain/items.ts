@@ -93,7 +93,7 @@ export interface ItemActiveActionDef {
   /** Фиксированный бонус атаки предмета; пусто — бонус атаки персонажа. */
   attack?: number;
   /** Встроенное действие без заклинания. */
-  effect?: 'invisibility' | 'endInvisibility' | 'ram';
+  effect?: 'invisibility' | 'endInvisibility' | 'ram' | 'invulnerability';
 }
 
 /** Вид расходуемого предмета (зелья/гранаты — в будущем). */
