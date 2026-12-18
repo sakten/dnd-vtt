@@ -76,6 +76,18 @@ const ITEM_ART: Record<string, string> = {
   'XDMG:Sentinel Shield': '/items/magic/sentinel-shield.svg',
   'XDMG:Spellguard Shield': '/items/magic/spellguard-shield.svg',
   'XDMG:Shield of Expression': '/items/magic/shield-of-expression.svg',
+  'XDMG:Black Dragon Scale Mail': '/items/magic/black-dragon-scale-mail.svg',
+  'XDMG:Blue Dragon Scale Mail': '/items/magic/blue-dragon-scale-mail.svg',
+  'XDMG:Brass Dragon Scale Mail': '/items/magic/brass-dragon-scale-mail.svg',
+  'XDMG:Bronze Dragon Scale Mail': '/items/magic/bronze-dragon-scale-mail.svg',
+  'XDMG:Copper Dragon Scale Mail': '/items/magic/copper-dragon-scale-mail.svg',
+  'XDMG:Gold Dragon Scale Mail': '/items/magic/gold-dragon-scale-mail.svg',
+  'XDMG:Green Dragon Scale Mail': '/items/magic/green-dragon-scale-mail.svg',
+  'XDMG:Red Dragon Scale Mail': '/items/magic/red-dragon-scale-mail.svg',
+  'XDMG:Silver Dragon Scale Mail': '/items/magic/silver-dragon-scale-mail.svg',
+  'XDMG:White Dragon Scale Mail': '/items/magic/white-dragon-scale-mail.svg',
+  'XDMG:Glamoured Studded Leather': '/items/magic/glamoured-studded-leather.svg',
+  'XDMG:Armor of Invulnerability': '/items/magic/armor-of-invulnerability.svg',
 };
 
 export function itemArtUrl(item: Pick<ItemDef, 'key'>): string | undefined {
