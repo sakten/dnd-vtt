@@ -193,6 +193,18 @@ describe('InventoryPanel: рюкзак, пояс и слоты', () => {
       'XDMG:Helm of Comprehending Languages',
     ]);
 
+    fireEvent.change(filter, { target: { value: 'shield' } });
+    expect(
+      within(picker())
+        .getAllByTestId('inventory-catalog-option')
+        .map((el) => el.getAttribute('data-key'))
+    ).toEqual([
+      'XDMG:Sentinel Shield',
+      'XDMG:Spellguard Shield',
+      'XDMG:Shield of Expression',
+      'XPHB:Shield',
+    ]);
+
     fireEvent.change(filter, { target: { value: 'held' } });
     expect(within(picker()).getAllByTestId('inventory-catalog-option')).toHaveLength(14);
 

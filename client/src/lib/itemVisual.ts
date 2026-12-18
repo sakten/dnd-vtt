@@ -73,6 +73,9 @@ const ITEM_ART: Record<string, string> = {
   'XDMG:Ring of Evasion': '/items/magic/ring-of-evasion.svg',
   'XDMG:Ring of Regeneration': '/items/magic/ring-of-regeneration.svg',
   'XDMG:Ring of the Ram': '/items/magic/ring-of-the-ram.svg',
+  'XDMG:Sentinel Shield': '/items/magic/sentinel-shield.svg',
+  'XDMG:Spellguard Shield': '/items/magic/spellguard-shield.svg',
+  'XDMG:Shield of Expression': '/items/magic/shield-of-expression.svg',
 };
 
 export function itemArtUrl(item: Pick<ItemDef, 'key'>): string | undefined {
