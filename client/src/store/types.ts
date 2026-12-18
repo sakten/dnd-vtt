@@ -11,6 +11,7 @@ import type {
   ErrorPayload,
   FogState,
   GridSettings,
+  InventoryDelta,
   ItemDef,
   LibraryItem,
   LightArea,
@@ -39,6 +40,7 @@ import type { DiceRollFace } from '../domain/dice';
 import type {
   Interaction,
   MultiTargetState,
+  Point,
   ScatterState,
   SpellCastPayload,
   StartAimPayload,
@@ -161,6 +163,8 @@ export interface GameState {
   viewMapId: string | null;
   library: LibraryItem[];
   sheet: CharacterSheet | null;
+  /** Последнее точечное изменение инвентаря (передача предмета) для вливания в черновик. */
+  sheetDelta: { seq: number; delta: InventoryDelta } | null;
   resources: PlayerResources | null;
   currentCharacterId: string | null;
   /** Реальный DM управляет офлайн-игроком (лист/ресурсы подменены). */
@@ -225,6 +229,8 @@ export interface GameState {
     advantage?: 'a' | 'd';
   }) => void;
   setSheet: (sheet: CharacterSheet, base: CharacterSheet) => void;
+  /** Передать предмет из рюкзака другому игроку (сервер проверит правила и пришлёт ошибку в чат). */
+  giveItem: (toPlayerId: string, itemId: string, qty: number) => void;
   /** DM: взять управление офлайн-игроком по его токену. */
   startDmActing: (mapId: string, tokenId: string) => void;
   /** DM: выйти из управления и вернуть свой лист/ресурсы. */
@@ -372,6 +378,10 @@ export interface GameState {
       featureAmount?: number;
       variant?: string;
       itemCharges?: number;
+      condition?: string;
+      origin?: Point;
+      direction?: Point;
+      placements?: { targetId: string; x: number; y: number }[];
     }
   ) => void;
   castSpell: (payload: SpellCastPayload) => void;

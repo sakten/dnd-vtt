@@ -1,4 +1,5 @@
-import { useState, type DragEvent } from 'react';
+import { useEffect, useState, type DragEvent, type MouseEvent as ReactMouseEvent } from 'react';
+import { createPortal } from 'react-dom';
 import {
   MAX_INVENTORY_ITEMS,
   MAX_ITEM_STACK,
@@ -14,11 +15,21 @@ import { customPotionDisplayParts, itemDisplayDescription, itemDisplayName } fro
 import { newId } from '../lib/id';
 import { itemArtUrl, potionLiquidColor } from '../lib/itemVisual';
 import { useGameStore } from '../store/useGameStore';
+import Modal from './Modal';
 import PotionGlyph from './PotionGlyph';
+
+export interface GiveRecipient {
+  id: string;
+  name: string;
+}
 
 interface Props {
   inventory: InventoryItem[];
   onChange: (inventory: InventoryItem[]) => void;
+  /** Онлайн-игроки с персонажем (кроме себя и DM) для контекстного меню «Отдать». */
+  recipients?: GiveRecipient[];
+  /** Отправить предмет на сервер; без колбэка меню передачи не показывается. */
+  onGive?: (toPlayerId: string, itemId: string, qty: number) => void;
 }
 
 type UiSlot =
@@ -140,16 +151,81 @@ function ItemVisual({ def, className }: { def: ItemDef; className?: string }) {
 }
 
 /** Инвентарь персонажа: слоты экипировки, 2 слота пояса под расходники и рюкзак. */
-export default function InventoryPanel({ inventory, onChange }: Props) {
+export default function InventoryPanel({ inventory, onChange, recipients = [], onGive }: Props) {
   const [catalogOpen, setCatalogOpen] = useState(false);
   const [catalogQuery, setCatalogQuery] = useState('');
   const [catalogSlot, setCatalogSlot] = useState<CatalogSlotFilter>('all');
   const [dragId, setDragId] = useState<string | null>(null);
   const [overKey, setOverKey] = useState<string | null>(null);
+  const [menu, setMenu] = useState<{ itemId: string; x: number; y: number } | null>(null);
+  const [giveDialog, setGiveDialog] = useState<{
+    itemId: string;
+    toId: string;
+    toName: string;
+    max: number;
+    amount: number;
+  } | null>(null);
   const customItems = useGameStore((s) => s.customItems);
   const lookup: ItemLookup = (key) => findItemDef(key, customItems);
   const equipped = equippedBySlot(inventory, lookup);
   const backpack = inventory.filter((item) => !item.equipped && !item.beltSlot);
+  const menuItem = menu ? inventory.find((item) => item.id === menu.itemId) : undefined;
+  const giveItemEntry = giveDialog ? inventory.find((item) => item.id === giveDialog.itemId) : undefined;
+  const giveDef = giveItemEntry ? lookup(giveItemEntry.key) : undefined;
+
+  useEffect(() => {
+    if (!menu) return;
+    const onMouseDown = (e: MouseEvent) => {
+      const target = e.target;
+      if (target instanceof Element && target.closest('.inventory-context-menu')) return;
+      setMenu(null);
+    };
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key !== 'Escape') return;
+      e.stopPropagation();
+      e.stopImmediatePropagation();
+      setMenu(null);
+    };
+    const onMouseMove = (e: MouseEvent) => {
+      const target = e.target;
+      if (target instanceof Element && target.closest('.inventory-context-menu')) return;
+      setMenu(null);
+    };
+    const close = () => setMenu(null);
+    document.addEventListener('mousedown', onMouseDown);
+    document.addEventListener('mousemove', onMouseMove);
+    window.addEventListener('keydown', onKeyDown, true);
+    window.addEventListener('scroll', close, true);
+    window.addEventListener('resize', close);
+    return () => {
+      document.removeEventListener('mousedown', onMouseDown);
+      document.removeEventListener('mousemove', onMouseMove);
+      window.removeEventListener('keydown', onKeyDown, true);
+      window.removeEventListener('scroll', close, true);
+      window.removeEventListener('resize', close);
+    };
+  }, [menu]);
+
+  const openGiveMenu = (e: ReactMouseEvent<HTMLDivElement>, itemId: string) => {
+    if (!onGive) return;
+    e.preventDefault();
+    e.stopPropagation();
+    const x = Math.max(4, Math.min(e.clientX, window.innerWidth - 240));
+    const y = Math.max(4, Math.min(e.clientY, window.innerHeight - 220));
+    setMenu({ itemId, x, y });
+  };
+
+  const chooseRecipient = (item: InventoryItem, target: GiveRecipient) => {
+    if (!onGive) return;
+    setMenu(null);
+    const def = lookup(item.key);
+    const max = def?.consumable ? itemQty(item) : 1;
+    if (max <= 1) {
+      onGive(target.id, item.id, 1);
+      return;
+    }
+    setGiveDialog({ itemId: item.id, toId: target.id, toName: target.name, max, amount: 1 });
+  };
 
   const toggleCatalog = () => {
     setCatalogOpen((open) => !open);
@@ -247,6 +323,22 @@ export default function InventoryPanel({ inventory, onChange }: Props) {
     onChange(next);
   };
 
+  /** Можно ли бросить перетаскиваемый предмет в цель (подсветка и приём drop только для валидных). */
+  const canDropTo = (itemId: string, target: string): boolean => {
+    const item = inventory.find((entry) => entry.id === itemId);
+    const def = item ? lookup(item.key) : undefined;
+    if (!item || !def) return false;
+    if (target === 'backpack') return !!item.equipped || !!item.beltSlot;
+    if (target === 'belt1' || target === 'belt2') {
+      if (!def.consumable) return false;
+      return item.beltSlot !== (target === 'belt1' ? 1 : 2);
+    }
+    const slotDef = UI_SLOTS.find((slot) => slot.key === target)?.itemSlot;
+    if (!slotDef || slotDef !== def.slot || def.consumable) return false;
+    if (item.equipped) return equippedBySlot(inventory, lookup)[target as UiSlot]?.id !== item.id;
+    return true;
+  };
+
   const moveItemTo = (itemId: string, target: string) => {
     setOverKey(null);
     setDragId(null);
@@ -274,7 +366,7 @@ export default function InventoryPanel({ inventory, onChange }: Props) {
 
   const dropProps = (target: string) => ({
     onDragOver: (e: DragEvent) => {
-      if (!dragId) return;
+      if (!dragId || !canDropTo(dragId, target)) return;
       e.preventDefault();
       e.dataTransfer.dropEffect = 'move';
       if (overKey !== target) setOverKey(target);
@@ -283,9 +375,10 @@ export default function InventoryPanel({ inventory, onChange }: Props) {
       if (overKey === target) setOverKey(null);
     },
     onDrop: (e: DragEvent) => {
-      e.preventDefault();
       const itemId = dragId || e.dataTransfer.getData('text/plain');
-      if (itemId) moveItemTo(itemId, target);
+      if (!itemId || !canDropTo(itemId, target)) return;
+      e.preventDefault();
+      moveItemTo(itemId, target);
     },
   });
 
@@ -320,13 +413,14 @@ export default function InventoryPanel({ inventory, onChange }: Props) {
           const def = item ? lookup(item.key) : undefined;
           const label = t(slot.label);
           const hasVisual = !!def?.consumable || (def ? itemArtUrl(def) !== undefined : false);
+          const canDrop = !!dragId && canDropTo(dragId, slot.key);
           return (
             <button
               key={slot.key}
               type="button"
               className={`inv-slot inv-slot-${slot.key}${item ? ' filled' : ''}${
-                overKey === slot.key ? ' drop-target' : ''
-              }`}
+                canDrop ? ' drop-valid' : ''
+              }${overKey === slot.key ? ' drop-target' : ''}`}
               data-testid={`inventory-slot-${slot.key}`}
               data-slot={slot.key}
               aria-label={def ? `${label}: ${itemDisplayName(def)}` : label}
@@ -366,13 +460,14 @@ export default function InventoryPanel({ inventory, onChange }: Props) {
             const def = item ? lookup(item.key) : undefined;
             const target = `belt${slot}`;
             const label = t('ui.inventory.beltSlot', { n: slot });
+            const canDrop = !!dragId && canDropTo(dragId, target);
             return (
               <button
                 key={slot}
                 type="button"
                 className={`inv-slot inv-belt-slot${item ? ' filled' : ''}${
-                  overKey === target ? ' drop-target' : ''
-                }`}
+                  canDrop ? ' drop-valid' : ''
+                }${overKey === target ? ' drop-target' : ''}`}
                 data-testid={`inventory-belt-${slot}`}
                 aria-label={def ? `${label}: ${itemDisplayName(def)}` : label}
                 title={
@@ -403,7 +498,13 @@ export default function InventoryPanel({ inventory, onChange }: Props) {
         </div>
       </div>
 
-      <section className="inventory-backpack" data-testid="inventory-backpack" {...dropProps('backpack')}>
+      <section
+        className={`inventory-backpack${
+          dragId && canDropTo(dragId, 'backpack') ? ' drop-valid' : ''
+        }${overKey === 'backpack' ? ' drop-target' : ''}`}
+        data-testid="inventory-backpack"
+        {...dropProps('backpack')}
+      >
         <div className="inventory-section-head">
           <span className="inventory-section-title">{t('ui.inventory.backpack')}</span>
           <button
@@ -444,6 +545,7 @@ export default function InventoryPanel({ inventory, onChange }: Props) {
                   }
                   onDragStart={(e) => handleDragStart(e, item.id)}
                   onDragEnd={handleDragEnd}
+                  onContextMenu={(e) => openGiveMenu(e, item.id)}
                   onClick={() => (consumable ? assignBelt(item.id) : equipItem(item.id))}
                   onKeyDown={(e) => {
                     if (e.key === 'Enter' || e.key === ' ') {
@@ -581,6 +683,87 @@ export default function InventoryPanel({ inventory, onChange }: Props) {
           </div>
         )}
       </section>
+
+      {menu &&
+        menuItem &&
+        onGive &&
+        createPortal(
+          <div
+            className="inventory-context-menu"
+            role="menu"
+            data-testid="inventory-context-menu"
+            style={{ left: menu.x, top: menu.y }}
+            onMouseDown={(e) => e.stopPropagation()}
+            onContextMenu={(e) => e.preventDefault()}
+          >
+            {recipients.length === 0 ? (
+              <div className="inventory-context-empty">{t('ui.inventory.giveNoRecipients')}</div>
+            ) : (
+              recipients.map((target) => (
+                <button
+                  key={target.id}
+                  type="button"
+                  role="menuitem"
+                  className="inventory-context-option"
+                  data-testid="inventory-give-option"
+                  data-player-id={target.id}
+                  onClick={() => chooseRecipient(menuItem, target)}
+                >
+                  {t('ui.inventory.giveTo', { name: target.name })}
+                </button>
+              ))
+            )}
+          </div>,
+          document.body
+        )}
+
+      {giveDialog && giveItemEntry && giveDef && (
+        <Modal
+          onClose={() => setGiveDialog(null)}
+          title={t('ui.inventory.giveTitle')}
+          testId="inventory-give-modal"
+        >
+          <p className="confirm-text">
+            {t('ui.inventory.giveDialog', {
+              item: itemDisplayName(giveDef),
+              to: giveDialog.toName,
+            })}
+          </p>
+          <label className="inventory-give-qty">
+            <span>{t('ui.inventory.giveQty', { amount: giveDialog.amount, max: giveDialog.max })}</span>
+            <input
+              type="range"
+              min={1}
+              max={giveDialog.max}
+              step={1}
+              value={giveDialog.amount}
+              data-testid="inventory-give-slider"
+              aria-label={t('ui.inventory.giveQty', { amount: giveDialog.amount, max: giveDialog.max })}
+              onChange={(e) =>
+                setGiveDialog((current) =>
+                  current ? { ...current, amount: Math.max(1, Math.min(current.max, Number(e.target.value))) } : current
+                )
+              }
+            />
+          </label>
+          <div className="modal-actions spread">
+            <button type="button" onClick={() => setGiveDialog(null)}>
+              {t('ui.common.cancel')}
+            </button>
+            <button
+              type="button"
+              className="primary"
+              data-testid="inventory-give-confirm"
+              onClick={() => {
+                onGive?.(giveDialog.toId, giveDialog.itemId, giveDialog.amount);
+                setGiveDialog(null);
+              }}
+            >
+              {t('ui.inventory.giveConfirm')}
+            </button>
+          </div>
+        </Modal>
+      )}
     </div>
   );
 }

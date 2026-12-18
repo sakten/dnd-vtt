@@ -13,6 +13,7 @@ import { registerFlightHandlers } from './socket/flight';
 import { registerFormHandlers } from './socket/forms';
 import { registerChatHandlers } from './socket/chat';
 import { registerSheetHandlers } from './socket/sheet';
+import { registerItemGiveHandlers } from './socket/itemGive';
 import { registerResourceHandlers } from './socket/resources';
 import { registerDiceHandlers } from './socket/dice';
 import { registerRollAnimHandlers } from './socket/rollAnim';
@@ -40,6 +41,7 @@ export function registerHandlers(ctx: ConnCtx) {
   registerFormHandlers(ctx);
   registerChatHandlers(ctx);
   registerSheetHandlers(ctx);
+  registerItemGiveHandlers(ctx);
   registerResourceHandlers(ctx);
   registerDiceHandlers(ctx);
   registerRollAnimHandlers(ctx);

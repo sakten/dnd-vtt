@@ -4,9 +4,19 @@ import { emit } from '../helpers';
 import { beginOptimistic, settleOptimistic } from '../optimistic';
 import type { GameState, Slice } from '../types';
 
-export const createSheetSlice: Slice<Pick<GameState, 'onSheetUpdate' | 'onResourcesUpdate' | 'onCharacterUpdate' | 'setSheet' | 'updateResources' | 'rest' | 'arcaneRecovery' | 'setCurrentCharacter' | 'rollHitDie' | 'rollDeathSave'>> = (set, get) => {
+export const createSheetSlice: Slice<Pick<GameState, 'onSheetUpdate' | 'onResourcesUpdate' | 'onCharacterUpdate' | 'setSheet' | 'giveItem' | 'updateResources' | 'rest' | 'arcaneRecovery' | 'setCurrentCharacter' | 'rollHitDie' | 'rollDeathSave'>> = (set, get) => {
   return {
-    onSheetUpdate: ({ sheet }) => set({ sheet }),
+    onSheetUpdate: ({ sheet, inventoryDelta }) => {
+      if (!inventoryDelta) {
+        set({ sheet });
+        return;
+      }
+      const state = get();
+      set({
+        sheet,
+        sheetDelta: { seq: (state.sheetDelta?.seq ?? 0) + 1, delta: inventoryDelta },
+      });
+    },
     onResourcesUpdate: (resources) => {
       settleOptimistic('resources:update');
       set({ resources });
@@ -18,6 +28,12 @@ export const createSheetSlice: Slice<Pick<GameState, 'onSheetUpdate' | 'onResour
 
     setSheet: (sheet, base) => {
       emit(get, 'sheet:patch', { sheet, base });
+    },
+
+    giveItem: (toPlayerId, itemId, qty) => {
+      const socket = get().socket;
+      if (!socket) return;
+      socket.emit('item:give', { toPlayerId, itemId, qty }, () => void 0);
     },
 
     updateResources: (updater) => {

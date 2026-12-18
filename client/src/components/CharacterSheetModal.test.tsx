@@ -1,4 +1,4 @@
-import { fireEvent, render, screen } from '@testing-library/react';
+import { act, fireEvent, render, screen } from '@testing-library/react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import type { CharacterSheet } from 'shared/domain';
 import { fakeSocket, makeMap, makeScene, makeToken, type EmittedEvent } from '../test/fixtures';
@@ -73,6 +73,61 @@ describe('CharacterSheetModal', () => {
     const payload = emitted.find((e) => e.event === 'sheet:patch')!.payload as { sheet: CharacterSheet };
     expect(payload.sheet.inventory).toHaveLength(1);
     expect(payload.sheet.inventory?.[0]).toMatchObject({ key: 'XDMG:Ring of Protection', equipped: true });
+  });
+
+  it('инвентарь: входящий предмет вливается в открытый черновик и сохраняется вместе с правками', () => {
+    useGameStore.setState({
+      sheet: { ...defaultSheet(), name: 'Тест', inventory: [] },
+      sheetDelta: null,
+    });
+    render(<CharacterSheetModal open onClose={vi.fn()} />);
+    fireEvent.change(screen.getByLabelText('Имя персонажа'), { target: { value: 'Новое имя' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Инвентарь' }));
+
+    const added = { id: 'gift', key: 'XDMG:Ring of Protection' };
+    const updatedSheet: CharacterSheet = {
+      ...useGameStore.getState().sheet!,
+      name: 'Тест',
+      inventory: [added],
+    };
+    act(() => {
+      useGameStore.getState().onSheetUpdate({
+        sheet: updatedSheet,
+        inventoryDelta: { updated: [], added: [added], removed: [] },
+      });
+    });
+    expect(
+      screen.getAllByTestId('inventory-item').some((el) => el.getAttribute('data-key') === added.key)
+    ).toBe(true);
+
+    fireEvent.click(screen.getByRole('button', { name: 'Сохранить' }));
+    const payload = emitted.find((e) => e.event === 'sheet:patch')!.payload as { sheet: CharacterSheet };
+    expect(payload.sheet.name).toBe('Новое имя');
+    expect(payload.sheet.inventory).toMatchObject([{ id: 'gift', key: 'XDMG:Ring of Protection' }]);
+  });
+
+  it('меню «Отдать» показывает только онлайн-игроков с персонажем, кроме себя и DM', () => {
+    useGameStore.setState({
+      players: [
+        { id: 'p1', name: 'Я', role: 'player', isConnected: true, hasCharacter: true },
+        { id: 'p2', name: 'Боб', role: 'player', isConnected: true, hasCharacter: true },
+        { id: 'p3', name: 'Офлайн', role: 'player', isConnected: false, hasCharacter: true },
+        { id: 'p4', name: 'Безлиста', role: 'player', isConnected: true, hasCharacter: false },
+        { id: 'dm', name: 'Мастер', role: 'dm', isConnected: true, hasCharacter: true },
+      ],
+      sheet: {
+        ...defaultSheet(),
+        name: 'Тест',
+        inventory: [{ id: 'ring', key: 'XDMG:Ring of Protection' }],
+      },
+      sheetDelta: null,
+    });
+    render(<CharacterSheetModal open onClose={vi.fn()} />);
+    fireEvent.click(screen.getByRole('button', { name: 'Инвентарь' }));
+    fireEvent.contextMenu(screen.getByTestId('inventory-item'));
+    expect(screen.getAllByTestId('inventory-give-option').map((el) => el.textContent)).toEqual([
+      'Отдать: Боб',
+    ]);
   });
 
   it('характеристика заклинаний сохраняется в лист', () => {

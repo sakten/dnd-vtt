@@ -1,7 +1,7 @@
 import { mkdirSync, writeFileSync } from 'node:fs';
 import { dirname, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import type { ItemUseDef } from 'shared/domain';
+import type { AreaSpec, ItemUseDef } from 'shared/domain';
 
 /**
  * Сборка стартового каталога магических предметов
@@ -25,6 +25,9 @@ interface ActiveAction {
   spellKey?: string;
   cost: 'action' | 'bonus' | 'free';
   charges?: number[];
+  baseCharges?: number;
+  selfOnly?: boolean;
+  area?: AreaSpec;
   dc?: number;
   attack?: number;
   effect?: 'invisibility' | 'endInvisibility';
@@ -38,6 +41,7 @@ interface CuratedItem {
   extra?: {
     modifiers?: ItemModifier[];
     senseBonus?: { type: string; range: number }[];
+    abilityBonus?: Record<string, { value: number; max?: number }>;
   };
   description?: string;
   charges?: number;
@@ -66,8 +70,10 @@ const CURATED: CuratedItem[] = [
   },
   { name: 'Ring of Fire Resistance', slot: 'ring' },
   { name: 'Ring of Cold Resistance', slot: 'ring' },
+  { name: 'Ring of Force Resistance', slot: 'ring' },
   { name: 'Ring of Lightning Resistance', slot: 'ring' },
   { name: 'Ring of Acid Resistance', slot: 'ring' },
+  { name: 'Ring of Poison Resistance', slot: 'ring' },
   { name: 'Ring of Thunder Resistance', slot: 'ring' },
   { name: 'Ring of Psychic Resistance', slot: 'ring' },
   { name: 'Ring of Necrotic Resistance', slot: 'ring' },
@@ -75,7 +81,18 @@ const CURATED: CuratedItem[] = [
   { name: 'Headband of Intellect', slot: 'head' },
   { name: 'Amulet of Health', slot: 'neck' },
   { name: 'Gauntlets of Ogre Power', slot: 'hands' },
+  {
+    name: 'Gloves of Thievery',
+    slot: 'hands',
+    extra: { modifiers: [{ target: 'check', mode: 'add', value: 5, filter: { skill: 'sleightOfHand' } }] },
+  },
   { name: 'Belt of Hill Giant Strength', slot: 'belt' },
+  { name: 'Belt of Frost Giant Strength', slot: 'belt' },
+  { name: 'Belt of Stone Giant Strength', slot: 'belt' },
+  { name: 'Belt of Fire Giant Strength', slot: 'belt' },
+  { name: 'Belt of Cloud Giant Strength', slot: 'belt' },
+  { name: 'Belt of Storm Giant Strength', slot: 'belt' },
+  { name: 'Ioun Stone, Protection', slot: 'trinket' },
   {
     name: 'Goggles of Night',
     slot: 'eyes',
@@ -141,6 +158,271 @@ const CURATED: CuratedItem[] = [
       { id: 'invisibility', cost: 'action', effect: 'invisibility' },
       { id: 'end-invisibility', cost: 'bonus', effect: 'endInvisibility' },
     ],
+  },
+  {
+    name: '+1 Wand of the War Mage',
+    slot: 'held',
+    description:
+      'While holding this wand, you gain a +1 bonus to spell attack rolls. ' +
+      'In addition, you ignore Half Cover when making a spell attack roll.',
+  },
+  {
+    name: '+2 Wand of the War Mage',
+    slot: 'held',
+    description:
+      'While holding this wand, you gain a +2 bonus to spell attack rolls. ' +
+      'In addition, you ignore Half Cover when making a spell attack roll.',
+  },
+  {
+    name: '+3 Wand of the War Mage',
+    slot: 'held',
+    description:
+      'While holding this wand, you gain a +3 bonus to spell attack rolls. ' +
+      'In addition, you ignore Half Cover when making a spell attack roll.',
+  },
+  {
+    name: 'Wand of Lightning Bolts',
+    slot: 'held',
+    description:
+      'This wand has 7 charges. While holding it, you can expend up to 3 charges to cast Lightning Bolt ' +
+      '(save DC 15; 1 charge — level 3, each extra charge raises the spell level by 1). Regains 1d6 + 1 charges at dawn.',
+    charges: 7,
+    activeActions: [
+      { id: 'lightning-bolt', spellKey: 'XPHB:Lightning Bolt', cost: 'action', charges: [1, 2, 3], dc: 15 },
+    ],
+  },
+  {
+    name: 'Wand of Magic Detection',
+    slot: 'held',
+    activeActions: [{ id: 'detect-magic', spellKey: 'XPHB:Detect Magic', cost: 'action', charges: [1] }],
+  },
+  {
+    name: 'Wand of Polymorph',
+    slot: 'held',
+    description:
+      'This wand has 7 charges. While holding it, you can expend 1 charge to cast Polymorph (save DC 15). ' +
+      'Regains 1d6 + 1 charges at dawn. If you expend the wand\'s last charge, roll 1d20; on a 1, the wand crumbles to ashes.',
+    charges: 7,
+    activeActions: [
+      { id: 'polymorph', spellKey: 'XPHB:Polymorph', cost: 'action', charges: [1], dc: 15 },
+    ],
+  },
+  {
+    name: 'Circlet of Blasting',
+    slot: 'head',
+    description:
+      'While wearing this circlet, you can cast Scorching Ray with it (+5 to hit). ' +
+      'The circlet can\'t cast this spell again until the next dawn.',
+    charges: 1,
+    activeActions: [
+      { id: 'scorching-ray', spellKey: 'XPHB:Scorching Ray', cost: 'action', charges: [1], attack: 5 },
+    ],
+  },
+  {
+    name: 'Eyes of Charming',
+    slot: 'eyes',
+    charges: 3,
+    activeActions: [
+      { id: 'charm-person', spellKey: 'XPHB:Charm Person', cost: 'action', charges: [1, 2, 3], dc: 13 },
+    ],
+  },
+  {
+    name: 'Medallion of Thoughts',
+    slot: 'neck',
+    activeActions: [
+      { id: 'detect-thoughts', spellKey: 'XPHB:Detect Thoughts', cost: 'action', charges: [1], dc: 13 },
+    ],
+  },
+  {
+    name: 'Hat of Disguise',
+    slot: 'head',
+    activeActions: [{ id: 'disguise-self', spellKey: 'XPHB:Disguise Self', cost: 'action' }],
+  },
+  {
+    name: 'Helm of Comprehending Languages',
+    slot: 'head',
+    activeActions: [{ id: 'comprehend-languages', spellKey: 'XPHB:Comprehend Languages', cost: 'action' }],
+  },
+  {
+    name: 'Ioun Stone, Agility',
+    slot: 'trinket',
+    extra: { abilityBonus: { dex: { value: 2, max: 20 } } },
+  },
+  {
+    name: 'Ioun Stone, Fortitude',
+    slot: 'trinket',
+    extra: { abilityBonus: { con: { value: 2, max: 20 } } },
+  },
+  {
+    name: 'Ioun Stone, Insight',
+    slot: 'trinket',
+    extra: { abilityBonus: { wis: { value: 2, max: 20 } } },
+  },
+  {
+    name: 'Ioun Stone, Intellect',
+    slot: 'trinket',
+    extra: { abilityBonus: { int: { value: 2, max: 20 } } },
+  },
+  {
+    name: 'Ioun Stone, Leadership',
+    slot: 'trinket',
+    extra: { abilityBonus: { cha: { value: 2, max: 20 } } },
+  },
+  {
+    name: 'Ioun Stone, Strength',
+    slot: 'trinket',
+    extra: { abilityBonus: { str: { value: 2, max: 20 } } },
+  },
+  {
+    name: 'Wand of Binding',
+    slot: 'held',
+    description:
+      'This wand has 7 charges. While holding it, you can cast Hold Person (2 charges) or Hold Monster ' +
+      '(5 charges) from it (save DC 17). Regains 1d6 + 1 expended charges daily at dawn. If you expend the ' +
+      'wand\'s last charge, roll 1d20; on a 1, the wand crumbles into ashes and is destroyed.',
+    charges: 7,
+    activeActions: [
+      {
+        id: 'hold-person',
+        spellKey: 'XPHB:Hold Person',
+        cost: 'action',
+        charges: [2],
+        baseCharges: 2,
+        dc: 17,
+      },
+      {
+        id: 'hold-monster',
+        spellKey: 'XPHB:Hold Monster',
+        cost: 'action',
+        charges: [5],
+        baseCharges: 5,
+        dc: 17,
+      },
+    ],
+  },
+  {
+    name: 'Wand of Fear',
+    slot: 'held',
+    description:
+      'This wand has 7 charges. While holding it, you can cast Command (1 charge; "flee" or "grovel" only) ' +
+      'or Fear (3 charges; 60-foot Cone) from it (save DC 15). Regains 1d6 + 1 expended charges daily at ' +
+      'dawn. If you expend the wand\'s last charge, roll 1d20; on a 1, the wand crumbles into ashes and is destroyed.',
+    charges: 7,
+    activeActions: [
+      { id: 'command', spellKey: 'XPHB:Command', cost: 'action', charges: [1], baseCharges: 1, dc: 15 },
+      {
+        id: 'fear',
+        spellKey: 'XPHB:Fear',
+        cost: 'action',
+        charges: [3],
+        baseCharges: 3,
+        area: { shape: 'cone', size: 60 },
+        dc: 15,
+      },
+    ],
+  },
+  {
+    name: 'Staff of Healing',
+    slot: 'held',
+    description:
+      'This staff has 10 charges. While holding it, you can cast Cure Wounds (1 charge per spell level, ' +
+      'maximum 4 charges for a level 4 spell), Lesser Restoration (2 charges), or Mass Cure Wounds ' +
+      '(5 charges) from it, using your spellcasting ability modifier. Regains 1d6 + 4 expended charges ' +
+      'daily at dawn. If you expend the last charge, roll 1d20; on a 1, the staff vanishes in a flash of ' +
+      'light, lost forever.',
+    charges: 10,
+    activeActions: [
+      {
+        id: 'cure-wounds',
+        spellKey: 'XPHB:Cure Wounds',
+        cost: 'action',
+        charges: [1, 2, 3, 4],
+        baseCharges: 1,
+      },
+      {
+        id: 'lesser-restoration',
+        spellKey: 'XPHB:Lesser Restoration',
+        cost: 'bonus',
+        charges: [2],
+        baseCharges: 2,
+      },
+      {
+        id: 'mass-cure-wounds',
+        spellKey: 'XPHB:Mass Cure Wounds',
+        cost: 'action',
+        charges: [5],
+        baseCharges: 5,
+      },
+    ],
+  },
+  {
+    name: 'Staff of Fire',
+    slot: 'held',
+    description:
+      'You have Resistance to Fire damage while you hold this staff. The staff has 10 charges. While ' +
+      'holding it, you can cast Burning Hands (1 charge), Fireball (3 charges), or Wall of Fire (4 charges) ' +
+      'from it, using your spell save DC. Regains 1d6 + 4 expended charges daily at dawn. If you expend ' +
+      'the last charge, roll 1d20; on a 1, the staff crumbles to cinders and is destroyed.',
+    charges: 10,
+    activeActions: [
+      {
+        id: 'burning-hands',
+        spellKey: 'XPHB:Burning Hands',
+        cost: 'action',
+        charges: [1],
+        baseCharges: 1,
+      },
+      { id: 'fireball', spellKey: 'XPHB:Fireball', cost: 'action', charges: [3], baseCharges: 3 },
+      { id: 'wall-of-fire', spellKey: 'XPHB:Wall of Fire', cost: 'action', charges: [4], baseCharges: 4 },
+    ],
+  },
+  {
+    name: 'Staff of Frost',
+    slot: 'held',
+    description:
+      'You have Resistance to Cold damage while you hold this staff. The staff has 10 charges. While ' +
+      'holding it, you can cast Fog Cloud (1 charge), Ice Storm (4 charges), Wall of Ice (4 charges), or ' +
+      'Cone of Cold (5 charges) from it, using your spell save DC. Regains 1d6 + 4 expended charges daily ' +
+      'at dawn. If you expend the last charge, roll 1d20; on a 1, the staff turns to water and is destroyed.',
+    charges: 10,
+    activeActions: [
+      { id: 'fog-cloud', spellKey: 'XPHB:Fog Cloud', cost: 'action', charges: [1], baseCharges: 1 },
+      { id: 'ice-storm', spellKey: 'XPHB:Ice Storm', cost: 'action', charges: [4], baseCharges: 4 },
+      { id: 'wall-of-ice', spellKey: 'XPHB:Wall of Ice', cost: 'action', charges: [4], baseCharges: 4 },
+      {
+        id: 'cone-of-cold',
+        spellKey: 'XPHB:Cone of Cold',
+        cost: 'action',
+        charges: [5],
+        baseCharges: 5,
+      },
+    ],
+  },
+  {
+    name: 'Ring of Jumping',
+    slot: 'ring',
+    activeActions: [
+      { id: 'jump', spellKey: 'XPHB:Jump', cost: 'bonus', selfOnly: true },
+    ],
+  },
+  {
+    name: 'Ring of Water Walking',
+    slot: 'ring',
+    activeActions: [
+      { id: 'water-walk', spellKey: 'XPHB:Water Walk', cost: 'action', selfOnly: true },
+    ],
+  },
+  {
+    name: 'Boots of Levitation',
+    slot: 'feet',
+    activeActions: [
+      { id: 'levitate', spellKey: 'XPHB:Levitate', cost: 'action', selfOnly: true },
+    ],
+  },
+  {
+    name: 'Ring of Telekinesis',
+    slot: 'ring',
+    activeActions: [{ id: 'telekinesis', spellKey: 'XPHB:Telekinesis', cost: 'action' }],
   },
 ];
 
@@ -301,6 +583,39 @@ const UTILITY_POTIONS: CuratedItem[] = [
   },
 ];
 
+const SPECIAL_POTIONS: CuratedItem[] = [
+  {
+    name: 'Elixir of Health',
+    consumable: 'potion',
+    use: {
+      cost: 'bonus',
+      endsConditions: ['blinded', 'deafened', 'paralyzed', 'poisoned'],
+    },
+  },
+  {
+    name: 'Potion of Poison',
+    consumable: 'potion',
+    use: {
+      cost: 'bonus',
+      damage: { dice: '4d6', damageType: 'poison' },
+      save: {
+        ability: 'con',
+        dc: 13,
+        onFail: { durationRounds: 600, conditions: ['poisoned'] },
+      },
+    },
+  },
+  {
+    name: 'Potion of Vitality',
+    consumable: 'potion',
+    use: {
+      cost: 'bonus',
+      endsConditions: ['exhaustion', 'poisoned'],
+      effect: { durationRounds: 14400, modifiers: [], maximizeHitDice: true },
+    },
+  },
+];
+
 const GRENADES: CuratedItem[] = [
   {
     name: 'Fragmentation Grenade',
@@ -342,6 +657,7 @@ const CONSUMABLES: CuratedItem[] = [
   ...RESISTANCE_POTIONS,
   ...GIANT_STRENGTH_POTIONS,
   ...UTILITY_POTIONS,
+  ...SPECIAL_POTIONS,
   ...GRENADES,
 ];
 
@@ -354,6 +670,8 @@ interface RawItem {
   bonusAc?: string;
   bonusSavingThrow?: string;
   bonusAbilityCheck?: string;
+  bonusSpellAttack?: string;
+  bonusSpellSaveDc?: string;
   resist?: string[];
   immune?: string[];
   conditionImmune?: string[];
@@ -402,6 +720,10 @@ function buildItem(raw: RawItem, curated: CuratedItem) {
   if (save !== undefined) modifiers.push({ target: 'save', mode: 'add', value: save });
   const check = bonus(raw.bonusAbilityCheck);
   if (check !== undefined) modifiers.push({ target: 'check', mode: 'add', value: check });
+  const spellAttack = bonus(raw.bonusSpellAttack);
+  if (spellAttack !== undefined) modifiers.push({ target: 'spellAttack', mode: 'add', value: spellAttack });
+  const spellDc = bonus(raw.bonusSpellSaveDc);
+  if (spellDc !== undefined) modifiers.push({ target: 'spellDc', mode: 'add', value: spellDc });
   for (const type of raw.resist ?? []) {
     modifiers.push({ target: 'damage', mode: 'resistance', filter: { damageType: type } });
   }
@@ -418,6 +740,7 @@ function buildItem(raw: RawItem, curated: CuratedItem) {
     }
   }
   if (Object.keys(abilitySet).length) mechanics.abilitySet = abilitySet;
+  if (curated.extra?.abilityBonus) mechanics.abilityBonus = structuredClone(curated.extra.abilityBonus);
   if (raw.conditionImmune?.length) mechanics.conditionImmunities = [...raw.conditionImmune];
   if (curated.extra?.senseBonus?.length) mechanics.senseBonus = structuredClone(curated.extra.senseBonus);
   const charges = raw.charges ?? curated.charges;

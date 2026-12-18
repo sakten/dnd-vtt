@@ -5,11 +5,12 @@ import {
   arcaneRecoveryBudget,
   deathSaveAdvantage,
   effectiveAbilities,
+  maximizesHitDice,
   mergeResourcesDraft,
   sanitizeResources,
   sheetMods,
 } from 'shared/rules';
-import { isRecord, rollDice, type DiceRollResult } from 'shared';
+import { isRecord, maximizedRollTotal, rollDice, type DiceRollResult } from 'shared';
 import type { Room } from '../roomTypes';
 import type { ConnCtx } from './context';
 import { isRealDm } from '../room/roles';
@@ -118,7 +119,11 @@ export function registerResourceHandlers(ctx: ConnCtx) {
       // Кость хитов лечит кость + модификатор Телосложения (в броске — явным слагаемым).
       const con = sheetMods(effectiveAbilities(sheet)).con;
       const roll = rollDice(`1d${entry.die}${con > 0 ? `+${con}` : con < 0 ? `${con}` : ''}`);
-      const heal = Math.max(0, roll.total);
+      // Potion of Vitality: потраченные кости хитов дают максимум.
+      const maximize = ctx.manager
+        .characterTokens(room, playerId)
+        .some(({ token }) => maximizesHitDice(token.effects));
+      const heal = Math.max(0, maximize ? maximizedRollTotal(roll) : roll.total);
       entry.current -= 1;
       res.hp.current = Math.min(res.hp.max, res.hp.current + heal);
       // Хит-дайс — тоже лечение: стабильность снимается, но мёртвых не оживляет.

@@ -511,6 +511,11 @@ export function maximizeHealing(effects: EffectInstance[] | undefined): boolean 
   return triggersOn(effects, 'healReceived').some((trigger) => trigger.maximizeHeal);
 }
 
+/** Потраченные кости хитов лечат по максимуму (Potion of Vitality). */
+export function maximizesHitDice(effects: EffectInstance[] | undefined): boolean {
+  return (effects ?? []).some((e) => e.maximizeHitDice === true);
+}
+
 /** Носитель не может восстанавливать HP (Chill Touch). */
 export function healBlocked(effects: EffectInstance[] | undefined): boolean {
   return triggersOn(effects, 'healReceived').some((trigger) => trigger.preventHeal);

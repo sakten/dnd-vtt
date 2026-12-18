@@ -14,6 +14,8 @@ export interface Player {
   hpCurrent?: number | null;
   hpMax?: number | null;
   classKey?: string | null;
+  /** Есть лист персонажа (можно передавать предметы). */
+  hasCharacter?: boolean;
   /** Шанс 0–100 показать анимацию d20 при своих атаках и проверках. */
   rollAnimChance?: number;
 }

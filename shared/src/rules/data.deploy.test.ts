@@ -42,7 +42,7 @@ const HASHES = {
   subclassSpells: '0538db9846fc0bec',
   features: 'd78e880ad9f8c0c4',
   weapons: '7910a91430bd729f',
-  items: '553f2484a82e5d49',
+  items: '9b38ef4ce0ebbced',
   feats: 'cb87367a9f7e75e5',
   bestiary: 'b1692a1f409a3026',
   invocations: '7efff7e520cc92ad',
@@ -322,6 +322,7 @@ describe('снимок данных', () => {
         mechanics: {
           modifiers?: { target: string; mode: string; value?: number; filter?: { damageType?: string; skill?: string; magical?: boolean } }[];
           abilitySet?: Record<string, number>;
+          abilityBonus?: Record<string, { value: number; max?: number }>;
           senseBonus?: { type: string; range: number }[];
           conditionImmunities?: string[];
         };
@@ -331,12 +332,25 @@ describe('снимок данных', () => {
           spellKey?: string;
           cost: string;
           charges?: number[];
+          baseCharges?: number;
+          selfOnly?: boolean;
+          area?: { shape: string; size: number };
           dc?: number;
           effect?: string;
         }[];
         use?: {
           cost: string;
           heal?: string;
+          endsConditions?: string[];
+          damage?: { dice: string; damageType: string };
+          save?: {
+            ability: string;
+            dc: number;
+            onFail?: {
+              durationRounds?: number;
+              conditions?: string[];
+            };
+          };
           effect?: {
             durationRounds?: number;
             modifiers?: { target: string; mode: string; filter?: { damageType?: string } }[];
@@ -347,6 +361,7 @@ describe('снимок данных', () => {
             actions?: { id: string; name?: string; cost: string }[];
             charges?: { count: number };
             fixedDc?: number;
+            maximizeHitDice?: boolean;
           };
           spellEffect?: { spellKey: string; durationRounds?: number; stripOnEnd?: boolean };
           throw?: {
@@ -360,10 +375,10 @@ describe('снимок данных', () => {
       }[];
     };
     expect(data.items.length).toBe(data.count);
-    expect(data.count).toBe(55);
+    expect(data.count).toBe(93);
     const slots = new Set(['head', 'eyes', 'neck', 'cloak', 'hands', 'feet', 'belt', 'ring', 'held', 'trinket']);
     const rarities = new Set(['common', 'uncommon', 'rare', 'very rare', 'legendary', 'artifact']);
-    const targets = new Set(['attack', 'ac', 'save', 'check', 'damage']);
+    const targets = new Set(['attack', 'ac', 'save', 'check', 'damage', 'spellAttack', 'spellDc']);
     const modes = new Set(['add', 'advantage', 'resistance', 'immunity']);
     const bad: string[] = [];
     const keys = new Set<string>();
@@ -380,8 +395,42 @@ describe('снимок данных', () => {
         if (!item.use || !['action', 'bonus', 'free'].includes(item.use.cost)) bad.push(`${item.key}: применение`);
         const useMods = item.use?.effect?.modifiers ?? [];
         const throwDef = item.use?.throw;
-        if (!item.use?.heal && useMods.length === 0 && !item.use?.effect && !item.use?.spellEffect && !throwDef) {
-          bad.push(`${item.key}: нет эффекта расходника`);
+        const hasUseEffect =
+          !!item.use?.heal ||
+          useMods.length > 0 ||
+          !!item.use?.effect ||
+          !!item.use?.spellEffect ||
+          !!throwDef ||
+          (item.use?.endsConditions?.length ?? 0) > 0 ||
+          !!item.use?.damage ||
+          !!item.use?.save;
+        if (!hasUseEffect) bad.push(`${item.key}: нет эффекта расходника`);
+        for (const condition of item.use?.endsConditions ?? []) {
+          if (!CONDITION_KEYS.includes(condition as (typeof CONDITION_KEYS)[number])) {
+            bad.push(`${item.key}: снимаемое состояние ${condition}`);
+          }
+        }
+        if (item.use?.damage) {
+          if (!item.use.damage.dice) bad.push(`${item.key}: кости урона`);
+          if (!DAMAGE_KEYS.has(item.use.damage.damageType)) {
+            bad.push(`${item.key}: тип урона ${item.use.damage.damageType}`);
+          }
+        }
+        if (item.use?.save) {
+          if (!ABILITIES.has(item.use.save.ability) || !(item.use.save.dc > 0)) {
+            bad.push(`${item.key}: спасбросок при употреблении`);
+          }
+          for (const condition of item.use.save.onFail?.conditions ?? []) {
+            if (!CONDITION_KEYS.includes(condition as (typeof CONDITION_KEYS)[number])) {
+              bad.push(`${item.key}: состояние при провале ${condition}`);
+            }
+          }
+          if (
+            item.use.save.onFail?.durationRounds !== undefined &&
+            item.use.save.onFail.durationRounds <= 0
+          ) {
+            bad.push(`${item.key}: длительность состояния при провале`);
+          }
         }
         if (item.use?.effect?.durationRounds !== undefined && item.use.effect.durationRounds <= 0) {
           bad.push(`${item.key}: длительность`);
@@ -418,6 +467,7 @@ describe('снимок данных', () => {
         modifiers.length > 0 ||
         (item.mechanics.conditionImmunities?.length ?? 0) > 0 ||
         Object.keys(item.mechanics.abilitySet ?? {}).length > 0 ||
+        Object.keys(item.mechanics.abilityBonus ?? {}).length > 0 ||
         (item.mechanics.senseBonus?.length ?? 0) > 0 ||
         (item.activeActions?.length ?? 0) > 0;
       if (!hasEffect) bad.push(`${item.key}: нет механики`);
@@ -425,12 +475,31 @@ describe('снимок данных', () => {
         if (!targets.has(mod.target)) bad.push(`${item.key}: цель ${mod.target}`);
         if (!modes.has(mod.mode)) bad.push(`${item.key}: режим ${mod.mode}`);
       }
+      for (const [ability, entry] of Object.entries(item.mechanics.abilityBonus ?? {})) {
+        if (!['str', 'dex', 'con', 'int', 'wis', 'cha'].includes(ability)) {
+          bad.push(`${item.key}: abilityBonus ${ability}`);
+        }
+        if (!(entry.value > 0) || (entry.max !== undefined && !(entry.max > 0))) {
+          bad.push(`${item.key}: abilityBonus ${ability} значение`);
+        }
+      }
       for (const action of item.activeActions ?? []) {
         if (!action.id) bad.push(`${item.key}: действие без id`);
         if (!['action', 'bonus', 'free'].includes(action.cost)) bad.push(`${item.key}: стоимость ${action.cost}`);
         if (action.charges && !action.charges.every((n) => n > 0)) bad.push(`${item.key}: заряды`);
+        if (action.baseCharges !== undefined) {
+          if (!(action.baseCharges > 0) || !action.charges?.includes(action.baseCharges)) {
+            bad.push(`${item.key}: базовая стоимость зарядов`);
+          }
+        }
+        if (action.area && (!AREA_SHAPES.has(action.area.shape) || !(action.area.size > 0))) {
+          bad.push(`${item.key}: область действия`);
+        }
       }
-      if ((item.activeActions?.length ?? 0) > 0 && (item.charges ?? 0) <= 0 && item.key !== 'XDMG:Ring of Invisibility') {
+      if (
+        (item.activeActions ?? []).some((action) => (action.charges?.length ?? 0) > 0) &&
+        (item.charges ?? 0) <= 0
+      ) {
         bad.push(`${item.key}: нет запаса зарядов`);
       }
     }

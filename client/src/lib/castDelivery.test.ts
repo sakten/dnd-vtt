@@ -100,6 +100,56 @@ describe('pickCastDelivery', () => {
     });
   });
 
+  it('предметный Telekinesis: scatter несёт actionId/slot/itemCharges; выбор состояния — в цели', () => {
+    const abilityAction = { id: 'item:r1:telekinesis', slot: 'action' as const, itemCharges: 1 };
+    expect(
+      pickCastDelivery(
+        input({ facts: facts({ scatter: { kind: 'telekinesis', amount: 30 } }), abilityAction })
+      )
+    ).toMatchObject({
+      type: 'scatter',
+      payload: {
+        actionId: 'item:r1:telekinesis',
+        slot: 'action',
+        itemCharges: 1,
+        maxTargets: 1,
+        kind: 'telekinesis',
+        destFeet: 30,
+      },
+    });
+    expect(
+      pickCastDelivery(
+        input({
+          facts: facts({ targetCreature: true, endConditions: ['poisoned', 'blinded'] }),
+          abilityAction: { id: 'item:s1:lesser-restoration', slot: 'bonus', itemCharges: 2 },
+        })
+      )
+    ).toMatchObject({
+      type: 'target',
+      payload: {
+        kind: 'action',
+        actionId: 'item:s1:lesser-restoration',
+        slot: 'bonus',
+        itemCharges: 2,
+        endConditionKeys: ['poisoned', 'blinded'],
+      },
+    });
+  });
+
+  it('область предмета перекрывает область заклинания (Жезл страха: конус 60 футов)', () => {
+    expect(
+      pickCastDelivery(
+        input({
+          info: info({ area: true }),
+          facts: facts({ area: { shape: 'cone', size: 60 } }),
+        })
+      )
+    ).toMatchObject({
+      type: 'aim',
+      payload: { spec: { shape: 'cone', size: 60 } },
+    });
+  });
+
   it('блокирует каст без слота, но пропускает legendary ability', () => {
     expect(pickCastDelivery(input({ info: info({ canCast: false }) }))).toEqual({
       type: 'blocked',

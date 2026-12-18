@@ -1,17 +1,62 @@
 import type { ItemDef } from 'shared/domain';
 
-/** Арты зелий лечения (SVG в `client/public/items/potions`). */
-const POTION_ART: Record<string, string> = {
+/** Арты предметов: зелья/гранаты и магические предметы (SVG в `client/public/items`). */
+const ITEM_ART: Record<string, string> = {
   'XDMG:Potion of Healing': '/items/potions/potion-of-healing.svg',
   'XDMG:Potion of Greater Healing': '/items/potions/potion-of-greater-healing.svg',
   'XDMG:Potion of Superior Healing': '/items/potions/potion-of-superior-healing.svg',
   'XDMG:Potion of Supreme Healing': '/items/potions/potion-of-supreme-healing.svg',
   'XDMG:Fragmentation Grenade': '/items/grenades/fragmentation-grenade.svg',
   'XDMG:Smoke Grenade': '/items/grenades/smoke-grenade.svg',
+  'XDMG:Cloak of Protection': '/items/magic/cloak-of-protection.svg',
+  'XDMG:Ring of Protection': '/items/magic/ring-of-protection.svg',
+  'XDMG:Stone of Good Luck': '/items/magic/stone-of-good-luck.svg',
+  'XDMG:Boots of Elvenkind': '/items/magic/boots-of-elvenkind.svg',
+  'XDMG:Eyes of the Eagle': '/items/magic/eyes-of-the-eagle.svg',
+  'XDMG:Periapt of Proof against Poison': '/items/magic/periapt-of-proof-against-poison.svg',
+  'XDMG:Mantle of Spell Resistance': '/items/magic/mantle-of-spell-resistance.svg',
+  'XDMG:Ring of Fire Resistance': '/items/magic/ring-of-fire-resistance.svg',
+  'XDMG:Ring of Cold Resistance': '/items/magic/ring-of-cold-resistance.svg',
+  'XDMG:Ring of Lightning Resistance': '/items/magic/ring-of-lightning-resistance.svg',
+  'XDMG:Ring of Acid Resistance': '/items/magic/ring-of-acid-resistance.svg',
+  'XDMG:Ring of Thunder Resistance': '/items/magic/ring-of-thunder-resistance.svg',
+  'XDMG:Ring of Psychic Resistance': '/items/magic/ring-of-psychic-resistance.svg',
+  'XDMG:Ring of Necrotic Resistance': '/items/magic/ring-of-necrotic-resistance.svg',
+  'XDMG:Ring of Radiant Resistance': '/items/magic/ring-of-radiant-resistance.svg',
+  'XDMG:Headband of Intellect': '/items/magic/headband-of-intellect.svg',
+  'XDMG:Amulet of Health': '/items/magic/amulet-of-health.svg',
+  'XDMG:Gauntlets of Ogre Power': '/items/magic/gauntlets-of-ogre-power.svg',
+  'XDMG:Belt of Hill Giant Strength': '/items/magic/belt-of-hill-giant-strength.svg',
+  'XDMG:Goggles of Night': '/items/magic/goggles-of-night.svg',
+  'XDMG:Wand of Magic Missiles': '/items/magic/wand-of-magic-missiles.svg',
+  'XDMG:Wand of Web': '/items/magic/wand-of-web.svg',
+  'XDMG:Wand of Fireballs': '/items/magic/wand-of-fireballs.svg',
+  'XDMG:Ring of Animal Influence': '/items/magic/ring-of-animal-influence.svg',
+  'XDMG:Ring of Invisibility': '/items/magic/ring-of-invisibility.svg',
+  'XDMG:Belt of Frost Giant Strength': '/items/magic/belt-of-frost-giant-strength.svg',
+  'XDMG:Belt of Stone Giant Strength': '/items/magic/belt-of-stone-giant-strength.svg',
+  'XDMG:Belt of Fire Giant Strength': '/items/magic/belt-of-fire-giant-strength.svg',
+  'XDMG:Belt of Cloud Giant Strength': '/items/magic/belt-of-cloud-giant-strength.svg',
+  'XDMG:Belt of Storm Giant Strength': '/items/magic/belt-of-storm-giant-strength.svg',
+  'XDMG:Ioun Stone, Protection': '/items/magic/ioun-stone-of-protection.svg',
+  'XDMG:Gloves of Thievery': '/items/magic/gloves-of-thievery.svg',
+  'XDMG:Ring of Force Resistance': '/items/magic/ring-of-force-resistance.svg',
+  'XDMG:Ring of Poison Resistance': '/items/magic/ring-of-poison-resistance.svg',
+  'XDMG:+1 Wand of the War Mage': '/items/magic/wand-of-the-war-mage-1.svg',
+  'XDMG:+2 Wand of the War Mage': '/items/magic/wand-of-the-war-mage-2.svg',
+  'XDMG:+3 Wand of the War Mage': '/items/magic/wand-of-the-war-mage-3.svg',
+  'XDMG:Wand of Lightning Bolts': '/items/magic/wand-of-lightning-bolts.svg',
+  'XDMG:Wand of Magic Detection': '/items/magic/wand-of-magic-detection.svg',
+  'XDMG:Wand of Polymorph': '/items/magic/wand-of-polymorph.svg',
+  'XDMG:Circlet of Blasting': '/items/magic/circlet-of-blasting.svg',
+  'XDMG:Eyes of Charming': '/items/magic/eyes-of-charming.svg',
+  'XDMG:Medallion of Thoughts': '/items/magic/medallion-of-thoughts.svg',
+  'XDMG:Hat of Disguise': '/items/magic/hat-of-disguise.svg',
+  'XDMG:Helm of Comprehending Languages': '/items/magic/helm-of-comprehending-languages.svg',
 };
 
 export function itemArtUrl(item: Pick<ItemDef, 'key'>): string | undefined {
-  return POTION_ART[item.key];
+  return ITEM_ART[item.key];
 }
 
 const LIQUID_COLORS: Record<string, string> = {
@@ -43,6 +88,9 @@ const POTION_COLORS: Record<string, string> = {
   'XDMG:Potion of Invulnerability': '#8b8f98',
   'XDMG:Potion of Pugilism': '#8bd450',
   'XDMG:Potion of Fire Breath': '#ff7a3c',
+  'XDMG:Elixir of Health': '#e8455f',
+  'XDMG:Potion of Poison': '#69c26b',
+  'XDMG:Potion of Vitality': '#c2183f',
 };
 
 /** Цвет жидкости зелья: зелья конструктора, именные, сопротивления (по типу урона), по умолчанию — красный. */

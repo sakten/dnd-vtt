@@ -30,6 +30,7 @@ import {
   magicalDamageType,
   magicWeaponAttacks,
   maximizeHealing,
+  maximizesHitDice,
   modifiedValue,
   repeatSaveOf,
   restrictionsFor,
@@ -197,6 +198,14 @@ describe('спасброски', () => {
     expect(deathSaveAdvantage([beacon])).toBe(true);
     expect(maximizeHealing([])).toBe(false);
     expect(deathSaveAdvantage(undefined)).toBe(false);
+  });
+
+  it('Potion of Vitality: максимум лечения только для потраченных костей хитов', () => {
+    const vitality = effect({ maximizeHitDice: true });
+    expect(maximizesHitDice([vitality])).toBe(true);
+    expect(maximizesHitDice([])).toBe(false);
+    expect(maximizesHitDice(undefined)).toBe(false);
+    expect(maximizeHealing([vitality])).toBe(false);
   });
 
   it('Chill Touch: запрет восстановления HP и его сводка', () => {
@@ -639,6 +648,7 @@ describe('effectFieldsFromDef ↔ normalizeEffects (замок от потери
       shadowBlade: { dice: '3d8', inHand: false },
       immuneToSpeedReduction: true,
       ignoresDifficultTerrain: true,
+      maximizeHitDice: true,
       ignoreResistances: ['radiant'],
       extraDamageDealt: { amount: 3, damageType: 'radiant', oncePerTurn: true },
       seesInvisible: true,

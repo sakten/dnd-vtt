@@ -5,6 +5,7 @@ import {
   abilityMod,
   type ActionCost,
   type ActionDef,
+  type AreaSpec,
   type AttackEntry,
   type Spell,
 } from 'shared/domain';
@@ -157,7 +158,15 @@ export default function ActionPanel() {
   const [casting, setCasting] = useState<{
     spell: Spell;
     ability?: ActionDef;
-    item?: { id: string; slot: ActionCost; baseLevel: number; chargeOptions: number[]; chargesLeft: number };
+    item?: {
+      id: string;
+      slot: ActionCost;
+      baseLevel: number;
+      baseCharges: number;
+      chargeOptions: number[];
+      chargesLeft: number;
+      area?: AreaSpec;
+    };
   } | null>(null);
   const [tip, setTip] = useState<IconTipState | null>(null);
   const [shapeOpen, setShapeOpen] = useState(false);
@@ -589,6 +598,10 @@ export default function ActionPanel() {
       if (!invItem || !def || !action) return;
       const slot = featureSlot(f, turnCtx);
       if (action.spellKey) {
+        if (action.selfOnly) {
+          runAction(token.id, f.id, { slot });
+          return;
+        }
         const spell = spellByKey.get(action.spellKey);
         if (!spell) return;
         const chargesLeft = action.charges?.length
@@ -600,8 +613,10 @@ export default function ActionPanel() {
             id: f.id,
             slot,
             baseLevel: spell.level,
+            baseCharges: action.baseCharges ?? 1,
             chargeOptions: action.charges ?? [],
             chargesLeft,
+            ...(action.area ? { area: action.area } : {}),
           },
         });
         return;

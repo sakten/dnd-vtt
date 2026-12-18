@@ -118,6 +118,13 @@ const ChestLab = chestLabLoader
   ? lazy(chestLabLoader as () => Promise<{ default: React.ComponentType }>)
   : null;
 
+// Лаборатория иконок магических предметов — маршрут `?items-lab`.
+const itemIconsLabLoaders = import.meta.glob('./lab/ItemIconsLab.tsx');
+const itemIconsLabLoader = itemIconsLabLoaders['./lab/ItemIconsLab.tsx'];
+const ItemIconsLab = itemIconsLabLoader
+  ? lazy(itemIconsLabLoader as () => Promise<{ default: React.ComponentType }>)
+  : null;
+
 applyBranding();
 
 // Пересборка клиента меняет хэши чанков: старая вкладка может догрузить
@@ -154,6 +161,7 @@ const isGreatswordLab = params.has('greatsword-lab');
 const isShadowLab = params.has('shadow-lab');
 const isTokenShadowLab = params.has('token-shadow-lab');
 const isChestLab = params.has('chest-lab');
+const isItemIconsLab = params.has('items-lab');
 
 // В dev при полной перезагрузке модулей снимаем сокет и его слушатели (HMR-утечка).
 if (import.meta.hot) import.meta.hot.dispose(() => useGameStore.getState().disposeSocket());
@@ -250,6 +258,10 @@ void loadNames(getLocale()).finally(() => {
         ) : isChestLab && ChestLab ? (
           <Suspense fallback={null}>
             <ChestLab />
+          </Suspense>
+        ) : isItemIconsLab && ItemIconsLab ? (
+          <Suspense fallback={null}>
+            <ItemIconsLab />
           </Suspense>
         ) : (
           <App />

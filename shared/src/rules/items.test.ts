@@ -8,8 +8,10 @@ import {
   effectiveAbilities,
   equippedItemEffects,
   equippedSlotCounts,
+  inventoryDelta,
   itemByKey,
   itemSlotCapacity,
+  takeInventoryItemForGive,
   itemUseEffectDef,
   ITEMS,
   POTION_SPELL_EFFECTS,
@@ -40,13 +42,57 @@ const weapon = (id: string, weaponKey: string): AttackEntry => ({
   weaponKey,
 });
 
+describe('передача предметов', () => {
+  it('takeInventoryItemForGive: делит стопку, удаляет предмет, запрещает экипированное/пояс и плохое qty', () => {
+    const potion = ITEMS.find((item) => item.consumable === 'potion')!;
+    const gear = ITEMS.find((item) => !item.consumable)!;
+    const inv: InventoryItem[] = [
+      { id: 'pot', key: potion.key, qty: 5 },
+      { id: 'belt', key: potion.key, qty: 2, beltSlot: 1 },
+      { id: 'eq', key: gear.key, equipped: true },
+      { id: 'back', key: gear.key },
+    ];
+    const part = takeInventoryItemForGive(inv, 'pot', 2);
+    expect(part).toMatchObject({ ok: true, key: potion.key, qty: 2 });
+    if (part.ok) expect(part.inventory[0]).toMatchObject({ id: 'pot', qty: 3 });
+    const all = takeInventoryItemForGive(inv, 'pot', 5);
+    expect(all.ok && all.inventory.some((i) => i.id === 'pot')).toBe(false);
+    const single = takeInventoryItemForGive(inv, 'back', 1);
+    expect(single.ok && single.inventory.some((i) => i.id === 'back')).toBe(false);
+    expect(takeInventoryItemForGive(inv, 'belt', 1)).toEqual({ ok: false, issue: 'notInBackpack' });
+    expect(takeInventoryItemForGive(inv, 'eq', 1)).toEqual({ ok: false, issue: 'notInBackpack' });
+    expect(takeInventoryItemForGive(inv, 'back', 2)).toEqual({ ok: false, issue: 'badQty' });
+    expect(takeInventoryItemForGive(inv, 'pot', 0)).toEqual({ ok: false, issue: 'badQty' });
+    expect(takeInventoryItemForGive(inv, 'pot', 1.5)).toEqual({ ok: false, issue: 'badQty' });
+    expect(takeInventoryItemForGive(inv, 'missing', 1)).toEqual({ ok: false, issue: 'notFound' });
+  });
+
+  it('inventoryDelta показывает добавленные, изменённые и удалённые позиции', () => {
+    const potion = ITEMS.find((item) => item.consumable === 'potion')!;
+    const gear = ITEMS.find((item) => !item.consumable)!;
+    const before: InventoryItem[] = [
+      { id: 'a', key: potion.key, qty: 5 },
+      { id: 'b', key: gear.key },
+    ];
+    const after: InventoryItem[] = [
+      { id: 'a', key: potion.key, qty: 3 },
+      { id: 'c', key: potion.key, qty: 2 },
+    ];
+    expect(inventoryDelta(before, after)).toEqual({
+      updated: [{ id: 'a', qty: 3 }],
+      added: [{ id: 'c', key: potion.key, qty: 2 }],
+      removed: ['b'],
+    });
+  });
+});
+
 describe('каталог предметов', () => {
-  it('55 предметов: 25 магических + 28 зелий + 2 гранаты, уникальные ключи и механика', () => {
-    expect(ITEMS).toHaveLength(55);
-    expect(new Set(ITEMS.map((item) => item.key)).size).toBe(55);
+  it('93 предмета: 60 магических + 31 зелье + 2 гранаты, уникальные ключи и механика', () => {
+    expect(ITEMS).toHaveLength(93);
+    expect(new Set(ITEMS.map((item) => item.key)).size).toBe(93);
     const slots: ItemSlot[] = ['head', 'eyes', 'neck', 'cloak', 'hands', 'feet', 'belt', 'ring', 'held', 'trinket'];
     const potions = ITEMS.filter((item) => item.consumable === 'potion');
-    expect(potions).toHaveLength(28);
+    expect(potions).toHaveLength(31);
     expect(potions.filter((item) => item.use?.heal)).toHaveLength(4);
     expect(
       potions.filter((item) => item.use?.effect?.modifiers?.some((m) => m.mode === 'resistance' && m.filter?.damageType))
@@ -77,7 +123,14 @@ describe('каталог предметов', () => {
           continue;
         }
         expect(item.use?.cost).toBe('bonus');
-        expect(item.use?.heal || item.use?.effect || item.use?.spellEffect).toBeTruthy();
+        expect(
+          item.use?.heal ||
+            item.use?.effect ||
+            item.use?.spellEffect ||
+            (item.use?.endsConditions?.length ?? 0) > 0 ||
+            item.use?.damage ||
+            item.use?.save
+        ).toBeTruthy();
         continue;
       }
       expect(slots).toContain(item.slot);
@@ -87,12 +140,112 @@ describe('каталог предметов', () => {
         (mechanics.senses?.length ?? 0) > 0 ||
         (mechanics.senseBonus?.length ?? 0) > 0 ||
         Object.keys(mechanics.abilitySet ?? {}).length > 0 ||
+        Object.keys(mechanics.abilityBonus ?? {}).length > 0 ||
         (mechanics.conditionImmunities?.length ?? 0) > 0 ||
         (item.activeActions?.length ?? 0) > 0;
       expect(hasEffect, item.key).toBe(true);
     }
     expect(itemByKey('XDMG:Cloak of Protection')?.slot).toBe('cloak');
+    expect(itemByKey('XDMG:Belt of Storm Giant Strength')?.mechanics.abilitySet).toEqual({ str: 29 });
+    expect(itemByKey('XDMG:Gloves of Thievery')?.mechanics.modifiers).toContainEqual({
+      target: 'check',
+      mode: 'add',
+      value: 5,
+      filter: { skill: 'sleightOfHand' },
+    });
+    expect(itemByKey('XDMG:+2 Wand of the War Mage')?.mechanics.modifiers).toContainEqual({
+      target: 'spellAttack',
+      mode: 'add',
+      value: 2,
+    });
+    expect(itemByKey('XDMG:Wand of Lightning Bolts')?.activeActions?.[0]).toMatchObject({
+      spellKey: 'XPHB:Lightning Bolt',
+      charges: [1, 2, 3],
+      dc: 15,
+    });
+    expect(itemByKey('XDMG:Wand of Lightning Bolts')?.charges).toBe(7);
+    expect(itemByKey('XDMG:Hat of Disguise')?.activeActions?.[0]).toMatchObject({
+      spellKey: 'XPHB:Disguise Self',
+      cost: 'action',
+    });
+    expect(itemByKey('XDMG:Hat of Disguise')?.activeActions?.[0]?.charges).toBeUndefined();
+    // Партия 2: бонусы характеристик Иунских камней, стоимость базовых зарядов, self-only и область.
+    expect(itemByKey('XDMG:Ioun Stone, Agility')?.mechanics.abilityBonus).toEqual({
+      dex: { value: 2, max: 20 },
+    });
+    expect(itemByKey('XDMG:Ioun Stone, Strength')?.mechanics.abilityBonus).toEqual({
+      str: { value: 2, max: 20 },
+    });
+    expect(itemByKey('XDMG:Ioun Stone, Agility')?.slot).toBe('trinket');
+    expect(itemByKey('XDMG:Wand of Binding')?.activeActions).toEqual([
+      { id: 'hold-person', spellKey: 'XPHB:Hold Person', cost: 'action', charges: [2], baseCharges: 2, dc: 17 },
+      { id: 'hold-monster', spellKey: 'XPHB:Hold Monster', cost: 'action', charges: [5], baseCharges: 5, dc: 17 },
+    ]);
+    expect(itemByKey('XDMG:Wand of Fear')?.activeActions?.[1]).toMatchObject({
+      spellKey: 'XPHB:Fear',
+      charges: [3],
+      baseCharges: 3,
+      area: { shape: 'cone', size: 60 },
+      dc: 15,
+    });
+    expect(itemByKey('XDMG:Staff of Healing')?.charges).toBe(10);
+    expect(itemByKey('XDMG:Staff of Healing')?.activeActions).toEqual([
+      { id: 'cure-wounds', spellKey: 'XPHB:Cure Wounds', cost: 'action', charges: [1, 2, 3, 4], baseCharges: 1 },
+      { id: 'lesser-restoration', spellKey: 'XPHB:Lesser Restoration', cost: 'bonus', charges: [2], baseCharges: 2 },
+      { id: 'mass-cure-wounds', spellKey: 'XPHB:Mass Cure Wounds', cost: 'action', charges: [5], baseCharges: 5 },
+    ]);
+    expect(itemByKey('XDMG:Staff of Fire')?.mechanics.modifiers).toContainEqual({
+      target: 'damage',
+      mode: 'resistance',
+      filter: { damageType: 'fire' },
+    });
+    expect(itemByKey('XDMG:Staff of Frost')?.mechanics.modifiers).toContainEqual({
+      target: 'damage',
+      mode: 'resistance',
+      filter: { damageType: 'cold' },
+    });
+    expect(itemByKey('XDMG:Staff of Frost')?.activeActions).toHaveLength(4);
+    expect(itemByKey('XDMG:Ring of Jumping')?.activeActions).toEqual([
+      { id: 'jump', spellKey: 'XPHB:Jump', cost: 'bonus', selfOnly: true },
+    ]);
+    expect(itemByKey('XDMG:Ring of Water Walking')?.activeActions?.[0]).toMatchObject({ selfOnly: true });
+    expect(itemByKey('XDMG:Boots of Levitation')?.activeActions?.[0]).toMatchObject({
+      spellKey: 'XPHB:Levitate',
+      selfOnly: true,
+    });
+    expect(itemByKey('XDMG:Ring of Telekinesis')?.activeActions?.[0]).toMatchObject({
+      spellKey: 'XPHB:Telekinesis',
+      cost: 'action',
+    });
+    expect(itemByKey('XDMG:Ring of Force Resistance')?.mechanics.modifiers).toContainEqual({
+      target: 'damage',
+      mode: 'resistance',
+      filter: { damageType: 'force' },
+    });
     expect(itemByKey('XDMG:Potion of Healing')?.use?.heal).toBe('2d4 + 2');
+    expect(itemByKey('XDMG:Elixir of Health')?.use).toEqual({
+      cost: 'bonus',
+      endsConditions: ['blinded', 'deafened', 'paralyzed', 'poisoned'],
+    });
+    expect(itemByKey('XDMG:Potion of Poison')?.use).toEqual({
+      cost: 'bonus',
+      damage: { dice: '4d6', damageType: 'poison' },
+      save: {
+        ability: 'con',
+        dc: 13,
+        onFail: { durationRounds: 600, conditions: ['poisoned'] },
+      },
+    });
+    expect(itemByKey('XDMG:Potion of Vitality')?.use).toEqual({
+      cost: 'bonus',
+      endsConditions: ['exhaustion', 'poisoned'],
+      effect: { durationRounds: 14400, modifiers: [], maximizeHitDice: true },
+    });
+    expect(itemUseEffectDef(itemByKey('XDMG:Potion of Vitality')!)).toMatchObject({
+      duration: { type: 'rounds', rounds: 14400 },
+      modifiers: [],
+      maximizeHitDice: true,
+    });
     expect(itemUseEffectDef(itemByKey('XDMG:Potion of Fire Resistance')!)).toMatchObject({
       duration: { type: 'rounds', rounds: 600 },
       modifiers: [{ target: 'damage', mode: 'resistance', filter: { damageType: 'fire' } }],
@@ -245,6 +398,12 @@ describe('эффекты надетых предметов', () => {
     expect(periapt.effectDef.modifiers).toEqual([
       { target: 'damage', mode: 'immunity', filter: { damageType: 'poison' } },
     ]);
+    const gloves = equippedItemEffects([{ id: 'gl', key: 'XDMG:Gloves of Thievery', equipped: true }])[0]!;
+    expect(gloves.effectDef.modifiers).toEqual([
+      { target: 'check', mode: 'add', value: 5, filter: { skill: 'sleightOfHand' } },
+    ]);
+    const wand = equippedItemEffects([{ id: 'wm', key: 'XDMG:+1 Wand of the War Mage', equipped: true }])[0]!;
+    expect(wand.effectDef.modifiers).toEqual([{ target: 'spellAttack', mode: 'add', value: 1 }]);
   });
 
   it('эффективные характеристики: предметы повышают базу и не понижают её', () => {
@@ -267,6 +426,25 @@ describe('эффекты надетых предметов', () => {
     // Эффект-зелье Giant Strength: максимум с базой, не понижает выше и откатывается без эффекта.
     expect(effectiveAbilities({ ...sheet, inventory: [] }, [{ abilitySet: { str: 25 } }]).str).toBe(25);
     expect(effectiveAbilities(sheet, [{ abilitySet: { str: 15 } }]).str).toBe(21);
+  });
+
+  it('abilityBonus: Иунский камень даёт +2 с потолком 20, выше потолка не понижает', () => {
+    const cases: [string, AbilityKey, number, number][] = [
+      ['XDMG:Ioun Stone, Strength', 'str', 10, 12],
+      ['XDMG:Ioun Stone, Agility', 'dex', 19, 20],
+      ['XDMG:Ioun Stone, Fortitude', 'con', 22, 22],
+      ['XDMG:Ioun Stone, Intellect', 'int', 20, 20],
+      ['XDMG:Ioun Stone, Insight', 'wis', 10, 12],
+      ['XDMG:Ioun Stone, Leadership', 'cha', 8, 10],
+    ];
+    for (const [key, ability, base, expected] of cases) {
+      const sheet = normalizeSheet({
+        abilities: { ...DEFAULT_ABILITIES, [ability]: base },
+        inventory: [{ id: 's', key, equipped: true }],
+      });
+      expect(effectiveAbilities(sheet)[ability], key).toBe(expected);
+      expect(effectiveAbilities({ ...sheet, inventory: [{ id: 's', key }] })[ability], key).toBe(base);
+    }
   });
 
   it('свободная рука: двуручное и щит занимают руки, без оружия обе свободны', () => {

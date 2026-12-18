@@ -204,6 +204,50 @@ describe('actions slice', () => {
     expect(useGameStore.getState().interaction).toBeNull();
   });
 
+  it('активный предмет (Малое восстановление): выбор состояния и action:use с condition', () => {
+    const map = useGameStore.getState().scene.maps[0]!;
+    map.tokens = [
+      makeToken('t1', { x: 100, y: 100 }),
+      makeToken('t2', {
+        x: 150,
+        y: 100,
+        conditions: [
+          { key: 'poisoned', name: 'Отравлен', rounds: null },
+          { key: 'blinded', name: 'Ослеплён', rounds: null },
+        ],
+      }),
+    ];
+    useGameStore.getState().startTargeting({
+      kind: 'action',
+      tokenId: 't1',
+      actionId: 'item:s1:lesser-restoration',
+      slot: 'bonus',
+      itemCharges: 2,
+      label: 'Lesser Restoration',
+      endConditionKeys: ['blinded', 'deafened', 'paralyzed', 'poisoned'],
+    });
+    useGameStore.getState().resolveTargeting('t2');
+    const it = useGameStore.getState().interaction;
+    expect(it?.mode).toBe('condition');
+    expect(it?.mode === 'condition' ? it.condition.options : []).toEqual(['blinded', 'poisoned']);
+    expect(emitted).toHaveLength(0);
+
+    useGameStore.getState().chooseCondition('poisoned');
+    expect(emitted).toContainEqual({
+      event: 'action:use',
+      payload: {
+        mapId: 'm1',
+        tokenId: 't1',
+        actionId: 'item:s1:lesser-restoration',
+        slot: 'bonus',
+        itemCharges: 2,
+        targetIds: ['t2'],
+        condition: 'poisoned',
+      },
+    });
+    expect(useGameStore.getState().interaction).toBeNull();
+  });
+
   it('cancelTargeting сбрасывает режим без бросков', () => {
     useGameStore.getState().startTargeting({ kind: 'action', tokenId: 't1', actionId: 'grapple', slot: 'action', label: 'Захват' });
     useGameStore.getState().cancelTargeting();

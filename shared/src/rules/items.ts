@@ -1,7 +1,15 @@
 import raw from '../data/items.json';
 import type { AutomationEffect } from '../domain/automation';
 import { DEFAULT_ABILITIES, type AbilityKey } from '../domain/core';
-import type { BeltSlot, InventoryItem, ItemDef, ItemSlot, ItemSpellEffectDef, ItemUseEffectDef } from '../domain/items';
+import type {
+  BeltSlot,
+  InventoryDelta,
+  InventoryItem,
+  ItemDef,
+  ItemSlot,
+  ItemSpellEffectDef,
+  ItemUseEffectDef,
+} from '../domain/items';
 
 interface ItemData {
   attribution: string;
@@ -120,13 +128,69 @@ export function itemQty(item: Pick<InventoryItem, 'qty'>): number {
   return typeof qty === 'number' && Number.isFinite(qty) ? Math.max(1, Math.round(qty)) : 1;
 }
 
+export type GiveItemIssue = 'notFound' | 'notInBackpack' | 'badQty';
+
+/**
+ * Забрать предмет из рюкзака для передачи: только не надетое и не на поясе,
+ * из стопки можно взять часть (1..qty). Возвращает новый инвентарь и переданную стопку.
+ */
+export function takeInventoryItemForGive(
+  inventory: readonly InventoryItem[],
+  itemId: string,
+  qtyRaw: unknown,
+  customItems?: readonly ItemDef[] | null
+): { ok: true; inventory: InventoryItem[]; key: string; qty: number } | { ok: false; issue: GiveItemIssue } {
+  const item = inventory.find((entry) => entry.id === itemId);
+  if (!item) return { ok: false, issue: 'notFound' };
+  const def = findItemDef(item.key, customItems);
+  if (!def) return { ok: false, issue: 'notFound' };
+  if (item.equipped || item.beltSlot) return { ok: false, issue: 'notInBackpack' };
+  const qty = Number(qtyRaw);
+  if (!Number.isInteger(qty) || qty < 1) return { ok: false, issue: 'badQty' };
+  if (!def.consumable) {
+    if (qty !== 1) return { ok: false, issue: 'badQty' };
+    return {
+      ok: true,
+      inventory: inventory.filter((entry) => entry.id !== itemId).map((entry) => ({ ...entry })),
+      key: def.key,
+      qty: 1,
+    };
+  }
+  const stack = itemQty(item);
+  if (qty > stack) return { ok: false, issue: 'badQty' };
+  const left = stack - qty;
+  const next = inventory.flatMap((entry) => {
+    if (entry.id !== itemId) return [{ ...entry }];
+    return left > 0 ? [{ ...entry, qty: left }] : [];
+  });
+  return { ok: true, inventory: next, key: def.key, qty };
+}
+
+/** Разница инвентарей до/после изменения: для вливания в открытый черновик листа. */
+export function inventoryDelta(before: readonly InventoryItem[], after: readonly InventoryItem[]): InventoryDelta {
+  const beforeById = new Map(before.map((item) => [item.id, item]));
+  const afterIds = new Set(after.map((item) => item.id));
+  const updated: InventoryDelta['updated'] = [];
+  const added: InventoryDelta['added'] = [];
+  for (const item of after) {
+    const prev = beforeById.get(item.id);
+    if (!prev) {
+      added.push({ ...item });
+    } else if (itemQty(prev) !== itemQty(item)) {
+      updated.push({ id: item.id, qty: itemQty(item) });
+    }
+  }
+  const removed = before.filter((item) => !afterIds.has(item.id)).map((item) => item.id);
+  return { updated, added, removed };
+}
+
 /** Расходник в слоте быстрого доступа пояса (1/2). */
 export function beltConsumable(inventory: readonly InventoryItem[] | undefined, slot: BeltSlot): InventoryItem | undefined {
   return (inventory ?? []).find((item) => item.beltSlot === slot && itemByKey(item.key)?.consumable);
 }
 
 /** Один эффект `ItemUseEffectDef` → `AutomationEffect` (общий рантайм-формат эффектов). */
-function useEffectToAutomation(name: string, effect: ItemUseEffectDef): AutomationEffect {
+export function itemUseEffectToAutomation(name: string, effect: ItemUseEffectDef): AutomationEffect {
   const rounds = effect.durationRounds;
   const abilitySet = effect.abilitySet
     ? Object.fromEntries(
@@ -154,13 +218,14 @@ function useEffectToAutomation(name: string, effect: ItemUseEffectDef): Automati
     ...(effect.actions?.length ? { actions: structuredClone(effect.actions) } : {}),
     ...(effect.charges ? { charges: structuredClone(effect.charges) } : {}),
     ...(typeof effect.fixedDc === 'number' && Number.isFinite(effect.fixedDc) ? { fixedDc: effect.fixedDc } : {}),
+    ...(effect.maximizeHitDice === true ? { maximizeHitDice: true } : {}),
   };
 }
 
 /** Все эффекты расходника (одиночный `effect` + массив `effects` конструктора). */
 export function itemUseEffectDefs(def: ItemDef): AutomationEffect[] {
   const list = [...(def.use?.effect ? [def.use.effect] : []), ...(def.use?.effects ?? [])];
-  return list.map((effect) => useEffectToAutomation(def.name, effect));
+  return list.map((effect) => itemUseEffectToAutomation(def.name, effect));
 }
 
 /** Все ссылки на эффекты заклинаний (одиночная `spellEffect` + массив `spellEffects`). */
@@ -193,6 +258,28 @@ export function applyAbilitySet(
   return out;
 }
 
+/** Прибавляет бонус к характеристике с потолком (база выше потолка не понижается). */
+export function applyAbilityBonus(
+  base: Record<AbilityKey, number>,
+  bonus: Partial<Record<AbilityKey, { value: number; max?: number }>> | undefined
+): Record<AbilityKey, number> {
+  if (!bonus) return base;
+  let out = base;
+  for (const key of Object.keys(bonus) as AbilityKey[]) {
+    const entry = bonus[key];
+    if (!entry || !Number.isFinite(entry.value) || entry.value === 0) continue;
+    const current = out[key] ?? 0;
+    const max = entry.max ?? Infinity;
+    if (current >= max) continue;
+    const next = Math.max(current, Math.min(max, current + Math.round(entry.value)));
+    if (next !== current) {
+      if (out === base) out = { ...base };
+      out[key] = next;
+    }
+  }
+  return out;
+}
+
 /** Учитывает `abilitySet` активных эффектов токена (берётся максимум с базой). */
 export function applyEffectAbilitySets(
   base: Record<AbilityKey, number> | undefined,
@@ -216,7 +303,9 @@ export function effectiveAbilities(
   let out: Record<AbilityKey, number> = { ...DEFAULT_ABILITIES, ...(sheet.abilities ?? {}) };
   for (const item of sheet.inventory ?? []) {
     if (!item.equipped) continue;
-    out = applyAbilitySet(out, itemByKey(item.key)?.mechanics.abilitySet);
+    const mechanics = itemByKey(item.key)?.mechanics;
+    out = applyAbilitySet(out, mechanics?.abilitySet);
+    out = applyAbilityBonus(out, mechanics?.abilityBonus);
   }
   for (const effect of effects ?? []) out = applyAbilitySet(out, effect.abilitySet);
   return out;

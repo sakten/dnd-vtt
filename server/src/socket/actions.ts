@@ -121,7 +121,7 @@ export function registerActionHandlers(ctx: ConnCtx) {
       applyPotionToToken(ctx, mapId, tokenId, itemKey);
     });
 
-    ctx.on('action:use', ({ mapId, tokenId, actionId, targetIds, attackIndex, advantage, slot, offhand, cleave, origin, direction, placements, featureAmount, variant, itemCharges }) => {
+    ctx.on('action:use', ({ mapId, tokenId, actionId, targetIds, attackIndex, advantage, slot, offhand, cleave, origin, direction, placements, featureAmount, variant, itemCharges, condition }) => {
       if (!ctx.playerId || typeof actionId !== 'string') return;
       if (rejectIfReaction(ctx)) return;
       const scope = scopedToken(ctx, mapId, tokenId);
@@ -136,6 +136,14 @@ export function registerActionHandlers(ctx: ConnCtx) {
         fail(ctx, 'spellNoTarget');
         return;
       }
+      const parsedPlacements = Array.isArray(placements)
+        ? placements
+            .filter(
+              (p) =>
+                p && typeof p.targetId === 'string' && Number.isFinite(p.x) && Number.isFinite(p.y)
+            )
+            .slice(0, 5)
+        : [];
 
       // «Выпутаться» (Web и подобные): действие, проверка характеристики против СЛ эффекта.
       if (actionId.startsWith('escape:')) {
@@ -151,14 +159,6 @@ export function registerActionHandlers(ctx: ConnCtx) {
 
       // Действия, выданные эффектами (Expeditious Retreat: Рывок бонусным действием).
       if (actionId.startsWith('spell:')) {
-        const parsedPlacements = Array.isArray(placements)
-          ? placements
-              .filter(
-                (p) =>
-                  p && typeof p.targetId === 'string' && Number.isFinite(p.x) && Number.isFinite(p.y)
-              )
-              .slice(0, 5)
-          : [];
         useGrantedAction(ctx, scope, actionId, {
           advantage,
           slot,
@@ -191,6 +191,8 @@ export function registerActionHandlers(ctx: ConnCtx) {
           direction,
           slot,
           itemCharges,
+          ...(condition !== undefined ? { condition } : {}),
+          ...(parsedPlacements.length ? { placements: parsedPlacements } : {}),
           author,
           playerId: actorId,
         });

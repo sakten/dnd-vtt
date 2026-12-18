@@ -607,6 +607,7 @@ export class RoomManager {
           hpCurrent: res ? res.hp.current : null,
           hpMax: res ? res.hp.max : null,
           classKey: sheet?.classes?.[0]?.className ?? null,
+          hasCharacter: !!sheet,
         };
       }),
     };

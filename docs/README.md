@@ -18,6 +18,7 @@
 - [backlog/classes.md](backlog/classes.md) — очередь классов.
 - [backlog/docs.md](backlog/docs.md) — работы по документации.
 - [backlog/architecture.md](backlog/architecture.md) — аудит архитектуры и инварианты.
+- [backlog/items.md](backlog/items.md) — каталог магических предметов XDMG: простые/сложные, партии.
 - [decisions.md](decisions.md) — журнал принятых решений.
 - [../AUTOMATION.md](../AUTOMATION.md) — индекс AutomationSpec, детали в `architecture/automation/`.
 - [../REFACTOR.md](../REFACTOR.md) — индекс открытых карточек, детали в `refactor/`.

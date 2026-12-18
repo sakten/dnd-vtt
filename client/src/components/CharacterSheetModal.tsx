@@ -6,6 +6,8 @@ import {
   type AbilityKey,
   type CharacterSheet,
   type ClassLevel,
+  type InventoryDelta,
+  type InventoryItem,
   type RaceSelection,
   type SkillLevel,
   type Token,
@@ -53,6 +55,19 @@ interface Props {
   readOnly?: boolean;
 }
 
+/** Вливает точечное изменение инвентаря (передача предмета) в черновик листа. */
+function applyInventoryDelta(inventory: InventoryItem[], delta: InventoryDelta): InventoryItem[] {
+  const removed = new Set(delta.removed);
+  const updated = new Map(delta.updated.map((entry) => [entry.id, entry.qty]));
+  const out = inventory
+    .filter((item) => !removed.has(item.id))
+    .map((item) => (updated.has(item.id) ? { ...item, qty: updated.get(item.id) } : item));
+  for (const item of delta.added) {
+    if (!out.some((entry) => entry.id === item.id)) out.push({ ...item });
+  }
+  return out;
+}
+
 export default function CharacterSheetModal({
   open,
   onClose,
@@ -62,13 +77,24 @@ export default function CharacterSheetModal({
 }: Props) {
   const stored = useGameStore((s) => s.sheet);
   const setSheet = useGameStore((s) => s.setSheet);
+  const sheetDelta = useGameStore((s) => s.sheetDelta);
+  const players = useGameStore((s) => s.players);
+  const selfId = useGameStore((s) => s.selfId);
+  const giveItem = useGameStore((s) => s.giveItem);
   const [draft, setDraft] = useState<CharacterSheet | null>(null);
   const baseRef = useRef<CharacterSheet | null>(null);
+  const appliedDeltaRef = useRef(0);
   const [tab, setTab] = useState<'main' | 'spells' | 'talents' | 'inventory'>('main');
   const customItems = useGameStore((s) => s.customItems);
   const ownToken = useCharacterToken();
   const characterToken = tokenOverride !== undefined ? tokenOverride : ownToken;
   const sourceSheet = sheetOverride !== undefined ? sheetOverride : stored;
+  const canGive = !readOnly && sheetOverride === undefined;
+  const recipients = canGive
+    ? players
+        .filter((p) => p.id !== selfId && p.role !== 'dm' && p.isConnected && p.hasCharacter === true)
+        .map((p) => ({ id: p.id, name: p.name }))
+    : [];
   const immuneConditions = characterToken
     ? [
         ...new Set([
@@ -89,8 +115,23 @@ export default function CharacterSheetModal({
     baseRef.current = structuredClone(base);
     setDraft(structuredClone(base));
     setTab('main');
+    appliedDeltaRef.current = useGameStore.getState().sheetDelta?.seq ?? 0;
     // eslint-disable-next-line react-hooks/exhaustive-deps -- сбрасываем черновик при открытии/смене листа
   }, [open, sheetOverride]);
+
+  // Полученный/отправленный при передаче предмет вливается в открытый черновик,
+  // чтобы последующее сохранение листа не затёрло изменение.
+  useEffect(() => {
+    if (!open || readOnly || sheetOverride !== undefined) return;
+    if (!sheetDelta || sheetDelta.seq === appliedDeltaRef.current) return;
+    appliedDeltaRef.current = sheetDelta.seq;
+    const apply = (sheet: CharacterSheet): CharacterSheet => ({
+      ...sheet,
+      inventory: applyInventoryDelta(sheet.inventory ?? [], sheetDelta.delta),
+    });
+    if (baseRef.current) baseRef.current = apply(baseRef.current);
+    setDraft((current) => (current ? apply(current) : current));
+  }, [open, readOnly, sheetOverride, sheetDelta]);
 
   if (!open || !draft) return null;
 
@@ -508,6 +549,8 @@ export default function CharacterSheetModal({
               <InventoryPanel
                 inventory={draft.inventory ?? []}
                 onChange={(inventory) => setDraft((d) => (d ? { ...d, inventory } : d))}
+                recipients={recipients}
+                onGive={canGive ? giveItem : undefined}
               />
             </div>
           )}

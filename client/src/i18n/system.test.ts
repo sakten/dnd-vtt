@@ -30,6 +30,14 @@ describe('i18n system', () => {
         },
       })
     ).toBe('Маг: Огненный шар (3 круг)\nОгонь бьёт по площади');
+    expect(
+      systemText({
+        system: {
+          code: 'items.given',
+          params: { from: 'Алиса', to: 'Боб', itemKey: 'XDMG:Potion of Healing', count: ' ×2' },
+        },
+      })
+    ).toBe('Алиса передал(а) Боб: Зелье лечения ×2');
   });
 
   it('custom-состояние использует переданное имя как fallback', () => {

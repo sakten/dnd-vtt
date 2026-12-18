@@ -715,6 +715,16 @@
   border-radius: var(--sheet-radius, 14.4px);
 }
 
+.sheet-ui .sheet-pane-inventory .inventory-backpack.drop-valid {
+  border-color: var(--accent);
+  box-shadow: 0 0 0 1.2px color-mix(in srgb, var(--accent) 55%, transparent);
+}
+
+.sheet-ui .sheet-pane-inventory .inventory-backpack.drop-target {
+  border-color: var(--accent);
+  box-shadow: 0 0 0 2.4px var(--accent);
+}
+
 .sheet-ui .inventory-picker-filters {
   display: flex;
   flex-wrap: wrap;

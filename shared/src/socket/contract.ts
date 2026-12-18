@@ -5,7 +5,7 @@ import type { SpellFxPayload } from '../domain/fx';
 import type { CombatState } from '../domain/combat';
 import type { Player, RollAnimPayload, RoomView, OptionalRules } from '../domain/room';
 import type { SpellDef } from '../domain/spell';
-import type { ChestContents, ItemDef } from '../domain/items';
+import type { ChestContents, InventoryDelta, ItemDef } from '../domain/items';
 import type { Chest, FogState, GridSettings, LightArea, MapInfo, MapLight, VisionSettings, Wall, DrawStroke, DeploymentSettings } from '../domain/scene';
 import type { CharacterSheet, PlayerResources } from '../domain/sheet';
 import type { LibraryItem, Token, TokenFields } from '../domain/token';
@@ -33,7 +33,7 @@ export interface ServerToClientEvents {
   'room:customSpecs': (customSpecs: SpellDef[]) => void;
   /** Кастомные предметы комнаты (зелья конструктора): импорт/удаление DM, видно всем. */
   'room:customItems': (customItems: ItemDef[]) => void;
-  'sheet:update': (payload: { sheet: CharacterSheet }) => void;
+  'sheet:update': (payload: { sheet: CharacterSheet; inventoryDelta?: InventoryDelta }) => void;
   'resources:update': (resources: PlayerResources) => void;
   'character:update': (payload: { playerId: string; libraryItemId: string | null }) => void;
   'maps:update': (payload: { maps: MapInfo[]; activeMapId: string | null }) => void;
@@ -228,6 +228,8 @@ export interface ClientToServerEvents {
     variant?: string;
     /** Активный предмет: сколько зарядов потратить (апкаст жезла: 1–3). */
     itemCharges?: number;
+    /** Выбор состояния для снятия (активный предмет: Малое восстановление). */
+    condition?: string;
   }) => void;
   'spell:cast': (payload: {
     mapId: string;
@@ -271,6 +273,8 @@ export interface ClientToServerEvents {
   'sheet:update': (sheet: CharacterSheet) => void;
   /** Патч листа: сервер применяет только ключи, изменённые относительно `base`. */
   'sheet:patch': (payload: { sheet: CharacterSheet; base: CharacterSheet }) => void;
+  /** Передать предмет из рюкзака другому онлайн-игроку с персонажем. */
+  'item:give': (payload: { toPlayerId: string; itemId: string; qty: number }, cb: Ack) => void;
   /** DM: read-only лист игрока по его токену (контроллер в room.controllers). */
   'sheet:get': (
     payload: { mapId: string; tokenId: string },

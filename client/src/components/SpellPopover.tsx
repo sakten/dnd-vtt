@@ -3,6 +3,7 @@ import {
   abilityMod,
   type AbilityKey,
   type ActionCost,
+  type AreaSpec,
   type FlexCastMode,
   type Spell,
 } from 'shared/domain';
@@ -56,11 +57,15 @@ import SpellIcon from './SpellIcon';
 interface ItemActionProp {
   id: string;
   slot: ActionCost;
-  /** Базовый круг заклинания за первый заряд. */
+  /** Базовый круг заклинания за базовую стоимость зарядов. */
   baseLevel: number;
+  /** Сколько зарядов стоит базовый (не апкаст) вариант. */
+  baseCharges: number;
   /** Допустимые траты зарядов (например [1, 2, 3]). */
   chargeOptions: number[];
   chargesLeft: number;
+  /** Область заклинания, отличная от данных (Жезл страха: конус 60 футов). */
+  area?: AreaSpec;
 }
 
 interface Props {
@@ -129,8 +134,10 @@ export default function SpellPopover({ spell, tokenId, onClose, abilityAction, i
   };
   const [level, setLevel] = useState(() => castLevelsForSpell(spell, casterInfo)[0] ?? spell.level);
   const [itemCharge, setItemCharge] = useState(() => itemAction?.chargeOptions[0] ?? 1);
-  // Активный предмет: круг растёт на 1 за каждый дополнительный заряд.
-  const itemLevel = itemAction ? itemAction.baseLevel + Math.max(0, itemCharge - 1) : undefined;
+  // Активный предмет: круг растёт на 1 за каждый заряд сверх базовой стоимости.
+  const itemLevel = itemAction
+    ? itemAction.baseLevel + Math.max(0, itemCharge - itemAction.baseCharges)
+    : undefined;
   // Flex меняет эффективный круг для скейла/целей, но не круг оплачиваемой ячейки.
   const effectiveLevel = itemAction
     ? itemLevel!
@@ -214,7 +221,7 @@ export default function SpellPopover({ spell, tokenId, onClose, abilityAction, i
   const [showCr0, setShowCr0] = useState(false);
   const [variant, setVariant] = useState(() => variantDef?.options[0] ?? '');
   // Геометрия каста: стена (вариант формы) / оверрайд (Call Lightning) / зона / данные.
-  const castArea = castAreaForSpell(spell, variant, zoneDef);
+  const castArea = itemAction?.area ?? castAreaForSpell(spell, variant, zoneDef);
   const facts: CastFacts = {
     summon: !!summonDef,
     needForm,
@@ -227,6 +234,7 @@ export default function SpellPopover({ spell, tokenId, onClose, abilityAction, i
     shape: !!def.shape,
     needBeast,
     zone: zoneDef,
+    ...(itemAction?.area ? { area: itemAction.area } : {}),
     endConditions: def.utility?.kind === 'endCondition' ? def.endConditions : undefined,
     dispel: def.utility?.kind === 'dispel',
     selfOnlyAtWill,

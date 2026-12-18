@@ -391,6 +391,11 @@
   background: var(--panel-2);
   color: var(--text-dim);
 }
+.inv-slot.drop-valid .inv-slot-box,
+.inv-belt-slot.drop-valid .inv-slot-box {
+  border-color: var(--accent);
+  box-shadow: 0 0 0 1.8px color-mix(in srgb, var(--accent) 55%, transparent);
+}
 .inv-slot.drop-target .inv-slot-box,
 .inv-cell.drop-target {
   border-color: var(--accent);
@@ -615,6 +620,51 @@
   font-size: 14.4px;
   color: var(--text-dim);
   white-space: pre-line;
+}
+.inventory-context-menu {
+  position: fixed;
+  z-index: var(--z-menu, 30);
+  min-width: 190px;
+  max-width: 280px;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  padding: 6px;
+  background: var(--panel);
+  color: var(--text);
+  border: 1px solid var(--panel-border-2, var(--panel-border));
+  border-radius: 9px;
+  box-shadow: 0 12px 32px rgba(0, 0, 0, 0.5);
+}
+.inventory-context-option {
+  text-align: left;
+  padding: 6px 10px;
+  border: 0;
+  border-radius: 6px;
+  background: transparent;
+  color: var(--text);
+  font-size: 14px;
+  cursor: pointer;
+}
+.inventory-context-option:hover {
+  background: var(--panel-3);
+  color: var(--text-bright);
+}
+.inventory-context-empty {
+  padding: 6px 10px;
+  color: var(--text-dim);
+  font-size: 13px;
+}
+.inventory-give-qty {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  color: var(--text-dim);
+  font-size: 13px;
+}
+.inventory-give-qty input[type='range'] {
+  width: 100%;
+  accent-color: var(--accent);
 }
 
 /* Сундук: сетка 4×4 ячеек и окно содержимого. */

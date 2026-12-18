@@ -22,10 +22,19 @@ export type ItemRarity = 'common' | 'uncommon' | 'rare' | 'very rare' | 'legenda
 /** Модификатор предмета без id (id присваивает сервер при наложении эффекта). */
 export type ItemModifierDef = Omit<Modifier, 'id'>;
 
+export interface ItemAbilityBonusDef {
+  /** Прибавка к характеристике (Иунский камень: +2). */
+  value: number;
+  /** Потолок характеристики (Иунский камень: 20). */
+  max?: number;
+}
+
 export interface ItemMechanicsDef {
   modifiers?: ItemModifierDef[];
   /** Установка характеристики не ниже значения (Перчатки силы огров: str: 19). */
   abilitySet?: Partial<Record<AbilityKey, number>>;
+  /** Прибавка к характеристике с потолком (Иунские камни: +2, максимум 20). */
+  abilityBonus?: Partial<Record<AbilityKey, ItemAbilityBonusDef>>;
   /** Обычные чувства эффекта (максимум с базовыми). */
   senses?: Sense[];
   /** Прибавка к дальности чувства (Очки ночного зрения: +60 к тёмному зрению). */
@@ -41,6 +50,12 @@ export interface ItemActiveActionDef {
   cost: Extract<ActionCost, 'action' | 'bonus' | 'free'>;
   /** Допустимые траты зарядов (например [1, 2, 3] — апкаст); пусто — без зарядов. */
   charges?: number[];
+  /** Сколько зарядов стоит базовый (не апкаст) вариант; по умолчанию 1. */
+  baseCharges?: number;
+  /** Заклинание накладывается только на носителя (Кольцо прыжков и т.п.). */
+  selfOnly?: boolean;
+  /** Область заклинания, отличная от данных (Жезл страха: «Испуг» — конус 60 футов). */
+  area?: AreaSpec;
   /** Фиксированная СЛ предмета; пусто — СЛ персонажа. */
   dc?: number;
   /** Фиксированный бонус атаки предмета; пусто — бонус атаки персонажа. */
@@ -72,6 +87,16 @@ export interface ItemUseEffectDef {
   charges?: { count: number; on?: 'rangedWeaponAttack' };
   /** Фиксированная СЛ спасброска выданных действий. */
   fixedDc?: number;
+  /** Потраченные кости хитов лечат по максимуму (Potion of Vitality). */
+  maximizeHitDice?: boolean;
+}
+
+/** Спасбросок при употреблении расходника и эффект при провале (Potion of Poison). */
+export interface ItemUseSaveDef {
+  ability: AbilityKey;
+  dc: number;
+  /** Эффект на выпившего при провале спасброска. */
+  onFail?: ItemUseEffectDef;
 }
 
 /** Ссылка на эффект существующего заклинания для расходника (без концентрации). */
@@ -104,6 +129,12 @@ export interface ItemUseDef {
   durationRounds?: number;
   /** Формула лечения выпившего (`2d4 + 2`). */
   heal?: string;
+  /** Снять перечисленные состояния при употреблении (Elixir of Health, Vitality). */
+  endsConditions?: ConditionKey[];
+  /** Урон при употреблении (Potion of Poison: 4d6 ядом). */
+  damage?: { dice: string; damageType: string };
+  /** Спасбросок при употреблении; `onFail` накладывается при провале. */
+  save?: ItemUseSaveDef;
   effect?: ItemUseEffectDef;
   /** Составное зелье конструктора: несколько эффектов на выпившего/цель. */
   effects?: ItemUseEffectDef[];
@@ -168,3 +199,13 @@ export interface ChestSlotItem {
 
 /** Ячейки сундука фиксированной длины `CHEST_SLOTS`; `null` — пустая ячейка. */
 export type ChestContents = (ChestSlotItem | null)[];
+
+/** Точечное изменение инвентаря (передача предмета): для вливания в открытый черновик листа. */
+export interface InventoryDelta {
+  /** Изменилось количество существующей стопки. */
+  updated: { id: string; qty: number }[];
+  /** Добавленные стопки/предметы. */
+  added: InventoryItem[];
+  /** Удалённые id. */
+  removed: string[];
+}

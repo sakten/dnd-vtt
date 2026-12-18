@@ -140,6 +140,33 @@ describe('активные предметы: action:use', () => {
     expect(combatOf(room).turns.e1!.actionUsed).toBe(true);
   });
 
+  it('венец обстрела: фиксированная атака +5 и 1 заряд; шляпа маскировки: заклинание без зарядов', () => {
+    const circlet = setup(equip('c1', 'XDMG:Circlet of Blasting'));
+    expect(charge(circlet.room, 'c1')).toBe(1);
+    const rand = vi.spyOn(Math, 'random').mockReturnValue(0.5);
+    circlet.f.invoke('action:use', {
+      mapId: 'm1',
+      tokenId: 't1',
+      actionId: 'item:c1:scorching-ray',
+      targetIds: ['t2', 't2', 't2'],
+    });
+    rand.mockRestore();
+    expect(lastError(circlet.f)).toBeUndefined();
+    expect(charge(circlet.room, 'c1')).toBe(0);
+    expect(circlet.target.hpCurrent).toBeLessThan(100);
+    expect(combatOf(circlet.room).turns.e1!.actionUsed).toBe(true);
+
+    const hat = setup(equip('h1', 'XDMG:Hat of Disguise'));
+    hat.f.invoke('action:use', {
+      mapId: 'm1',
+      tokenId: 't1',
+      actionId: 'item:h1:disguise-self',
+    });
+    expect(lastError(hat.f)).toBeUndefined();
+    expect(combatOf(hat.room).turns.e1!.actionUsed).toBe(true);
+    expect(hat.room.resources.p1!.resources.some((r) => r.key === 'item:h1')).toBe(false);
+  });
+
   it('кольцо невидимости: действие даёт невидимость, бонусное действие снимает, снятие кольца тоже', () => {
     const { room, caster, f } = setup(equip('r1', 'XDMG:Ring of Invisibility'));
     f.invoke('action:use', {
@@ -178,5 +205,122 @@ describe('активные предметы: action:use', () => {
     });
     expect(again.caster.conditions.some((c) => c.key === 'invisible')).toBe(false);
     expect(again.caster.effects.some((e) => e.sourceKey === 'item-invis:r2')).toBe(false);
+  });
+
+  it('жезл сковывания: «Удержание личности» тратит 2 заряда, «Удержание монстра» — 5', () => {
+    const person = setup(equip('w1', 'XDMG:Wand of Binding'));
+    expect(charge(person.room, 'w1')).toBe(7);
+    person.f.invoke('action:use', {
+      mapId: 'm1',
+      tokenId: 't1',
+      actionId: 'item:w1:hold-person',
+      targetIds: ['t2'],
+    });
+    expect(lastError(person.f)).toBeUndefined();
+    expect(charge(person.room, 'w1')).toBe(5);
+    expect(combatOf(person.room).turns.e1!.actionUsed).toBe(true);
+
+    const monster = setup(equip('w2', 'XDMG:Wand of Binding'));
+    monster.f.invoke('action:use', {
+      mapId: 'm1',
+      tokenId: 't1',
+      actionId: 'item:w2:hold-monster',
+      targetIds: ['t2'],
+    });
+    expect(lastError(monster.f)).toBeUndefined();
+    expect(charge(monster.room, 'w2')).toBe(2);
+  });
+
+  it('посох огня: 3 заряда Fireball = 3-й круг (8d6), а не апкаст от числа зарядов', () => {
+    const { room, target, f } = setup(equip('s1', 'XDMG:Staff of Fire'));
+    expect(charge(room, 's1')).toBe(10);
+    const rand = vi.spyOn(Math, 'random').mockReturnValue(0);
+    f.invoke('action:use', {
+      mapId: 'm1',
+      tokenId: 't1',
+      actionId: 'item:s1:fireball',
+      origin: { x: 150, y: 100 },
+      itemCharges: 3,
+    });
+    rand.mockRestore();
+    expect(lastError(f)).toBeUndefined();
+    expect(charge(room, 's1')).toBe(7);
+    expect(combatOf(room).turns.e1!.actionUsed).toBe(true);
+    // d20=1 — провал спасброска; d6=1 — 8d6 = 8 урона (апкаст до 5-го круга дал бы 10d6).
+    expect(target.hpCurrent).toBe(92);
+  });
+
+  it('посох исцеления: «Малое восстановление» с выбором состояния; без выбора — отказ без траты', () => {
+    const conditions = () => [
+      { key: 'poisoned' as const, name: 'Отравлен', rounds: null },
+      { key: 'blinded' as const, name: 'Ослеплён', rounds: null },
+    ];
+    const noChoice = setup(equip('s1', 'XDMG:Staff of Healing'));
+    noChoice.target.conditions = conditions();
+    noChoice.f.invoke('action:use', {
+      mapId: 'm1',
+      tokenId: 't1',
+      actionId: 'item:s1:lesser-restoration',
+      targetIds: ['t2'],
+      slot: 'bonus',
+    });
+    expect(lastError(noChoice.f)).toBe('restoreNoChoice');
+    expect(charge(noChoice.room, 's1')).toBe(10);
+    expect(combatOf(noChoice.room).turns.e1!.bonusActionUsed).toBe(false);
+
+    const chosen = setup(equip('s2', 'XDMG:Staff of Healing'));
+    chosen.target.conditions = conditions();
+    chosen.f.invoke('action:use', {
+      mapId: 'm1',
+      tokenId: 't1',
+      actionId: 'item:s2:lesser-restoration',
+      targetIds: ['t2'],
+      slot: 'bonus',
+      condition: 'poisoned',
+    });
+    expect(lastError(chosen.f)).toBeUndefined();
+    expect(charge(chosen.room, 's2')).toBe(8);
+    expect(combatOf(chosen.room).turns.e1!.bonusActionUsed).toBe(true);
+    expect(chosen.target.conditions.some((c) => c.key === 'poisoned')).toBe(false);
+    expect(chosen.target.conditions.some((c) => c.key === 'blinded')).toBe(true);
+  });
+
+  it('selfOnly: кольцо прыжков (бонусное действие) и сапоги левитации действуют без выбора цели', () => {
+    const jumping = setup(equip('r1', 'XDMG:Ring of Jumping'));
+    jumping.f.invoke('action:use', {
+      mapId: 'm1',
+      tokenId: 't1',
+      actionId: 'item:r1:jump',
+      slot: 'bonus',
+    });
+    expect(lastError(jumping.f)).toBeUndefined();
+    expect(combatOf(jumping.room).turns.e1!.bonusActionUsed).toBe(true);
+    expect(combatOf(jumping.room).turns.e1!.actionUsed).toBe(false);
+    expect(jumping.room.resources.p1!.resources.some((r) => r.key === 'item:r1')).toBe(false);
+
+    const boots = setup(equip('b1', 'XDMG:Boots of Levitation'));
+    boots.f.invoke('action:use', {
+      mapId: 'm1',
+      tokenId: 't1',
+      actionId: 'item:b1:levitate',
+    });
+    expect(lastError(boots.f)).toBeUndefined();
+    expect(combatOf(boots.room).turns.e1!.actionUsed).toBe(true);
+  });
+
+  it('кольцо телекинеза: activeAction передаёт placements и перемещает цель', () => {
+    const { room, target, f } = setup(equip('r1', 'XDMG:Ring of Telekinesis'));
+    const rand = vi.spyOn(Math, 'random').mockReturnValue(0);
+    f.invoke('action:use', {
+      mapId: 'm1',
+      tokenId: 't1',
+      actionId: 'item:r1:telekinesis',
+      targetIds: ['t2'],
+      placements: [{ targetId: 't2', x: 200, y: 100 }],
+    });
+    rand.mockRestore();
+    expect(lastError(f)).toBeUndefined();
+    expect(combatOf(room).turns.e1!.actionUsed).toBe(true);
+    expect(target.x !== 150 || target.y !== 100).toBe(true);
   });
 });

@@ -43,6 +43,8 @@ export interface CastFacts {
   shape: boolean;
   needBeast: boolean;
   zone?: ZoneDef;
+  /** Область заклинания-источника предмета, отличная от данных (Жезл страха). */
+  area?: AreaSpec;
   endConditions?: ConditionKey[];
   dispel: boolean;
   selfOnlyAtWill: boolean;
@@ -108,7 +110,7 @@ export function pickCastDelivery(input: CastDeliveryInput): CastDelivery {
       }
     : { spellKey: spell.key, slotLevel: info.slotLevel, ...flexPayload };
   const chainWall = isThinWallSpell(spell.key) && variant !== 'ring';
-  const castArea = castAreaForSpell(spell, variant, facts.zone);
+  const castArea = facts.area ?? castAreaForSpell(spell, variant, facts.zone);
   const metamagicKey = metamagicPayload.metamagic?.key || undefined;
   const aimRange = () => metamagicRangeFeet(spell, undefined, metamagicKey);
 
@@ -206,12 +208,10 @@ export function pickCastDelivery(input: CastDeliveryInput): CastDelivery {
       type: 'scatter',
       payload: {
         tokenId,
-        spellKey: spell.key,
-        slotLevel: info.slotLevel,
+        ...common,
         advantage: mode,
         maxTargets: telekinesis ? 1 : facts.scatter.targets ?? 5,
         ...(telekinesis ? { kind: 'telekinesis', destFeet: facts.scatter.amount ?? 30 } : {}),
-        ...flexPayload,
       },
     };
   }
@@ -338,6 +338,7 @@ export function pickCastDelivery(input: CastDeliveryInput): CastDelivery {
         actionId: abilityAction.id,
         slot: abilityAction.slot,
         label,
+        ...(facts.endConditions ? { endConditionKeys: facts.endConditions } : {}),
         ...(abilityAction.itemCharges !== undefined ? { itemCharges: abilityAction.itemCharges } : {}),
       },
     };

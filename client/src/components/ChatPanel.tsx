@@ -128,11 +128,12 @@ function formulaFromRoll(roll: DiceRollResult): string {
 
 function MessageView({ message, grouped }: { message: ChatMessage; grouped?: boolean }) {
   const rollDice = useGameStore((s) => s.rollDice);
+  const customItems = useGameStore((s) => s.customItems);
   if (message.kind === 'text') {
     return (
       <div className={`chat-msg${grouped ? ' grouped' : ''}`} data-testid="chat-msg">
         {!grouped && <span className="chat-author">{authorLabel(message.author)}:</span>}
-        <span className="chat-text"> {systemText(message)}</span>
+        <span className="chat-text"> {systemText(message, { customItems })}</span>
       </div>
     );
   }

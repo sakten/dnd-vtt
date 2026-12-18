@@ -1,5 +1,6 @@
 import {
   gridOfMap,
+  type AreaSpec,
   type MetamagicCast,
   type Spell,
   type Token,
@@ -59,6 +60,8 @@ export interface SpellCastParams {
   variant?: string;
   /** Выбор состояния для снятия (Lesser/Greater Restoration). */
   condition?: string;
+  /** Область заклинания-источника предмета (Жезл страха: конус 60 футов). */
+  area?: AreaSpec;
   /** Scatter: точки назначения по целям. */
   placements?: unknown;
   /** Телепорт с пассажиром (Dimension Door, Thunder Step). */
@@ -121,7 +124,7 @@ export function collectSpellCast(ctx: ConnCtx, params: SpellCastParams): SpellCa
       author: params.author,
     };
   }
-  const castArea = spellCastArea(spell, params.variant);
+  const castArea = params.area ?? spellCastArea(spell, params.variant);
   if (spellHasArea(spell) && castArea) {
     const map = ctx.manager.findMap(room, mapId);
     const grid = gridOfMap(map, room.scene.grid);

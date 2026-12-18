@@ -1,15 +1,23 @@
 import { useState } from 'react';
 import { fireEvent, render, screen, within } from '@testing-library/react';
-import { afterEach, describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import type { InventoryItem } from 'shared/domain';
 import { useGameStore } from '../store/useGameStore';
 import InventoryPanel from './InventoryPanel';
 
-function Harness({ initial = [] }: { initial?: InventoryItem[] }) {
+function Harness({
+  initial = [],
+  recipients,
+  onGive,
+}: {
+  initial?: InventoryItem[];
+  recipients?: { id: string; name: string }[];
+  onGive?: (toPlayerId: string, itemId: string, qty: number) => void;
+}) {
   const [items, setItems] = useState<InventoryItem[]>(initial);
   return (
     <>
-      <InventoryPanel inventory={items} onChange={setItems} />
+      <InventoryPanel inventory={items} onChange={setItems} recipients={recipients} onGive={onGive} />
       <output data-testid="inventory-state">{JSON.stringify(items)}</output>
     </>
   );
@@ -94,7 +102,7 @@ describe('InventoryPanel: рюкзак, пояс и слоты', () => {
     render(<Harness />);
     fireEvent.click(screen.getByTestId('inventory-add'));
     const options = within(picker()).getAllByTestId('inventory-catalog-option');
-    expect(options.length).toBe(55);
+    expect(options.length).toBe(93);
     expect(options.some((el) => el.getAttribute('data-key') === 'XDMG:Potion of Healing')).toBe(true);
 
     fireEvent.click(catalogOption('XDMG:Ring of Protection'));
@@ -113,24 +121,28 @@ describe('InventoryPanel: рюкзак, пояс и слоты', () => {
     const search = screen.getByTestId('inventory-search');
     const filter = screen.getByTestId('inventory-slot-filter');
 
-    expect(within(picker()).getAllByTestId('inventory-catalog-option')).toHaveLength(55);
+    expect(within(picker()).getAllByTestId('inventory-catalog-option')).toHaveLength(93);
 
     fireEvent.change(search, { target: { value: 'интеллект' } });
     expect(within(picker()).getAllByTestId('inventory-catalog-option').map((el) => el.getAttribute('data-key'))).toEqual([
       'XDMG:Headband of Intellect',
+      'XDMG:Ioun Stone, Intellect',
     ]);
 
     fireEvent.change(search, { target: { value: '' } });
     fireEvent.change(filter, { target: { value: 'head' } });
     expect(within(picker()).getAllByTestId('inventory-catalog-option').map((el) => el.getAttribute('data-key'))).toEqual([
       'XDMG:Headband of Intellect',
+      'XDMG:Circlet of Blasting',
+      'XDMG:Hat of Disguise',
+      'XDMG:Helm of Comprehending Languages',
     ]);
 
     fireEvent.change(filter, { target: { value: 'held' } });
-    expect(within(picker()).getAllByTestId('inventory-catalog-option')).toHaveLength(3);
+    expect(within(picker()).getAllByTestId('inventory-catalog-option')).toHaveLength(14);
 
     fireEvent.change(filter, { target: { value: 'consumable' } });
-    expect(within(picker()).getAllByTestId('inventory-catalog-option')).toHaveLength(30);
+    expect(within(picker()).getAllByTestId('inventory-catalog-option')).toHaveLength(33);
     fireEvent.change(search, { target: { value: 'огню' } });
     expect(within(picker()).getAllByTestId('inventory-catalog-option').map((el) => el.getAttribute('data-key'))).toEqual([
       'XDMG:Potion of Fire Resistance',
@@ -154,7 +166,7 @@ describe('InventoryPanel: рюкзак, пояс и слоты', () => {
     fireEvent.change(screen.getByTestId('inventory-slot-filter'), { target: { value: 'head' } });
     fireEvent.click(screen.getByRole('button', { name: 'Отмена' }));
     fireEvent.click(screen.getByTestId('inventory-add'));
-    expect(within(picker()).getAllByTestId('inventory-catalog-option')).toHaveLength(55);
+    expect(within(picker()).getAllByTestId('inventory-catalog-option')).toHaveLength(93);
     expect((screen.getByTestId('inventory-search') as HTMLInputElement).value).toBe('');
     expect((screen.getByTestId('inventory-slot-filter') as HTMLSelectElement).value).toBe('all');
   });
@@ -166,7 +178,7 @@ describe('InventoryPanel: рюкзак, пояс и слоты', () => {
     addFromCatalog('XDMG:Mantle of Spell Resistance');
     fireEvent.click(backpackItem('XDMG:Mantle of Spell Resistance'));
 
-    expect(slot('cloak').textContent).toContain('Мантия сопротивления заклинаниям');
+    expect(slot('cloak').getAttribute('aria-label')).toBe('Плащ: Мантия сопротивления заклинаниям');
     const items = state();
     expect(items).toHaveLength(2);
     expect(items.filter((item) => item.equipped)).toEqual([
@@ -239,19 +251,129 @@ describe('InventoryPanel: рюкзак, пояс и слоты', () => {
     expect(backpackItem('XDMG:Potion of Healing')).toBeTruthy();
   });
 
+  it('ПКМ по предмету рюкзака открывает меню «Отдать»; экипированный предмет меню не открывает', () => {
+    const onGive = vi.fn();
+    render(
+      <Harness
+        initial={[
+          { id: 'ring', key: 'XDMG:Ring of Protection' },
+          { id: 'ring2', key: 'XDMG:Ring of Fire Resistance' },
+        ]}
+        recipients={[{ id: 'p2', name: 'Боб' }]}
+        onGive={onGive}
+      />
+    );
+    fireEvent.click(backpackItem('XDMG:Ring of Protection'));
+    fireEvent.contextMenu(slot('ring1'));
+    expect(screen.queryByTestId('inventory-context-menu')).toBeNull();
+
+    fireEvent.contextMenu(backpackItem('XDMG:Ring of Fire Resistance'));
+    expect(screen.getByTestId('inventory-context-menu')).toBeTruthy();
+    const option = screen.getByTestId('inventory-give-option');
+    expect(option.textContent).toBe('Отдать: Боб');
+    fireEvent.click(option);
+    expect(onGive).toHaveBeenCalledWith('p2', 'ring2', 1);
+    expect(screen.queryByTestId('inventory-context-menu')).toBeNull();
+  });
+
+  it('стопка открывает ползунок количества; подтверждение отдаёт выбранное количество', () => {
+    const onGive = vi.fn();
+    render(
+      <Harness
+        initial={[{ id: 'pot', key: 'XDMG:Potion of Healing', qty: 5 }]}
+        recipients={[{ id: 'p2', name: 'Боб' }]}
+        onGive={onGive}
+      />
+    );
+    fireEvent.contextMenu(backpackItem('XDMG:Potion of Healing'));
+    fireEvent.click(screen.getByTestId('inventory-give-option'));
+    expect(onGive).not.toHaveBeenCalled();
+    const slider = screen.getByTestId('inventory-give-slider') as HTMLInputElement;
+    expect(slider.min).toBe('1');
+    expect(slider.max).toBe('5');
+    expect(slider.value).toBe('1');
+    fireEvent.change(slider, { target: { value: '3' } });
+    expect(screen.getByTestId('inventory-give-modal').textContent).toContain('Количество: 3 из 5');
+    fireEvent.click(screen.getByTestId('inventory-give-confirm'));
+    expect(onGive).toHaveBeenCalledWith('p2', 'pot', 3);
+    expect(screen.queryByTestId('inventory-give-modal')).toBeNull();
+  });
+
+  it('без подходящих игроков меню сообщает, что отдавать некому', () => {
+    render(
+      <Harness
+        initial={[{ id: 'ring', key: 'XDMG:Ring of Protection' }]}
+        recipients={[]}
+        onGive={vi.fn()}
+      />
+    );
+    fireEvent.contextMenu(backpackItem('XDMG:Ring of Protection'));
+    expect(screen.queryAllByTestId('inventory-give-option')).toHaveLength(0);
+    const menu = screen.getByTestId('inventory-context-menu');
+    expect(menu.textContent).toContain('Нет игроков онлайн с персонажем');
+    fireEvent.mouseMove(menu);
+    expect(screen.getByTestId('inventory-context-menu')).toBeTruthy();
+    fireEvent.mouseMove(document.body);
+    expect(screen.queryByTestId('inventory-context-menu')).toBeNull();
+  });
+
+  it('при перетаскивании подсвечивает только допустимые слоты и сбрасывает подсветку после dragEnd', () => {
+    const dataTransfer = { effectAllowed: '', dropEffect: '', setData: () => {}, getData: () => '' };
+    render(
+      <Harness
+        initial={[
+          { id: 'ring', key: 'XDMG:Ring of Protection' },
+          { id: 'pot', key: 'XDMG:Potion of Healing', qty: 2 },
+          { id: 'cloak', key: 'XDMG:Cloak of Protection', equipped: true },
+          { id: 'beltpot', key: 'XDMG:Potion of Fire Resistance', qty: 2, beltSlot: 1 },
+        ]}
+      />
+    );
+
+    fireEvent.dragStart(backpackItem('XDMG:Ring of Protection'), { dataTransfer });
+    expect(slot('ring1').className).toContain('drop-valid');
+    expect(slot('ring2').className).toContain('drop-valid');
+    expect(slot('head').className).not.toContain('drop-valid');
+    expect(belt(1).className).not.toContain('drop-valid');
+    expect(screen.getByTestId('inventory-backpack').className).not.toContain('drop-valid');
+    fireEvent.dragOver(slot('ring2'), { dataTransfer });
+    expect(slot('ring2').className).toContain('drop-target');
+    fireEvent.dragEnd(backpackItem('XDMG:Ring of Protection'));
+    expect(slot('ring1').className).not.toContain('drop-valid');
+    expect(slot('ring2').className).not.toContain('drop-target');
+
+    fireEvent.dragStart(backpackItem('XDMG:Potion of Healing'), { dataTransfer });
+    expect(belt(1).className).toContain('drop-valid');
+    expect(belt(2).className).toContain('drop-valid');
+    expect(slot('head').className).not.toContain('drop-valid');
+    fireEvent.dragEnd(backpackItem('XDMG:Potion of Healing'));
+
+    fireEvent.dragStart(slot('cloak'), { dataTransfer });
+    expect(screen.getByTestId('inventory-backpack').className).toContain('drop-valid');
+    expect(slot('cloak').className).not.toContain('drop-valid');
+    expect(slot('head').className).not.toContain('drop-valid');
+    fireEvent.dragEnd(slot('cloak'));
+
+    fireEvent.dragStart(belt(1), { dataTransfer });
+    expect(screen.getByTestId('inventory-backpack').className).toContain('drop-valid');
+    expect(belt(2).className).toContain('drop-valid');
+    expect(belt(1).className).not.toContain('drop-valid');
+    fireEvent.dragEnd(belt(1));
+  });
+
   it('два окна колец независимы: второе кольцо добавляется, замена в первом сохраняет второе', () => {
     render(<Harness />);
     addFromCatalog('XDMG:Ring of Protection');
     fireEvent.click(backpackItem('XDMG:Ring of Protection'));
     addFromCatalog('XDMG:Ring of Fire Resistance');
     fireEvent.click(backpackItem('XDMG:Ring of Fire Resistance'));
-    expect(slot('ring1').textContent).toContain('Кольцо защиты');
-    expect(slot('ring2').textContent).toContain('Кольцо сопротивления огню');
+    expect(slot('ring1').getAttribute('aria-label')).toBe('Кольцо 1: Кольцо защиты');
+    expect(slot('ring2').getAttribute('aria-label')).toBe('Кольцо 2: Кольцо сопротивления огню');
 
     addFromCatalog('XDMG:Ring of Cold Resistance');
     fireEvent.click(backpackItem('XDMG:Ring of Cold Resistance'));
-    expect(slot('ring1').textContent).toContain('Кольцо сопротивления холоду');
-    expect(slot('ring2').textContent).toContain('Кольцо сопротивления огню');
+    expect(slot('ring1').getAttribute('aria-label')).toBe('Кольцо 1: Кольцо сопротивления холоду');
+    expect(slot('ring2').getAttribute('aria-label')).toBe('Кольцо 2: Кольцо сопротивления огню');
     expect(state().filter((item) => item.equipped)).toHaveLength(2);
   });
 });

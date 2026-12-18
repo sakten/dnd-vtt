@@ -56,6 +56,7 @@ export const useGameStore = create<GameState>()((set, get) => ({
     viewMapId: null,
     library: [],
     sheet: null,
+    sheetDelta: null,
     resources: null,
     currentCharacterId: null,
     chat: [],

@@ -22,6 +22,7 @@ import {
   itemInvisibilityKey,
   itemQty,
   itemUseEffectDefs,
+  itemUseEffectToAutomation,
   itemUseSpellEffectDefs,
   parseItemActionKey,
   type SpellStats,
@@ -35,6 +36,7 @@ import { applyDamage } from '../damage';
 import { applyEffectTo, removeConditionInstances } from '../effectsApply';
 import { fail } from '../errors';
 import { rejectIfSpellsBlocked } from '../guards';
+import { pushSaveMessage } from '../messages';
 import { resolveSpellCastWithReactions } from '../reactions';
 import { casterStatsFor, spellStatsFor } from '../spellStats';
 import { collectSpellCast } from '../spellTargeting';
@@ -53,6 +55,8 @@ export interface ItemActionInput {
   direction?: { x: number; y: number };
   slot?: ActionCost;
   itemCharges?: number;
+  condition?: string;
+  placements?: { targetId: string; x: number; y: number }[];
   author: string;
   playerId: string;
 }
@@ -108,7 +112,7 @@ function resolvePotionEffects(
   def: ItemDef
 ): { effects: AutomationEffect[]; endConditions: ConditionKey[] } | null {
   const effects: AutomationEffect[] = itemUseEffectDefs(def);
-  const endConditions: ConditionKey[] = [];
+  const endConditions: ConditionKey[] = [...(def.use?.endsConditions ?? [])];
   for (const ref of itemUseSpellEffectDefs(def)) {
     const spellEffect = spellUseEffectDef(room, def, ref);
     if (!spellEffect) return null;
@@ -147,6 +151,28 @@ function applyPotionEffects(
       author,
       params: { subject: def.name },
     });
+  }
+  if (use.damage) {
+    const roll = rollDice(use.damage.dice);
+    applyDamage(ctx, {
+      target,
+      mapId,
+      amount: roll.total,
+      damageType: use.damage.damageType,
+      kind: 'damage',
+      roll,
+      author,
+      params: { subject: def.name },
+    });
+  }
+  if (use.save) {
+    const { roll, success } = ctx.manager.rollSave(room, target, use.save.ability, use.save.dc);
+    pushSaveMessage(ctx, room, { author, subject: `${def.name} · ${target.name}`, roll, success });
+    if (!success && use.save.onFail) {
+      const effectDef = itemUseEffectToAutomation(def.name, use.save.onFail);
+      const sourceKey = `${sourcePrefix}:save`;
+      applyEffectTo(ctx, room, { sourceKey, sourceId: sourceKey, mapId, effectDef, target });
+    }
   }
   resolved.effects.forEach((effectDef, index) => {
     const sourceKey = resolved.effects.length === 1 ? sourcePrefix : `${sourcePrefix}:${index}`;
@@ -391,7 +417,8 @@ export function useItemAction(ctx: ConnCtx, args: ItemActionInput): void {
       fail(ctx, 'itemUnavailable');
       return;
     }
-    const castLevel = spell.level + Math.max(0, charges > 0 ? charges - 1 : 0);
+    const baseCharges = Math.max(1, Math.round(action.baseCharges ?? 1));
+    const castLevel = spell.level + Math.max(0, charges > 0 ? charges - baseCharges : 0);
     const baseStats: SpellStats = casterStatsFor(room, token, spell.key) ??
       spellStatsFor(room, token) ?? { ability: sheet.spellAbility ?? 'int', mod: 0, dc: 10, attack: 3 };
     const stats: SpellStats = {
@@ -406,10 +433,13 @@ export function useItemAction(ctx: ConnCtx, args: ItemActionInput): void {
       castLevel,
       characterLevel: characterLevel(sheet.classes),
       stats,
-      targetIds,
+      targetIds: action.selfOnly ? [token.id] : targetIds,
       advantage,
       origin,
       direction,
+      ...(args.condition !== undefined ? { condition: args.condition } : {}),
+      ...(args.placements?.length ? { placements: args.placements } : {}),
+      ...(action.area ? { area: action.area } : {}),
       author,
     });
     if (!input) return;

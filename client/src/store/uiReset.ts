@@ -13,6 +13,7 @@ export const UI_RESET: Partial<GameState> = {
   interaction: null,
   hoverTokenId: null,
   wallCandidates: null,
+  sheetDelta: null,
 };
 
 /** Сброс ссылок на удалённый токен (во всех режимах выбора/перетаскивания). */

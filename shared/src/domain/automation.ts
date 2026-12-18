@@ -209,6 +209,8 @@ export interface AutomationEffect {
   immuneToSpeedReduction?: boolean;
   /** Сложная местность (и союзники) не замедляют (Freedom of Movement). */
   ignoresDifficultTerrain?: boolean;
+  /** Потраченные кости хитов лечат по максимуму (Potion of Vitality). */
+  maximizeHitDice?: boolean;
   /** Типы урона, сопротивление к которым игнорируется (Searing Spellfire). */
   ignoreResistances?: string[];
   /** Доп. урон носителя при нанесении урона (Celestial Revelation): тип и сумма, раз в ход. */
@@ -288,8 +290,9 @@ export function effectFieldsFromDef(def: AutomationEffect): Partial<EffectInstan
       : undefined,
     shadowBlade: def.shadowBlade ? { ...def.shadowBlade } : undefined,
     immuneToSpeedReduction: def.immuneToSpeedReduction,
-  ignoresDifficultTerrain: def.ignoresDifficultTerrain,
-  ignoreResistances: def.ignoreResistances ? [...def.ignoreResistances] : undefined,
+    ignoresDifficultTerrain: def.ignoresDifficultTerrain,
+    maximizeHitDice: def.maximizeHitDice,
+    ignoreResistances: def.ignoreResistances ? [...def.ignoreResistances] : undefined,
   extraDamageDealt: def.extraDamageDealt ? { ...def.extraDamageDealt } : undefined,
   seesInvisible: def.seesInvisible,
     dominates: def.dominates,

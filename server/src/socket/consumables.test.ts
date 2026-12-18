@@ -5,6 +5,7 @@ import { makeConnCtx } from '../test/ctx';
 import { makeCombatRoom, makeResources, makeToken } from '../test/fixtures';
 import { combatOf } from '../test/handlers';
 import { registerActionHandlers } from './actions';
+import { registerResourceHandlers } from './resources';
 import { registerSheetHandlers } from './sheet';
 
 function setup(inventory: unknown[], opts: { combat?: boolean; extra?: Token[] } = {}) {
@@ -34,6 +35,7 @@ function setup(inventory: unknown[], opts: { combat?: boolean; extra?: Token[] }
   const f = makeConnCtx(room, { playerId: 'p1' });
   registerSheetHandlers(f.ctx);
   registerActionHandlers(f.ctx);
+  registerResourceHandlers(f.ctx);
   f.invoke('sheet:update', room.sheets.p1);
   f.emitted.length = 0;
   return { room, map, caster, f };
@@ -355,6 +357,98 @@ describe('расходники: зелья автоматизации', () => {
     expect(target.hpCurrent).toBe(100 - 12);
     expect(caster.effects.some((e) => e.id === effect.id)).toBe(false);
     rand.mockRestore();
+  });
+
+  it('Elixir of Health: снимает Blinded/Deafened/Poisoned, но не другие состояния', () => {
+    const { room, caster, f } = setup([
+      { id: 'p1', key: 'XDMG:Elixir of Health', qty: 1, beltSlot: 1 },
+    ]);
+    caster.conditions = [
+      { key: 'blinded', name: 'Ослеплён', rounds: null },
+      { key: 'deafened', name: 'Оглох', rounds: null },
+      { key: 'poisoned', name: 'Отравлен', rounds: null },
+      { key: 'charmed', name: 'Очарован', rounds: null },
+    ];
+    use(f);
+    expect(lastError(f)).toBeUndefined();
+    expect(caster.conditions.map((c) => c.key)).toEqual(['charmed']);
+    expect(room.sheets.p1!.inventory).toBeUndefined();
+    expect(combatOf(room).turns.e1!.bonusActionUsed).toBe(true);
+  });
+
+  it('Elixir of Health: парализованному союзнику зелье даёт снять Paralysis', () => {
+    const paralyzed = ally(150, {
+      conditions: [{ key: 'paralyzed', name: 'Парализован', rounds: null }],
+    });
+    const { room, f } = setup(
+      [{ id: 'p1', key: 'XDMG:Elixir of Health', qty: 1, beltSlot: 1 }],
+      { extra: [paralyzed] }
+    );
+    use(f, 'item:p1:give', { targetIds: ['t2'] });
+    expect(lastError(f)).toBeUndefined();
+    const target = room.scene.maps[0]!.tokens.find((t) => t.id === 't2')!;
+    expect(target.conditions).toEqual([]);
+    expect(room.sheets.p1!.inventory).toBeUndefined();
+  });
+
+  it('Potion of Poison: 4d6 ядом и спас Телосложения СЛ 13; при провале — Poisoned на 1 час', () => {
+    const rand = vi.spyOn(Math, 'random').mockReturnValue(0);
+    const { room, caster, f } = setup([
+      { id: 'p1', key: 'XDMG:Potion of Poison', qty: 1, beltSlot: 1 },
+    ]);
+    use(f);
+    rand.mockRestore();
+    expect(lastError(f)).toBeUndefined();
+    expect(room.resources.p1!.hp.current).toBe(16);
+    expect(caster.conditions.some((c) => c.key === 'poisoned')).toBe(true);
+    const effect = caster.effects.find((e) => e.sourceKey === 'item-potion:p1:save');
+    expect(effect?.duration).toEqual({ type: 'rounds', rounds: 600 });
+    expect(room.sheets.p1!.inventory).toBeUndefined();
+  });
+
+  it('Potion of Poison: успешный спас отменяет состояние, но не урон', () => {
+    const rand = vi
+      .spyOn(Math, 'random')
+      .mockReturnValueOnce(0)
+      .mockReturnValueOnce(0)
+      .mockReturnValueOnce(0)
+      .mockReturnValueOnce(0)
+      .mockReturnValue(0.99);
+    const { room, caster, f } = setup([
+      { id: 'p1', key: 'XDMG:Potion of Poison', qty: 1, beltSlot: 1 },
+    ]);
+    use(f);
+    rand.mockRestore();
+    expect(lastError(f)).toBeUndefined();
+    expect(room.resources.p1!.hp.current).toBe(16);
+    expect(caster.conditions.some((c) => c.key === 'poisoned')).toBe(false);
+    expect(caster.effects.some((e) => e.sourceKey === 'item-potion:p1:save')).toBe(false);
+  });
+
+  it('Potion of Vitality: снимает истощение и яд; 24 часа кости хитов лечат по максимуму', () => {
+    const { room, caster, f } = setup([
+      { id: 'p1', key: 'XDMG:Potion of Vitality', qty: 1, beltSlot: 1 },
+    ]);
+    caster.conditions = [
+      { key: 'exhaustion', name: 'Истощение', level: 3, rounds: null },
+      { key: 'poisoned', name: 'Отравлен', rounds: null },
+      { key: 'blinded', name: 'Ослеплён', rounds: null },
+    ];
+    use(f);
+    expect(lastError(f)).toBeUndefined();
+    expect(caster.conditions.map((c) => c.key)).toEqual(['blinded']);
+    const effect = caster.effects.find((e) => e.sourceKey === 'item-potion:p1');
+    expect(effect?.duration).toEqual({ type: 'rounds', rounds: 14400 });
+    expect(effect?.maximizeHitDice).toBe(true);
+    expect(room.sheets.p1!.inventory).toBeUndefined();
+
+    room.resources.p1!.hitDice = [{ die: 10, current: 1, max: 1 }];
+    room.resources.p1!.hp.current = 20;
+    const rand = vi.spyOn(Math, 'random').mockReturnValue(0);
+    f.invoke('resources:hitDie', { die: 10 });
+    rand.mockRestore();
+    expect(room.resources.p1!.hp.current).toBe(30);
+    expect(room.resources.p1!.hitDice[0]!.current).toBe(0);
   });
 
   it('Potion of Speed недоступен, если эффект-заклинание не найден (без траты действия)', () => {

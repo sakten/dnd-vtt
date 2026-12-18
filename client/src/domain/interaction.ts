@@ -143,6 +143,8 @@ export type TargetingState =
       variant?: string;
       /** Активный предмет: сколько зарядов потратить. */
       itemCharges?: number;
+      /** Lesser/Greater Restoration: снимаемые состояния — выбор после цели. */
+      endConditionKeys?: ConditionKey[];
     }
   | {
       kind: 'spell';
@@ -189,11 +191,17 @@ export type TargetingState =
 export interface ConditionChoiceState {
   tokenId: string;
   targetId: string;
-  spellKey: string;
+  /** Каст заклинания; пусто при выданном действии/активном предмете. */
+  spellKey?: string;
   slotLevel?: number;
+  /** Выданное действие/активный предмет вместо каста заклинания. */
+  actionId?: string;
+  slot?: ActionCost;
   advantage?: 'a' | 'd';
   metamagic?: MetamagicCast;
   flex?: FlexCastMode;
+  /** Активный предмет: сколько зарядов потратить. */
+  itemCharges?: number;
   /** Подходящие состояния цели (из permitted-списка заклинания). */
   options: ConditionKey[];
   label: string;
@@ -255,6 +263,8 @@ export type InteractionCommand =
         variant?: string;
         /** Активный предмет: сколько зарядов потратить. */
         itemCharges?: number;
+        /** Lesser/Greater Restoration: выбранное состояние для снятия. */
+        condition?: string;
         /** Telekinesis: точка назначения для цели. */
         placements?: { targetId: string; x: number; y: number }[];
       };
@@ -471,18 +481,35 @@ export function pickTarget(interaction: Interaction | null, targetId: string): I
   };
 }
 
-/** Выбор состояния в режиме `condition`: каст с целью и выбранным состоянием. */
+/** Выбор состояния в режиме `condition`: каст/действие с целью и выбранным состоянием. */
 export function pickCondition(interaction: Interaction | null, key: string): InteractionResult {
   if (interaction?.mode !== 'condition') return { next: interaction };
   const c = interaction.condition;
   if (!c.options.includes(key as ConditionKey)) return { next: interaction };
+  if (c.actionId) {
+    return {
+      next: null,
+      command: {
+        type: 'runAction',
+        tokenId: c.tokenId,
+        actionId: c.actionId,
+        extra: {
+          targetIds: [c.targetId],
+          slot: c.slot ?? 'action',
+          condition: key,
+          ...(c.advantage ? { advantage: c.advantage } : {}),
+          ...(c.itemCharges !== undefined ? { itemCharges: c.itemCharges } : {}),
+        },
+      },
+    };
+  }
   return {
     next: null,
     command: {
       type: 'castSpell',
       payload: {
         tokenId: c.tokenId,
-        spellKey: c.spellKey,
+        spellKey: c.spellKey ?? '',
         slotLevel: c.slotLevel,
         advantage: c.advantage,
         targetIds: [c.targetId],
@@ -623,7 +650,12 @@ function scatterCommand(
       type: 'runAction',
       tokenId: s.tokenId,
       actionId: s.actionId,
-      extra: { targetIds: targetIds ?? [], slot: s.slot ?? 'action', placements },
+      extra: {
+        targetIds: targetIds ?? [],
+        slot: s.slot ?? 'action',
+        placements,
+        ...(s.itemCharges !== undefined ? { itemCharges: s.itemCharges } : {}),
+      },
     };
   }
   return {

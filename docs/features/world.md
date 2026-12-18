@@ -23,6 +23,11 @@
 игроки забирают (`chest:take` в лист персонажа), DM кладёт/убирает; блокируют движение (`planWalk`), но не обзор; клиент — `ChestView.tsx`, `ChestMenu.tsx`,
 `ChestModal.tsx`, кнопка тулбара «Сундук».
 
+Передача предметов между игроками: ПКМ по предмету рюкзака в листе → «Отдать: имя» (онлайн-игроки кроме себя и DM, только с листом персонажа;
+стопка делится ползунком). `item:give` (`server/src/socket/itemGive.ts`) атомарно переносит предмет в рюкзак получателя, отклоняет при переполнении,
+шлёт обоим `sheet:update` с `inventoryDelta` (вливается в открытый черновик `CharacterSheetModal`) и системное сообщение в чат;
+правила — `shared/src/rules/items.ts` (`takeInventoryItemForGive`, `inventoryDelta`), UI — `InventoryPanel.tsx`.
+
 Расстановка: `MapInfo.deployment` (`enabled` + прямоугольные зоны, лимит 20) нормализуется в `normalize/scene.ts`; `deployment:update` — только DM.
 `DeploymentPanel` включает галку «скрывать карту до расстановки» и рисует зоны (`lib/useDeploymentBrush.ts`).
 `lib/deployment.ts` скрывает карту игроку, у которого нет своего токена на карте, но есть доступный токен в библиотеке;

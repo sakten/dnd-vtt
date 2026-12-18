@@ -96,10 +96,14 @@ export const createActionSlice: Slice<
     resolveTargeting: (targetId) => {
       const it = get().interaction;
       // Lesser/Greater Restoration: после клика по цели показываем выбор состояния
-      // (2+ подходящих); с одним кастуем сразу, с нулём — сервер вернёт ошибку.
-      if (it?.mode === 'target' && it.target.kind === 'spell' && it.target.endConditionKeys?.length) {
-        const t = it.target;
-        const keys = t.endConditionKeys ?? [];
+      // (2+ подходящих); с одним применяем сразу, с нулём — сервер вернёт ошибку.
+      const target = it?.mode === 'target' ? it.target : null;
+      if (
+        target &&
+        (target.kind === 'action' || target.kind === 'spell') &&
+        target.endConditionKeys?.length
+      ) {
+        const keys = target.endConditionKeys;
         const token = tokenById(activeMapOf(get()), targetId);
         const options = keys.filter((key) => token?.conditions.some((c) => c.key === key));
         if (options.length > 1) {
@@ -107,29 +111,49 @@ export const createActionSlice: Slice<
             interaction: {
               mode: 'condition',
               condition: {
-                tokenId: t.tokenId,
+                tokenId: target.tokenId,
                 targetId,
-                spellKey: t.spellKey,
-                slotLevel: t.slotLevel,
-                advantage: t.advantage,
-                metamagic: t.metamagic,
-                flex: t.flex,
+                ...(target.kind === 'spell'
+                  ? {
+                      spellKey: target.spellKey,
+                      slotLevel: target.slotLevel,
+                      metamagic: target.metamagic,
+                      flex: target.flex,
+                    }
+                  : {
+                      actionId: target.actionId,
+                      slot: target.slot,
+                      itemCharges: target.itemCharges,
+                    }),
+                advantage: target.advantage,
                 options,
-                label: t.label,
+                label: target.label,
               },
             },
           });
           return;
         }
-        emitInMap(get, 'spell:cast', {
-          tokenId: t.tokenId,
-          spellKey: t.spellKey,
-          slotLevel: t.slotLevel,
-          advantage: t.advantage,
-          targetIds: [targetId],
-          ...(options[0] ? { condition: options[0] } : {}),
-          ...(t.flex ? { flex: t.flex } : {}),
-        });
+        if (target.kind === 'spell') {
+          emitInMap(get, 'spell:cast', {
+            tokenId: target.tokenId,
+            spellKey: target.spellKey,
+            slotLevel: target.slotLevel,
+            advantage: target.advantage,
+            targetIds: [targetId],
+            ...(options[0] ? { condition: options[0] } : {}),
+            ...(target.flex ? { flex: target.flex } : {}),
+          });
+        } else {
+          emitInMap(get, 'action:use', {
+            tokenId: target.tokenId,
+            actionId: target.actionId,
+            slot: target.slot,
+            advantage: target.advantage,
+            targetIds: [targetId],
+            ...(options[0] ? { condition: options[0] } : {}),
+            ...(target.itemCharges !== undefined ? { itemCharges: target.itemCharges } : {}),
+          });
+        }
         _set({ interaction: null });
         return;
       }

@@ -373,6 +373,8 @@ export interface EffectInstance {
   immuneToSpeedReduction?: boolean;
   /** Сложная местность (и союзники) не замедляют (Freedom of Movement). */
   ignoresDifficultTerrain?: boolean;
+  /** Потраченные кости хитов лечат по максимуму (Potion of Vitality). */
+  maximizeHitDice?: boolean;
   /** Типы урона, сопротивление к которым игнорируется уроном носителя (Searing Spellfire). */
   ignoreResistances?: string[];
   /** Доп. урон носителя при нанесении урона (Celestial Revelation): тип и сумма, раз в ход. */
