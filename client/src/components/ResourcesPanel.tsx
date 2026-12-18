@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useState } from 'react';
 import { type PlayerResources, type ResourceItem } from 'shared/domain';
-import { ARCANE_RECOVERY_MAX_SLOT_LEVEL, arcaneRecoveryBudget, effectiveAbilities } from 'shared/rules';
+import { ARCANE_RECOVERY_MAX_SLOT_LEVEL, arcaneRecoveryBudget, effectiveAbilities, sheetBaseAc } from 'shared/rules';
 import { useGameStore } from '../store/useGameStore';
 import { t } from '../i18n';
 import { resourceLabel } from '../i18n/domain';
@@ -140,10 +140,13 @@ export default function ResourcesPanel() {
   const characterToken = currentCharacterId
     ? maps.map((m) => characterTokenOf(m, currentCharacterId)).find((token) => !!token) ?? null
     : null;
+  const acAbilities = sheet
+    ? effectiveAbilities(sheet, characterToken?.effects)
+    : characterToken?.statblock?.abilities;
   const ac = acBreakdownOf(
-    characterToken?.ac ?? sheet?.ac,
+    sheet ? sheetBaseAc(sheet, acAbilities) : characterToken?.ac,
     characterToken?.effects,
-    sheet ? effectiveAbilities(sheet) : characterToken?.statblock?.abilities
+    acAbilities
   );
   const panelTitle = sheet?.name?.trim() ? sheet.name.trim().slice(0, 40) : t('ui.resources.title');
   // Применяем к последнему состоянию из стора, а не к `r` из замыкания рендера:

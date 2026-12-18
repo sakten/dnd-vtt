@@ -42,7 +42,7 @@ const HASHES = {
   subclassSpells: '0538db9846fc0bec',
   features: 'd78e880ad9f8c0c4',
   weapons: '7910a91430bd729f',
-  items: 'f9599061639dd078',
+  items: '0156da4a91fcaacc',
   feats: 'cb87367a9f7e75e5',
   bestiary: 'b1692a1f409a3026',
   invocations: '7efff7e520cc92ad',
@@ -332,6 +332,8 @@ describe('снимок данных', () => {
         };
         charges?: number;
         byDesign?: boolean;
+        standard?: boolean;
+        armor?: { category: string; baseAc: number; dexMax?: number; strength?: number; stealthDisadvantage?: boolean };
         activeActions?: {
           id: string;
           spellKey?: string;
@@ -380,16 +382,30 @@ describe('снимок данных', () => {
       }[];
     };
     expect(data.items.length).toBe(data.count);
-    expect(data.count).toBe(98);
-    const slots = new Set(['head', 'eyes', 'neck', 'cloak', 'hands', 'feet', 'belt', 'ring', 'held', 'trinket']);
+    expect(data.count).toBe(111);
+    const slots = new Set(['head', 'eyes', 'neck', 'cloak', 'hands', 'feet', 'belt', 'ring', 'held', 'trinket', 'armor', 'shield']);
     const rarities = new Set(['common', 'uncommon', 'rare', 'very rare', 'legendary', 'artifact']);
     const targets = new Set(['attack', 'ac', 'save', 'check', 'damage', 'spellAttack', 'spellDc']);
     const modes = new Set(['add', 'advantage', 'resistance', 'immunity']);
     const bad: string[] = [];
     const keys = new Set<string>();
     for (const item of data.items) {
-      if (!item.key.startsWith('XDMG:') || keys.has(item.key)) bad.push(`${item.key}: ключ`);
+      const standardKey = item.standard === true && item.key.startsWith('XPHB:');
+      if ((!item.key.startsWith('XDMG:') && !standardKey) || keys.has(item.key)) bad.push(`${item.key}: ключ`);
       keys.add(item.key);
+      if (item.standard === true) {
+        if (!item.armor) bad.push(`${item.key}: стандартная броня без armor`);
+        else {
+          if (!['light', 'medium', 'heavy', 'shield'].includes(item.armor.category)) {
+            bad.push(`${item.key}: категория брони ${item.armor.category}`);
+          }
+          if (!(item.armor.baseAc > 0)) bad.push(`${item.key}: baseAc`);
+          if (item.armor.dexMax !== undefined && !(item.armor.dexMax > 0)) bad.push(`${item.key}: dexMax`);
+          if (item.slot !== (item.armor.category === 'shield' ? 'shield' : 'armor')) {
+            bad.push(`${item.key}: слот брони ${item.slot}`);
+          }
+        }
+      }
       if (!item.name || !item.description) bad.push(`${item.key}: имя/описание`);
       if (!rarities.has(item.rarity)) bad.push(`${item.key}: редкость ${item.rarity}`);
       if (item.consumable) {
@@ -479,6 +495,7 @@ describe('снимок данных', () => {
         item.mechanics.ignoresDifficultTerrain === true ||
         !!item.mechanics.saveSuccessReaction ||
         (item.activeActions?.length ?? 0) > 0 ||
+        !!item.armor ||
         item.byDesign === true;
       if (!hasEffect) bad.push(`${item.key}: нет механики`);
       for (const reduction of item.mechanics.damageReduction ?? []) {

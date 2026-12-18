@@ -6,6 +6,7 @@
 
 ## Итог
 
+- **Стандартная броня XPHB — 13 предметов** (12 доспехов + щит) добавлена в каталог (`items.json`: `standard: true`, паспорт `armor`; слоты `armor`/`shield`, щит — левая рука; AC — `rules/armor.ts`, галка ручного AC `acManual`). Каталог: 111 предметов (98 XDMG + 13 XPHB).
 - **149** — немагические записи (сокровища, безделушки, провизия, взрывчатка): в каталог магических предметов не входят (две гранаты уже добавлены вручную).
 - **28** — групповые/табличные записи-указатели (`varies` и списки вариантов), не отдельные предметы: Armor of Resistance (rare), Armor of Vulnerability (rare), Bag of Tricks (uncommon), Belt of Giant Strength (varies), Carpet of Flying (very rare), Dragon Scale Mail (very rare), Elemental Gem (uncommon), Enspelled Armor (varies), Enspelled Staff (varies), Enspelled Weapon (varies), Eye and Hand of Vecna (artifact), Figurine of Wondrous Power (varies), Horn of Valhalla (varies), Instrument of the Bards (varies), Ioun Stone (varies), Manual of Golems (very rare), Potion of Giant Strength (varies), Potion of Resistance (uncommon), Potions of Healing (varies), Quaal's Feather Token (varies), Ring of Elemental Command (legendary), Ring of Resistance (rare), Rod of the Pact Keeper (varies), Scroll of Protection (rare), Scroll of Titan Summoning (legendary), Spell Scroll (varies), Wand of the War Mage (varies), Wraps of Unarmed Power (varies).
 - **435** конкретных магических предметов:

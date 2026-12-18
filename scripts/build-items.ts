@@ -700,6 +700,71 @@ const CONSUMABLES: CuratedItem[] = [
 
 const RARITIES = new Set(['common', 'uncommon', 'rare', 'very rare', 'legendary', 'artifact']);
 
+/** Стандартная (немагическая) броня XPHB: паспорт AC в `armor`, без механик. */
+const STANDARD_ARMOR: string[] = [
+  'Padded Armor',
+  'Leather Armor',
+  'Studded Leather Armor',
+  'Hide Armor',
+  'Chain Shirt',
+  'Scale Mail',
+  'Breastplate',
+  'Half Plate Armor',
+  'Ring Mail',
+  'Chain Mail',
+  'Splint Armor',
+  'Plate Armor',
+  'Shield',
+];
+
+interface RawBaseItem {
+  name?: string;
+  source?: string;
+  type?: string;
+  ac?: number;
+  strength?: string;
+  stealth?: boolean;
+  rarity?: string;
+}
+
+function standardArmorItem(raw: RawBaseItem) {
+  const name = raw.name ?? '';
+  const type = (raw.type ?? '').split('|')[0];
+  const category =
+    type === 'LA' ? 'light' : type === 'MA' ? 'medium' : type === 'HA' ? 'heavy' : type === 'S' ? 'shield' : '';
+  if (!category) throw new Error(`Неизвестная категория брони ${name}: ${raw.type}`);
+  const baseAc = Number(raw.ac) || 0;
+  const dexMax = category === 'medium' ? 2 : undefined;
+  const strength = bonus(raw.strength);
+  const stealthDisadvantage = raw.stealth === true;
+  const armor = {
+    category,
+    baseAc,
+    ...(dexMax !== undefined ? { dexMax } : {}),
+    ...(strength !== undefined ? { strength } : {}),
+    ...(stealthDisadvantage ? { stealthDisadvantage: true } : {}),
+  };
+  const label =
+    category === 'shield'
+      ? `Shield: +${baseAc} bonus to Armor Class while held in one hand.`
+      : category === 'light'
+        ? `Light armor. Armor Class ${baseAc} + Dexterity modifier.${stealthDisadvantage ? ' Stealth: disadvantage.' : ''}`
+        : category === 'medium'
+          ? `Medium armor. Armor Class ${baseAc} + Dexterity modifier (maximum 2).${stealthDisadvantage ? ' Stealth: disadvantage.' : ''}`
+          : `Heavy armor. Armor Class ${baseAc}.${strength !== undefined ? ` Strength ${strength} required.` : ''}${stealthDisadvantage ? ' Stealth: disadvantage.' : ''}`;
+  return {
+    key: `XPHB:${name}`,
+    name,
+    source: 'XPHB',
+    rarity: 'common',
+    slot: category === 'shield' ? 'shield' : 'armor',
+    description: label,
+    mechanics: {},
+    armor,
+    standard: true,
+  };
+}
+
 interface RawItem {
   name?: string;
   source?: string;
@@ -814,20 +879,30 @@ async function main() {
     if (!raw) throw new Error(`В ${url} нет ${SOURCE}:${curated.name}`);
     return buildItem(raw, curated);
   });
+  const baseUrl = `${BASE}/items-base.json`;
+  const baseRes = await fetch(baseUrl);
+  if (!baseRes.ok) throw new Error(`Не удалось скачать ${baseUrl}: ${baseRes.status} ${baseRes.statusText}`);
+  const baseData = (await baseRes.json()) as { baseitem?: RawBaseItem[] };
+  const standardArmors = STANDARD_ARMOR.map((name) => {
+    const raw = (baseData.baseitem ?? []).find((entry) => entry.name === name && entry.source === 'XPHB');
+    if (!raw) throw new Error(`В ${baseUrl} нет XPHB:${name}`);
+    return standardArmorItem(raw);
+  });
 
   const output = {
     attribution:
       'SRD 5.2 content © Wizards of the Coast LLC, licensed under CC-BY-4.0. ' +
-      'Starter catalog of magic items (XDMG): passive items, charged item actions, potions and grenades.',
-    count: items.length,
-    items,
+      'Starter catalog of items: XDMG magic items (passive items, charged item actions, potions and grenades) ' +
+      'and XPHB standard armor/shield.',
+    count: items.length + standardArmors.length,
+    items: [...items, ...standardArmors],
   };
 
   const dir = dirname(fileURLToPath(import.meta.url));
   const outPath = resolve(dir, '../shared/src/data/items.json');
   mkdirSync(dirname(outPath), { recursive: true });
   writeFileSync(outPath, JSON.stringify(output));
-  console.log(`Записано ${items.length} предметов → ${outPath}`);
+  console.log(`Записано ${output.count} предметов → ${outPath}`);
 }
 
 main().catch((err) => {

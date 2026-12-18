@@ -18,6 +18,7 @@ export function attacksOf(
   return loadoutOf({
     attacks: fromSheet ? fromSheet.attacks : attacker.attacks,
     hands: fromSheet?.hands,
+    inventory: fromSheet?.inventory,
     effects: attacker.effects,
     ...weaponContextOf(fromSheet),
   }).attacks;

@@ -21,6 +21,7 @@ export function weaponAttackStep(ctx: SpellValidationContext): SpellValidationRe
   const loadout = loadoutOf({
     attacks: sheet?.attacks,
     hands: sheet?.hands,
+    inventory: sheet?.inventory,
     effects: caster.effects,
     ...weaponContextOf(sheet),
   });
@@ -56,6 +57,7 @@ export function weaponOverrideStep(ctx: SpellValidationContext): SpellValidation
   const loadout = loadoutOf({
     attacks: sheet?.attacks ?? actorStats(room, caster).attacks,
     hands: sheet?.hands,
+    inventory: sheet?.inventory,
     effects: caster.effects,
     ...weaponContextOf(sheet),
   });

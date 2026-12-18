@@ -838,3 +838,15 @@
     overflow-x: auto;
   }
 }
+
+.sheet-ui .ac-field-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+.sheet-ui .ac-manual-check {
+  font-size: 11px;
+  white-space: nowrap;
+  cursor: pointer;
+}

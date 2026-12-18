@@ -14,6 +14,7 @@ import {
   attacksPerAction,
   effectiveAbilities,
   invocationSenses,
+  sheetBaseAc,
   sheetProficiencyBonus,
 } from 'shared/rules';
 import type { Room } from '../roomTypes';
@@ -186,7 +187,7 @@ export function actorStats(room: Room, token: Token): ActorStats {
     controllerId,
     name: sheet.name.trim() || token.name,
     abilities: sheetAbilities,
-    ac: statNumber(sheet.ac),
+    ac: sheetBaseAc(sheet, sheetAbilities),
     speed: sheet.speed ?? DEFAULT_SPEED,
     senses,
     attacks: sheet.attacks ?? [],

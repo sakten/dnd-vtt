@@ -96,8 +96,9 @@ describe('активные предметы: action:use', () => {
     expect(charge(room, 'w1')).toBe(6);
     expect(combatOf(room).turns.e1!.actionUsed).toBe(true);
 
+    // Одноручное оружие в правой руке + палочка в левой: обе руки заняты, свободной нет.
     const blocked = setup(equip('w2', 'XDMG:Wand of Web'), {
-      attacks: [longsword],
+      attacks: [{ ...longsword, weaponKey: 'XPHB:Longsword' }],
       hands: { right: 'gs' },
     });
     blocked.f.invoke('action:use', {

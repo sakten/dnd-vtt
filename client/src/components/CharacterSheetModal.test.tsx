@@ -60,6 +60,30 @@ describe('CharacterSheetModal', () => {
     expect(sheet.speed).toBe(35);
   });
 
+  it('AC: новый лист без галки считает AC по правилам, галка включает ручной ввод', () => {
+    useGameStore.setState({
+      sheet: {
+        ...defaultSheet(),
+        name: 'Тест',
+        abilities: { str: 10, dex: 16, con: 10, int: 10, wis: 10, cha: 10 },
+      },
+    });
+    render(<CharacterSheetModal open onClose={vi.fn()} />);
+    const checkbox = screen.getByTestId('sheet-ac-manual') as HTMLInputElement;
+    const input = screen.getByTestId('sheet-ac-input') as HTMLInputElement;
+    expect(checkbox.checked).toBe(false);
+    expect(input.disabled).toBe(true);
+    expect(input.value).toBe('13'); // 10 + Ловкость 16 (+3)
+
+    fireEvent.click(checkbox);
+    expect(input.disabled).toBe(false);
+    fireEvent.change(input, { target: { value: '17' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Сохранить' }));
+    const payload = emitted.find((e) => e.event === 'sheet:patch')!.payload as { sheet: CharacterSheet };
+    expect(payload.sheet.acManual).toBe(true);
+    expect(payload.sheet.ac).toBe('17');
+  });
+
   it('инвентарь: предмет из каталога попадает в рюкзак и надевается кликом перед сохранением', () => {
     render(<CharacterSheetModal open onClose={vi.fn()} />);
     fireEvent.click(screen.getByRole('button', { name: 'Инвентарь' }));

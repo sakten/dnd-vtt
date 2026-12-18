@@ -76,6 +76,7 @@ export function registerDiceHandlers(ctx: ConnCtx) {
             ? loadoutOf({
                 attacks: sheet.attacks,
                 hands: sheet.hands,
+                inventory: sheet.inventory,
                 effects: found.token.effects,
                 ...weaponContextOf(sheet),
               }).attacks
@@ -86,7 +87,7 @@ export function registerDiceHandlers(ctx: ConnCtx) {
       } else {
         const sheet = room.sheets[playerId];
         attacks = sheet
-          ? loadoutOf({ attacks: sheet.attacks, hands: sheet.hands, ...weaponContextOf(sheet) }).attacks
+          ? loadoutOf({ attacks: sheet.attacks, hands: sheet.hands, inventory: sheet.inventory, ...weaponContextOf(sheet) }).attacks
           : undefined;
       }
       if (!attacks) return;

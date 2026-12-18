@@ -5,7 +5,10 @@ import type { FeatureChoice, FeatureChoiceKind } from '../domain/feature';
 import type { RaceSelection } from '../domain/race';
 import type { CharacterSheet, ClassLevel, SheetSpell } from '../domain/sheet';
 import { normalizeAttacks, normalizeDamageDefenses } from './attacks';
-import { normalizeHands } from '../rules/hands';
+import { HANDS_SHIELD, handAttackOf, isTwoHandedAttack, normalizeHands } from '../rules/hands';
+import { findItemDef } from '../rules/items';
+import type { InventoryItem, ItemDef } from '../domain/items';
+import type { AttackEntry } from '../domain/token';
 import { SPELL_KEY_RE, clampInt } from './internal';
 
 export function normalizeClasses(raw: unknown): ClassLevel[] {
@@ -141,6 +144,57 @@ export function normalizeWildShape(raw: unknown): { known?: string[] } | undefin
   return { ...(known.length ? { known } : {}) };
 }
 
+/**
+ * Согласует предметы в руках инвентаря с оружием в руках: занятая рука не может
+ * держать и оружие, и предмет; двуручное оружие в правой занимает обе руки.
+ * Конфликтный предмет `held` переносится в свободную руку, иначе снимается.
+ */
+function reconcileHands(
+  inventory: InventoryItem[],
+  handsInput: CharacterSheet['hands'],
+  attacks: AttackEntry[],
+  opts: InventoryNormalizeOptions
+): { inventory: InventoryItem[]; hands: CharacterSheet['hands'] } {
+  const defOf = (item: InventoryItem): ItemDef | undefined => findItemDef(item.key, opts.customItems);
+  let hands = handsInput;
+  // Старая заглушка «Щит» в левой руке уступает место реальному щиту из инвентаря.
+  const hasShieldItem = inventory.some(
+    (item) => item.equipped && item.hand === 'left' && defOf(item)?.slot === 'shield'
+  );
+  if (hasShieldItem && hands?.left === HANDS_SHIELD) {
+    const { left: _legacy, ...rest } = hands;
+    hands = rest.right ? { ...(rest.right ? { right: rest.right } : {}) } : undefined;
+  }
+  const rightTwoHanded = isTwoHandedAttack(handAttackOf(attacks, hands, 'right'));
+  let rightFree = !hands?.right && !rightTwoHanded;
+  let leftFree = !hands?.left && !rightTwoHanded;
+  const out = inventory.map((item) => {
+    if (!item.equipped || (item.hand !== 'right' && item.hand !== 'left')) return item;
+    const isShield = defOf(item)?.slot === 'shield';
+    if (item.hand === 'left') {
+      if (leftFree) {
+        leftFree = false;
+        return item;
+      }
+      if (!isShield && rightFree) {
+        rightFree = false;
+        return { ...item, hand: 'right' as const };
+      }
+      return { id: item.id, key: item.key };
+    }
+    if (rightFree) {
+      rightFree = false;
+      return item;
+    }
+    if (!isShield && leftFree) {
+      leftFree = false;
+      return { ...item, hand: 'left' as const };
+    }
+    return { id: item.id, key: item.key };
+  });
+  return { inventory: out, hands };
+}
+
 export function normalizeSheet(raw: Partial<CharacterSheet>, opts: InventoryNormalizeOptions = {}): CharacterSheet {
   const abilities = { ...DEFAULT_ABILITIES };
   if (raw.abilities && typeof raw.abilities === 'object') {
@@ -158,9 +212,16 @@ export function normalizeSheet(raw: Partial<CharacterSheet>, opts: InventoryNorm
     ? normalizeInvocations((raw as { invocations?: unknown }).invocations)
     : [];
   const wildShape = normalizeWildShape((raw as { wildShape?: unknown }).wildShape);
-  const inventory = normalizeInventory((raw as { inventory?: unknown }).inventory, opts);
   const attacks = normalizeAttacks(raw.attacks);
-  const hands = normalizeHands((raw as { hands?: unknown }).hands, attacks);
+  const rawHands = normalizeHands((raw as { hands?: unknown }).hands, attacks);
+  const reconciled = reconcileHands(
+    normalizeInventory((raw as { inventory?: unknown }).inventory, opts),
+    rawHands,
+    attacks,
+    opts
+  );
+  const inventory = reconciled.inventory;
+  const hands = reconciled.hands;
   const spellAbilityRaw = (raw as { spellAbility?: unknown }).spellAbility;
   const spellAbility =
     spellAbilityRaw === 'int' || spellAbilityRaw === 'wis' || spellAbilityRaw === 'cha'
@@ -184,6 +245,7 @@ export function normalizeSheet(raw: Partial<CharacterSheet>, opts: InventoryNorm
     ...(wildShape ? { wildShape } : {}),
     hpMax: typeof raw.hpMax === 'string' ? raw.hpMax.slice(0, 10) : '',
     ac: typeof raw.ac === 'string' ? raw.ac.slice(0, 10) : '',
+    ...(raw.acManual === true ? { acManual: true } : raw.acManual === false ? { acManual: false } : {}),
     speed: clampInt((raw as { speed?: unknown }).speed, 0, 1000, DEFAULT_SPEED),
     senses: normalizeSenses((raw as { senses?: unknown }).senses),
     damageDefenses: normalizeDamageDefenses((raw as { damageDefenses?: unknown }).damageDefenses),

@@ -1,3 +1,4 @@
+import type { InventoryItem } from '../domain/items';
 import type { SheetHands } from '../domain/sheet';
 import type { AttackEntry } from '../domain/token';
 import { findUnarmedAttack, unarmedStrikeEntry, weaponByKey, type WeaponContext, type WeaponDef } from './weapons';
@@ -40,32 +41,46 @@ export function handHoldsShield(hands: SheetHands | undefined, hand: HandKey): b
   return hands?.[hand] === HANDS_SHIELD;
 }
 
-/** Рука занята (оружие/щит); двуручное в правой блокирует и левую. */
+/** Предмет инвентаря в руке (щит или `held`), если надет. */
+export function inventoryItemInHand(
+  inventory: readonly InventoryItem[] | null | undefined,
+  hand: HandKey
+): InventoryItem | undefined {
+  return (inventory ?? []).find((item) => item.equipped && item.hand === hand);
+}
+
+/** Рука занята (оружие/щит/предмет инвентаря); двуручное в правой блокирует и левую. */
 export function handOccupied(
   attacks: AttackEntry[] | undefined,
   hands: SheetHands | undefined,
-  hand: HandKey
+  hand: HandKey,
+  inventory?: readonly InventoryItem[] | null
 ): boolean {
   if (hand === 'left' && isTwoHandedAttack(handAttackOf(attacks, hands, 'right'))) return true;
-  return !!hands?.[hand];
+  if (hands?.[hand]) return true;
+  return !!inventoryItemInHand(inventory, hand);
 }
 
-/** Есть ли у персонажа хотя бы одна свободная рука (оружие/щит/двуручное занимают руки). */
+/** Есть ли у персонажа хотя бы одна свободная рука (оружие/щит/предмет/двуручное занимают руки). */
 export function hasFreeHand(
-  sheet?: { attacks?: AttackEntry[]; hands?: SheetHands } | null
+  sheet?: { attacks?: AttackEntry[]; hands?: SheetHands; inventory?: readonly InventoryItem[] | null } | null
 ): boolean {
   if (!sheet) return false;
   return (
-    !handOccupied(sheet.attacks, sheet.hands, 'right') ||
-    !handOccupied(sheet.attacks, sheet.hands, 'left')
+    !handOccupied(sheet.attacks, sheet.hands, 'right', sheet.inventory) ||
+    !handOccupied(sheet.attacks, sheet.hands, 'left', sheet.inventory)
   );
 }
 
 /** Хват универсального оружия в правой руке: левая свободна — двуручный. */
-export function rightGrip(attacks: AttackEntry[] | undefined, hands: SheetHands | undefined): '1h' | '2h' {
+export function rightGrip(
+  attacks: AttackEntry[] | undefined,
+  hands: SheetHands | undefined,
+  inventory?: readonly InventoryItem[] | null
+): '1h' | '2h' {
   const right = handAttackOf(attacks, hands, 'right');
   if (isTwoHandedAttack(right)) return '2h';
-  if (isVersatileAttack(right) && !handOccupied(attacks, hands, 'left')) return '2h';
+  if (isVersatileAttack(right) && !handOccupied(attacks, hands, 'left', inventory)) return '2h';
   return '1h';
 }
 

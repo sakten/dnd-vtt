@@ -136,6 +136,7 @@ export function useActionContext(): ActionContext | null {
     const loadout = loadoutOf({
       attacks: fromSheet ? fromSheet.attacks : token.attacks,
       hands: fromSheet?.hands,
+      inventory: fromSheet?.inventory,
       effects: token.effects,
       ...weaponContextOf(fromSheet, token.effects),
     });

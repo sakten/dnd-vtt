@@ -344,7 +344,14 @@ export function equippedItemEffects(
     const def = itemByKey(item.key);
     if (!def || def.consumable) continue;
     const mechanics = def.mechanics;
-    const modifiers = mechanics.modifiers ?? [];
+    // Броня с пометкой stealth: помеха Ловкости (Скрытность), пока надета.
+    const armorStealth = def.armor?.stealthDisadvantage === true;
+    const modifiers = [
+      ...(mechanics.modifiers ?? []),
+      ...(armorStealth
+        ? [{ target: 'check' as const, mode: 'disadvantage' as const, filter: { skill: 'stealth' } }]
+        : []),
+    ];
     const damageReduction = mechanics.damageReduction ?? [];
     if (
       !modifiers.length &&

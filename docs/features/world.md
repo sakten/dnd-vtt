@@ -28,6 +28,14 @@
 шлёт обоим `sheet:update` с `inventoryDelta` (вливается в открытый черновик `CharacterSheetModal`) и системное сообщение в чат;
 правила — `shared/src/rules/items.ts` (`takeInventoryItemForGive`, `inventoryDelta`), UI — `InventoryPanel.tsx`.
 
+Броня и руки в инвентаре: слоты `armor` и две руки (`held` — правая/левая, щит `shield` — только левая; `InventoryItem.hand`);
+конфликты с оружием и двуручным хватом снимаются в `normalize/sheet.ts` (`reconcileHands`), хват/свободные руки —
+`rules/hands.ts` (`handOccupied`/`hasFreeHand`/`rightGrip` учитывают предметы инвентаря). Стандартная броня XPHB (13,
+`standard: true`, паспорт `armor`) — в общем каталоге `items.json`; `stealthDisadvantage` даёт помеху Скрытности через
+скрытый эффект предмета. AC: `rules/armor.ts` (`sheetBaseAc`) — при `sheet.acManual !== false` берётся поле `ac` (старые
+листы и галка «Ручной AC» в карточке), иначе по правилам: доспех (лёгкий +Лов, средний +Лов ≤ 2, тяжёлый без Лов) +
+щит, без доспеха 10 + Лов; эффекты-бонусы (+1 AC и т.п.) применяются поверх как раньше.
+
 Расстановка: `MapInfo.deployment` (`enabled` + прямоугольные зоны, лимит 20) нормализуется в `normalize/scene.ts`; `deployment:update` — только DM.
 `DeploymentPanel` включает галку «скрывать карту до расстановки» и рисует зоны (`lib/useDeploymentBrush.ts`).
 `lib/deployment.ts` скрывает карту игроку, у которого нет своего токена на карте, но есть доступный токен в библиотеке;

@@ -53,6 +53,7 @@ export default function RollMenu() {
       const attacks = loadoutOf({
         attacks: sheet.attacks,
         hands: sheet.hands,
+        inventory: sheet.inventory,
         effects: charToken?.effects,
         ...weaponContextOf(sheet),
       }).attacks;

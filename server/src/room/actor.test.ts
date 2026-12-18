@@ -72,6 +72,27 @@ describe('actorStats', () => {
     expect(actorStats(room, token).name).toBe('Странник');
   });
 
+  it('AC: авто-режим считает по броне и щиту, ручной — берёт значение листа', () => {
+    const auto = sheet({
+      ac: '10',
+      acManual: false,
+      abilities: { str: 10, dex: 16, con: 10, int: 10, wis: 10, cha: 10 },
+      inventory: [
+        { id: 'a', key: 'XPHB:Scale Mail', equipped: true },
+        { id: 's', key: 'XPHB:Shield', equipped: true, hand: 'left' },
+      ],
+    });
+    const room = makeRoom({ controllers: { p1: 'lib1' }, sheets: { p1: auto } });
+    const token = makeToken('t1', { libraryItemId: 'lib1' });
+    expect(actorStats(room, token).ac).toBe(18); // Scale Mail 14 + Dex 2 (потолок) + щит 2
+
+    const manualRoom = makeRoom({
+      controllers: { p1: 'lib1' },
+      sheets: { p1: { ...auto, acManual: true, ac: '12' } },
+    });
+    expect(actorStats(manualRoom, token).ac).toBe(12);
+  });
+
   it('монстр/призыв без листа: статы и инициатива из токена', () => {
     const room = makeRoom();
     const senses: Sense[] = [{ type: 'blindsight', range: 30 }];

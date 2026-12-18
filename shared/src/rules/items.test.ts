@@ -87,13 +87,27 @@ describe('передача предметов', () => {
 });
 
 describe('каталог предметов', () => {
-  it('98 предметов: 65 магических + 31 зелье + 2 гранаты, уникальные ключи и механика', () => {
-    expect(ITEMS).toHaveLength(98);
-    expect(new Set(ITEMS.map((item) => item.key)).size).toBe(98);
-    const slots: ItemSlot[] = ['head', 'eyes', 'neck', 'cloak', 'hands', 'feet', 'belt', 'ring', 'held', 'trinket'];
+  it('111 предметов: 65 магических + 13 стандартной брони + 31 зелье + 2 гранаты, уникальные ключи и механика', () => {
+    expect(ITEMS).toHaveLength(111);
+    expect(new Set(ITEMS.map((item) => item.key)).size).toBe(111);
+    const slots: ItemSlot[] = [
+      'head',
+      'eyes',
+      'neck',
+      'cloak',
+      'hands',
+      'feet',
+      'belt',
+      'ring',
+      'held',
+      'trinket',
+      'armor',
+      'shield',
+    ];
     const potions = ITEMS.filter((item) => item.consumable === 'potion');
     expect(potions).toHaveLength(31);
-    expect(ITEMS.filter((item) => !item.consumable)).toHaveLength(65);
+    expect(ITEMS.filter((item) => item.standard)).toHaveLength(13);
+    expect(ITEMS.filter((item) => !item.consumable && !item.standard)).toHaveLength(65);
     expect(potions.filter((item) => item.use?.heal)).toHaveLength(4);
     expect(
       potions.filter((item) => item.use?.effect?.modifiers?.some((m) => m.mode === 'resistance' && m.filter?.damageType))
@@ -113,7 +127,7 @@ describe('каталог предметов', () => {
       name: 'Smoke Grenade',
     });
     for (const item of ITEMS) {
-      expect(item.key).toMatch(/^XDMG:/);
+      expect(item.key).toMatch(item.standard ? /^XPHB:/ : /^XDMG:/);
       expect(item.name).toBeTruthy();
       expect(item.description).toBeTruthy();
       if (item.consumable) {
@@ -148,6 +162,7 @@ describe('каталог предметов', () => {
         mechanics.ignoresDifficultTerrain === true ||
         !!mechanics.saveSuccessReaction ||
         (item.activeActions?.length ?? 0) > 0 ||
+        !!item.armor ||
         item.byDesign === true;
       expect(hasEffect, item.key).toBe(true);
     }
@@ -239,6 +254,25 @@ describe('каталог предметов', () => {
     expect(itemByKey('XDMG:Ring of the Ram')?.activeActions).toEqual([
       { id: 'ram', cost: 'action', charges: [1, 2, 3], effect: 'ram', attack: 7 },
     ]);
+    // Стандартная броня XPHB: слоты armor/shield и паспорт AC.
+    expect(itemByKey('XPHB:Leather Armor')?.armor).toEqual({ category: 'light', baseAc: 11 });
+    expect(itemByKey('XPHB:Half Plate Armor')?.armor).toEqual({
+      category: 'medium',
+      baseAc: 15,
+      dexMax: 2,
+      stealthDisadvantage: true,
+    });
+    expect(itemByKey('XPHB:Plate Armor')?.armor).toEqual({
+      category: 'heavy',
+      baseAc: 18,
+      strength: 15,
+      stealthDisadvantage: true,
+    });
+    expect(itemByKey('XPHB:Shield')).toMatchObject({
+      slot: 'shield',
+      standard: true,
+      armor: { category: 'shield', baseAc: 2 },
+    });
     expect(itemByKey('XDMG:Ring of Force Resistance')?.mechanics.modifiers).toContainEqual({
       target: 'damage',
       mode: 'resistance',
@@ -451,6 +485,14 @@ describe('эффекты надетых предметов', () => {
         { id: 'eva', key: 'XDMG:Ring of Evasion', equipped: true },
       ])
     ).toEqual([]);
+  });
+
+  it('броня с помехой Скрытности даёт disadvantage на проверки Ловкости (Скрытность)', () => {
+    const specs = equippedItemEffects([{ id: 'plate', key: 'XPHB:Plate Armor', equipped: true }]);
+    expect(specs).toHaveLength(1);
+    expect(specs[0]!.effectDef.modifiers).toEqual([
+      { target: 'check', mode: 'disadvantage', filter: { skill: 'stealth' } },
+    ]);
   });
 
   it('эффективные характеристики: предметы повышают базу и не понижают её', () => {

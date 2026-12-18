@@ -4,7 +4,7 @@ import type { AbilityKey } from './core';
 import type { Modifier, TriggerInstance } from './effects';
 import type { Sense } from './sense';
 
-/** Слоты экипировки: ring вмещает два кольца, остальные — по одному предмету. */
+/** Слоты экипировки: ring — два кольца; held — две руки; armor/shield — броня и щит (левая рука). */
 export type ItemSlot =
   | 'head'
   | 'eyes'
@@ -15,7 +15,25 @@ export type ItemSlot =
   | 'belt'
   | 'ring'
   | 'held'
-  | 'trinket';
+  | 'trinket'
+  | 'armor'
+  | 'shield';
+
+/** Категория брони для расчёта AC (лёгкая/средняя/тяжёлая) и щит. */
+export type ArmorCategory = 'light' | 'medium' | 'heavy' | 'shield';
+
+/** Паспортные данные доспеха/щита: базовый AC, потолок Ловкости, помеха Скрытности. */
+export interface ItemArmorDef {
+  category: ArmorCategory;
+  /** Базовый AC доспеха или бонус щита к AC. */
+  baseAc: number;
+  /** Потолок модификатора Ловкости (средняя броня: 2). */
+  dexMax?: number;
+  /** Требование Силы (справочно, без автоматизации). */
+  strength?: number;
+  /** Помеха проверкам Ловкости (Скрытность), пока доспех надет. */
+  stealthDisadvantage?: boolean;
+}
 
 export type ItemRarity = 'common' | 'uncommon' | 'rare' | 'very rare' | 'legendary' | 'artifact';
 
@@ -181,6 +199,10 @@ export interface ItemDef {
   color?: string;
   /** Ручная механика по решению владельца: автоматизации нет, только описание (Кольцо регенерации). */
   byDesign?: boolean;
+  /** Паспорт доспеха/щита (стандартная броня и магические доспехи/щиты). */
+  armor?: ItemArmorDef;
+  /** Стандартная (немагическая) броня из XPHB. */
+  standard?: boolean;
 }
 
 /** Быстрый слот на поясе: 1 или 2 (только расходники). */
@@ -197,6 +219,8 @@ export interface InventoryItem {
   qty?: number;
   /** Слот быстрого доступа на поясе (расходники). */
   beltSlot?: BeltSlot;
+  /** Рука для предметов слотов `held`/`shield` (щит всегда `left`). */
+  hand?: 'right' | 'left';
 }
 
 export const MAX_INVENTORY_ITEMS = 100;

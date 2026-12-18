@@ -20,6 +20,7 @@ import {
   effectiveAbilities,
   raceSkill,
   raceSpeed,
+  sheetBaseAc,
   sheetProficiencyExpr,
   subclassList,
 } from 'shared/rules';
@@ -135,6 +136,9 @@ export default function CharacterSheetModal({
 
   if (!open || !draft) return null;
 
+  const manualAc = draft.acManual !== false;
+  const computedAc = sheetBaseAc(draft, effectiveAbilities(draft, characterToken?.effects));
+
   const setAbility = (key: AbilityKey, value: number) => {
     const n = Number(value);
     const clamped = Number.isFinite(n) ? Math.min(30, Math.max(0, Math.round(n))) : 10;
@@ -221,7 +225,7 @@ export default function CharacterSheetModal({
         <div className="sheet-hero-stats">
           <div className="sheet-stat">
             <span>{t('ui.sheet.heroAc')}</span>
-            <strong>{draft.ac.trim() || '—'}</strong>
+            <strong>{manualAc ? draft.ac.trim() || '—' : computedAc}</strong>
           </div>
           <div className="sheet-stat">
             <span>{t('ui.sheet.heroHp')}</span>
@@ -355,17 +359,31 @@ export default function CharacterSheetModal({
                       onChange={(e) => setDraft({ ...draft, hpMax: e.target.value })}
                     />
                   </label>
-                  <label className="field">
-                    <span>{t('ui.common.ac')}</span>
+                  <div className="field">
+                    <span className="ac-field-head">
+                      <span>{t('ui.common.ac')}</span>
+                      <label className="checkbox-row ac-manual-check" title={t('ui.sheet.acManualHint')}>
+                        <input
+                          type="checkbox"
+                          data-testid="sheet-ac-manual"
+                          checked={manualAc}
+                          onChange={(e) => setDraft({ ...draft, acManual: e.target.checked })}
+                        />
+                        {t('ui.sheet.acManual')}
+                      </label>
+                    </span>
                     <input
                       type="number"
                       min={0}
                       max={99}
-                      value={draft.ac}
+                      aria-label={t('ui.common.ac')}
+                      data-testid="sheet-ac-input"
+                      value={manualAc ? draft.ac : String(computedAc)}
                       placeholder="13"
+                      disabled={!manualAc}
                       onChange={(e) => setDraft({ ...draft, ac: e.target.value })}
                     />
-                  </label>
+                  </div>
                   <label className="field">
                     <span>{t('ui.common.speedFeet')}</span>
                     <input
@@ -548,6 +566,7 @@ export default function CharacterSheetModal({
             <div className="sheet-pane sheet-pane-inventory">
               <InventoryPanel
                 inventory={draft.inventory ?? []}
+                handContext={{ attacks: draft.attacks, hands: draft.hands }}
                 onChange={(inventory) => setDraft((d) => (d ? { ...d, inventory } : d))}
                 recipients={recipients}
                 onGive={canGive ? giveItem : undefined}

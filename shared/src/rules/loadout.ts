@@ -2,6 +2,7 @@ import type { AbilityKey } from '../domain/core';
 import { abilityMod } from '../domain/core';
 import type { EffectInstance } from '../domain/effects';
 import type { FeatureChoice } from '../domain/feature';
+import type { InventoryItem } from '../domain/items';
 import type { CharacterSheet, ClassLevel, SheetHands } from '../domain/sheet';
 import type { AttackEntry } from '../domain/token';
 import { proficiencyBonus } from './classes';
@@ -44,6 +45,8 @@ export interface LoadoutInput {
   /** Сохранённые атаки (листа персонажа или токена/формы) — выбирает вызывающий. */
   attacks?: AttackEntry[];
   hands?: SheetHands;
+  /** Инвентарь листа: предмет в левой руке (щит/held) блокирует двуручный хват. */
+  inventory?: InventoryItem[];
   effects?: EffectInstance[];
   abilities?: Partial<Record<AbilityKey, number>>;
   classes?: ClassLevel[];
@@ -120,7 +123,7 @@ export function loadoutOf(input: LoadoutInput): ActorLoadout {
   // Профишенси-бонус листа мог измениться после добавления оружия: авто-формулы
   // пересобираем из текущего контекста, ручные — не трогаем.
   const refreshAuto = (attack: AttackEntry): AttackEntry =>
-    applyAutoWeaponFields(attack, attacks, input.hands, context);
+    applyAutoWeaponFields(attack, attacks, input.hands, context, input.inventory);
   // Монах: оружие монаха (2024) и кэнсэй-оружие основной руки — max(Сила, Ловкость) и кость боевых искусств.
   const monkLevel = context.classes.find((c) => c.className === 'monk')?.level ?? 0;
   const kenseiKey = kenseiWeaponKeyOf({ attacks, hands: input.hands, classes: input.classes });
@@ -137,7 +140,11 @@ export function loadoutOf(input: LoadoutInput): ActorLoadout {
   }
   let mapped = hasAuto ? attacks.map(refreshAuto) : attacks;
   // Монах — после авто-обновления: его кость/характеристика имеют приоритет.
-  if (hasMonk) mapped = mapped.map((attack) => applyMonkWeapon(attack, mapped, input.hands, context, kenseiKey));
+  if (hasMonk) {
+    mapped = mapped.map((attack) =>
+      applyMonkWeapon(attack, mapped, input.hands, context, kenseiKey, input.inventory)
+    );
+  }
   if (hasOverrides) mapped = mapped.map((attack) => applyWeaponOverrides(attack, effects, context));
   const extra = blades.flatMap((effect) => shadowBladeEntries(effect, context));
   let result = extra.length ? [...mapped, ...extra] : mapped;
@@ -157,12 +164,13 @@ function applyAutoWeaponFields(
   attack: AttackEntry,
   attacks: AttackEntry[],
   hands: SheetHands | undefined,
-  context: WeaponContext
+  context: WeaponContext,
+  inventory?: InventoryItem[]
 ): AttackEntry {
   if (!attack.weaponKey || (attack.manualHit !== false && attack.manualDamage !== false)) return attack;
   const weapon = weaponByKey(attack.weaponKey);
   if (!weapon) return attack;
-  const grip = hands?.right === attack.id ? rightGrip(attacks, hands) : undefined;
+  const grip = hands?.right === attack.id ? rightGrip(attacks, hands, inventory) : undefined;
   const base = weaponAttackEntry(weapon, context, grip ? { grip } : {});
   const hit = attack.manualHit === false ? base.hit : attack.hit;
   const damage = attack.manualDamage === false ? base.damage : attack.damage;
@@ -181,14 +189,17 @@ function applyMonkWeapon(
   attacks: AttackEntry[],
   hands: SheetHands | undefined,
   context: WeaponContext,
-  kenseiKey: string | undefined
+  kenseiKey: string | undefined,
+  inventory?: InventoryItem[]
 ): AttackEntry {
   if (!attack.weaponKey) return attack;
   const weapon = weaponByKey(attack.weaponKey);
   if (!weapon || weapon.unarmed) return attack;
   const kensei = attack.weaponKey === kenseiKey;
   if (!kensei && !isMonkWeapon(weapon)) return attack;
-  const baseOpts = { ...(!kensei && hands?.right === attack.id ? { grip: rightGrip(attacks, hands) } : {}) };
+  const baseOpts = {
+    ...(!kensei && hands?.right === attack.id ? { grip: rightGrip(attacks, hands, inventory) } : {}),
+  };
   // Базовый (немонашеский) расчёт — для сравнения: совпадает → запись считаем авторасчётом.
   const base = weaponAttackEntry(weapon, context, { ...baseOpts, monkWeapon: false });
   const entry = weaponAttackEntry(weapon, context, { ...baseOpts, monkWeapon: true });

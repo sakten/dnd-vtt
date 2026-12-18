@@ -16,9 +16,9 @@ import { SKILLS, normalizeSheet } from 'shared';
 
 export { bonusPart };
 
-/** Новый лист: те же дефолты, что и у гидратированного (один источник — `normalizeSheet`). */
+/** Новый лист: те же дефолты, что и у гидратированного (один источник — `normalizeSheet`); AC по правилам. */
 export function defaultSheet(): CharacterSheet {
-  return normalizeSheet({});
+  return { ...normalizeSheet({}), acManual: false };
 }
 
 export function saveExpression(sheet: CharacterSheet, ability: AbilityKey): string {

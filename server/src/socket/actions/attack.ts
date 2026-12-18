@@ -58,6 +58,7 @@ export function useAttackAction(ctx: ConnCtx, input: AttackActionInput): void {
   const loadout = loadoutOf({
     attacks: fromSheet ? fromSheet.attacks : shapeAttacks(token),
     hands: fromSheet?.hands,
+    inventory: fromSheet?.inventory,
     effects: token.effects,
     ...weaponContextOf(sheet, token.effects),
   });
@@ -190,7 +191,7 @@ export function useAttackAction(ctx: ConnCtx, input: AttackActionInput): void {
     if (weapon?.properties.includes('V') && weapon.versatileDamage) {
       attackEntry = {
         ...entry,
-        damage: gripAdjustedDamage(entry.damage, weapon, rightGrip(loadout.attacks, loadout.hands)),
+        damage: gripAdjustedDamage(entry.damage, weapon, rightGrip(loadout.attacks, loadout.hands, sheet?.inventory)),
       };
     }
   }

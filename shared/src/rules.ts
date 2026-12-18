@@ -1,5 +1,6 @@
 export * from './rules/actions';
 export * from './rules/areas';
+export * from './rules/armor';
 export * from './rules/attackRiders';
 export * from './rules/attackSources';
 export * from './rules/automation';

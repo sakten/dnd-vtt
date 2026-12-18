@@ -10,15 +10,19 @@ import {
 import {
   HANDS_SHIELD,
   effectiveAbilities,
+  findItemDef,
   handOf,
   isTwoHandedAttack,
   loadoutOf,
+  sheetBaseAc,
   weaponByKey,
   weaponContextOf,
 } from 'shared/rules';
 import { attackIsActive } from 'shared';
 import { t } from '../i18n';
+import { itemDisplayName } from '../i18n/items';
 import { acBreakdownOf, acTipOf } from '../lib/ac';
+import { itemArtUrl } from '../lib/itemVisual';
 import { thumbUrl } from '../lib/imageVariants';
 import ActionIcon from './ActionIcon';
 import WeaponIcon from './WeaponIcon';
@@ -43,22 +47,28 @@ export default function LoadoutPanel({ token, sheet, resources, readOnly, onOpen
   const loadout = loadoutOf({
     attacks: sheet.attacks,
     hands: sheet.hands,
+    inventory: sheet.inventory,
     effects: token.effects,
     ...weaponContextOf(sheet),
   });
   const right = handOf(loadout, 'right');
   const left = handOf(loadout, 'left');
-  const leftShield = sheet.hands?.left === HANDS_SHIELD;
   const twoHanded = isTwoHandedAttack(right);
+  // Предметы в руках из инвентаря (щит — только левая; held — правая/левая).
+  const handItem = (hand: HandKey) => {
+    const entry = (sheet.inventory ?? []).find((item) => item.equipped && item.hand === hand);
+    const def = entry ? findItemDef(entry.key) : undefined;
+    return entry && def ? { entry, def } : undefined;
+  };
+  const rightItem = handItem('right');
+  const leftItem = handItem('left');
+  const leftShield = leftItem?.def.slot === 'shield' || sheet.hands?.left === HANDS_SHIELD;
+  const abilities = effectiveAbilities(sheet, token.effects) ?? token.statblock?.abilities;
   const hp =
     resources && resources.hp.max > 0
       ? resources.hp
       : { current: token.hpCurrent, max: statNumber(token.hpMax), temp: token.hpTemp ?? 0 };
-  const ac = acBreakdownOf(
-    token.ac || sheet.ac,
-    token.effects,
-    effectiveAbilities(sheet) ?? token.statblock?.abilities
-  );
+  const ac = acBreakdownOf(sheetBaseAc(sheet, abilities), token.effects, abilities);
   const pickerValue = picker ? loadout.hands?.[picker] : undefined;
 
   const setHand = (hand: HandKey, value: string | undefined) => {
@@ -93,12 +103,19 @@ export default function LoadoutPanel({ token, sheet, resources, readOnly, onOpen
 
   const slot = (hand: HandKey) => {
     const entry = hand === 'left' ? left : right;
-    const shield = hand === 'left' && leftShield;
+    const item = hand === 'left' ? leftItem : rightItem;
     const locked = hand === 'left' && twoHanded;
-    const icon = shield ? (
-      <ActionIcon id="shield" className="ap-icon" />
-    ) : entry ? (
+    const itemArt = item ? itemArtUrl(item.def) : undefined;
+    const icon = entry ? (
       <WeaponIcon name={entry.name} className="ap-icon" />
+    ) : item ? (
+      itemArt ? (
+        <img src={itemArt} className="ap-icon" alt="" draggable={false} />
+      ) : hand === 'left' && leftShield ? (
+        <ActionIcon id="shield" className="ap-icon" />
+      ) : (
+        <span className="ap-hand-empty">✧</span>
+      )
     ) : hand === 'right' ? (
       <WeaponIcon name="fist" className="ap-icon" />
     ) : (
@@ -108,9 +125,11 @@ export default function LoadoutPanel({ token, sheet, resources, readOnly, onOpen
       hand === 'right' ? t('ui.hands.right') : t('ui.hands.left'),
       twoHanded && hand === 'left'
         ? t('ui.hands.twoHanded', { name: right?.name ?? '' })
-        : shield
-          ? t('ui.hands.shield')
-          : weaponTip(entry),
+        : item
+          ? itemDisplayName(item.def)
+          : entry
+            ? weaponTip(entry)
+            : weaponTip(undefined),
     ].join('\n');
     return (
       <button
@@ -121,7 +140,9 @@ export default function LoadoutPanel({ token, sheet, resources, readOnly, onOpen
         onClick={() => setPicker(picker === hand ? null : hand)}
       >
         {locked && right ? <WeaponIcon name={right.name} className="ap-icon" /> : icon}
-        {hand === 'right' && !entry && !shield && <span className="ap-hand-mark">{t('ui.hands.primary')}</span>}
+        {hand === 'right' && !entry && !item && (
+          <span className="ap-hand-mark">{t('ui.hands.primary')}</span>
+        )}
       </button>
     );
   };
@@ -180,15 +201,6 @@ export default function LoadoutPanel({ token, sheet, resources, readOnly, onOpen
                 </button>
               );
             })}
-          <button
-            type="button"
-            className={`ap-hand-option${pickerValue === HANDS_SHIELD ? ' selected' : ''}`}
-            aria-pressed={pickerValue === HANDS_SHIELD}
-            onClick={() => setHand(picker, HANDS_SHIELD)}
-          >
-            <ActionIcon id="shield" className="ap-icon" />
-            <span>{t('ui.hands.shield')}</span>
-          </button>
           <button
             type="button"
             className={`ap-hand-option dim${!pickerValue ? ' selected' : ''}`}

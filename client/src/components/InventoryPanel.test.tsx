@@ -1,4 +1,4 @@
-﻿import { useState } from 'react';
+﻿import { useState, type ComponentProps } from 'react';
 import { fireEvent, render, screen, within } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import type { InventoryItem } from 'shared/domain';
@@ -9,15 +9,23 @@ function Harness({
   initial = [],
   recipients,
   onGive,
+  handContext,
 }: {
   initial?: InventoryItem[];
   recipients?: { id: string; name: string }[];
   onGive?: (toPlayerId: string, itemId: string, qty: number) => void;
+  handContext?: ComponentProps<typeof InventoryPanel>['handContext'];
 }) {
   const [items, setItems] = useState<InventoryItem[]>(initial);
   return (
     <>
-      <InventoryPanel inventory={items} onChange={setItems} recipients={recipients} onGive={onGive} />
+      <InventoryPanel
+        inventory={items}
+        onChange={setItems}
+        recipients={recipients}
+        onGive={onGive}
+        handContext={handContext}
+      />
       <output data-testid="inventory-state">{JSON.stringify(items)}</output>
     </>
   );
@@ -50,6 +58,53 @@ function dragTo(from: Element, to: Element) {
 
 afterEach(() => {
   useGameStore.setState({ customItems: [] });
+});
+
+describe('InventoryPanel: броня и две руки', () => {
+  it('броня надевается в слот брони, щит — только в левую руку, палочка — в свободную руку', () => {
+    render(<Harness />);
+    addFromCatalog('XPHB:Plate Armor');
+    fireEvent.click(backpackItem('XPHB:Plate Armor'));
+    expect(state()[0]).toMatchObject({ key: 'XPHB:Plate Armor', equipped: true });
+    expect(slot('armor').getAttribute('aria-label')).toBe('Броня: Латный доспех');
+
+    addFromCatalog('XPHB:Shield');
+    fireEvent.click(backpackItem('XPHB:Shield'));
+    expect(state().find((i) => i.key === 'XPHB:Shield')).toMatchObject({ equipped: true, hand: 'left' });
+    expect(slot('handLeft').getAttribute('aria-label')).toBe('Левая рука: Щит');
+
+    addFromCatalog('XDMG:Wand of Web');
+    fireEvent.click(backpackItem('XDMG:Wand of Web'));
+    expect(state().find((i) => i.key === 'XDMG:Wand of Web')).toMatchObject({ equipped: true, hand: 'right' });
+  });
+
+  it('рука с оружием недоступна: двуручное в правой блокирует обе руки, щит нельзя бросить в правую', () => {
+    const sword = {
+      id: 'gs',
+      name: 'Greatsword',
+      hit: 'd20+5',
+      damage: '2d6+3',
+      rangeType: 'melee' as const,
+      rangeNormal: 5,
+      rangeLong: 0,
+      weaponKey: 'XPHB:Greatsword',
+    };
+    render(
+      <Harness
+        initial={[
+          { id: 'sh', key: 'XPHB:Shield' },
+          { id: 'w', key: 'XDMG:Wand of Web' },
+          { id: 'a', key: 'XPHB:Leather Armor' },
+        ]}
+        handContext={{ attacks: [sword], hands: { right: 'gs' } }}
+      />
+    );
+    dragTo(backpackItem('XPHB:Shield'), slot('handLeft'));
+    dragTo(backpackItem('XDMG:Wand of Web'), slot('handRight'));
+    expect(state().every((i) => !i.equipped)).toBe(true);
+    dragTo(backpackItem('XPHB:Leather Armor'), slot('armor'));
+    expect(state().find((i) => i.id === 'a')).toMatchObject({ equipped: true });
+  });
 });
 
 describe('InventoryPanel: рюкзак, пояс и слоты', () => {
@@ -87,7 +142,7 @@ describe('InventoryPanel: рюкзак, пояс и слоты', () => {
   });
   it('показывает слоты экипировки, два слота пояса и пустой рюкзак', () => {
     render(<Harness />);
-    for (const key of ['head', 'eyes', 'neck', 'cloak', 'hands', 'belt', 'ring1', 'ring2', 'held', 'trinket', 'feet']) {
+    for (const key of ['head', 'eyes', 'neck', 'cloak', 'armor', 'hands', 'belt', 'ring1', 'ring2', 'handRight', 'handLeft', 'trinket', 'feet']) {
       expect(slot(key)).toBeTruthy();
     }
     expect(slot('head').textContent).toContain('Голова');
@@ -102,7 +157,7 @@ describe('InventoryPanel: рюкзак, пояс и слоты', () => {
     render(<Harness />);
     fireEvent.click(screen.getByTestId('inventory-add'));
     const options = within(picker()).getAllByTestId('inventory-catalog-option');
-    expect(options.length).toBe(98);
+    expect(options.length).toBe(111);
     expect(options.some((el) => el.getAttribute('data-key') === 'XDMG:Potion of Healing')).toBe(true);
 
     fireEvent.click(catalogOption('XDMG:Ring of Protection'));
@@ -121,7 +176,7 @@ describe('InventoryPanel: рюкзак, пояс и слоты', () => {
     const search = screen.getByTestId('inventory-search');
     const filter = screen.getByTestId('inventory-slot-filter');
 
-    expect(within(picker()).getAllByTestId('inventory-catalog-option')).toHaveLength(98);
+    expect(within(picker()).getAllByTestId('inventory-catalog-option')).toHaveLength(111);
 
     fireEvent.change(search, { target: { value: 'интеллект' } });
     expect(within(picker()).getAllByTestId('inventory-catalog-option').map((el) => el.getAttribute('data-key'))).toEqual([
@@ -166,7 +221,7 @@ describe('InventoryPanel: рюкзак, пояс и слоты', () => {
     fireEvent.change(screen.getByTestId('inventory-slot-filter'), { target: { value: 'head' } });
     fireEvent.click(screen.getByRole('button', { name: 'Отмена' }));
     fireEvent.click(screen.getByTestId('inventory-add'));
-    expect(within(picker()).getAllByTestId('inventory-catalog-option')).toHaveLength(98);
+    expect(within(picker()).getAllByTestId('inventory-catalog-option')).toHaveLength(111);
     expect((screen.getByTestId('inventory-search') as HTMLInputElement).value).toBe('');
     expect((screen.getByTestId('inventory-slot-filter') as HTMLSelectElement).value).toBe('all');
   });

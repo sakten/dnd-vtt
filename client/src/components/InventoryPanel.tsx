@@ -3,13 +3,24 @@ import { createPortal } from 'react-dom';
 import {
   MAX_INVENTORY_ITEMS,
   MAX_ITEM_STACK,
+  type AttackEntry,
   type BeltSlot,
   type InventoryItem,
   type ItemDef,
   type ItemRarity,
   type ItemSlot,
+  type SheetHands,
 } from 'shared/domain';
-import { CUSTOM_ITEM_PREFIX, ITEMS, findItemDef, itemQty, itemSlotCapacity } from 'shared/rules';
+import {
+  CUSTOM_ITEM_PREFIX,
+  HANDS_SHIELD,
+  ITEMS,
+  findItemDef,
+  handAttackOf,
+  isTwoHandedAttack,
+  itemQty,
+  itemSlotCapacity,
+} from 'shared/rules';
 import { t, type MessageKey } from '../i18n';
 import { customPotionDisplayParts, itemDisplayDescription, itemDisplayName } from '../i18n/items';
 import { newId } from '../lib/id';
@@ -30,6 +41,8 @@ interface Props {
   recipients?: GiveRecipient[];
   /** Отправить предмет на сервер; без колбэка меню передачи не показывается. */
   onGive?: (toPlayerId: string, itemId: string, qty: number) => void;
+  /** Оружие в руках (для блокировки слотов рук двуручным/занятым хватом). */
+  handContext?: { attacks?: AttackEntry[]; hands?: SheetHands };
 }
 
 type UiSlot =
@@ -37,12 +50,14 @@ type UiSlot =
   | 'eyes'
   | 'neck'
   | 'cloak'
+  | 'armor'
   | 'hands'
   | 'feet'
   | 'belt'
   | 'ring1'
   | 'ring2'
-  | 'held'
+  | 'handRight'
+  | 'handLeft'
   | 'trinket';
 
 const UI_SLOTS: { key: UiSlot; itemSlot: ItemSlot; label: MessageKey }[] = [
@@ -50,12 +65,14 @@ const UI_SLOTS: { key: UiSlot; itemSlot: ItemSlot; label: MessageKey }[] = [
   { key: 'eyes', itemSlot: 'eyes', label: 'ui.inventory.slot.eyes' },
   { key: 'neck', itemSlot: 'neck', label: 'ui.inventory.slot.neck' },
   { key: 'cloak', itemSlot: 'cloak', label: 'ui.inventory.slot.cloak' },
+  { key: 'armor', itemSlot: 'armor', label: 'ui.inventory.slot.armor' },
   { key: 'hands', itemSlot: 'hands', label: 'ui.inventory.slot.hands' },
   { key: 'belt', itemSlot: 'belt', label: 'ui.inventory.slot.belt' },
   { key: 'trinket', itemSlot: 'trinket', label: 'ui.inventory.slot.trinket' },
   { key: 'ring1', itemSlot: 'ring', label: 'ui.inventory.slot.ring1' },
   { key: 'ring2', itemSlot: 'ring', label: 'ui.inventory.slot.ring2' },
-  { key: 'held', itemSlot: 'held', label: 'ui.inventory.slot.held' },
+  { key: 'handRight', itemSlot: 'held', label: 'ui.inventory.slot.handRight' },
+  { key: 'handLeft', itemSlot: 'held', label: 'ui.inventory.slot.handLeft' },
   { key: 'feet', itemSlot: 'feet', label: 'ui.inventory.slot.feet' },
 ];
 
@@ -67,6 +84,8 @@ const CATALOG_SLOT_FILTERS: { key: CatalogSlotFilter; labelKey: MessageKey }[] =
   { key: 'eyes', labelKey: 'ui.inventory.slot.eyes' },
   { key: 'neck', labelKey: 'ui.inventory.slot.neck' },
   { key: 'cloak', labelKey: 'ui.inventory.slot.cloak' },
+  { key: 'armor', labelKey: 'ui.inventory.slot.armor' },
+  { key: 'shield', labelKey: 'ui.hands.shield' },
   { key: 'hands', labelKey: 'ui.inventory.slot.hands' },
   { key: 'feet', labelKey: 'ui.inventory.slot.feet' },
   { key: 'belt', labelKey: 'ui.inventory.slot.belt' },
@@ -86,7 +105,7 @@ const RARITY_LABEL: Record<ItemRarity, MessageKey> = {
 };
 
 function stripSlotFlags(item: InventoryItem): InventoryItem {
-  const { equipped: _eq, beltSlot: _belt, ...rest } = item;
+  const { equipped: _eq, beltSlot: _belt, hand: _hand, ...rest } = item;
   return rest;
 }
 
@@ -107,6 +126,10 @@ function equippedBySlot(
       if (rings === 0) out.ring1 = item;
       else if (rings === 1) out.ring2 = item;
       rings += 1;
+    } else if (def.slot === 'held') {
+      out[item.hand === 'left' ? 'handLeft' : 'handRight'] = item;
+    } else if (def.slot === 'shield') {
+      out.handLeft = item;
     } else {
       out[def.slot as UiSlot] = item;
     }
@@ -151,7 +174,7 @@ function ItemVisual({ def, className }: { def: ItemDef; className?: string }) {
 }
 
 /** Инвентарь персонажа: слоты экипировки, 2 слота пояса под расходники и рюкзак. */
-export default function InventoryPanel({ inventory, onChange, recipients = [], onGive }: Props) {
+export default function InventoryPanel({ inventory, onChange, recipients = [], onGive, handContext }: Props) {
   const [catalogOpen, setCatalogOpen] = useState(false);
   const [catalogQuery, setCatalogQuery] = useState('');
   const [catalogSlot, setCatalogSlot] = useState<CatalogSlotFilter>('all');
@@ -169,6 +192,14 @@ export default function InventoryPanel({ inventory, onChange, recipients = [], o
   const lookup: ItemLookup = (key) => findItemDef(key, customItems);
   const equipped = equippedBySlot(inventory, lookup);
   const backpack = inventory.filter((item) => !item.equipped && !item.beltSlot);
+  // Рука занята оружием (или двуручное в правой занимает обе) — предметы в неё не кладутся.
+  const rightTwoHanded = isTwoHandedAttack(handAttackOf(handContext?.attacks, handContext?.hands, 'right'));
+  const rightWeapon = !!handContext?.hands?.right && handContext.hands.right !== HANDS_SHIELD;
+  const leftWeapon = !!handContext?.hands?.left && handContext.hands.left !== HANDS_SHIELD;
+  const handBlocked = {
+    right: rightWeapon || rightTwoHanded,
+    left: leftWeapon || rightTwoHanded,
+  };
   const menuItem = menu ? inventory.find((item) => item.id === menu.itemId) : undefined;
   const giveItemEntry = giveDialog ? inventory.find((item) => item.id === giveDialog.itemId) : undefined;
   const giveDef = giveItemEntry ? lookup(giveItemEntry.key) : undefined;
@@ -280,6 +311,13 @@ export default function InventoryPanel({ inventory, onChange, recipients = [], o
       return;
     }
     if (!def.slot) return;
+    const handOfSlot = (slot: UiSlot): 'right' | 'left' | undefined =>
+      slot === 'handLeft' ? 'left' : slot === 'handRight' ? 'right' : undefined;
+    const canUseHand = (hand: 'right' | 'left') => {
+      if (def.slot !== 'held' && def.slot !== 'shield') return false;
+      if (def.slot === 'shield' && hand !== 'left') return false;
+      return !handBlocked[hand];
+    };
     if (!targetSlot) {
       if (def.slot === 'ring') {
         const rings = inventory.filter(
@@ -296,7 +334,35 @@ export default function InventoryPanel({ inventory, onChange, recipients = [], o
         }
         return;
       }
+      if (def.slot === 'held' || def.slot === 'shield') {
+        const order: ('right' | 'left')[] = def.slot === 'shield' ? ['left'] : ['right', 'left'];
+        const current = equippedBySlot(inventory, lookup);
+        const free = order.find(
+          (hand) =>
+            canUseHand(hand) && !current[hand === 'left' ? 'handLeft' : 'handRight']
+        );
+        // Обе руки заняты предметами — заменяем предмет в первой доступной руке.
+        const hand = free ?? order.find((candidate) => canUseHand(candidate));
+        if (hand) equipItem(itemId, hand === 'left' ? 'handLeft' : 'handRight');
+        return;
+      }
       equipItem(itemId, def.slot as UiSlot);
+      return;
+    }
+    const targetHand = handOfSlot(targetSlot);
+    if (targetHand) {
+      if (!canUseHand(targetHand)) return;
+      const occupant = equippedBySlot(inventory, lookup)[targetSlot];
+      const stripped = inventory.map((entry) => {
+        if (entry.id === itemId) return stripSlotFlags(entry);
+        if (occupant && entry.id === occupant.id) return stripSlotFlags(entry);
+        return entry;
+      });
+      onChange(
+        stripped.map((entry) =>
+          entry.id === itemId ? { ...entry, equipped: true, hand: targetHand } : entry
+        )
+      );
       return;
     }
     const targetDefSlot = UI_SLOTS.find((slot) => slot.key === targetSlot)?.itemSlot;
@@ -332,6 +398,14 @@ export default function InventoryPanel({ inventory, onChange, recipients = [], o
     if (target === 'belt1' || target === 'belt2') {
       if (!def.consumable) return false;
       return item.beltSlot !== (target === 'belt1' ? 1 : 2);
+    }
+    if (target === 'handRight' || target === 'handLeft') {
+      const hand = target === 'handRight' ? 'right' : 'left';
+      if (def.slot !== 'held' && def.slot !== 'shield') return false;
+      if (def.slot === 'shield' && hand !== 'left') return false;
+      if (handBlocked[hand]) return false;
+      if (item.equipped) return equippedBySlot(inventory, lookup)[target as UiSlot]?.id !== item.id;
+      return true;
     }
     const slotDef = UI_SLOTS.find((slot) => slot.key === target)?.itemSlot;
     if (!slotDef || slotDef !== def.slot || def.consumable) return false;
@@ -655,7 +729,7 @@ export default function InventoryPanel({ inventory, onChange, recipients = [], o
                         : def.consumable
                           ? t('ui.inventory.kind.potion')
                           : t('ui.inventory.kind.equipment')}{' '}
-                      · {t(RARITY_LABEL[def.rarity])}
+                      · {def.standard ? t('ui.inventory.kind.standard') : t(RARITY_LABEL[def.rarity])}
                     </em>
                   </span>
                   {potionParts ? (

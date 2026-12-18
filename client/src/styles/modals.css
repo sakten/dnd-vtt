@@ -345,9 +345,9 @@
   grid-template-areas:
     '. head .'
     'eyes neck cloak'
-    'hands belt ring1'
-    'trinket held ring2'
-    '. feet .';
+    'hands armor belt'
+    'trinket ring1 ring2'
+    'feet handRight handLeft';
   justify-content: center;
   gap: 7.2px;
   padding: 4.8px 0;
@@ -372,7 +372,9 @@
 .inv-slot-trinket { grid-area: trinket; }
 .inv-slot-ring1 { grid-area: ring1; }
 .inv-slot-ring2 { grid-area: ring2; }
-.inv-slot-held { grid-area: held; }
+.inv-slot-armor { grid-area: armor; }
+.inv-slot-handRight { grid-area: handRight; }
+.inv-slot-handLeft { grid-area: handLeft; }
 .inv-slot-feet { grid-area: feet; }
 .inv-slot-box {
   position: relative;
