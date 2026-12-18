@@ -53,6 +53,21 @@ const ITEM_ART: Record<string, string> = {
   'XDMG:Medallion of Thoughts': '/items/magic/medallion-of-thoughts.svg',
   'XDMG:Hat of Disguise': '/items/magic/hat-of-disguise.svg',
   'XDMG:Helm of Comprehending Languages': '/items/magic/helm-of-comprehending-languages.svg',
+  'XDMG:Ioun Stone, Agility': '/items/magic/ioun-stone-of-agility.svg',
+  'XDMG:Ioun Stone, Fortitude': '/items/magic/ioun-stone-of-fortitude.svg',
+  'XDMG:Ioun Stone, Insight': '/items/magic/ioun-stone-of-insight.svg',
+  'XDMG:Ioun Stone, Intellect': '/items/magic/ioun-stone-of-intellect.svg',
+  'XDMG:Ioun Stone, Leadership': '/items/magic/ioun-stone-of-leadership.svg',
+  'XDMG:Ioun Stone, Strength': '/items/magic/ioun-stone-of-strength.svg',
+  'XDMG:Wand of Binding': '/items/magic/wand-of-binding.svg',
+  'XDMG:Wand of Fear': '/items/magic/wand-of-fear.svg',
+  'XDMG:Staff of Healing': '/items/magic/staff-of-healing.svg',
+  'XDMG:Staff of Fire': '/items/magic/staff-of-fire.svg',
+  'XDMG:Staff of Frost': '/items/magic/staff-of-frost.svg',
+  'XDMG:Ring of Jumping': '/items/magic/ring-of-jumping.svg',
+  'XDMG:Ring of Water Walking': '/items/magic/ring-of-water-walking.svg',
+  'XDMG:Boots of Levitation': '/items/magic/boots-of-levitation.svg',
+  'XDMG:Ring of Telekinesis': '/items/magic/ring-of-telekinesis.svg',
 };
 
 export function itemArtUrl(item: Pick<ItemDef, 'key'>): string | undefined {
