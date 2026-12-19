@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import type { ItemDef } from 'shared/domain';
 import {
+  ARTIFACT_MODIFIER_TARGETS,
   artifactModesFor,
   blankArtifactDraft,
   blankArtifactModifier,
@@ -82,11 +83,13 @@ describe('конструктор кастомных предметов', () => {
     expect(validateArtifactDraft(draft)).toBe('modifier');
   });
 
-  it('режимы по целям: броски — add/adv/disadv, урон — add/защита, числа — add/multiply/set', () => {
+  it('режимы по целям: броски — add/adv/disadv, урон — add/защита, числа — add/multiply/set; отдельного spellAttack нет', () => {
     expect(artifactModesFor('attack')).toEqual(['add', 'advantage', 'disadvantage']);
     expect(artifactModesFor('save')).toEqual(['add', 'advantage', 'disadvantage']);
     expect(artifactModesFor('damage')).toEqual(['add', 'resistance', 'immunity', 'vulnerability']);
     expect(artifactModesFor('ac')).toEqual(['add', 'multiply', 'set']);
+    expect(ARTIFACT_MODIFIER_TARGETS).not.toContain('spellAttack');
+    expect(ARTIFACT_MODIFIER_TARGETS).toContain('attack');
   });
 
   it('редактирование: itemToDraft сохраняет ключ и восстанавливает фильтры', () => {

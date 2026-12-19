@@ -49,21 +49,9 @@ export const ARTIFACT_MODIFIER_TARGETS: ModifierTarget[] = [
   'initiative',
   'maxHp',
   'spellDc',
-  'spellAttack',
   'extraActions',
   'extraBonusActions',
   'reach',
-];
-
-export const ARTIFACT_MODIFIER_MODES: ModifierMode[] = [
-  'add',
-  'multiply',
-  'set',
-  'advantage',
-  'disadvantage',
-  'resistance',
-  'immunity',
-  'vulnerability',
 ];
 
 export function artifactModesFor(target: ModifierTarget): ModifierMode[] {

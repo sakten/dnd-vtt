@@ -493,6 +493,11 @@
   height: 64px;
   flex: none;
 }
+.artifact-preview-potion {
+  width: 100%;
+  height: 100%;
+  color: var(--text-bright);
+}
 .artifact-preview-list {
   margin: 8px 0 0;
   padding-left: 18px;

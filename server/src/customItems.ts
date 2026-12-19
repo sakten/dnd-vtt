@@ -65,6 +65,7 @@ const MOD_TARGETS: ModifierTarget[] = [
   'extraBonusActions',
   'reach',
 ];
+const MOD_TARGETS_ARTIFACT: ModifierTarget[] = MOD_TARGETS.filter((target) => target !== 'spellAttack');
 const MOD_MODES: ModifierMode[] = ['add', 'multiply', 'set', 'advantage', 'disadvantage', 'resistance', 'immunity', 'vulnerability'];
 const BREAK_TRIGGERS = new Set(['ownAttackRoll', 'ownSpellCast', 'ownDamageDealt']);
 const CONDITION_SET = new Set<string>(CONDITION_KEYS.filter((key) => key !== 'dead' && key !== 'custom' && key !== 'surrounded'));
@@ -310,6 +311,9 @@ function buildCustomArtifact(r: Record<string, unknown>): ItemDef {
     }
     const mods = modifiers(effectRaw.modifiers);
     if (!mods?.length) bad(`mechanics.effects[${index}]: нужен хотя бы один модификатор`);
+    if (mods.some((mod) => !MOD_TARGETS_ARTIFACT.includes(mod.target))) {
+      bad(`mechanics.effects[${index}]: цель модификатора не поддерживается предметом`);
+    }
     return { modifiers: mods };
   });
   return {

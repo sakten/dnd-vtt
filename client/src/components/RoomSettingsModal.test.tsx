@@ -40,30 +40,34 @@ beforeEach(() => {
   });
 });
 
-describe('RoomSettingsModal: кастомные предметы', () => {
-  it('разделяет предметы и зелья, открывает конструктор и импортирует JSON', () => {
+describe('RoomSettingsModal: кастомные предметы и зелья', () => {
+  it('показывает оба типа в одном списке, открывает конструктор и импортирует JSON', () => {
     render(<RoomSettingsModal />);
-    const artifactItem = screen.getByTestId('artifact-list-item');
-    expect(artifactItem.getAttribute('data-key')).toBe(ARTIFACT.key);
-    expect(screen.getAllByTestId('artifact-list-item')).toHaveLength(1);
-    // Зелье остаётся отдельным списком и не попадает в предметы.
-    expect(screen.getAllByTestId('potion-list-item')).toHaveLength(1);
-    expect(screen.getByTestId('potion-list-item').getAttribute('data-key')).toBe(POTION.key);
+    const items = screen.getAllByTestId('item-list-item');
+    expect(items).toHaveLength(2);
+    expect(items.map((entry) => entry.getAttribute('data-key'))).toEqual([ARTIFACT.key, POTION.key]);
 
-    fireEvent.click(screen.getByTestId('artifact-create'));
-    expect(screen.getByTestId('artifact-constructor')).toBeInTheDocument();
+    fireEvent.click(screen.getByTestId('item-create'));
+    expect(screen.getByTestId('item-constructor')).toBeInTheDocument();
     fireEvent.click(screen.getByText('Отмена'));
 
-    fireEvent.change(screen.getByTestId('artifact-import-json'), {
+    fireEvent.change(screen.getByTestId('item-import-json'), {
       target: { value: JSON.stringify(ARTIFACT) },
     });
-    fireEvent.click(screen.getByTestId('artifact-import'));
+    fireEvent.click(screen.getByTestId('item-import'));
     expect(emitted.at(-1)).toEqual({
       event: 'customItem:import',
       payload: { json: JSON.stringify(ARTIFACT) },
     });
 
-    fireEvent.click(screen.getByTestId('artifact-remove'));
-    expect(emitted.at(-1)).toEqual({ event: 'customItem:remove', payload: ARTIFACT.key });
+    fireEvent.click(screen.getAllByTestId('item-remove')[1]!);
+    expect(emitted.at(-1)).toEqual({ event: 'customItem:remove', payload: POTION.key });
+  });
+
+  it('редактирование зелья открывает общий конструктор с типом potion', () => {
+    render(<RoomSettingsModal />);
+    fireEvent.click(screen.getAllByTestId('item-edit')[1]!);
+    expect(screen.getByTestId('item-constructor')).toBeInTheDocument();
+    expect((screen.getByTestId('item-kind') as HTMLSelectElement).value).toBe('potion');
   });
 });

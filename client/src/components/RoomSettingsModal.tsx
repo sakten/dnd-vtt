@@ -4,9 +4,8 @@ import { useGameStore } from '../store/useGameStore';
 import { t } from '../i18n';
 import { blankRecord } from '../lib/spellConstructor';
 import { CheckboxRow } from './Field';
-import ArtifactConstructorModal from './ArtifactConstructorModal';
+import ItemConstructorModal from './ItemConstructorModal';
 import Modal from './Modal';
-import PotionConstructorModal from './PotionConstructorModal';
 import SpellConstructorModal from './SpellConstructorModal';
 
 /** Состояние конструктора: черновик, фиксация ключа и стартовый экран. */
@@ -40,12 +39,9 @@ export default function RoomSettingsModal() {
   const close = useGameStore((s) => s.setRoomSettingsOpen);
   const [draft, setDraft] = useState(testMode);
   const [customJson, setCustomJson] = useState('');
-  const [artifactJson, setArtifactJson] = useState('');
+  const [itemJson, setItemJson] = useState('');
   const [editor, setEditor] = useState<EditorState | null>(null);
-  const [artifactEditor, setArtifactEditor] = useState<{ item: ItemDef | null } | null>(null);
-  const [potionEditor, setPotionEditor] = useState<{ item: ItemDef | null } | null>(null);
-  const customArtifacts = customItems.filter((item) => item.consumable !== 'potion');
-  const customPotions = customItems.filter((item) => item.consumable === 'potion');
+  const [itemEditor, setItemEditor] = useState<{ item: ItemDef | null } | null>(null);
 
   useEffect(() => {
     setDraft(testMode);
@@ -110,24 +106,24 @@ export default function RoomSettingsModal() {
       <section className="room-custom">
         <h4>{t('ui.roomSettings.artifactTitle')}</h4>
         <p className="hint">{t('ui.roomSettings.artifactHint')}</p>
-        {customArtifacts.length === 0 ? (
-          <p className="hint" data-testid="artifact-empty">
+        {customItems.length === 0 ? (
+          <p className="hint" data-testid="item-empty">
             {t('ui.roomSettings.artifactEmpty')}
           </p>
         ) : (
           <ul className="room-custom-list">
-            {customArtifacts.map((item) => (
-              <li key={item.key} data-testid="artifact-list-item" data-key={item.key}>
+            {customItems.map((item) => (
+              <li key={item.key} data-testid="item-list-item" data-key={item.key}>
                 <span className="room-custom-name" title={item.key}>
                   {item.name}
                 </span>
-                <button type="button" data-testid="artifact-edit" onClick={() => setArtifactEditor({ item })}>
+                <button type="button" data-testid="item-edit" onClick={() => setItemEditor({ item })}>
                   {t('ui.roomSettings.customEdit')}
                 </button>
-                <button type="button" data-testid="artifact-export" onClick={() => downloadJson(item)}>
+                <button type="button" data-testid="item-export" onClick={() => downloadJson(item)}>
                   {t('ui.roomSettings.customExport')}
                 </button>
-                <button type="button" data-testid="artifact-remove" onClick={() => removeCustomItem(item.key)}>
+                <button type="button" data-testid="item-remove" onClick={() => removeCustomItem(item.key)}>
                   {t('ui.roomSettings.customRemove')}
                 </button>
               </li>
@@ -137,52 +133,25 @@ export default function RoomSettingsModal() {
         <button
           type="button"
           className="primary"
-          data-testid="artifact-create"
-          onClick={() => setArtifactEditor({ item: null })}
+          data-testid="item-create"
+          onClick={() => setItemEditor({ item: null })}
         >
           {t('ui.roomSettings.artifactCreate')}
         </button>
         <textarea
           className="room-custom-json"
-          data-testid="artifact-import-json"
+          data-testid="item-import-json"
           placeholder={t('ui.roomSettings.artifactImportPlaceholder')}
-          value={artifactJson}
-          onChange={(e) => setArtifactJson(e.target.value)}
+          value={itemJson}
+          onChange={(e) => setItemJson(e.target.value)}
         />
         <button
           type="button"
-          data-testid="artifact-import"
-          disabled={!artifactJson.trim()}
-          onClick={() => importCustomItem(artifactJson)}
+          data-testid="item-import"
+          disabled={!itemJson.trim()}
+          onClick={() => importCustomItem(itemJson)}
         >
           {t('ui.roomSettings.customImport')}
-        </button>
-      </section>
-
-      <section className="room-custom">
-        <h4>{t('ui.roomSettings.potionTitle')}</h4>
-        <p className="hint">{t('ui.roomSettings.potionHint')}</p>
-        {customPotions.length === 0 ? (
-          <p className="hint">{t('ui.roomSettings.potionEmpty')}</p>
-        ) : (
-          <ul className="room-custom-list">
-            {customPotions.map((item) => (
-              <li key={item.key} data-testid="potion-list-item" data-key={item.key}>
-                <span className="room-custom-name" title={item.key}>
-                  {item.name}
-                </span>
-                <button type="button" onClick={() => setPotionEditor({ item })}>
-                  {t('ui.roomSettings.customEdit')}
-                </button>
-                <button type="button" onClick={() => removeCustomItem(item.key)}>
-                  {t('ui.roomSettings.customRemove')}
-                </button>
-              </li>
-            ))}
-          </ul>
-        )}
-        <button type="button" className="primary" onClick={() => setPotionEditor({ item: null })}>
-          {t('ui.roomSettings.potionCreate')}
         </button>
       </section>
 
@@ -206,11 +175,8 @@ export default function RoomSettingsModal() {
           onClose={() => setEditor(null)}
         />
       )}
-      {artifactEditor && (
-        <ArtifactConstructorModal initial={artifactEditor.item} onClose={() => setArtifactEditor(null)} />
-      )}
-      {potionEditor && (
-        <PotionConstructorModal initial={potionEditor.item} onClose={() => setPotionEditor(null)} />
+      {itemEditor && (
+        <ItemConstructorModal initial={itemEditor.item} onClose={() => setItemEditor(null)} />
       )}
     </Modal>
   );

@@ -1,0 +1,219 @@
+import { fireEvent, render, screen } from '@testing-library/react';
+import { beforeEach, describe, expect, it, vi } from 'vitest';
+import type { ItemDef } from 'shared/domain';
+import { useGameStore } from '../store/useGameStore';
+import { fakeSocket, type EmittedEvent } from '../test/fixtures';
+import ItemConstructorModal from './ItemConstructorModal';
+
+vi.mock('../lib/useSpells', () => ({ useSpellByKey: () => new Map(), useSpells: () => null }));
+
+let emitted: EmittedEvent[] = [];
+
+beforeEach(() => {
+  const { socket, emitted: list } = fakeSocket();
+  emitted = list;
+  useGameStore.setState({ socket, role: 'dm', selfId: 'dm', testMode: false, customItems: [] });
+});
+
+const importedItem = (): ItemDef =>
+  JSON.parse(
+    (emitted.filter((event) => event.event === 'customItem:import').at(-1)!.payload as { json: string }).json
+  ) as ItemDef;
+
+describe('ItemConstructorModal: предметы', () => {
+  it('создаёт предмет с AC, спасбросками, атаками и защитой от урона', () => {
+    const onClose = vi.fn();
+    render(<ItemConstructorModal initial={null} onClose={onClose} />);
+    fireEvent.change(screen.getByTestId('item-name'), { target: { value: 'Кольцо стража' } });
+    fireEvent.change(screen.getByTestId('item-rarity'), { target: { value: 'legendary' } });
+    fireEvent.change(screen.getByTestId('artifact-slot'), { target: { value: 'ring' } });
+    fireEvent.change(screen.getByTestId('item-description'), { target: { value: 'Тёплое кольцо.' } });
+
+    fireEvent.click(screen.getByTestId('artifact-add-modifier'));
+    fireEvent.change(screen.getByTestId('artifact-value'), { target: { value: '2' } });
+
+    fireEvent.click(screen.getByTestId('artifact-add-modifier'));
+    fireEvent.change(screen.getAllByTestId('artifact-target')[1]!, { target: { value: 'save' } });
+    fireEvent.change(screen.getAllByTestId('artifact-value')[1]!, { target: { value: '3' } });
+    fireEvent.change(screen.getAllByTestId('artifact-save-ability')[0]!, { target: { value: 'dex' } });
+
+    fireEvent.click(screen.getByTestId('artifact-add-modifier'));
+    fireEvent.change(screen.getAllByTestId('artifact-target')[2]!, { target: { value: 'attack' } });
+    fireEvent.change(screen.getAllByTestId('artifact-mode')[2]!, { target: { value: 'advantage' } });
+    fireEvent.change(screen.getAllByTestId('artifact-attack-kind')[0]!, { target: { value: 'spell' } });
+    fireEvent.change(screen.getAllByTestId('artifact-attack-range')[0]!, { target: { value: 'ranged' } });
+
+    fireEvent.click(screen.getByTestId('artifact-add-modifier'));
+    fireEvent.change(screen.getAllByTestId('artifact-target')[3]!, { target: { value: 'damage' } });
+    fireEvent.change(screen.getAllByTestId('artifact-mode')[3]!, { target: { value: 'resistance' } });
+    fireEvent.change(screen.getAllByTestId('artifact-damage-type')[0]!, { target: { value: 'fire' } });
+
+    fireEvent.click(screen.getByTestId('item-save'));
+
+    const item = importedItem();
+    expect(item).toMatchObject({
+      key: 'CUSTOM:Кольцо стража',
+      name: 'Кольцо стража',
+      source: 'CUSTOM',
+      rarity: 'legendary',
+      slot: 'ring',
+      description: 'Тёплое кольцо.',
+    });
+    expect(item.mechanics.effects?.[0]?.modifiers).toEqual([
+      { target: 'ac', mode: 'add', value: 2 },
+      { target: 'save', mode: 'add', value: 3, filter: { ability: 'dex' } },
+      { target: 'attack', mode: 'advantage', filter: { attackType: 'ranged', weapon: false } },
+      { target: 'damage', mode: 'resistance', filter: { damageType: 'fire' } },
+    ]);
+    expect(onClose).toHaveBeenCalled();
+  });
+
+  it('показывает ошибки валидации и не отправляет пустой предмет', () => {
+    const onClose = vi.fn();
+    render(<ItemConstructorModal initial={null} onClose={onClose} />);
+    fireEvent.click(screen.getByTestId('item-save'));
+    expect(screen.getByTestId('item-error')).toBeTruthy();
+    fireEvent.change(screen.getByTestId('item-name'), { target: { value: 'Пустышка' } });
+    fireEvent.click(screen.getByTestId('item-save'));
+    expect(screen.getByTestId('item-error')).toBeTruthy();
+    fireEvent.click(screen.getByTestId('artifact-add-modifier'));
+    fireEvent.change(screen.getByTestId('artifact-value'), { target: { value: 'xyz' } });
+    fireEvent.click(screen.getByTestId('item-save'));
+    expect(screen.getByTestId('item-error')).toBeTruthy();
+    expect(emitted.some((event) => event.event === 'customItem:import')).toBe(false);
+    expect(onClose).not.toHaveBeenCalled();
+  });
+
+  it('редактирует существующий предмет, сохраняя ключ', () => {
+    const existing: ItemDef = {
+      key: 'CUSTOM:Старый',
+      name: 'Старый',
+      source: 'CUSTOM',
+      rarity: 'uncommon',
+      slot: 'head',
+      description: 'Описание',
+      mechanics: {
+        effects: [{ modifiers: [{ target: 'ac', mode: 'add', value: 1 }] }],
+      },
+    };
+    render(<ItemConstructorModal initial={existing} onClose={vi.fn()} />);
+    expect(screen.getAllByTestId('artifact-modifier')).toHaveLength(1);
+    fireEvent.change(screen.getByTestId('item-name'), { target: { value: 'Новый' } });
+    fireEvent.click(screen.getByTestId('item-save'));
+    const item = importedItem();
+    expect(item.key).toBe('CUSTOM:Старый');
+    expect(item.name).toBe('Новый');
+    expect(item.description).toBe('Описание');
+  });
+});
+
+describe('ItemConstructorModal: зелья (тип potion)', () => {
+  const choosePotion = () => fireEvent.change(screen.getByTestId('item-kind'), { target: { value: 'potion' } });
+
+  it('создаёт зелье: вкладка potion, компоненты и customItem:import', () => {
+    const onClose = vi.fn();
+    render(<ItemConstructorModal initial={null} onClose={onClose} />);
+    choosePotion();
+    fireEvent.change(screen.getByTestId('item-name'), { target: { value: 'Огненный спринт' } });
+    fireEvent.change(screen.getByTestId('potion-add-component'), { target: { value: 'defense' } });
+    fireEvent.change(screen.getByTestId('potion-add-component'), { target: { value: 'tempHp' } });
+    fireEvent.click(screen.getByTestId('item-save'));
+
+    const item = importedItem();
+    expect(item.key).toBe('CUSTOM:Огненный спринт');
+    expect(item.consumable).toBe('potion');
+    expect(item.use?.effects).toHaveLength(2);
+    expect(item.use?.effects?.[0]?.modifiers?.[0]).toMatchObject({ mode: 'resistance', target: 'damage' });
+    expect(item.use?.effects?.[1]?.tempHp).toBe(10);
+    expect(onClose).toHaveBeenCalled();
+  });
+
+  it('валидация зелья: имя и хотя бы один эффект', () => {
+    render(<ItemConstructorModal initial={null} onClose={vi.fn()} />);
+    choosePotion();
+    fireEvent.click(screen.getByTestId('item-save'));
+    expect(screen.getByTestId('item-error')).toBeTruthy();
+    fireEvent.change(screen.getByTestId('item-name'), { target: { value: 'Без эффектов' } });
+    fireEvent.click(screen.getByTestId('item-save'));
+    expect(screen.getByTestId('item-error')).toBeTruthy();
+    expect(emitted.some((event) => event.event === 'customItem:import')).toBe(false);
+  });
+
+  it('редактирование зелья сохраняет ключ и описание', () => {
+    const existing: ItemDef = {
+      key: 'CUSTOM:Старое зелье',
+      name: 'Старое зелье',
+      source: 'CUSTOM',
+      rarity: 'rare',
+      consumable: 'potion',
+      description: 'Описание',
+      mechanics: {},
+      use: { cost: 'bonus', effects: [{ durationRounds: 600, tempHp: 5 }] },
+    };
+    render(<ItemConstructorModal initial={existing} onClose={vi.fn()} />);
+    expect((screen.getByTestId('item-kind') as HTMLSelectElement).value).toBe('potion');
+    expect(screen.getAllByTestId('potion-component')).toHaveLength(1);
+    fireEvent.change(screen.getByTestId('item-name'), { target: { value: 'Новое зелье' } });
+    fireEvent.click(screen.getByTestId('item-save'));
+    const item = importedItem();
+    expect(item.key).toBe('CUSTOM:Старое зелье');
+    expect(item.name).toBe('Новое зелье');
+    expect(item.description).toBe('Описание');
+  });
+
+  it('зелье: иммунитет и уязвимость к урону', () => {
+    render(<ItemConstructorModal initial={null} onClose={vi.fn()} />);
+    choosePotion();
+    fireEvent.change(screen.getByTestId('item-name'), { target: { value: 'Эликсир' } });
+    fireEvent.change(screen.getByTestId('potion-add-component'), { target: { value: 'defense' } });
+    fireEvent.change(screen.getByLabelText('Тип защиты'), { target: { value: 'immunity' } });
+    fireEvent.change(screen.getByLabelText('Тип урона'), { target: { value: 'cold' } });
+    fireEvent.change(screen.getByTestId('potion-add-component'), { target: { value: 'defense' } });
+    fireEvent.change(screen.getAllByLabelText('Тип защиты')[1]!, { target: { value: 'vulnerability' } });
+    fireEvent.change(screen.getAllByLabelText('Тип урона')[1]!, { target: { value: '' } });
+    fireEvent.click(screen.getByTestId('item-save'));
+    const item = importedItem();
+    expect(item.use?.effects?.[0]?.modifiers).toEqual([
+      { target: 'damage', mode: 'immunity', filter: { damageType: 'cold' } },
+    ]);
+    expect(item.use?.effects?.[1]?.modifiers).toEqual([{ target: 'damage', mode: 'vulnerability' }]);
+  });
+
+  it('зелье: единая длительность выравнивает эффекты и эффекты заклинаний', () => {
+    render(<ItemConstructorModal initial={null} onClose={vi.fn()} />);
+    choosePotion();
+    fireEvent.change(screen.getByTestId('item-name'), { target: { value: 'Долгое' } });
+    fireEvent.change(screen.getByTestId('potion-add-component'), { target: { value: 'tempHp' } });
+    fireEvent.change(screen.getByTestId('potion-add-component'), { target: { value: 'spell' } });
+    fireEvent.change(screen.getByTestId('potion-duration'), { target: { value: '15' } });
+    fireEvent.click(screen.getByTestId('item-save'));
+    const item = importedItem();
+    expect(item.use?.durationRounds).toBe(150);
+    expect(item.use?.effects?.[0]?.durationRounds).toBe(150);
+    expect(item.use?.spellEffects?.[0]?.durationRounds).toBe(150);
+  });
+
+  it('зелье: длительность берётся из минимальной у старого предмета', () => {
+    const existing: ItemDef = {
+      key: 'CUSTOM:Смесь',
+      name: 'Смесь',
+      source: 'CUSTOM',
+      rarity: 'rare',
+      consumable: 'potion',
+      description: '',
+      mechanics: {},
+      use: {
+        cost: 'action',
+        effects: [{ durationRounds: 600, tempHp: 5 }],
+        spellEffects: [{ spellKey: 'XPHB:Haste', durationRounds: 200 }],
+      },
+    };
+    render(<ItemConstructorModal initial={existing} onClose={vi.fn()} />);
+    expect((screen.getByTestId('potion-duration') as HTMLInputElement).value).toBe('20');
+    fireEvent.click(screen.getByTestId('item-save'));
+    const item = importedItem();
+    expect(item.use?.durationRounds).toBe(200);
+    expect(item.use?.effects?.[0]?.durationRounds).toBe(200);
+    expect(item.use?.spellEffects?.[0]?.durationRounds).toBe(200);
+  });
+});

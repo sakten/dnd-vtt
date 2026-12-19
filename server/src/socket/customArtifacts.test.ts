@@ -78,6 +78,7 @@ describe('кастомные предметы (артефакты): импорт
     bad({ mechanics: { effects: [] } });
     bad({ mechanics: { effects: [{ modifiers: [] }] } });
     bad({ mechanics: { effects: [{ modifiers: [{ target: 'attack', mode: 'add', value: 1, filter: { attackType: 'far' } }] }] } });
+    bad({ mechanics: { effects: [{ modifiers: [{ target: 'spellAttack', mode: 'add', value: 1 }] }] } });
     bad({ consumable: 'potion' });
     expect(room.customItems).toHaveLength(0);
 
