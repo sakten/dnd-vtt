@@ -5,6 +5,7 @@ import type { InventoryItem, ItemSlot } from '../domain/items';
 import { normalizeInventory, normalizeSheet } from '../normalize';
 import { attackRollParts } from './effects';
 import { hasFreeHand } from './hands';
+import { loadoutOf, weaponContextOf } from './loadout';
 import {
   effectiveAbilities,
   equippedItemEffects,
@@ -91,9 +92,9 @@ describe('передача предметов', () => {
 });
 
 describe('каталог предметов', () => {
-  it('134 предмета: 88 магических + 13 стандартной брони + 31 зелье + 2 гранаты, уникальные ключи и механика', () => {
-    expect(ITEMS).toHaveLength(134);
-    expect(new Set(ITEMS.map((item) => item.key)).size).toBe(134);
+  it('137 предметов: 91 магический + 13 стандартной брони + 31 зелье + 2 гранаты, уникальные ключи и механика', () => {
+    expect(ITEMS).toHaveLength(137);
+    expect(new Set(ITEMS.map((item) => item.key)).size).toBe(137);
     const slots: ItemSlot[] = [
       'head',
       'eyes',
@@ -111,7 +112,7 @@ describe('каталог предметов', () => {
     const potions = ITEMS.filter((item) => item.consumable === 'potion');
     expect(potions).toHaveLength(31);
     expect(ITEMS.filter((item) => item.standard)).toHaveLength(13);
-    expect(ITEMS.filter((item) => !item.consumable && !item.standard)).toHaveLength(88);
+    expect(ITEMS.filter((item) => !item.consumable && !item.standard)).toHaveLength(91);
     expect(potions.filter((item) => item.use?.heal)).toHaveLength(4);
     expect(
       potions.filter((item) => item.use?.effect?.modifiers?.some((m) => m.mode === 'resistance' && m.filter?.damageType))
@@ -160,6 +161,9 @@ describe('каталог предметов', () => {
         (mechanics.reactions?.length ?? 0) > 0 ||
         (item.activeActions?.length ?? 0) > 0 ||
         !!item.armor ||
+        !!item.weapon ||
+        (item.onHit?.length ?? 0) > 0 ||
+        (item.uses?.length ?? 0) > 0 ||
         item.byDesign === true;
       expect(hasEffect, item.key).toBe(true);
     }
@@ -508,6 +512,58 @@ describe('каталог предметов', () => {
       durationRounds: 600,
     });
     expect(itemByKey('missing')).toBeUndefined();
+  });
+
+  it('посохи-оружие: бонус weaponKey, магия, синтетическая атака и именованные использования', () => {
+    const specs = equippedItemEffects([{ id: 'st', key: 'XDMG:Staff of Striking', equipped: true, hand: 'right' }]);
+    expect(specs[0]!.effectDef.modifiers).toEqual(
+      expect.arrayContaining([
+        { target: 'attack', mode: 'add', value: 3, filter: { weapon: true, weaponKey: 'XPHB:Quarterstaff' } },
+        { target: 'damage', mode: 'add', value: 3, filter: { weapon: true, weaponKey: 'XPHB:Quarterstaff' } },
+      ])
+    );
+    expect(specs[0]!.effectDef.magicWeaponKeys).toEqual(['XPHB:Quarterstaff']);
+    const wither = equippedItemEffects([{ id: 'w', key: 'XDMG:Staff of Withering', equipped: true }])[0]!;
+    expect(wither.effectDef.magicWeaponKeys).toEqual(['XPHB:Quarterstaff']);
+    expect(wither.effectDef.modifiers ?? []).toEqual([]);
+
+    const sheet = normalizeSheet({
+      classes: [{ className: 'fighter', level: 5 }],
+      inventory: [{ id: 'st', key: 'XDMG:Staff of Striking', equipped: true }],
+    });
+    const loadout = loadoutOf({
+      attacks: sheet.attacks,
+      hands: sheet.hands,
+      inventory: sheet.inventory,
+      ...weaponContextOf(sheet),
+    });
+    expect(loadout.attacks.at(-1)).toMatchObject({
+      id: 'item-weapon:st',
+      name: 'Staff of Striking',
+      weaponKey: 'XPHB:Quarterstaff',
+      rangeType: 'melee',
+    });
+    // Если атака Quarterstaff уже есть в листе — синтетическая запись не добавляется.
+    const withQ = loadoutOf({
+      attacks: [weapon('q', 'XPHB:Quarterstaff')],
+      inventory: sheet.inventory,
+      ...weaponContextOf(sheet),
+    });
+    expect(withQ.attacks).toHaveLength(1);
+
+    const uses = autoResourceDefs([], mods(), undefined, undefined, [
+      { id: 'tl', key: 'XDMG:Staff of Thunder and Lightning', equipped: true },
+    ]).filter((d) => d.key.startsWith('item:tl:use:'));
+    expect(uses.map((d) => d.key)).toEqual([
+      'item:tl:use:lightning',
+      'item:tl:use:thunder',
+      'item:tl:use:thunder-lightning',
+      'item:tl:use:lightning-strike',
+      'item:tl:use:thunderclap',
+    ]);
+    expect(
+      autoResourceDefs([], mods(), undefined, undefined, [{ id: 'tl', key: 'XDMG:Staff of Thunder and Lightning' }])
+    ).toEqual([]);
   });
 
   it('ключи эффектов предметов и масштаб костей зарядами', () => {

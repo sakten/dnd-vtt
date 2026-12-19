@@ -1,0 +1,184 @@
+import type { AttackEntry, ItemDef, ItemOnHitDef, Token } from 'shared/domain';
+import {
+  findItemDef,
+  itemChargeKey,
+  itemEffectToAutomation,
+  itemUseKey,
+  restrictionsFor,
+  scaleItemDiceByCharges,
+} from 'shared/rules';
+import { controllerIdOfToken, hasResourceFor } from '../rooms';
+import type { Room } from '../roomTypes';
+import type { ConnCtx } from './context';
+import { applyEffectTo } from './effectsApply';
+import { pushSaveMessage } from './messages';
+import type { ChoiceRider } from './attackRiders';
+
+const ON_HIT_PREFIX = 'irider:';
+
+/** id варианта окна попадания: `irider:<itemId>:<riderId>[@<charges>]`. */
+export function itemOnHitOptionId(itemId: string, riderId: string, charges = 0): string {
+  return `${ON_HIT_PREFIX}${itemId}:${riderId}${charges > 0 ? `@${charges}` : ''}`;
+}
+
+export function parseItemOnHitOptionId(
+  id: string
+): { itemId: string; riderId: string; charges: number } | null {
+  if (!id.startsWith(ON_HIT_PREFIX)) return null;
+  const rest = id.slice(ON_HIT_PREFIX.length);
+  const colon = rest.indexOf(':');
+  if (colon <= 0 || colon >= rest.length - 1) return null;
+  const itemId = rest.slice(0, colon);
+  const tail = rest.slice(colon + 1);
+  const at = tail.lastIndexOf('@');
+  const riderId = at > 0 ? tail.slice(0, at) : tail;
+  const parsed = at > 0 ? Number(tail.slice(at + 1)) : 0;
+  const charges = Number.isFinite(parsed) && parsed > 0 ? Math.round(parsed) : 0;
+  return { itemId, riderId, charges };
+}
+
+function optionName(base: string, rider: ItemOnHitDef, n: number): string {
+  const parts: string[] = [];
+  if (rider.damage) {
+    const dice = rider.damage.perCharge ? scaleItemDiceByCharges(rider.damage.dice, n) : rider.damage.dice;
+    parts.push(`+${dice} ${rider.damage.damageType}`);
+  }
+  if (rider.save) parts.push(`${rider.save.ability.toUpperCase()} ${rider.save.dc}`);
+  if (rider.bonusAction) parts.push('bonus action');
+  return parts.length ? `${base} (${parts.join(', ')})` : base;
+}
+
+function bonusActionAvailable(
+  ctx: ConnCtx,
+  room: Room,
+  mapId: string | null,
+  token: Token
+): boolean {
+  if (!mapId) return true;
+  const combat = ctx.manager.combatOf(room, mapId);
+  if (!combat?.active) return true;
+  const turn = ctx.manager.turnForToken(room, mapId, token);
+  if (!turn || turn.bonusActionUsed) return false;
+  return !restrictionsFor(token.conditions, token.effects).noBonus;
+}
+
+function itemDefOnHit(room: Room, key: string): ItemDef | undefined {
+  return findItemDef(key, room.customItems);
+}
+
+/**
+ * Варианты райдеров попадания предметом в руке (Staff of Striking/Withering/Thunder and Lightning).
+ * Атака должна идти оружием с тем же `weaponKey`, что у предмета (`XPHB:Quarterstaff`).
+ */
+export function availableItemOnHitOptions(
+  ctx: ConnCtx,
+  room: Room,
+  attacker: Token,
+  attack?: AttackEntry
+): ChoiceRider[] {
+  if (!attack?.weaponKey) return [];
+  const cid = controllerIdOfToken(room, attacker);
+  const sheet = cid ? room.sheets[cid] : undefined;
+  if (!cid || !sheet) return [];
+  const mapId = ctx.manager.locateToken(room, attacker.id)?.mapId ?? null;
+  const out: ChoiceRider[] = [];
+  for (const item of sheet.inventory ?? []) {
+    if (!item.equipped || !item.hand) continue;
+    const def = itemDefOnHit(room, item.key);
+    if (!def?.weapon || def.weapon.weaponKey !== attack.weaponKey || !def.onHit?.length) continue;
+    for (const rider of def.onHit) {
+      const base = rider.name ?? def.name;
+      if (rider.charges?.length) {
+        for (const n of rider.charges) {
+          if (!hasResourceFor(room, cid, itemChargeKey(item.id), n)) continue;
+          out.push({
+            id: itemOnHitOptionId(item.id, rider.id, n),
+            name: optionName(base, rider, n),
+            resourceKey: itemChargeKey(item.id),
+            resourceAmount: n,
+          });
+        }
+        continue;
+      }
+      if (rider.bonusAction && !bonusActionAvailable(ctx, room, mapId, attacker)) continue;
+      const key = rider.use ? itemUseKey(item.id, rider.use) : undefined;
+      if (key && !hasResourceFor(room, cid, key, 1)) continue;
+      out.push({
+        id: itemOnHitOptionId(item.id, rider.id),
+        name: optionName(base, rider, 1),
+        ...(key ? { resourceKey: key, resourceAmount: 1 } : {}),
+      });
+    }
+  }
+  return out;
+}
+
+/** Применяет выбранные в окне попадания райдеры предметов: оплата, доп. урон, спас/эффект. */
+export function applyItemOnHitRiders(
+  ctx: ConnCtx,
+  room: Room,
+  mapId: string,
+  attacker: Token,
+  target: Token | null | undefined,
+  activated: string[] | undefined
+): { parts: string[]; notes: string[] } {
+  const parts: string[] = [];
+  const notes: string[] = [];
+  const ids = (activated ?? []).filter((id) => id.startsWith(ON_HIT_PREFIX));
+  if (!ids.length) return { parts, notes };
+  const cid = controllerIdOfToken(room, attacker);
+  const sheet = cid ? room.sheets[cid] : undefined;
+  if (!cid || !sheet) return { parts, notes };
+  for (const raw of ids) {
+    const parsed = parseItemOnHitOptionId(raw);
+    if (!parsed) continue;
+    const item = sheet.inventory?.find((entry) => entry.id === parsed.itemId && entry.equipped && entry.hand);
+    const def = item ? itemDefOnHit(room, item.key) : undefined;
+    const rider = def?.onHit?.find((entry) => entry.id === parsed.riderId);
+    if (!item || !def || !rider) continue;
+    const n = rider.charges?.length ? parsed.charges : 1;
+    if (rider.charges?.length && (!n || !rider.charges.includes(n))) continue;
+    const base = rider.name ?? def.name;
+    const note = optionName(base, rider, n);
+    // Проверки оплаты до списания (окно попадания заморожено, но проверяем явно).
+    const chargeKey = rider.charges?.length ? itemChargeKey(item.id) : undefined;
+    if (chargeKey && !hasResourceFor(room, cid, chargeKey, n)) continue;
+    const useKey = rider.use ? itemUseKey(item.id, rider.use) : undefined;
+    if (useKey && !hasResourceFor(room, cid, useKey, 1)) continue;
+    if (rider.bonusAction && !bonusActionAvailable(ctx, room, mapId, attacker)) continue;
+    if (chargeKey) {
+      ctx.manager.spendResource(room, cid, chargeKey, n);
+      ctx.emitResources(room, cid);
+    }
+    if (useKey) {
+      ctx.manager.spendResource(room, cid, useKey, 1);
+      ctx.emitResources(room, cid);
+    }
+    if (rider.bonusAction) {
+      ctx.manager.spendSlot(room, mapId, attacker, 'bonus');
+      ctx.syncCombat(room, mapId);
+    }
+    if (rider.damage) {
+      const dice = rider.damage.perCharge ? scaleItemDiceByCharges(rider.damage.dice, n) : rider.damage.dice;
+      parts.push(`${dice}${rider.damage.damageType}`);
+    }
+    notes.push(`${attacker.name}: ${note}`);
+    if (rider.save && target) {
+      const { roll, success } = ctx.manager.rollSave(room, target, rider.save.ability, rider.save.dc, {
+        conditionsAutoFail: true,
+      });
+      pushSaveMessage(ctx, room, { author: attacker.name, subject: `${base} · ${target.name}`, roll, success });
+      if (!success) {
+        applyEffectTo(ctx, room, {
+          sourceKey: `item:${item.id}:onHit:${rider.id}`,
+          sourceId: attacker.id,
+          mapId,
+          target,
+          effectDef: itemEffectToAutomation(rider.save.onFail.name ?? def.name, rider.save.onFail),
+        });
+        ctx.emitToken(room, 'token:update', mapId, target);
+      }
+    }
+  }
+  return { parts, notes };
+}

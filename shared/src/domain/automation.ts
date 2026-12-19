@@ -188,6 +188,8 @@ export interface AutomationEffect {
   triggers?: TriggerInstance[];
   /** Оружейные атаки носителя считаются магическими (Magic Weapon). */
   magicWeapon?: boolean;
+  /** Магическими считаются только атаки этими ключами оружия (посох-оружие предмета). */
+  magicWeaponKeys?: string[];
   /**
    * Броски атаки и урона оружием считаются от этой характеристики вместо
    * Силы/Ловкости (Пение клинка: заклинательная характеристика).
@@ -286,6 +288,7 @@ export function effectFieldsFromDef(def: AutomationEffect): Partial<EffectInstan
     breakRange: def.breakRange ? { feet: def.breakRange.feet, from: 'source' } : undefined,
     triggers: def.triggers ? cloneTriggers(def.triggers) : undefined,
     magicWeapon: def.magicWeapon,
+    magicWeaponKeys: def.magicWeaponKeys ? [...def.magicWeaponKeys] : undefined,
     attackAbility: def.attackAbility,
     weaponOverride: def.weaponOverride
       ? { ...def.weaponOverride, weapons: [...def.weaponOverride.weapons] }

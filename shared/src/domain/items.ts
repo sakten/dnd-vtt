@@ -57,6 +57,51 @@ export type ItemEffectDef = Omit<AutomationEffect, 'name' | 'duration' | 'modifi
   modifiers?: Omit<Modifier, 'id'>[];
 };
 
+/** Предмет — магическое оружие (посох как Quarterstaff): база оружия и бонусы к нему. */
+export interface ItemWeaponDef {
+  /** Ключ оружия справочника (`XPHB:Quarterstaff`). */
+  weaponKey: string;
+  /** Бонус к броскам атаки и урона этим оружием. */
+  bonus?: number;
+  /** Атаки этим оружием считаются магическими. */
+  magic?: boolean;
+}
+
+/** Именованное использование предмета с восстановлением на отдыхе (`1/рассвет`). */
+export interface ItemUseSlotDef {
+  id: string;
+  name?: string;
+  /** Максимум использований (по умолчанию 1). */
+  max?: number;
+  /** Сброс: долгий отдых (по умолчанию) или короткий. */
+  reset?: 'short' | 'long';
+}
+
+/** Спасбросок при попадании предметом и эффект при провале. */
+export interface ItemOnHitSaveDef {
+  ability: AbilityKey;
+  dc: number;
+  /** Эффект на цель при провале (формат `AutomationEffect`). */
+  onFail: ItemEffectDef;
+}
+
+/** Райдер попадания предметом (Staff of Striking/Withering/Thunder and Lightning). */
+export interface ItemOnHitDef {
+  id: string;
+  /** Подпись варианта (по умолчанию имя предмета). */
+  name?: string;
+  /** Допустимые траты зарядов предмета (1–3); пусто — без зарядов. */
+  charges?: number[];
+  /** Ссылка на использование из `ItemDef.uses` (1/рассвет). */
+  use?: string;
+  /** Доп. урон; `perCharge` — за каждый потраченный заряд. */
+  damage?: { dice: string; damageType: string; perCharge?: boolean };
+  /** Спасбросок после попадания. */
+  save?: ItemOnHitSaveDef;
+  /** Требует бонусное действие (Thunder and Lightning). */
+  bonusAction?: boolean;
+}
+
 /** Декларативная реакция предмета (пока надет). */
 export type ItemReactionDef =
   /** Провал спасброска характеристики → преуспеть вместо этого (Кольцо уклонения). */
@@ -90,6 +135,8 @@ export interface ItemActiveActionDef {
   labelKey?: string;
   /** Ключ заклинания каталога; пусто — встроенный эффект/автоматизация. */
   spellKey?: string;
+  /** Использование раз в отдых из `ItemDef.uses` вместо зарядов. */
+  use?: string;
   cost: Extract<ActionCost, 'action' | 'bonus' | 'free'>;
   /** Допустимые траты зарядов (например [1, 2, 3] — апкаст); пусто — без зарядов. */
   charges?: number[];
@@ -210,6 +257,12 @@ export interface ItemDef {
   charges?: number;
   /** Активные действия предмета (жезлы, кольца с заклинаниями). */
   activeActions?: ItemActiveActionDef[];
+  /** Именованные использования 1/отдых (Staff of Thunder and Lightning и подобные). */
+  uses?: ItemUseSlotDef[];
+  /** Предмет как оружие (посохи: Quarterstaff с бонусом/магией). */
+  weapon?: ItemWeaponDef;
+  /** Райдеры попадания этим оружием (трата зарядов/использований). */
+  onHit?: ItemOnHitDef[];
   /** Применение расходника. */
   use?: ItemUseDef;
   /** Цвет жидкости зелья конструктора (`#rrggbb`). */

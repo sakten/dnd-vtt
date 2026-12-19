@@ -384,6 +384,14 @@ export function normalizeEffects(raw: unknown): EffectInstance[] {
     if (e.consumeOnSourceAttack === true) effect.consumeOnSourceAttack = true;
     if (e.consumeOnSave === true) effect.consumeOnSave = true;
     if (e.magicWeapon === true) effect.magicWeapon = true;
+    if (Array.isArray(e.magicWeaponKeys)) {
+      const keys = [
+        ...new Set(
+          e.magicWeaponKeys.filter((key): key is string => typeof key === 'string' && !!key.trim()).map((key) => key.trim())
+        ),
+      ].slice(0, 8);
+      if (keys.length) effect.magicWeaponKeys = keys;
+    }
     if (isAbilityKey(e.attackAbility)) effect.attackAbility = e.attackAbility;
     if (e.weaponOverride && typeof e.weaponOverride === 'object') {
       const o = e.weaponOverride as { weapons?: unknown; dice?: unknown; damageType?: unknown; abilityMod?: unknown };

@@ -26,6 +26,7 @@ import {
   findItemDef,
   itemChargeKey,
   itemQty,
+  itemUseKey,
   LARGE_FORM_ACTION,
   LARGE_FORM_END_ACTION,
   loadoutOf,
@@ -269,9 +270,11 @@ export function useActionContext(): ActionContext | null {
             source: 'basic',
             costs: [action.cost],
             ...(action.automation?.targeting ? { targeting: action.automation.targeting } : {}),
-            ...(action.charges?.length
-              ? { resourceKey: itemChargeKey(item.id), resourceAmount: Math.min(...action.charges) }
-              : {}),
+            ...(action.use
+              ? { resourceKey: itemUseKey(item.id, action.use), resourceAmount: 1 }
+              : action.charges?.length
+                ? { resourceKey: itemChargeKey(item.id), resourceAmount: Math.min(...action.charges) }
+                : {}),
           });
         }
       }

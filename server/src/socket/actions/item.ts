@@ -3,6 +3,7 @@ import {
   abilityMod,
   gridOfMap,
   type ActionCost,
+  type AreaSpec,
   type AutomationDef,
   type AutomationEffect,
   type CharacterSheet,
@@ -25,6 +26,7 @@ import {
   itemEffectToAutomation,
   itemQty,
   itemUseEffectDefs,
+  itemUseKey,
   itemUseEffectToAutomation,
   itemUseSpellEffectDefs,
   parseItemActionKey,
@@ -432,11 +434,24 @@ export function useItemAction(ctx: ConnCtx, args: ItemActionInput): void {
     }
     charges = requested;
   }
+  if (action.use) {
+    if (!def.uses?.some((entry) => entry.id === action.use)) {
+      fail(ctx, 'itemUnavailable');
+      return;
+    }
+    if (!ctx.manager.hasResource(room, playerId, itemUseKey(item.id, action.use), 1)) {
+      fail(ctx, 'itemNoCharges');
+      return;
+    }
+  }
 
   // Собираем и валидируем заклинание/эффект до траты слота действия.
   let spell: ReturnType<typeof findSpell> | undefined;
   let input: ReturnType<typeof collectSpellCast> | undefined;
   let automationTarget: Token | undefined;
+  let automationArea:
+    | { area: AreaSpec; origin: { x: number; y: number }; direction: { x: number; y: number } | null }
+    | undefined;
   if (action.spellKey) {
     spell = findSpell(action.spellKey, room);
     if (!spell) {
@@ -492,25 +507,51 @@ export function useItemAction(ctx: ConnCtx, args: ItemActionInput): void {
       return;
     }
   } else if (action.automation) {
-    // Встроенная автоматизация (Кольцо барана): цель по `targeting` — существо.
-    if (action.automation.targeting?.kind !== 'creature') {
+    const targeting = action.automation.targeting;
+    if (targeting?.kind === 'creature') {
+      // Встроенная автоматизация (Кольцо барана, Wand of Paralysis): цель — существо.
+      const targetId = targetIds[0];
+      const target = targetId ? ctx.manager.findToken(room, mapId, targetId) : undefined;
+      if (!target || target.id === token.id || isBanished(target)) {
+        fail(ctx, 'spellNoTarget');
+        return;
+      }
+      const issue = validateCreatureTargets(room, mapId, token, [target], {
+        rangeFeet: targeting.range ?? 60,
+      });
+      if (issue) {
+        fail(ctx, issue.code, issue.params);
+        return;
+      }
+      automationTarget = target;
+    } else if (targeting?.kind === 'area' && targeting.area) {
+      const area = targeting.area;
+      const directional = area.shape === 'line' || area.shape === 'cone';
+      const originPt = directional ? { x: token.x, y: token.y } : origin;
+      if (!originPt || !Number.isFinite(originPt.x) || !Number.isFinite(originPt.y)) {
+        fail(ctx, 'noAreaPoint');
+        return;
+      }
+      if (directional && (!direction || !Number.isFinite(direction.x) || !Number.isFinite(direction.y))) {
+        fail(ctx, 'noAreaPoint');
+        return;
+      }
+      if (!directional) {
+        const map = ctx.manager.findMap(room, mapId);
+        const grid = map ? gridOfMap(map, room.scene.grid) : null;
+        const feet = grid ? (Math.hypot(originPt.x - token.x, originPt.y - token.y) / grid.size) * 5 : 0;
+        if (targeting.range !== undefined && feet > targeting.range) {
+          fail(ctx, 'outOfRange', { feet: Math.round(feet) });
+          return;
+        }
+      }
+      automationArea = { area, origin: originPt, direction: direction ?? null };
+    } else if (targeting?.kind === 'self') {
+      // Без выбора цели: эманация от себя / autoTargets (Thunderclap).
+    } else {
       fail(ctx, 'itemUnavailable');
       return;
     }
-    const targetId = targetIds[0];
-    const target = targetId ? ctx.manager.findToken(room, mapId, targetId) : undefined;
-    if (!target || target.id === token.id || isBanished(target)) {
-      fail(ctx, 'spellNoTarget');
-      return;
-    }
-    const issue = validateCreatureTargets(room, mapId, token, [target], {
-      rangeFeet: action.automation.targeting.range ?? 60,
-    });
-    if (issue) {
-      fail(ctx, issue.code, issue.params);
-      return;
-    }
-    automationTarget = target;
   } else if (action.utility === 'restoreSpellSlot') {
     if (!canRestoreSpellSlot(room.resources[playerId])) {
       fail(ctx, 'noExpendedSlots');
@@ -544,6 +585,11 @@ export function useItemAction(ctx: ConnCtx, args: ItemActionInput): void {
     ctx.emitResources(room, playerId);
     if (ctx.actingPlayerId === playerId && ctx.playerId) ctx.emitResources(room, ctx.playerId);
   }
+  if (action.use) {
+    ctx.manager.spendResource(room, playerId, itemUseKey(item.id, action.use), 1);
+    ctx.emitResources(room, playerId);
+    if (ctx.actingPlayerId === playerId && ctx.playerId) ctx.emitResources(room, ctx.playerId);
+  }
 
   if (input && spell) {
     const result = resolveSpellCastWithReactions(ctx, input);
@@ -551,7 +597,7 @@ export function useItemAction(ctx: ConnCtx, args: ItemActionInput): void {
     return;
   }
 
-  if (action.automation && automationTarget) {
+  if (action.automation) {
     // Встроенная автоматизация: шаблон AutomationDef + масштаб урона/толчка от потраченных зарядов.
     const { damagePerCharge, forceFeetPerCharge, attackAbility, ...template } = structuredClone(action.automation);
     const automationDef: AutomationDef = { key: `${def.key}:${action.id}`, name: def.name, ...template };
@@ -584,13 +630,28 @@ export function useItemAction(ctx: ConnCtx, args: ItemActionInput): void {
         attack: Math.round(action.attack ?? prof + mod),
       };
     }
+    const targets = automationTarget
+      ? [automationTarget]
+      : automationArea
+        ? areaTokens(ctx, room, mapId, automationArea.area, automationArea.origin, {
+            direction: automationArea.direction,
+            excludeId: token.id,
+          })
+        : [];
     executeAutomation(ctx, {
       caster: token,
       mapId,
       def: automationDef,
-      targets: [automationTarget],
+      targets,
       stats,
       author,
+      ...(automationArea
+        ? {
+            origin: automationArea.origin,
+            ...(automationArea.direction ? { direction: automationArea.direction } : {}),
+            area: automationArea.area,
+          }
+        : {}),
     });
     ctx.syncCombat(room, mapId);
     return;

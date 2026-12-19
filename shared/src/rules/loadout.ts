@@ -6,8 +6,8 @@ import type { InventoryItem } from '../domain/items';
 import type { CharacterSheet, ClassLevel, SheetHands } from '../domain/sheet';
 import type { AttackEntry } from '../domain/token';
 import { proficiencyBonus } from './classes';
-import { handAttackOf, rightGrip, type HandKey } from './hands';
-import { effectiveAbilities } from './items';
+import { handAttackOf, handOccupied, isTwoHandedAttack, rightGrip, type HandKey } from './hands';
+import { effectiveAbilities, itemByKey } from './items';
 import { kenseiWeaponKeyOf } from './kensei';
 import { d20Expr, d20WithBonus } from './sheet';
 import { sheetProficiencyExpr } from './spellLimits';
@@ -135,7 +135,9 @@ export function loadoutOf(input: LoadoutInput): ActorLoadout {
         (attack.weaponKey === kenseiKey || isMonkWeapon(weaponByKey(attack.weaponKey)))
     );
   const hasAuto = attacks.some((a) => a.manualHit === false || a.manualDamage === false);
-  if (!hasOverrides && !blades.length && !hasMonk && !attackAbility && !hasAuto) {
+  // Предмет-оружие в руке (посох как Quarterstaff): своя атака, если в листе нет такой же.
+  const itemWeapons = itemWeaponEntries(input, context, attacks, effects);
+  if (!hasOverrides && !blades.length && !hasMonk && !attackAbility && !hasAuto && !itemWeapons.length) {
     return { attacks, hands: input.hands, context };
   }
   let mapped = hasAuto ? attacks.map(refreshAuto) : attacks;
@@ -148,12 +150,44 @@ export function loadoutOf(input: LoadoutInput): ActorLoadout {
   if (hasOverrides) mapped = mapped.map((attack) => applyWeaponOverrides(attack, effects, context));
   const extra = blades.flatMap((effect) => shadowBladeEntries(effect, context));
   let result = extra.length ? [...mapped, ...extra] : mapped;
+  if (itemWeapons.length) result = [...result, ...itemWeapons];
   // Пение клинка (Bladework): атака и урон оружием — от заклинательной характеристики.
   if (attackAbility) result = result.map((attack) => applyAttackAbilityOverride(attack, effects, context));
   // Клинок тени занимает правую руку вместо оружия; после конца эффекта руки возвращаются.
   const activeBlade = blades.find((e) => e.shadowBlade?.inHand);
   const hands = activeBlade ? { ...input.hands, right: `${SHADOW_BLADE_PREFIX}${activeBlade.id}` } : input.hands;
   return { attacks: result, hands, context };
+}
+
+/**
+ * Синтетические атаки предметов-оружий в руке (посох как Quarterstaff). Если в листе
+ * уже есть атака с тем же `weaponKey`, она усиливается пассивными модификаторами
+ * предмета (атака/урон с `filter.weaponKey`) — отдельная запись не нужна.
+ */
+function itemWeaponEntries(
+  input: LoadoutInput,
+  context: WeaponContext,
+  attacks: AttackEntry[],
+  effects: EffectInstance[]
+): AttackEntry[] {
+  const out: AttackEntry[] = [];
+  for (const item of input.inventory ?? []) {
+    if (!item.equipped || !item.hand) continue;
+    const def = itemByKey(item.key);
+    const spec = def?.weapon;
+    if (!def || !spec) continue;
+    if (attacks.some((attack) => attack.weaponKey === spec.weaponKey)) continue;
+    const weapon = weaponByKey(spec.weaponKey);
+    if (!weapon) continue;
+    const other: HandKey = item.hand === 'right' ? 'left' : 'right';
+    const otherOccupied =
+      handOccupied(attacks, input.hands, other, input.inventory, effects) ||
+      (other === 'left' && isTwoHandedAttack(handAttackOf(attacks, input.hands, 'right')));
+    const versatile = weapon.properties.includes('V');
+    const base = weaponAttackEntry(weapon, context, versatile ? { grip: otherOccupied ? '1h' : '2h' } : {});
+    out.push({ ...base, id: `item-weapon:${item.id}`, name: def.name });
+  }
+  return out;
 }
 
 /**

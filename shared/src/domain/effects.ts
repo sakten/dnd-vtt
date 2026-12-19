@@ -83,6 +83,8 @@ export interface ModifierFilter {
   sourceOnly?: boolean;
   /** Только броски атак оружием (не заклинаниями). */
   weapon?: boolean;
+  /** Только атаки этим оружием (ключ справочника, `XPHB:Quarterstaff`). */
+  weaponKey?: string;
   /** Безоружный удар (Divine Favor/Magic Weapon: `false` — только оружие в руках). */
   unarmed?: boolean;
   /** Спасбросок против набора состояний: совпадение с любым из списка (Protection from Poison, Aura of Purity). */
@@ -358,6 +360,8 @@ export interface EffectInstance {
   triggers?: TriggerInstance[];
   /** Оружейные атаки носителя считаются магическими (Magic Weapon). */
   magicWeapon?: boolean;
+  /** Магическими считаются только атаки этими ключами оружия (посох-оружие предмета). */
+  magicWeaponKeys?: string[];
   /**
    * Броски атаки и урона оружием считаются от этой характеристики вместо
    * Силы/Ловкости (Пение клинка: заклинательная характеристика).

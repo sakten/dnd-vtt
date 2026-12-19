@@ -42,7 +42,7 @@ const HASHES = {
   subclassSpells: '0538db9846fc0bec',
   features: 'd78e880ad9f8c0c4',
   weapons: '7910a91430bd729f',
-  items: '6c13c25bee73b73c',
+  items: '0d589af9475af79c',
   feats: 'cb87367a9f7e75e5',
   bestiary: 'b1692a1f409a3026',
   invocations: '7efff7e520cc92ad',
@@ -331,6 +331,7 @@ describe('снимок данных', () => {
                 magical?: boolean;
                 direction?: string;
                 weapon?: boolean;
+                weaponKey?: string;
                 attackType?: string;
               };
             }[];
@@ -348,11 +349,27 @@ describe('снимок данных', () => {
         byDesign?: boolean;
         standard?: boolean;
         armor?: { category: string; baseAc: number; dexMax?: number; strength?: number; stealthDisadvantage?: boolean };
+        weapon?: { weaponKey: string; bonus?: number; magic?: boolean };
+        uses?: { id: string; name?: string; max?: number; reset?: string }[];
+        onHit?: {
+          id: string;
+          name?: string;
+          charges?: number[];
+          use?: string;
+          damage?: { dice: string; damageType: string; perCharge?: boolean };
+          save?: {
+            ability: string;
+            dc: number;
+            onFail: { duration?: { type: string; rounds?: number }; conditions?: string[] };
+          };
+          bonusAction?: boolean;
+        }[];
         activeActions?: {
           id: string;
           labelKey?: string;
           spellKey?: string;
           utility?: string;
+          use?: string;
           cost: string;
           charges?: number[];
           baseCharges?: number;
@@ -372,6 +389,7 @@ describe('снимок данных', () => {
             resolution: string;
             attack?: { rangeType?: string };
             attackAbility?: string;
+            save?: { ability: string; half?: boolean };
             damage?: { dice?: string; types?: string[] };
             force?: {
               kind: string;
@@ -379,7 +397,19 @@ describe('снимок данных', () => {
               prone?: boolean;
               proneIfSizeAtMostSource?: boolean;
             };
-            targeting?: { kind: string; range?: number };
+            effects?: {
+              name?: string;
+              duration?: { type: string; ability?: string; rounds?: number; timing?: string };
+              conditions?: string[];
+              to?: string;
+              modifiers?: unknown[];
+            }[];
+            autoTargets?: { feet: number; side: string };
+            targeting?: {
+              kind: string;
+              range?: number;
+              area?: { shape: string; size: number; width?: number };
+            };
             damagePerCharge?: boolean;
             forceFeetPerCharge?: boolean;
           };
@@ -421,7 +451,7 @@ describe('снимок данных', () => {
       }[];
     };
     expect(data.items.length).toBe(data.count);
-    expect(data.count).toBe(134);
+    expect(data.count).toBe(137);
     const slots = new Set(['head', 'eyes', 'neck', 'cloak', 'hands', 'feet', 'belt', 'ring', 'held', 'trinket', 'armor', 'shield']);
     const rarities = new Set(['common', 'uncommon', 'rare', 'very rare', 'legendary', 'artifact']);
     const targets = new Set(['attack', 'ac', 'save', 'check', 'damage', 'spellAttack', 'spellDc', 'initiative']);
@@ -529,8 +559,60 @@ describe('снимок данных', () => {
         (item.mechanics.reactions?.length ?? 0) > 0 ||
         (item.activeActions?.length ?? 0) > 0 ||
         !!item.armor ||
+        !!item.weapon ||
+        (item.onHit?.length ?? 0) > 0 ||
+        (item.uses?.length ?? 0) > 0 ||
         item.byDesign === true;
       if (!hasEffect) bad.push(`${item.key}: нет механики`);
+      const useIds = new Set<string>();
+      for (const use of item.uses ?? []) {
+        if (!use.id || useIds.has(use.id)) bad.push(`${item.key}: id использования ${use.id}`);
+        useIds.add(use.id);
+        if (use.max !== undefined && !(Number.isInteger(use.max) && use.max > 0)) {
+          bad.push(`${item.key}: максимум использования ${use.id}`);
+        }
+        if (use.reset !== undefined && use.reset !== 'short' && use.reset !== 'long') {
+          bad.push(`${item.key}: сброс использования ${use.id}`);
+        }
+      }
+      if (item.weapon) {
+        if (!item.weapon.weaponKey) bad.push(`${item.key}: weaponKey оружия`);
+        if (item.weapon.bonus !== undefined && !Number.isInteger(item.weapon.bonus)) {
+          bad.push(`${item.key}: бонус оружия`);
+        }
+        if (item.weapon.magic !== undefined && typeof item.weapon.magic !== 'boolean') {
+          bad.push(`${item.key}: магия оружия`);
+        }
+      }
+      const onHitIds = new Set<string>();
+      for (const rider of item.onHit ?? []) {
+        if (!rider.id || onHitIds.has(rider.id)) bad.push(`${item.key}: id райдера ${rider.id}`);
+        onHitIds.add(rider.id);
+        const costCount = (rider.charges?.length ? 1 : 0) + (rider.use ? 1 : 0);
+        if (costCount !== 1) bad.push(`${item.key}: райдер ${rider.id} — одна стоимость`);
+        if (rider.charges && !rider.charges.every((n) => Number.isInteger(n) && n > 0)) {
+          bad.push(`${item.key}: заряды райдера ${rider.id}`);
+        }
+        if (rider.use && !useIds.has(rider.use)) bad.push(`${item.key}: использование райдера ${rider.use}`);
+        if (!rider.damage && !rider.save) bad.push(`${item.key}: райдер ${rider.id} без эффекта`);
+        if (rider.damage) {
+          if (!rider.damage.dice) bad.push(`${item.key}: кости райдера ${rider.id}`);
+          if (!DAMAGE_KEYS.has(rider.damage.damageType)) {
+            bad.push(`${item.key}: тип урона райдера ${rider.damage.damageType}`);
+          }
+        }
+        if (rider.save) {
+          if (!ABILITIES.has(rider.save.ability) || !(rider.save.dc > 0)) {
+            bad.push(`${item.key}: спас райдера ${rider.id}`);
+          }
+          if (!rider.save.onFail?.duration) bad.push(`${item.key}: эффект провала райдера ${rider.id}`);
+          for (const condition of rider.save.onFail?.conditions ?? []) {
+            if (!CONDITION_KEYS.includes(condition as (typeof CONDITION_KEYS)[number])) {
+              bad.push(`${item.key}: состояние райдера ${condition}`);
+            }
+          }
+        }
+      }
       for (const effect of effects) {
         for (const trigger of effect.triggers ?? []) {
           if (trigger.on !== 'damaged' || !trigger.reduce?.dice) {
@@ -578,6 +660,8 @@ describe('снимок данных', () => {
         if (!action.id) bad.push(`${item.key}: действие без id`);
         if (!['action', 'bonus', 'free'].includes(action.cost)) bad.push(`${item.key}: стоимость ${action.cost}`);
         if (action.charges && !action.charges.every((n) => n > 0)) bad.push(`${item.key}: заряды`);
+        if (action.use && !useIds.has(action.use)) bad.push(`${item.key}: использование действия ${action.use}`);
+        if (action.use && action.charges?.length) bad.push(`${item.key}: действие ${action.id} — и заряды, и использование`);
         if (action.baseCharges !== undefined) {
           if (!(action.baseCharges > 0) || !action.charges?.includes(action.baseCharges)) {
             bad.push(`${item.key}: базовая стоимость зарядов`);
@@ -625,11 +709,34 @@ describe('снимок данных', () => {
         if (action.automation) {
           const auto = action.automation;
           if (!auto.resolution) bad.push(`${item.key}: автоматизация без resolution`);
-          if (auto.targeting?.kind !== 'creature' || !((auto.targeting.range ?? 0) > 0)) {
-            bad.push(`${item.key}: автоматизация — цель/дальность`);
+          const tgt = auto.targeting;
+          if (!tgt || !['creature', 'self', 'area'].includes(tgt.kind)) {
+            bad.push(`${item.key}: автоматизация — цель`);
+          } else if (tgt.kind !== 'self' && !((tgt.range ?? 0) > 0)) {
+            bad.push(`${item.key}: автоматизация — дальность`);
+          }
+          if (tgt?.kind === 'area' && (!tgt.area || !AREA_SHAPES.has(tgt.area.shape) || !(tgt.area.size > 0))) {
+            bad.push(`${item.key}: автоматизация — область`);
           }
           if (auto.attackAbility !== undefined && !ABILITIES.has(auto.attackAbility)) {
             bad.push(`${item.key}: характеристика атаки предмета ${auto.attackAbility}`);
+          }
+          if (auto.save && !ABILITIES.has(auto.save.ability)) bad.push(`${item.key}: спас автоматизации`);
+          if (auto.autoTargets && !(auto.autoTargets.feet > 0)) bad.push(`${item.key}: autoTargets`);
+          for (const effect of auto.effects ?? []) {
+            for (const condition of effect.conditions ?? []) {
+              if (!CONDITION_KEYS.includes(condition as (typeof CONDITION_KEYS)[number])) {
+                bad.push(`${item.key}: состояние автоматизации ${condition}`);
+              }
+            }
+            if (effect.duration?.type === 'untilSave') {
+              if (!effect.duration.ability || !ABILITIES.has(effect.duration.ability)) {
+                bad.push(`${item.key}: спас длительности автоматизации`);
+              }
+            }
+            if (effect.duration?.type === 'rounds' && !((effect.duration.rounds ?? 0) > 0)) {
+              bad.push(`${item.key}: длительность эффекта автоматизации`);
+            }
           }
           if (auto.damagePerCharge && !auto.damage?.dice) bad.push(`${item.key}: damagePerCharge без урона`);
           if (auto.forceFeetPerCharge && !auto.force?.feet) bad.push(`${item.key}: forceFeetPerCharge без толчка`);

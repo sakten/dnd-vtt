@@ -635,7 +635,19 @@ export default function ActionPanel() {
           setItemChargePick({ action: f, chargesLeft, charges, slot });
           return;
         }
-        if (action.automation.targeting?.kind === 'creature') {
+        const targeting = action.automation.targeting;
+        if (targeting?.kind === 'area' && targeting.area) {
+          startAim({
+            tokenId: token.id,
+            actionId: f.id,
+            slot,
+            spec: targeting.area,
+            originKind: aimOriginKind(targeting.area.shape),
+            rangeFeet: targeting.range ?? null,
+          });
+          return;
+        }
+        if (targeting?.kind === 'creature') {
           startTargeting({ kind: 'action', tokenId: token.id, actionId: f.id, slot, label: f.name });
           return;
         }

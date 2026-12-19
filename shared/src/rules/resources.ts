@@ -13,7 +13,7 @@ import {
 } from './classes';
 import { FEAT_CAST_PREFIX, featByKey, featHasFreeCast } from './feats';
 import { valuesEqual } from './formMerge';
-import { itemByKey } from './items';
+import { itemByKey, itemUseKey } from './items';
 import { raceResourceDefs } from './races';
 
 interface AutoDef {
@@ -58,13 +58,24 @@ export function autoResourceDefs(
   for (const item of inventory ?? []) {
     if (!item.equipped) continue;
     const def = itemByKey(item.key);
-    if (!def?.charges || def.charges <= 0) continue;
-    out.push({
-      key: `item:${item.id}`,
-      name: def.name,
-      reset: 'long',
-      max: def.charges,
-    });
+    if (!def) continue;
+    if (def.charges && def.charges > 0) {
+      out.push({
+        key: `item:${item.id}`,
+        name: def.name,
+        reset: 'long',
+        max: def.charges,
+      });
+    }
+    // Именованные использования предмета (Staff of Thunder and Lightning: 1/рассвет каждое).
+    for (const use of def.uses ?? []) {
+      out.push({
+        key: itemUseKey(item.id, use.id),
+        name: `${def.name}: ${use.name ?? use.id}`,
+        reset: use.reset ?? 'long',
+        max: Math.max(1, Math.round(use.max ?? 1)),
+      });
+    }
   }
   return out;
 }

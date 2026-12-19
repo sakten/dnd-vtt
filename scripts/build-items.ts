@@ -1,7 +1,13 @@
 import { mkdirSync, writeFileSync } from 'node:fs';
 import { dirname, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import type { ItemActiveActionDef, ItemReactionDef, ItemUseDef } from 'shared/domain';
+import type {
+  ItemActiveActionDef,
+  ItemOnHitDef,
+  ItemReactionDef,
+  ItemUseDef,
+  ItemUseSlotDef,
+} from 'shared/domain';
 
 /**
  * Сборка стартового каталога магических предметов
@@ -44,6 +50,12 @@ interface CuratedItem {
   description?: string;
   charges?: number;
   activeActions?: ActiveAction[];
+  /** Именованные использования 1/отдых. */
+  uses?: ItemUseSlotDef[];
+  /** Предмет как оружие (посох): база + бонус из raw.bonusWeapon. */
+  weapon?: { weaponKey: string; bonus?: number; magic?: boolean };
+  /** Райдеры попадания оружием предмета. */
+  onHit?: ItemOnHitDef[];
   byDesign?: boolean;
 }
 
@@ -676,6 +688,147 @@ const CURATED: CuratedItem[] = [
       },
     ],
   },
+  {
+    name: 'Staff of Striking',
+    slot: 'held',
+    weapon: { weaponKey: 'XPHB:Quarterstaff', magic: true },
+    onHit: [
+      {
+        id: 'strike',
+        name: 'Staff of Striking',
+        charges: [1, 2, 3],
+        damage: { dice: '1d6', damageType: 'force', perCharge: true },
+      },
+    ],
+  },
+  {
+    name: 'Staff of Withering',
+    slot: 'held',
+    weapon: { weaponKey: 'XPHB:Quarterstaff', magic: true },
+    onHit: [
+      {
+        id: 'wither',
+        name: 'Staff of Withering',
+        charges: [1],
+        damage: { dice: '2d10', damageType: 'necrotic' },
+        save: {
+          ability: 'con',
+          dc: 15,
+          onFail: {
+            name: 'Staff of Withering',
+            duration: { type: 'rounds', rounds: 600 },
+            modifiers: [
+              { target: 'check', mode: 'disadvantage', filter: { ability: 'str' } },
+              { target: 'check', mode: 'disadvantage', filter: { ability: 'con' } },
+              { target: 'save', mode: 'disadvantage', filter: { ability: 'str' } },
+              { target: 'save', mode: 'disadvantage', filter: { ability: 'con' } },
+            ],
+          },
+        },
+      },
+    ],
+  },
+  {
+    name: 'Staff of Thunder and Lightning',
+    slot: 'held',
+    description:
+      'This staff can be wielded as a magic Quarterstaff that grants a +2 bonus to attack rolls and damage rolls made ' +
+      'with it. It also has the following additional properties. Once one of these properties is used, it can\'t be ' +
+      'used again until the next dawn. Lightning. When you hit with a melee attack using the staff, you can cause the ' +
+      'target to take an extra 2d6 Lightning damage (no action required). Thunder. When you hit with a melee attack ' +
+      'using the staff, you can cause the staff to emit a crack of thunder audible out to 300 feet (no action ' +
+      'required). The target you hit must succeed on a 17 Constitution saving throw or have the Stunned condition ' +
+      'until the end of your next turn. Thunder and Lightning. Immediately after you hit with a melee attack using ' +
+      'the staff, you can take a Bonus Action to use the Lightning and Thunder properties (see above) at the same ' +
+      'time. Doing so doesn\'t expend the daily use of those properties, only the use of this one. Lightning Strike. ' +
+      'You can take a Magic action to cause a bolt of lightning to leap from the staff\'s tip in a Line that is 5 ' +
+      'feet wide and 120 feet long. Each creature in that Line makes a 17 Dexterity saving throw, taking 9d6 ' +
+      'Lightning damage on a failed save or half as much damage on a successful one. Thunderclap. You can take a ' +
+      'Magic action to cause the staff to produce a thunderclap audible out to 600 feet. Every creature within a ' +
+      '60-foot Emanation originating from you makes a 17 Constitution saving throw. On a failed save, a creature ' +
+      'takes 2d6 Thunder damage and has the Deafened condition for 1 minute. On a successful save, a creature takes ' +
+      'half as much damage only.',
+    weapon: { weaponKey: 'XPHB:Quarterstaff', magic: true },
+    uses: [
+      { id: 'lightning', name: 'Lightning' },
+      { id: 'thunder', name: 'Thunder' },
+      { id: 'thunder-lightning', name: 'Thunder and Lightning' },
+      { id: 'lightning-strike', name: 'Lightning Strike' },
+      { id: 'thunderclap', name: 'Thunderclap' },
+    ],
+    onHit: [
+      {
+        id: 'lightning',
+        name: 'Lightning',
+        use: 'lightning',
+        damage: { dice: '2d6', damageType: 'lightning' },
+      },
+      {
+        id: 'thunder',
+        name: 'Thunder',
+        use: 'thunder',
+        save: {
+          ability: 'con',
+          dc: 17,
+          onFail: { name: 'Thunder', duration: { type: 'rounds', rounds: 2 }, conditions: ['stunned'] },
+        },
+      },
+      {
+        id: 'thunder-lightning',
+        name: 'Thunder and Lightning',
+        use: 'thunder-lightning',
+        bonusAction: true,
+        damage: { dice: '2d6', damageType: 'lightning' },
+        save: {
+          ability: 'con',
+          dc: 17,
+          onFail: { name: 'Thunder and Lightning', duration: { type: 'rounds', rounds: 2 }, conditions: ['stunned'] },
+        },
+      },
+    ],
+    activeActions: [
+      {
+        id: 'lightning-strike',
+        labelKey: 'lightningStrike',
+        cost: 'action',
+        use: 'lightning-strike',
+        dc: 17,
+        automation: {
+          resolution: 'save',
+          save: { ability: 'dex', half: true },
+          damage: { dice: '9d6', types: ['lightning'] },
+          targeting: {
+            kind: 'area',
+            range: 120,
+            area: { shape: 'line', size: 120, width: 5 },
+          },
+        },
+      },
+      {
+        id: 'thunderclap',
+        labelKey: 'thunderclap',
+        cost: 'action',
+        use: 'thunderclap',
+        dc: 17,
+        automation: {
+          resolution: 'save',
+          save: { ability: 'con', half: true },
+          damage: { dice: '2d6', types: ['thunder'] },
+          effects: [
+            {
+              name: 'Thunderclap',
+              duration: { type: 'rounds', rounds: 10 },
+              conditions: ['deafened'],
+              modifiers: [],
+              to: 'targets',
+            },
+          ],
+          autoTargets: { feet: 60, side: 'any' },
+          targeting: { kind: 'self' },
+        },
+      },
+    ],
+  },
 ];
 
 const HEALING_POTIONS: CuratedItem[] = [
@@ -1097,6 +1250,14 @@ function buildItem(raw: RawItem, curated: CuratedItem) {
   if (curated.extra?.reactions?.length) mechanics.reactions = structuredClone(curated.extra.reactions);
   const charges = raw.charges ?? curated.charges;
   const armor = armorFromRaw(raw);
+  const weaponBonus = curated.weapon ? (curated.weapon.bonus ?? bonus(raw.bonusWeapon)) : undefined;
+  const weapon = curated.weapon
+    ? {
+        weaponKey: curated.weapon.weaponKey,
+        ...(weaponBonus !== undefined ? { bonus: weaponBonus } : {}),
+        ...(curated.weapon.magic !== false ? { magic: true } : {}),
+      }
+    : undefined;
   return {
     key: `${SOURCE}:${name}`,
     name,
@@ -1108,6 +1269,9 @@ function buildItem(raw: RawItem, curated: CuratedItem) {
     mechanics,
     ...(armor ? { armor } : {}),
     ...(charges ? { charges } : {}),
+    ...(weapon ? { weapon } : {}),
+    ...(curated.uses?.length ? { uses: structuredClone(curated.uses) } : {}),
+    ...(curated.onHit?.length ? { onHit: structuredClone(curated.onHit) } : {}),
     ...(curated.activeActions?.length ? { activeActions: structuredClone(curated.activeActions) } : {}),
     ...(curated.use ? { use: structuredClone(curated.use) } : {}),
     ...(curated.byDesign ? { byDesign: true } : {}),

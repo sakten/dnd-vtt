@@ -279,6 +279,7 @@ export function prepareWeaponAttack(
     rangeType: attack.rangeType,
     attackType: attack.rangeType === 'melee' || attack.rangeType === 'ranged' ? attack.rangeType : undefined,
     weapon: true,
+    weaponKey: attack.weaponKey,
     unarmed: isUnarmedAttack(attack),
     kenseiWeapon,
     attackerType: creatureTypeOf(room, attacker),
@@ -343,6 +344,7 @@ export function prepareWeaponAttack(
         targetId: target?.id,
         // Оружейный контекст: модификаторы с `filter.weapon` (Magic Weapon, Divine Favor).
         weapon: true,
+        weaponKey: attack.weaponKey,
         unarmed: isUnarmedAttack(attack),
         kenseiWeapon,
       },
@@ -548,7 +550,7 @@ export function applyWeaponAttackDamage(
       { attacks: attackerSheet?.attacks, hands: attackerSheet?.hands, classes: attackerSheet?.classes },
       plan.attack
     );
-  const magicWeapon = magicWeaponAttacks(plan.attacker?.effects) || kenseiMagic;
+  const magicWeapon = magicWeaponAttacks(plan.attacker?.effects, attack.weaponKey) || kenseiMagic;
   const damageTypeOf = (type: string | undefined) => (magicWeapon ? magicalDamageType(type) : type);
   const attackCtx = weaponAttackContext(attack);
   const damageAttack: ModifierContext = {

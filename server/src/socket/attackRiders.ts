@@ -22,6 +22,7 @@ import type { ConnCtx } from './context';
 import { pushSaveMessage } from './messages';
 import { applyMasteryChoice, MASTERY_RU, masteryFor } from './masteries';
 import { markUsedThisTurn, usedThisTurn } from './turnMarks';
+import { applyItemOnHitRiders, availableItemOnHitOptions } from './itemOnHit';
 
 const RAGE_KEY = 'class:barbarian:rage';
 const RECKLESS_KEY = 'class:barbarian:recklessAttack';
@@ -118,6 +119,10 @@ export function applyAttackRiders(
     if (rider.conditionOnHit && target) applyRiderCondition(ctx, room, mapId, attacker, target, rider);
     if (rider.targetEffect && target) applyRiderTargetEffect(ctx, room, mapId, attacker, target, rider);
   }
+  // Райдеры попадания предметов в руке (Staff of Striking/Withering/Thunder and Lightning).
+  const items = applyItemOnHitRiders(ctx, room, mapId, attacker, target, activated);
+  if (items.parts.length) parts.push(...items.parts);
+  notes.push(...items.notes);
   return { expr: parts.join('+'), notes };
 }
 
@@ -207,6 +212,7 @@ export function availableChoiceRiders(ctx: ConnCtx, room: Room, attacker: Token,
       out.push({ id: `mastery:${mastery}`, name: `${MASTERY_RU[mastery] ?? mastery} (мастерство)` });
     }
   }
+  out.push(...availableItemOnHitOptions(ctx, room, attacker, attack));
   return out;
 }
 

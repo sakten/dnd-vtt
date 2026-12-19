@@ -663,6 +663,7 @@ describe('effectFieldsFromDef ↔ normalizeEffects (замок от потери
         { on: 'endOfTurn', turn: { damage: { dice: '5d4', types: ['acid'] } } },
       ],
       magicWeapon: true,
+      magicWeaponKeys: ['XPHB:Quarterstaff'],
       attackAbility: 'int',
       weaponOverride: { weapons: ['XPHB:Club'], dice: '1d10', damageType: 'force', abilityMod: 4 },
       shadowBlade: { dice: '3d8', inHand: false },

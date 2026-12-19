@@ -29,6 +29,8 @@ export interface ModifierContext {
   direction?: 'self' | 'against';
   /** Бросок атаки оружием (true) или заклинанием (false/undefined). */
   weapon?: boolean;
+  /** Ключ оружия атаки (`XPHB:Quarterstaff`) — для модификаторов `filter.weaponKey`. */
+  weaponKey?: string;
   /** Атака безоружным ударом (false — с оружием в руках; undefined — не оружейный путь). */
   unarmed?: boolean;
   /** Спасбросок против конкретного состояния (Protection from Poison). */
@@ -98,6 +100,7 @@ export function modifierMatches(mod: Modifier, ctx: ModifierContext = {}): boole
   if (f.targetId && f.targetId !== ctx.targetId) return false;
   if (f.direction && f.direction !== ctx.direction) return false;
   if (f.weapon !== undefined && f.weapon !== ctx.weapon) return false;
+  if (f.weaponKey && f.weaponKey !== ctx.weaponKey) return false;
   if (f.unarmed !== undefined && f.unarmed !== ctx.unarmed) return false;
   if (f.conditions && (!ctx.condition || !f.conditions.includes(ctx.condition))) return false;
   if (f.magical !== undefined && f.magical !== ctx.magical) return false;
@@ -480,9 +483,11 @@ export function immuneToSpeedReduction(effects: EffectInstance[] | undefined): b
   return (effects ?? []).some((e) => e.immuneToSpeedReduction === true);
 }
 
-/** Оружейные атаки носителя считаются магическими (Magic Weapon). */
-export function magicWeaponAttacks(effects: EffectInstance[] | undefined): boolean {
-  return (effects ?? []).some((e) => e.magicWeapon === true);
+/** Оружейные атаки носителя считаются магическими (Magic Weapon; `weaponKey` — только этим оружием). */
+export function magicWeaponAttacks(effects: EffectInstance[] | undefined, weaponKey?: string): boolean {
+  return (effects ?? []).some(
+    (e) => e.magicWeapon === true || (!!weaponKey && e.magicWeaponKeys?.includes(weaponKey) === true)
+  );
 }
 
 const MAGICAL_PHYSICAL: Record<string, string> = {
@@ -562,6 +567,7 @@ function defenseFilterMatches(mod: Modifier, ctx?: ModifierContext): boolean {
   if (f.attackType && f.attackType !== ctx?.attackType) return false;
   if (f.rangeType && f.rangeType !== ctx?.rangeType) return false;
   if (f.weapon !== undefined && f.weapon !== ctx?.weapon) return false;
+  if (f.weaponKey && f.weaponKey !== ctx?.weaponKey) return false;
   if (f.unarmed !== undefined && f.unarmed !== ctx?.unarmed) return false;
   if (f.magical !== undefined && f.magical !== ctx?.magical) return false;
   if (f.creatureTypes && (!ctx?.attackerType || !f.creatureTypes.includes(ctx.attackerType))) return false;

@@ -130,7 +130,7 @@ export function resolveZoneSectionAttack(ctx: ConnCtx, room: Room, input: ZoneSe
   if (!plan || plan.hitSuccess !== true || !plan.damageExpr) return;
 
   const damageRoll = attackDamageRoll(plan.damageExpr, undefined, plan.crit);
-  const magicWeapon = magicWeaponAttacks(input.attacker.effects);
+  const magicWeapon = magicWeaponAttacks(input.attacker.effects, plan.attack.weaponKey);
   const mainType = magicWeapon
     ? magicalDamageType(plan.attack.damageType) ?? plan.attack.damageType
     : plan.attack.damageType;

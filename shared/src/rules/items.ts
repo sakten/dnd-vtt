@@ -95,6 +95,11 @@ export function itemChargeKey(itemId: string): string {
   return `item:${itemId}`;
 }
 
+/** Ключ ресурса именованного использования предмета (`1/рассвет`): `item:<id>:use:<useId>`. */
+export function itemUseKey(itemId: string, useId: string): string {
+  return `item:${itemId}:use:${useId}`;
+}
+
 /**
  * Ключ динамического эффекта активного действия предмета: `item:<id>:<actionId>`.
  * Живёт, пока предмет надет; снимается при раздетании и действием `endAction`.
@@ -384,6 +389,20 @@ export function equippedItemEffects(
     const def = itemByKey(item.key);
     if (!def || def.consumable) continue;
     const effectDefs: ItemEffectDef[] = (def.mechanics.effects ?? []).map((effect) => structuredClone(effect));
+    // Предмет-оружие (посох): бонус к атаке/урону этим оружием и магический тип его атак.
+    if (def.weapon) {
+      const first = effectDefs[0] ?? { modifiers: [] };
+      const mods = [...(first.modifiers ?? [])];
+      if (def.weapon.bonus) {
+        const filter = { weapon: true, weaponKey: def.weapon.weaponKey };
+        mods.push({ target: 'attack', mode: 'add', value: def.weapon.bonus, filter });
+        mods.push({ target: 'damage', mode: 'add', value: def.weapon.bonus, filter });
+      }
+      const keys = def.weapon.magic
+        ? [...new Set([...(first.magicWeaponKeys ?? []), def.weapon.weaponKey])]
+        : first.magicWeaponKeys;
+      effectDefs[0] = { ...first, modifiers: mods, ...(keys?.length ? { magicWeaponKeys: keys } : {}) };
+    }
     // Броня с пометкой stealth: помеха Ловкости (Скрытность), пока надета.
     if (def.armor?.stealthDisadvantage === true) {
       const stealth = { target: 'check' as const, mode: 'disadvantage' as const, filter: { skill: 'stealth' } };
