@@ -335,7 +335,8 @@ export function createCtx(io: AppServer, socket: AppSocket, manager: RoomManager
               'full',
               sheet.choices,
               sheet.race,
-              sheet.inventory
+              sheet.inventory,
+              room.customItems
             )
           : emptyResources();
         if (sheet) {

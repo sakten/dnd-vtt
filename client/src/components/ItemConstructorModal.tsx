@@ -12,12 +12,16 @@ import {
   ARTIFACT_RARITIES,
   ARTIFACT_SKILLS,
   ARTIFACT_SLOTS,
+  MAX_ARTIFACT_ACTIONS,
   artifactModesFor,
+  blankArtifactAction,
   blankArtifactDraft,
   blankArtifactModifier,
   draftToItem as artifactDraftToItem,
   itemToDraft as artifactItemToDraft,
+  nextArtifactActionId,
   validateArtifactDraft,
+  type ArtifactActionDraft,
   type ArtifactDraft,
   type ArtifactModifierDraft,
   type ArtifactValidationError,
@@ -45,6 +49,7 @@ import {
 } from '../lib/potionConstructor';
 import { useSpells } from '../lib/useSpells';
 import { useGameStore } from '../store/useGameStore';
+import ArtifactActionEditor from './ArtifactActionEditor';
 import { CheckboxRow, Field } from './Field';
 import ItemGlyph from './ItemGlyph';
 import Modal from './Modal';
@@ -126,7 +131,10 @@ export default function ItemConstructorModal({ initial, onClose }: Props) {
   );
   const [rarity, setRarity] = useState<ItemRarity>(initial?.rarity ?? 'uncommon');
   const [artifactSlot, setArtifactSlot] = useState(initialArtifact.slot);
+  const [artifactCharges, setArtifactCharges] = useState(initialArtifact.charges);
+  const [artifactChargesReset, setArtifactChargesReset] = useState(initialArtifact.chargesReset);
   const [artifactModifiers, setArtifactModifiers] = useState<ArtifactModifierDraft[]>(initialArtifact.modifiers);
+  const [artifactActions, setArtifactActions] = useState<ArtifactActionDraft[]>(initialArtifact.actions);
   const [potionColor, setPotionColor] = useState(initialPotion.color);
   const [potionCost, setPotionCost] = useState(initialPotion.cost);
   const [potionDurationMin, setPotionDurationMin] = useState(initialPotion.durationMin);
@@ -148,6 +156,17 @@ export default function ItemConstructorModal({ initial, onClose }: Props) {
       })
     );
   };
+  const patchAction = (index: number, next: Partial<ArtifactActionDraft>) =>
+    setArtifactActions((current) =>
+      current.map((action, i) => (i === index ? { ...action, ...next } : action))
+    );
+  const addAction = () =>
+    setArtifactActions((current) => [
+      ...current,
+      { ...blankArtifactAction(nextArtifactActionId(current)), name: t('ui.artifact.actionDefaultName') },
+    ]);
+  const removeAction = (index: number) =>
+    setArtifactActions((current) => current.filter((_, i) => i !== index));
 
   const patchComponent = (index: number, next: Partial<PotionComponent>) =>
     setPotionComponents((current) =>
@@ -175,7 +194,10 @@ export default function ItemConstructorModal({ initial, onClose }: Props) {
     description,
     rarity,
     slot: artifactSlot,
+    charges: artifactCharges,
+    chargesReset: artifactChargesReset,
     modifiers: artifactModifiers,
+    actions: artifactActions,
   });
   const potionDraft = (): PotionDraft => ({
     key: initial?.key,
@@ -300,6 +322,38 @@ export default function ItemConstructorModal({ initial, onClose }: Props) {
               </>
             )}
           </div>
+
+          {kind === 'artifact' && (
+            <div className="field-row">
+              <Field label={t('ui.artifact.charges')}>
+                <input
+                  type="number"
+                  min={0}
+                  max={20}
+                  value={artifactCharges}
+                  data-testid="artifact-charges"
+                  onChange={(e) =>
+                    setArtifactCharges(
+                      Math.min(20, Math.max(0, Math.round(Number(e.target.value) || 0)))
+                    )
+                  }
+                />
+              </Field>
+              <Field label={t('ui.artifact.chargesReset')}>
+                <select
+                  data-testid="artifact-charges-reset"
+                  value={artifactChargesReset}
+                  disabled={artifactCharges <= 0}
+                  onChange={(e) =>
+                    setArtifactChargesReset(e.target.value as ArtifactDraft['chargesReset'])
+                  }
+                >
+                  <option value="long">{t('ui.artifact.restOption.long')}</option>
+                  <option value="short">{t('ui.artifact.restOption.short')}</option>
+                </select>
+              </Field>
+            </div>
+          )}
 
           {kind === 'potion' && (
             <>
@@ -879,6 +933,27 @@ export default function ItemConstructorModal({ initial, onClose }: Props) {
               <button type="button" data-testid="artifact-add-modifier" onClick={addModifier}>
                 {t('ui.artifact.addModifier')}
               </button>
+
+              <div className="sheet-section-title">{t('ui.artifact.activeActions')}</div>
+              {artifactActions.map((action, index) => (
+                <ArtifactActionEditor
+                  key={action.id}
+                  action={action}
+                  index={index}
+                  chargesMax={artifactCharges}
+                  spells={spells}
+                  onChange={(next) => patchAction(index, next)}
+                  onRemove={() => removeAction(index)}
+                />
+              ))}
+              <button
+                type="button"
+                data-testid="artifact-add-action"
+                disabled={artifactActions.length >= MAX_ARTIFACT_ACTIONS}
+                onClick={addAction}
+              >
+                {t('ui.artifact.addAction')}
+              </button>
             </>
           )}
 
@@ -916,11 +991,27 @@ export default function ItemConstructorModal({ initial, onClose }: Props) {
           </div>
           {kind === 'artifact' ? (
             <ul className="artifact-preview-list">
+              {artifactCharges > 0 && (
+                <li data-testid="artifact-preview-charges">
+                  {t('ui.artifact.charges')}: {artifactCharges} ·{' '}
+                  {t(
+                    artifactChargesReset === 'short'
+                      ? 'ui.artifact.restOption.short'
+                      : 'ui.artifact.restOption.long'
+                  )}
+                </li>
+              )}
               {artifactModifiers.map((mod, index) => (
                 <li key={index} data-testid="artifact-preview-modifier">
                   {artifactTargetLabel(mod.target)}:{' '}
                   {t(MODE_KEYS[mod.mode] ?? 'ui.constructor.mmode.add')}
                   {hasValue(mod.mode) && mod.value.trim() ? ` ${mod.value.trim()}` : ''}
+                </li>
+              ))}
+              {artifactActions.map((action) => (
+                <li key={action.id} data-testid="artifact-preview-action">
+                  {action.name.trim() || t('ui.artifact.actionDefaultName')}:{' '}
+                  {t(`ui.potion.cost.${action.cost}` as MessageKey)}
                 </li>
               ))}
             </ul>

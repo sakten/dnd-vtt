@@ -264,11 +264,13 @@ export function useActionContext(): ActionContext | null {
           const label = action.labelKey ? t(`ui.item.action.${action.labelKey}` as MessageKey) : undefined;
           const name = action.spellKey
             ? `${spell ? spellDisplayName(spell) : action.spellKey} — ${itemDisplayName(def)}`
-            : label
-              ? action.applyEffect || action.endAction
-                ? label
-                : `${label} — ${itemDisplayName(def)}`
-              : itemDisplayName(def);
+            : action.name
+              ? `${action.name} — ${itemDisplayName(def)}`
+              : label
+                ? action.applyEffect || action.endAction
+                  ? label
+                  : `${label} — ${itemDisplayName(def)}`
+                : itemDisplayName(def);
           itemActions.push({
             id: itemActionKey(item.id, action.id),
             name,

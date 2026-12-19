@@ -44,7 +44,8 @@ export function saveCharacterSheet(
     mode,
     normalized.choices,
     normalized.race,
-    normalized.inventory
+    normalized.inventory,
+    room.customItems
   );
   const hpMax = effectiveCharacterMaxHp(normalized);
   synced.hp = {

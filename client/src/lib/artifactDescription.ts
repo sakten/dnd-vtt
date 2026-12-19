@@ -1,6 +1,7 @@
-import type { ItemDef, ItemModifierDef, ItemSlot } from 'shared/domain';
+import type { ItemActiveActionDef, ItemDef, ItemModifierDef, ItemSlot } from 'shared/domain';
 import { getLocale, t, type MessageKey } from '../i18n';
 import { abilityName, damageLabel, skillName } from '../i18n/domain';
+import { spellDisplayName } from '../i18n/names';
 import { splitTypedDamageValue } from './artifactConstructor';
 
 const DEFAULT_SLOT: ItemSlot = 'trinket';
@@ -163,9 +164,116 @@ function artifactModifierLine(mod: ItemModifierDef): string {
   return modeLine(targetLabel(mod.target), mod);
 }
 
-/** Части авто-блока описания кастомного предмета: шапка и модификаторы. */
+type ArtifactDescriptionSource = Pick<ItemDef, 'name' | 'rarity' | 'slot' | 'mechanics'> &
+  Partial<Pick<ItemDef, 'activeActions' | 'charges' | 'chargesReset' | 'uses'>>;
+
+function restLabel(reset: 'short' | 'long' | undefined): string {
+  return t(reset === 'short' ? 'ui.artifact.rest.short' : 'ui.artifact.rest.long');
+}
+
+function actionCostLabel(cost: string): string {
+  const key = `ui.potion.cost.${cost}` as MessageKey;
+  const label = t(key);
+  return label === key ? cost : label.toLowerCase();
+}
+
+function actionUseText(action: ItemActiveActionDef, source: ArtifactDescriptionSource): string | undefined {
+  if (action.charges?.length) {
+    const n = Math.max(1, Math.round(action.charges[0]!));
+    return `${n} ${t(`ui.artifact.desc.charge.${countForm(n)}` as MessageKey)}`;
+  }
+  if (action.use) {
+    const useSlot = source.uses?.find((use) => use.id === action.use);
+    if (useSlot) {
+      const max = Math.max(1, Math.round(useSlot.max ?? 1));
+      return `${max} ${t(`ui.potion.desc.use.${countForm(max)}` as MessageKey)} (${restLabel(useSlot.reset)})`;
+    }
+  }
+  return undefined;
+}
+
+function activeActionLines(action: ItemActiveActionDef, source: ArtifactDescriptionSource): string[] {
+  const lines: string[] = [];
+  const cost = actionCostLabel(action.cost);
+  const uses = actionUseText(action, source);
+  lines.push(
+    uses
+      ? t('ui.potion.desc.actionTitle', { name: action.name ?? t('ui.potion.unnamed'), cost, uses })
+      : t('ui.potion.desc.actionTitleSingle', { name: action.name ?? t('ui.potion.unnamed'), cost })
+  );
+  if (action.spellKey) {
+    const fallback = action.spellKey.split(':').pop() ?? action.spellKey;
+    const spell = spellDisplayName({ key: action.spellKey, name: fallback });
+    lines.push(
+      action.dc !== undefined
+        ? t('ui.artifact.desc.actionSpellDc', { spell, dc: action.dc })
+        : t('ui.artifact.desc.actionSpell', { spell })
+    );
+    return lines;
+  }
+  const automation = action.automation;
+  if (!automation) return lines;
+  const targeting = automation.targeting;
+  const area = targeting?.kind === 'area' ? targeting.area : undefined;
+  if (area) {
+    const size = Math.round(area.size);
+    if (area.shape === 'line') {
+      lines.push(t('ui.artifact.desc.areaLine', { size, width: Math.round(area.width ?? 5) }));
+    } else if (area.shape === 'cone') {
+      lines.push(t('ui.artifact.desc.areaCone', { size }));
+    } else {
+      lines.push(
+        t('ui.artifact.desc.areaSphere', { size, range: Math.round(targeting?.range ?? 0) })
+      );
+    }
+  }
+  const saveAbility = automation.save?.ability;
+  const dc = action.dc;
+  const half = automation.save?.half === true ? t('ui.potion.desc.halfOnSave') : '';
+  if (saveAbility && typeof dc === 'number') {
+    if (area) {
+      lines.push(
+        t('ui.potion.desc.actionSaveOnly', {
+          ability: t(`ui.potion.desc.ability.${saveAbility}` as MessageKey),
+          dc,
+          half,
+        })
+      );
+    } else {
+      const range = targeting?.kind === 'creature' ? targeting.range : undefined;
+      lines.push(
+        typeof range === 'number'
+          ? t('ui.potion.desc.actionSave', {
+              range: Math.round(range),
+              ability: t(`ui.potion.desc.ability.${saveAbility}` as MessageKey),
+              dc,
+              half,
+            })
+          : t('ui.potion.desc.actionSaveOnly', {
+              ability: t(`ui.potion.desc.ability.${saveAbility}` as MessageKey),
+              dc,
+              half,
+            })
+      );
+    }
+  } else if (!area && targeting?.kind === 'creature' && typeof targeting.range === 'number') {
+    lines.push(t('ui.potion.desc.actionRange', { range: Math.round(targeting.range) }));
+  }
+  const dice = automation.damage?.dice;
+  if (dice) {
+    const types = (automation.damage?.types ?? []).map((type) =>
+      t(`ui.potion.desc.damageType.${type}` as MessageKey)
+    );
+    if (types.length) {
+      lines.push(t('ui.potion.desc.actionDamage', { dice: localizeDice(dice), damageType: types.join(', ') }));
+    }
+  }
+  return lines;
+}
+
+/** Части авто-блока описания кастомного предмета: шапка, модификаторы и активные действия. */
 export function artifactGeneratedParts(
-  item: Pick<ItemDef, 'name' | 'rarity' | 'slot' | 'mechanics'>,
+  item: ArtifactDescriptionSource,
   opts: { includeName?: boolean } = {}
 ): { header: string[]; body: string[] } {
   const name = item.name.trim() || t('ui.potion.unnamed');
@@ -175,16 +283,20 @@ export function artifactGeneratedParts(
     t('ui.potion.desc.rarity', { rarity: t(`ui.inventory.rarity.${item.rarity}` as MessageKey).toLowerCase() })
   );
   header.push(t('ui.artifact.desc.slot', { slot: artifactSlotLabel(item.slot) }));
+  if (item.charges && item.charges > 0) {
+    header.push(t('ui.artifact.desc.charges', { n: item.charges, rest: restLabel(item.chargesReset) }));
+  }
   const body: string[] = [];
   for (const effect of item.mechanics?.effects ?? []) {
     for (const mod of effect.modifiers ?? []) body.push(artifactModifierLine(mod));
   }
+  for (const action of item.activeActions ?? []) body.push(...activeActionLines(action, item));
   return { header, body };
 }
 
-/** Авто-блок описания кастомного предмета: шапка + пассивные модификаторы. */
+/** Авто-блок описания кастомного предмета: шапка + пассивные модификаторы и активные действия. */
 export function artifactGeneratedDescription(
-  item: Pick<ItemDef, 'name' | 'rarity' | 'slot' | 'mechanics'>,
+  item: ArtifactDescriptionSource,
   opts: { includeName?: boolean } = {}
 ): string {
   const { header, body } = artifactGeneratedParts(item, opts);

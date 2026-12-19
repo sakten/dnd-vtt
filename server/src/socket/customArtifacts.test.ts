@@ -1,11 +1,14 @@
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import { normalizeSheet, type CharacterSheet } from 'shared';
 import { modifiedValue } from 'shared/rules';
 import { hydrateRoom } from '../roomNormalize';
 import { toPersistedRoom } from '../room/state';
 import { makeConnCtx } from '../test/ctx';
-import { makeResources, makeRoom, makeToken } from '../test/fixtures';
+import { makeCombatRoom, makeResources, makeRoom, makeToken } from '../test/fixtures';
+import { combatOf } from '../test/handlers';
+import { registerActionHandlers } from './actions';
 import { registerCustomHandlers } from './custom';
+import { registerResourceHandlers } from './resources';
 import { registerSheetHandlers } from './sheet';
 
 const ARTIFACT_JSON = {
@@ -30,11 +33,92 @@ const ARTIFACT_JSON = {
   },
 };
 
+const ACTIVE_ARTIFACT_JSON = {
+  key: 'CUSTOM:Жезл пламени',
+  name: 'Жезл пламени',
+  source: 'CUSTOM',
+  rarity: 'rare',
+  slot: 'held',
+  description: '',
+  charges: 3,
+  chargesReset: 'short',
+  uses: [{ id: 'nova', name: 'Нова', max: 2, reset: 'long' }],
+  mechanics: {},
+  activeActions: [
+    {
+      id: 'flame',
+      name: 'Пламя',
+      cost: 'action',
+      charges: [1],
+      baseCharges: 1,
+      dc: 13,
+      automation: {
+        resolution: 'save',
+        save: { ability: 'dex', half: true },
+        damage: { dice: '2d6', types: ['fire'] },
+        targeting: { kind: 'creature', range: 30 },
+      },
+    },
+    {
+      id: 'nova',
+      name: 'Нова',
+      cost: 'bonus',
+      use: 'nova',
+      dc: 12,
+      automation: {
+        resolution: 'save',
+        save: { ability: 'con', half: true },
+        damage: { dice: '1d8', types: ['thunder'] },
+        targeting: { kind: 'area', area: { shape: 'cone', size: 30 } },
+      },
+    },
+    {
+      id: 'missile',
+      name: 'Волшебная стрела',
+      cost: 'action',
+      spellKey: 'XPHB:Magic Missile',
+      charges: [1],
+      baseCharges: 1,
+    },
+  ],
+};
+
 function dmSetup() {
   const room = makeRoom();
   const f = makeConnCtx(room, { dm: true });
   registerCustomHandlers(f.ctx);
   return { room, f };
+}
+
+function activeSetup() {
+  const caster = makeToken('t1', { libraryItemId: 'lib1', x: 100, y: 100, hpMax: '40', hpCurrent: 40 });
+  const target = makeToken('t2', { x: 120, y: 100, hpMax: '100', hpCurrent: 100, faction: 'enemy' });
+  const room = makeCombatRoom([caster, target], { p1: 'lib1' });
+  const map = room.scene.maps[0]!;
+  map.width = 1000;
+  map.height = 1000;
+  const dm = makeConnCtx(room, { dm: true });
+  registerCustomHandlers(dm.ctx);
+  dm.invoke('customItem:import', { json: JSON.stringify(ACTIVE_ARTIFACT_JSON) });
+  const key = room.customItems[0]!.key;
+  room.sheets.p1 = normalizeSheet(
+    {
+      name: 'Иван',
+      abilities: { str: 10, dex: 10, con: 10, int: 16, wis: 10, cha: 10 },
+      classes: [{ className: 'wizard', level: 5 }],
+      inventory: [{ id: 'w', key, equipped: true }],
+    } as Partial<CharacterSheet>,
+    { customItems: room.customItems }
+  );
+  room.resources.p1 = makeResources({
+    hp: { current: 30, max: 30, temp: 0, deathSuccesses: 0, deathFailures: 0 },
+  });
+  const f = makeConnCtx(room, { playerId: 'p1' });
+  registerSheetHandlers(f.ctx);
+  registerActionHandlers(f.ctx);
+  registerResourceHandlers(f.ctx);
+  f.invoke('sheet:update', room.sheets.p1!);
+  return { room, map, caster, target, f, dm, key };
 }
 
 const lastError = (f: ReturnType<typeof dmSetup>['f']) =>
@@ -87,6 +171,173 @@ describe('кастомные предметы (артефакты): импорт
     registerCustomHandlers(player.ctx);
     player.invoke('customItem:import', { json: JSON.stringify(ARTIFACT_JSON) });
     expect(room2.customItems).toHaveLength(0);
+  });
+
+  it('DM импортирует активный предмет: заряды, использования и действия сохраняются и переживают загрузку', () => {
+    const { room, f } = dmSetup();
+    f.invoke('customItem:import', { json: JSON.stringify(ACTIVE_ARTIFACT_JSON) });
+    expect(room.customItems).toHaveLength(1);
+    const item = room.customItems[0]!;
+    expect(item).toMatchObject({
+      key: ACTIVE_ARTIFACT_JSON.key,
+      charges: 3,
+      chargesReset: 'short',
+      uses: ACTIVE_ARTIFACT_JSON.uses,
+      mechanics: {},
+    });
+    expect(item.activeActions).toEqual(ACTIVE_ARTIFACT_JSON.activeActions);
+    expect(hydrateRoom(toPersistedRoom(room)).customItems).toEqual(room.customItems);
+  });
+
+  it('битые активные действия, заряды и использования отклоняются', () => {
+    const { room, f } = dmSetup();
+    const bad = (patch: Record<string, unknown>) => {
+      f.invoke('customItem:import', { json: JSON.stringify({ ...ACTIVE_ARTIFACT_JSON, ...patch }) });
+      expect(lastError(f)).toBe('customInvalid');
+    };
+    expect(ACTIVE_ARTIFACT_JSON.activeActions[0]).toBeTruthy();
+    bad({ activeActions: [] });
+    bad({ activeActions: [{ id: 'x', name: 'X', cost: 'reaction', spellKey: 'XPHB:Fireball' }] });
+    bad({ activeActions: [{ id: 'x', name: 'X', cost: 'action', spellKey: 'XPHB:Not A Spell' }] });
+    bad({
+      activeActions: [
+        {
+          id: 'x',
+          name: 'X',
+          cost: 'action',
+          automation: {
+            resolution: 'save',
+            save: { ability: 'dex' },
+            damage: { dice: '2d6', types: ['fire'] },
+            targeting: { kind: 'creature', range: 30 },
+          },
+        },
+      ],
+    });
+    bad({
+      activeActions: [
+        {
+          id: 'x',
+          name: 'X',
+          cost: 'action',
+          dc: 13,
+          automation: {
+            resolution: 'save',
+            save: { ability: 'dex' },
+            damage: { dice: '2d6', types: ['fire'] },
+            targeting: { kind: 'area', area: { shape: 'sphere', size: 20 } },
+          },
+        },
+      ],
+    });
+    bad({
+      activeActions: [
+        {
+          id: 'x',
+          name: 'X',
+          cost: 'action',
+          dc: 13,
+          automation: {
+            resolution: 'save',
+            save: { ability: 'dex' },
+            damage: { dice: '2d6', types: ['notatype'] },
+            targeting: { kind: 'creature', range: 30 },
+          },
+        },
+      ],
+    });
+    bad({ uses: [{ id: 'nova', name: 'Нова', max: 0, reset: 'long' }] });
+    bad({ uses: undefined, activeActions: [{ id: 'x', name: 'X', cost: 'action', use: 'nova', spellKey: 'XPHB:Fireball' }] });
+    bad({
+      charges: 1,
+      activeActions: [
+        {
+          ...ACTIVE_ARTIFACT_JSON.activeActions[0],
+          charges: [2],
+          baseCharges: 2,
+        },
+        ACTIVE_ARTIFACT_JSON.activeActions[1],
+      ],
+    });
+    bad({
+      activeActions: [
+        {
+          ...ACTIVE_ARTIFACT_JSON.activeActions[0],
+          use: 'nova',
+        },
+        ACTIVE_ARTIFACT_JSON.activeActions[1],
+      ],
+    });
+    bad({ chargesReset: 'short', charges: undefined });
+    expect(room.customItems).toHaveLength(0);
+  });
+
+  it('надетый кастомный предмет: заряды и свои использования — авто-ресурсы; действия тратят их и бьют', () => {
+    const rand = vi.spyOn(Math, 'random').mockReturnValue(0.5);
+    const { room, target, f, dm, key } = activeSetup();
+    const resource = (key: string) => room.resources.p1!.resources.find((r) => r.key === key);
+    expect(resource('item:w')).toMatchObject({ current: 3, max: 3, reset: 'short' });
+    expect(resource('item:w:use:nova')).toMatchObject({ current: 2, max: 2, reset: 'long' });
+
+    f.invoke('action:use', {
+      mapId: 'm1',
+      tokenId: 't1',
+      actionId: 'item:w:flame',
+      targetIds: ['t2'],
+    });
+    expect(lastError(f)).toBeUndefined();
+    expect(combatOf(room).turns.e1!.actionUsed).toBe(true);
+    expect(resource('item:w')!.current).toBe(2);
+    expect(target.hpCurrent).toBeLessThan(100);
+
+    f.invoke('action:use', {
+      mapId: 'm1',
+      tokenId: 't1',
+      actionId: 'item:w:nova',
+      slot: 'bonus',
+      origin: { x: 100, y: 100 },
+      direction: { x: 200, y: 100 },
+    });
+    rand.mockRestore();
+    expect(lastError(f)).toBeUndefined();
+    expect(resource('item:w:use:nova')!.current).toBe(1);
+
+    f.invoke('resources:rest', { type: 'short' });
+    expect(resource('item:w')!.current).toBe(3);
+    expect(resource('item:w:use:nova')!.current).toBe(1);
+    f.invoke('resources:rest', { type: 'long' });
+    expect(resource('item:w:use:nova')!.current).toBe(2);
+
+    // Правка DM обновляет авто-ресурсы надетого предмета; удаление убирает их.
+    dm.invoke('customItem:import', {
+      json: JSON.stringify({
+        ...ACTIVE_ARTIFACT_JSON,
+        charges: 5,
+        uses: [{ id: 'nova', name: 'Нова', max: 1, reset: 'short' }],
+      }),
+    });
+    expect(resource('item:w')).toMatchObject({ max: 5, reset: 'short' });
+    expect(resource('item:w:use:nova')).toMatchObject({ max: 1, reset: 'short', current: 1 });
+    dm.invoke('customItem:remove', key);
+    expect(resource('item:w')).toBeUndefined();
+    expect(resource('item:w:use:nova')).toBeUndefined();
+  });
+
+  it('заклинательное действие кастомного предмета тратит заряд и накладывает заклинание', () => {
+    const rand = vi.spyOn(Math, 'random').mockReturnValue(0.5);
+    const { room, target, f } = activeSetup();
+    const charges = () => room.resources.p1!.resources.find((r) => r.key === 'item:w')?.current;
+    f.invoke('action:use', {
+      mapId: 'm1',
+      tokenId: 't1',
+      actionId: 'item:w:missile',
+      targetIds: ['t2', 't2', 't2'],
+      itemCharges: 1,
+    });
+    rand.mockRestore();
+    expect(lastError(f)).toBeUndefined();
+    expect(charges()).toBe(2);
+    expect(target.hpCurrent).toBeLessThan(100);
   });
 
   it('надетый кастомный артефакт накладывает скрытые эффекты на токен и снимается при снятии', () => {

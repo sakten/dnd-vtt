@@ -1,14 +1,19 @@
 import type {
   AbilityKey,
+  ActionTargeting,
+  AreaSpec,
   AutomationDef,
   ConditionKey,
   GrantedAction,
+  ItemActionAutomationDef,
+  ItemActiveActionDef,
   ItemDef,
   ItemRarity,
   ItemSlot,
   ItemSpellEffectDef,
   ItemUseDef,
   ItemUseEffectDef,
+  ItemUseSlotDef,
   Modifier,
   ModifierFilter,
   ModifierMode,
@@ -16,6 +21,7 @@ import type {
   TriggerInstance,
 } from 'shared/domain';
 import { modifierModeAllowed } from 'shared/domain';
+import spellData from 'shared/spellsData';
 import { DAMAGE_TYPES, parseDiceExpression } from 'shared';
 import {
   CONDITION_KEYS,
@@ -71,6 +77,11 @@ const BREAK_TRIGGERS = new Set(['ownAttackRoll', 'ownSpellCast', 'ownDamageDealt
 const CONDITION_SET = new Set<string>(CONDITION_KEYS.filter((key) => key !== 'dead' && key !== 'custom' && key !== 'surrounded'));
 const DAMAGE_SET = new Set<string>(DAMAGE_TYPES.map((type) => type.key));
 const SPELL_KEYS = new Set<string>(POTION_SPELL_EFFECTS.map((option) => option.key));
+const CANON_SPELL_KEYS = new Set<string>(spellData.spells.map((spell) => spell.key));
+const ACTION_ID_RE = /^[a-z0-9_-]+$/i;
+const MAX_ARTIFACT_ACTIONS = 6;
+const MAX_ARTIFACT_USES = 8;
+const AREA_SHAPES = new Set(['sphere', 'cone', 'line']);
 
 function bad(what: string): never {
   throw new Error(`Кастомный предмет: ${what}`);
@@ -286,7 +297,132 @@ export function buildCustomItem(raw: unknown): ItemDef {
   return buildCustomPotion(r);
 }
 
-/** Кастомный предмет (пассивные модификаторы, слот экипировки). */
+function artifactUses(value: unknown): ItemUseSlotDef[] | undefined {
+  if (value === undefined) return undefined;
+  if (!Array.isArray(value) || value.length === 0 || value.length > MAX_ARTIFACT_USES) {
+    bad(`uses — массив 1..${MAX_ARTIFACT_USES}`);
+  }
+  const seen = new Set<string>();
+  return value.map((entry, index): ItemUseSlotDef => {
+    const r = rec(entry, `uses[${index}]`);
+    const id = text(r.id, `uses[${index}].id`, 30);
+    if (!ACTION_ID_RE.test(id) || seen.has(id)) bad(`uses[${index}].id: ${id}`);
+    seen.add(id);
+    const out: ItemUseSlotDef = { id };
+    if (r.name !== undefined) out.name = text(r.name, `uses[${index}].name`, 40);
+    if (r.max !== undefined) out.max = intIn(r.max, `uses[${index}].max`, 1, 20);
+    if (r.reset !== undefined) {
+      const reset = text(r.reset, `uses[${index}].reset`, 10);
+      if (reset !== 'short' && reset !== 'long') bad(`uses[${index}].reset: ${reset}`);
+      out.reset = reset;
+    }
+    return out;
+  });
+}
+
+function artifactActionAutomation(raw: unknown, what: string): ItemActionAutomationDef {
+  const r = rec(raw, what);
+  if (r.resolution !== 'save') bad(`${what}.resolution — только save`);
+  const saveRaw = rec(r.save, `${what}.save`);
+  const saveAbility = ability(saveRaw.ability, `${what}.save.ability`);
+  const damageRaw = rec(r.damage, `${what}.damage`);
+  const damageDice = dice(damageRaw.dice, `${what}.damage.dice`);
+  if (!Array.isArray(damageRaw.types) || damageRaw.types.length !== 1) bad(`${what}.damage.types`);
+  const damageType = text(damageRaw.types[0], `${what}.damage.types[0]`, 30);
+  if (!DAMAGE_SET.has(damageType)) bad(`${what}.damage.types: ${damageType}`);
+  const targetRaw = rec(r.targeting, `${what}.targeting`);
+  let targeting: ActionTargeting;
+  if (targetRaw.kind === 'creature') {
+    targeting = { kind: 'creature', range: intIn(targetRaw.range, `${what}.targeting.range`, 5, 300) };
+  } else if (targetRaw.kind === 'area') {
+    const areaRaw = rec(targetRaw.area, `${what}.targeting.area`);
+    const shapeText = text(areaRaw.shape, `${what}.targeting.area.shape`, 10);
+    if (!AREA_SHAPES.has(shapeText)) bad(`${what}.targeting.area.shape: ${shapeText}`);
+    const shape = shapeText as AreaSpec['shape'];
+    const size = intIn(areaRaw.size, `${what}.targeting.area.size`, 5, 300);
+    const area: AreaSpec = { shape, size };
+    if (shape === 'line') {
+      area.width =
+        areaRaw.width === undefined ? 5 : intIn(areaRaw.width, `${what}.targeting.area.width`, 5, 60);
+    } else if (areaRaw.width !== undefined) {
+      bad(`${what}.targeting.area.width — только для линии`);
+    }
+    const range =
+      targetRaw.range !== undefined ? intIn(targetRaw.range, `${what}.targeting.range`, 5, 300) : undefined;
+    if (shape === 'sphere' && range === undefined) bad(`${what}.targeting.range — нужен для сферы`);
+    targeting = { kind: 'area', ...(range !== undefined ? { range } : {}), area };
+  } else {
+    bad(`${what}.targeting.kind — creature или area`);
+  }
+  return {
+    resolution: 'save',
+    save: { ability: saveAbility, ...(saveRaw.half === true ? { half: true } : {}) },
+    damage: { dice: damageDice, types: [damageType] },
+    targeting,
+  };
+}
+
+function artifactActiveActions(
+  value: unknown,
+  charges: number | undefined,
+  uses: ItemUseSlotDef[] | undefined
+): ItemActiveActionDef[] | undefined {
+  if (value === undefined) return undefined;
+  if (!Array.isArray(value) || value.length === 0 || value.length > MAX_ARTIFACT_ACTIONS) {
+    bad(`activeActions — массив 1..${MAX_ARTIFACT_ACTIONS}`);
+  }
+  const seen = new Set<string>();
+  return value.map((entry, index): ItemActiveActionDef => {
+    const what = `activeActions[${index}]`;
+    const r = rec(entry, what);
+    const id = text(r.id, `${what}.id`, 30);
+    if (!ACTION_ID_RE.test(id) || seen.has(id)) bad(`${what}.id: ${id}`);
+    seen.add(id);
+    const name = text(r.name, `${what}.name`, 40);
+    const cost = text(r.cost, `${what}.cost`, 12);
+    if (!COSTS.includes(cost as (typeof COSTS)[number])) bad(`${what}.cost: ${cost}`);
+    const out: ItemActiveActionDef = { id, name, cost: cost as ItemActiveActionDef['cost'] };
+    if (r.spellKey !== undefined && r.automation !== undefined) bad(`${what}: либо spellKey, либо automation`);
+    if (r.spellKey !== undefined) {
+      const spellKey = text(r.spellKey, `${what}.spellKey`, 120);
+      const known = CANON_SPELL_KEYS.has(spellKey);
+      const custom = spellKey.startsWith(CUSTOM_ITEM_PREFIX) && spellKey.length > CUSTOM_ITEM_PREFIX.length;
+      if (!known && !custom) bad(`${what}.spellKey: ${spellKey}`);
+      out.spellKey = spellKey;
+    } else if (r.automation !== undefined) {
+      out.automation = artifactActionAutomation(r.automation, `${what}.automation`);
+    } else {
+      bad(`${what}: нужен spellKey или automation`);
+    }
+    if (r.dc !== undefined) {
+      out.dc = intIn(r.dc, `${what}.dc`, 1, 30);
+    } else if (out.automation) {
+      bad(`${what}.dc — обязателен для спасброска`);
+    }
+    if (r.charges !== undefined) {
+      if (!Array.isArray(r.charges) || r.charges.length !== 1) bad(`${what}.charges — массив из одного числа`);
+      const chargeCost = intIn(r.charges[0], `${what}.charges[0]`, 1, 20);
+      if (!charges || chargeCost > charges) bad(`${what}.charges: ${chargeCost} при запасе ${charges ?? 0}`);
+      out.charges = [chargeCost];
+      if (r.baseCharges !== undefined) {
+        const baseCharges = intIn(r.baseCharges, `${what}.baseCharges`, 1, 20);
+        if (baseCharges !== chargeCost) bad(`${what}.baseCharges — должен совпадать с ценой`);
+        out.baseCharges = baseCharges;
+      }
+    } else if (r.baseCharges !== undefined) {
+      bad(`${what}.baseCharges без charges`);
+    }
+    if (r.use !== undefined) {
+      const useId = text(r.use, `${what}.use`, 30);
+      if (!uses?.some((use) => use.id === useId)) bad(`${what}.use: ${useId}`);
+      if (out.charges) bad(`${what}: нельзя одновременно charges и use`);
+      out.use = useId;
+    }
+    return out;
+  });
+}
+
+/** Кастомный предмет (пассивные модификаторы, действия, заряды/использования, слот экипировки). */
 function buildCustomArtifact(r: Record<string, unknown>): ItemDef {
   const name = text(r.name, 'name', 80);
   const rawKey = typeof r.key === 'string' && r.key.trim() ? r.key.trim() : `${CUSTOM_ITEM_PREFIX}${name}`;
@@ -300,22 +436,37 @@ function buildCustomArtifact(r: Record<string, unknown>): ItemDef {
   const rawDescription = typeof r.description === 'string' ? r.description.trim() : '';
   const description = rawDescription.slice(0, CUSTOM_ITEM_DESCRIPTION_MAX);
   const mechanicsRaw = r.mechanics === undefined ? {} : rec(r.mechanics, 'mechanics');
-  const effectsRaw = mechanicsRaw.effects;
-  if (!Array.isArray(effectsRaw) || effectsRaw.length === 0 || effectsRaw.length > 8) {
-    bad('mechanics.effects — массив 1..8');
+  let effects: { modifiers: Omit<Modifier, 'id'>[] }[] = [];
+  if (mechanicsRaw.effects !== undefined) {
+    const effectsRaw = mechanicsRaw.effects;
+    if (!Array.isArray(effectsRaw) || effectsRaw.length === 0 || effectsRaw.length > 8) {
+      bad('mechanics.effects — массив 1..8');
+    }
+    effects = effectsRaw.map((entry, index) => {
+      const effectRaw = rec(entry, `mechanics.effects[${index}]`);
+      if (Array.isArray(effectRaw.modifiers) && effectRaw.modifiers.length > 8) {
+        bad(`mechanics.effects[${index}]: слишком много модификаторов (максимум 8)`);
+      }
+      const mods = modifiers(effectRaw.modifiers);
+      if (!mods?.length) bad(`mechanics.effects[${index}]: нужен хотя бы один модификатор`);
+      if (mods.some((mod) => !MOD_TARGETS_ARTIFACT.includes(mod.target))) {
+        bad(`mechanics.effects[${index}]: цель модификатора не поддерживается предметом`);
+      }
+      return { modifiers: mods };
+    });
   }
-  const effects = effectsRaw.map((entry, index) => {
-    const effectRaw = rec(entry, `mechanics.effects[${index}]`);
-    if (Array.isArray(effectRaw.modifiers) && effectRaw.modifiers.length > 8) {
-      bad(`mechanics.effects[${index}]: слишком много модификаторов (максимум 8)`);
-    }
-    const mods = modifiers(effectRaw.modifiers);
-    if (!mods?.length) bad(`mechanics.effects[${index}]: нужен хотя бы один модификатор`);
-    if (mods.some((mod) => !MOD_TARGETS_ARTIFACT.includes(mod.target))) {
-      bad(`mechanics.effects[${index}]: цель модификатора не поддерживается предметом`);
-    }
-    return { modifiers: mods };
-  });
+  let charges: number | undefined;
+  if (r.charges !== undefined) charges = intIn(r.charges, 'charges', 1, 20);
+  let chargesReset: 'short' | 'long' | undefined;
+  if (r.chargesReset !== undefined) {
+    const resetText = text(r.chargesReset, 'chargesReset', 10);
+    if (resetText !== 'short' && resetText !== 'long') bad(`chargesReset: ${resetText}`);
+    if (charges === undefined) bad('chargesReset без charges');
+    chargesReset = resetText;
+  }
+  const uses = artifactUses(r.uses);
+  const activeActions = artifactActiveActions(r.activeActions, charges, uses);
+  if (!effects.length && !activeActions?.length) bad('нужен хотя бы один модификатор или активное действие');
   return {
     key,
     name,
@@ -323,7 +474,11 @@ function buildCustomArtifact(r: Record<string, unknown>): ItemDef {
     rarity,
     slot: slotText as ItemSlot,
     description,
-    mechanics: { effects },
+    ...(charges !== undefined ? { charges } : {}),
+    ...(chargesReset !== undefined ? { chargesReset } : {}),
+    ...(uses ? { uses } : {}),
+    ...(activeActions ? { activeActions } : {}),
+    mechanics: effects.length ? { effects } : {},
   };
 }
 

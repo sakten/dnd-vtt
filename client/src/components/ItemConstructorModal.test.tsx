@@ -5,7 +5,14 @@ import { useGameStore } from '../store/useGameStore';
 import { fakeSocket, type EmittedEvent } from '../test/fixtures';
 import ItemConstructorModal from './ItemConstructorModal';
 
-vi.mock('../lib/useSpells', () => ({ useSpellByKey: () => new Map(), useSpells: () => null }));
+const SPELLS = vi.hoisted(() => [
+  { key: 'XPHB:Fireball', name: 'Fireball', level: 3 },
+  { key: 'XPHB:Haste', name: 'Haste', level: 3 },
+]);
+vi.mock('../lib/useSpells', () => ({
+  useSpellByKey: () => new Map(SPELLS.map((spell) => [spell.key, spell])),
+  useSpells: () => SPELLS,
+}));
 
 let emitted: EmittedEvent[] = [];
 
@@ -70,6 +77,71 @@ describe('ItemConstructorModal: предметы', () => {
       { target: 'attack', mode: 'advantage', filter: { attackType: 'ranged', weapon: false } },
       { target: 'damage', mode: 'resistance', filter: { damageType: 'fire' } },
       { target: 'damage', mode: 'add', value: '1d6fire', filter: { weapon: false } },
+    ]);
+    expect(onClose).toHaveBeenCalled();
+  });
+
+  it('создаёт предмет с зарядом, заклинательным действием и спасброском-областью со своим использованием', () => {
+    const onClose = vi.fn();
+    render(<ItemConstructorModal initial={null} onClose={onClose} />);
+    fireEvent.change(screen.getByTestId('item-name'), { target: { value: 'Жезл пламени' } });
+    fireEvent.change(screen.getByTestId('artifact-charges'), { target: { value: '3' } });
+    fireEvent.change(screen.getByTestId('artifact-charges-reset'), { target: { value: 'short' } });
+
+    fireEvent.click(screen.getByTestId('artifact-add-action'));
+    fireEvent.change(screen.getAllByTestId('artifact-action-name')[0]!, { target: { value: 'Нова' } });
+    fireEvent.change(screen.getAllByTestId('artifact-action-cost')[0]!, { target: { value: 'bonus' } });
+    fireEvent.change(screen.getAllByTestId('artifact-action-usage')[0]!, { target: { value: 'use' } });
+    fireEvent.change(screen.getAllByTestId('artifact-action-use-max')[0]!, { target: { value: '2' } });
+    fireEvent.change(screen.getAllByTestId('artifact-action-use-reset')[0]!, { target: { value: 'short' } });
+    fireEvent.change(screen.getAllByTestId('artifact-action-save')[0]!, { target: { value: 'con' } });
+    fireEvent.change(screen.getAllByTestId('artifact-action-dc')[0]!, { target: { value: '14' } });
+    fireEvent.change(screen.getAllByTestId('artifact-action-target-mode')[0]!, { target: { value: 'area' } });
+    fireEvent.change(screen.getAllByTestId('artifact-action-area-shape')[0]!, { target: { value: 'cone' } });
+    fireEvent.change(screen.getAllByTestId('artifact-action-area-size')[0]!, { target: { value: '30' } });
+    fireEvent.change(screen.getAllByTestId('artifact-action-dice')[0]!, { target: { value: '3d6' } });
+    fireEvent.change(screen.getAllByTestId('artifact-action-damage-type')[0]!, { target: { value: 'thunder' } });
+
+    fireEvent.click(screen.getByTestId('artifact-add-action'));
+    fireEvent.change(screen.getAllByTestId('artifact-action-name')[1]!, { target: { value: 'Огненный шар' } });
+    fireEvent.change(screen.getAllByTestId('artifact-action-kind')[1]!, { target: { value: 'spell' } });
+    fireEvent.change(screen.getAllByTestId('artifact-action-spell')[0]!, { target: { value: 'XPHB:Fireball' } });
+    fireEvent.change(screen.getAllByTestId('artifact-action-dc')[1]!, { target: { value: '15' } });
+    fireEvent.change(screen.getAllByTestId('artifact-action-usage')[1]!, { target: { value: 'charges' } });
+    fireEvent.change(screen.getAllByTestId('artifact-action-charges')[0]!, { target: { value: '1' } });
+    fireEvent.click(screen.getByTestId('item-save'));
+
+    const item = importedItem();
+    expect(item).toMatchObject({
+      key: 'CUSTOM:Жезл пламени',
+      charges: 3,
+      chargesReset: 'short',
+      mechanics: {},
+    });
+    expect(item.uses).toEqual([{ id: 'action-1', name: 'Нова', max: 2, reset: 'short' }]);
+    expect(item.activeActions).toEqual([
+      {
+        id: 'action-1',
+        name: 'Нова',
+        cost: 'bonus',
+        use: 'action-1',
+        dc: 14,
+        automation: {
+          resolution: 'save',
+          save: { ability: 'con', half: true },
+          damage: { dice: '3d6', types: ['thunder'] },
+          targeting: { kind: 'area', area: { shape: 'cone', size: 30 } },
+        },
+      },
+      {
+        id: 'action-2',
+        name: 'Огненный шар',
+        cost: 'action',
+        charges: [1],
+        baseCharges: 1,
+        spellKey: 'XPHB:Fireball',
+        dc: 15,
+      },
     ]);
     expect(onClose).toHaveBeenCalled();
   });

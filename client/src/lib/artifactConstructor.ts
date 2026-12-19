@@ -1,8 +1,13 @@
 import type {
   AbilityKey,
+  ActionTargeting,
+  AreaSpec,
+  ItemActiveActionDef,
+  ItemActionAutomationDef,
   ItemDef,
   ItemRarity,
   ItemSlot,
+  ItemUseSlotDef,
   Modifier,
   ModifierFilter,
   ModifierMode,
@@ -103,13 +108,55 @@ export interface ArtifactModifierDraft {
   damageType: string;
 }
 
+export const ARTIFACT_ACTION_COSTS = ['action', 'bonus', 'free'] as const;
+export const ARTIFACT_ACTION_KINDS = ['save', 'spell'] as const;
+export const ARTIFACT_ACTION_USAGES = ['none', 'charges', 'use'] as const;
+export const ARTIFACT_RESETS = ['short', 'long'] as const;
+export const ARTIFACT_AREA_SHAPES = ['sphere', 'cone', 'line'] as const;
+export const ARTIFACT_TARGET_MODES = ['creature', 'area'] as const;
+export const MAX_ARTIFACT_ACTIONS = 6;
+
+export type ArtifactActionCost = (typeof ARTIFACT_ACTION_COSTS)[number];
+export type ArtifactActionKind = (typeof ARTIFACT_ACTION_KINDS)[number];
+export type ArtifactUseMode = (typeof ARTIFACT_ACTION_USAGES)[number];
+export type ArtifactReset = (typeof ARTIFACT_RESETS)[number];
+export type ArtifactAreaShape = (typeof ARTIFACT_AREA_SHAPES)[number];
+export type ArtifactTargetMode = (typeof ARTIFACT_TARGET_MODES)[number];
+
+export interface ArtifactActionDraft {
+  /** Стабильный id действия (`action-1`, …): также id использования в `ItemDef.uses`. */
+  id: string;
+  name: string;
+  cost: ArtifactActionCost;
+  kind: ArtifactActionKind;
+  usage: ArtifactUseMode;
+  chargesCost: number;
+  useMax: number;
+  useReset: ArtifactReset;
+  spellKey: string;
+  /** СЛ: для спасброска обязательна, для заклинания пусто — СЛ персонажа. */
+  dc: string;
+  saveAbility: AbilityKey;
+  targetMode: ArtifactTargetMode;
+  areaShape: ArtifactAreaShape;
+  areaSize: number;
+  areaWidth: number;
+  rangeFeet: number;
+  dice: string;
+  damageType: string;
+  half: boolean;
+}
+
 export interface ArtifactDraft {
   key?: string;
   name: string;
   description: string;
   rarity: ItemRarity;
   slot: ItemSlot;
+  charges: number;
+  chargesReset: ArtifactReset;
   modifiers: ArtifactModifierDraft[];
+  actions: ArtifactActionDraft[];
 }
 
 export function blankArtifactModifier(): ArtifactModifierDraft {
@@ -127,13 +174,48 @@ export function blankArtifactModifier(): ArtifactModifierDraft {
   };
 }
 
+export function blankArtifactAction(id: string): ArtifactActionDraft {
+  return {
+    id,
+    name: '',
+    cost: 'action',
+    kind: 'save',
+    usage: 'none',
+    chargesCost: 1,
+    useMax: 1,
+    useReset: 'long',
+    spellKey: '',
+    dc: '13',
+    saveAbility: 'dex',
+    targetMode: 'creature',
+    areaShape: 'sphere',
+    areaSize: 20,
+    areaWidth: 5,
+    rangeFeet: 30,
+    dice: '4d6',
+    damageType: 'fire',
+    half: true,
+  };
+}
+
+export function nextArtifactActionId(actions: readonly Pick<ArtifactActionDraft, 'id'>[]): string {
+  const ids = new Set(actions.map((action) => action.id));
+  for (let n = 1; ; n += 1) {
+    const id = `action-${n}`;
+    if (!ids.has(id)) return id;
+  }
+}
+
 export function blankArtifactDraft(): ArtifactDraft {
   return {
     name: '',
     description: '',
     rarity: 'uncommon',
     slot: 'trinket',
+    charges: 0,
+    chargesReset: 'long',
     modifiers: [],
+    actions: [],
   };
 }
 
@@ -206,10 +288,67 @@ function modifierToDraft(mod: Omit<Modifier, 'id'>): ArtifactModifierDraft {
   };
 }
 
-/** Draft конструктора → канонический кастомный предмет (`CUSTOM:`, пассивные модификаторы). */
+function actionDraftToItem(action: ArtifactActionDraft): ItemActiveActionDef {
+  const dcText = action.dc.trim();
+  const dc = dcText ? Math.round(Number(dcText)) : undefined;
+  const out: ItemActiveActionDef = {
+    id: action.id,
+    name: action.name.trim(),
+    cost: action.cost,
+  };
+  if (action.usage === 'charges') {
+    const cost = Math.max(1, Math.round(action.chargesCost));
+    out.charges = [cost];
+    if (action.kind === 'spell') out.baseCharges = cost;
+  } else if (action.usage === 'use') {
+    out.use = action.id;
+  }
+  if (action.kind === 'spell') {
+    out.spellKey = action.spellKey.trim();
+    if (dc !== undefined) out.dc = dc;
+    return out;
+  }
+  const area: AreaSpec = {
+    shape: action.areaShape,
+    size: Math.max(1, Math.round(action.areaSize)),
+    ...(action.targetMode === 'area' && action.areaShape === 'line'
+      ? { width: Math.max(1, Math.round(action.areaWidth)) }
+      : {}),
+  };
+  let targeting: ActionTargeting;
+  if (action.targetMode === 'creature') {
+    targeting = { kind: 'creature', range: Math.max(1, Math.round(action.rangeFeet)) };
+  } else if (action.areaShape === 'sphere') {
+    targeting = { kind: 'area', range: Math.max(1, Math.round(action.rangeFeet)), area };
+  } else {
+    targeting = { kind: 'area', area };
+  }
+  const automation: ItemActionAutomationDef = {
+    resolution: 'save',
+    save: { ability: action.saveAbility, ...(action.half ? { half: true } : {}) },
+    damage: { dice: action.dice.trim(), types: [action.damageType] },
+    targeting,
+  };
+  out.dc = dc ?? 13;
+  out.automation = automation;
+  return out;
+}
+
+/** Draft конструктора → канонический кастомный предмет (`CUSTOM:`, модификаторы и активные действия). */
 export function draftToItem(draft: ArtifactDraft): ItemDef {
   const name = draft.name.trim();
   const key = draft.key?.trim() ? draft.key.trim() : customItemKey(name);
+  const modifiers = draft.modifiers.map(draftToModifier);
+  const uses: ItemUseSlotDef[] = draft.actions
+    .filter((action) => action.usage === 'use')
+    .map((action) => ({
+      id: action.id,
+      name: action.name.trim(),
+      max: Math.max(1, Math.round(action.useMax)),
+      reset: action.useReset,
+    }));
+  const activeActions = draft.actions.map(actionDraftToItem);
+  const charges = draft.charges > 0 ? Math.round(draft.charges) : undefined;
   return {
     key,
     name,
@@ -217,9 +356,40 @@ export function draftToItem(draft: ArtifactDraft): ItemDef {
     rarity: draft.rarity,
     slot: draft.slot,
     description: draft.description.trim(),
-    mechanics: {
-      effects: [{ modifiers: draft.modifiers.map(draftToModifier) }],
-    },
+    ...(charges !== undefined ? { charges, chargesReset: draft.chargesReset } : {}),
+    ...(uses.length ? { uses } : {}),
+    ...(activeActions.length ? { activeActions } : {}),
+    mechanics: modifiers.length ? { effects: [{ modifiers }] } : {},
+  };
+}
+
+function actionToDraft(action: ItemActiveActionDef, uses: Map<string, ItemUseSlotDef>): ArtifactActionDraft {
+  const use = action.use ? uses.get(action.use) : undefined;
+  const automation = action.automation;
+  const targeting = automation?.targeting;
+  const area = targeting?.kind === 'area' ? targeting.area : undefined;
+  const areaShape: ArtifactAreaShape =
+    area?.shape === 'cone' || area?.shape === 'line' ? area.shape : 'sphere';
+  return {
+    id: action.id,
+    name: action.name ?? action.id,
+    cost: action.cost,
+    kind: action.spellKey ? 'spell' : 'save',
+    usage: action.use ? 'use' : action.charges?.length ? 'charges' : 'none',
+    chargesCost: action.charges?.[0] ?? 1,
+    useMax: use?.max ?? 1,
+    useReset: use?.reset ?? 'long',
+    spellKey: action.spellKey ?? '',
+    dc: action.dc !== undefined ? String(action.dc) : '',
+    saveAbility: automation?.save?.ability ?? 'dex',
+    targetMode: targeting?.kind === 'area' ? 'area' : 'creature',
+    areaShape,
+    areaSize: area?.size ?? 20,
+    areaWidth: area?.width ?? 5,
+    rangeFeet: targeting?.kind === 'creature' || targeting?.kind === 'area' ? targeting.range ?? 30 : 30,
+    dice: automation?.damage?.dice ?? '4d6',
+    damageType: automation?.damage?.types?.[0] ?? 'fire',
+    half: automation?.save?.half === true,
   };
 }
 
@@ -229,21 +399,74 @@ export function itemToDraft(item: ItemDef): ArtifactDraft {
   for (const effect of item.mechanics.effects ?? []) {
     for (const mod of effect.modifiers ?? []) modifiers.push(modifierToDraft(mod));
   }
+  const uses = new Map((item.uses ?? []).map((use) => [use.id, use]));
   return {
     key: item.key || undefined,
     name: item.name,
     description: item.description,
     rarity: item.rarity,
     slot: item.slot ?? 'trinket',
+    charges: item.charges ?? 0,
+    chargesReset: item.chargesReset ?? 'long',
     modifiers,
+    actions: (item.activeActions ?? []).map((action) => actionToDraft(action, uses)),
   };
 }
 
-export type ArtifactValidationError = 'name' | 'empty' | 'modifier';
+export type ArtifactValidationError = 'name' | 'empty' | 'modifier' | 'action';
+
+function isIntInRange(raw: string, min: number, max: number): boolean {
+  const text = raw.trim();
+  if (!/^\d+$/.test(text)) return false;
+  const value = Number(text);
+  return Number.isInteger(value) && value >= min && value <= max;
+}
+
+function isIntBetween(value: number, min: number, max: number): boolean {
+  return Number.isInteger(value) && value >= min && value <= max;
+}
+
+function validateActionDraft(draft: ArtifactDraft, action: ArtifactActionDraft): boolean {
+  if (!/^[a-z0-9_-]{1,30}$/i.test(action.id)) return false;
+  if (!action.name.trim() || action.name.trim().length > 40) return false;
+  if (!ARTIFACT_ACTION_COSTS.includes(action.cost)) return false;
+  if (!ARTIFACT_ACTION_USAGES.includes(action.usage)) return false;
+  if (action.usage === 'charges') {
+    if (!isIntBetween(draft.charges, 1, 20)) return false;
+    if (!isIntBetween(action.chargesCost, 1, draft.charges)) return false;
+  }
+  if (action.usage === 'use') {
+    if (!isIntBetween(action.useMax, 1, 20)) return false;
+    if (!ARTIFACT_RESETS.includes(action.useReset)) return false;
+  }
+  if (action.kind === 'spell') {
+    if (!action.spellKey.trim() || action.spellKey.trim().length > 120) return false;
+    if (action.dc.trim() && !isIntInRange(action.dc, 1, 30)) return false;
+    return true;
+  }
+  if (action.kind !== 'save') return false;
+  if (!ARTIFACT_ABILITIES.includes(action.saveAbility)) return false;
+  if (!isIntInRange(action.dc, 1, 30)) return false;
+  if (!isIntBetween(action.rangeFeet, 5, 300)) return false;
+  if (!ARTIFACT_TARGET_MODES.includes(action.targetMode)) return false;
+  if (action.targetMode === 'area') {
+    if (!ARTIFACT_AREA_SHAPES.includes(action.areaShape)) return false;
+    if (!isIntBetween(action.areaSize, 5, 300)) return false;
+    if (action.areaShape === 'line' && !isIntBetween(action.areaWidth, 5, 60)) return false;
+  }
+  const formula = action.dice.trim();
+  if (!formula) return false;
+  try {
+    parseDiceExpression(formula);
+  } catch {
+    return false;
+  }
+  return ARTIFACT_DAMAGE_TYPES.includes(action.damageType);
+}
 
 export function validateArtifactDraft(draft: ArtifactDraft): ArtifactValidationError | null {
   if (!draft.name.trim()) return 'name';
-  if (draft.modifiers.length === 0) return 'empty';
+  if (draft.modifiers.length === 0 && draft.actions.length === 0) return 'empty';
   if (draft.modifiers.length > 8) return 'modifier';
   for (const mod of draft.modifiers) {
     if (!ARTIFACT_MODIFIER_TARGETS.includes(mod.target)) return 'modifier';
@@ -271,6 +494,15 @@ export function validateArtifactDraft(draft: ArtifactDraft): ArtifactValidationE
     if (mod.target === 'damageDefense' || mod.target === 'damageBonus') {
       if (mod.damageType && !ARTIFACT_DAMAGE_TYPES.includes(mod.damageType)) return 'modifier';
     }
+  }
+  if (!isIntBetween(draft.charges, 0, 20)) return 'action';
+  if (!ARTIFACT_RESETS.includes(draft.chargesReset)) return 'action';
+  if (draft.actions.length > MAX_ARTIFACT_ACTIONS) return 'action';
+  const ids = new Set<string>();
+  for (const action of draft.actions) {
+    if (ids.has(action.id)) return 'action';
+    ids.add(action.id);
+    if (!validateActionDraft(draft, action)) return 'action';
   }
   return null;
 }

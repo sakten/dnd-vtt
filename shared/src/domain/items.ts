@@ -141,6 +141,8 @@ export interface ItemActionAutomationDef extends Omit<AutomationDef, 'key' | 'na
 /** Действие активного предмета (жезл/кольцо): заклинание, эффект на себя или автоматизация. */
 export interface ItemActiveActionDef {
   id: string;
+  /** Своё имя действия (кастомные предметы); иначе — заклинание или `labelKey`. */
+  name?: string;
   /** Ключ подписи действия в i18n (`ui.item.action.<labelKey>`), пусто — имя заклинания/предмета. */
   labelKey?: string;
   /** Ключ заклинания каталога; пусто — встроенный эффект/автоматизация. */
@@ -271,6 +273,8 @@ export interface ItemDef {
   mechanics: ItemMechanicsDef;
   /** Максимум зарядов (активный предмет); пусто — без зарядов. */
   charges?: number;
+  /** Сброс зарядов на отдыхе: `short` — короткий, по умолчанию долгий. */
+  chargesReset?: 'short' | 'long';
   /** Активные действия предмета (жезлы, кольца с заклинаниями). */
   activeActions?: ItemActiveActionDef[];
   /** Именованные использования 1/отдых (Staff of Thunder and Lightning и подобные). */

@@ -3,11 +3,13 @@ import type { ItemDef } from 'shared/domain';
 import {
   ARTIFACT_MODIFIER_TARGETS,
   artifactModesFor,
+  blankArtifactAction,
   blankArtifactDraft,
   blankArtifactModifier,
   draftToItem,
   draftToModifier,
   itemToDraft,
+  nextArtifactActionId,
   validateArtifactDraft,
 } from './artifactConstructor';
 
@@ -139,6 +141,176 @@ describe('конструктор кастомных предметов', () => {
       value: '2',
     });
     expect(inherit).toEqual({ target: 'damage', mode: 'add', value: 2 });
+  });
+
+  it('активные действия: заклинание за заряды, спасбросок-область со своим использованием, без модификаторов', () => {
+    const draft = blankArtifactDraft();
+    draft.name = 'Жезл пламени';
+    draft.charges = 3;
+    draft.chargesReset = 'short';
+    draft.actions = [
+      {
+        ...blankArtifactAction('spell-1'),
+        name: 'Огненный шар',
+        cost: 'action',
+        kind: 'spell',
+        usage: 'charges',
+        chargesCost: 1,
+        spellKey: 'XPHB:Fireball',
+        dc: '15',
+      },
+      {
+        ...blankArtifactAction('nova'),
+        name: 'Нова',
+        cost: 'bonus',
+        kind: 'save',
+        usage: 'use',
+        useMax: 2,
+        useReset: 'short',
+        saveAbility: 'con',
+        dc: '14',
+        targetMode: 'area',
+        areaShape: 'cone',
+        areaSize: 30,
+        dice: '3d6',
+        damageType: 'thunder',
+        half: true,
+      },
+      {
+        ...blankArtifactAction('line'),
+        name: 'Луч',
+        kind: 'save',
+        dc: '13',
+        targetMode: 'area',
+        areaShape: 'line',
+        areaSize: 60,
+        areaWidth: 5,
+        rangeFeet: 60,
+        dice: '4d6',
+        damageType: 'fire',
+        half: false,
+      },
+    ];
+    expect(validateArtifactDraft(draft)).toBeNull();
+    const item = draftToItem(draft);
+    expect(item.charges).toBe(3);
+    expect(item.chargesReset).toBe('short');
+    expect(item.mechanics).toEqual({});
+    expect(item.uses).toEqual([{ id: 'nova', name: 'Нова', max: 2, reset: 'short' }]);
+    expect(item.activeActions).toEqual([
+      {
+        id: 'spell-1',
+        name: 'Огненный шар',
+        cost: 'action',
+        charges: [1],
+        baseCharges: 1,
+        spellKey: 'XPHB:Fireball',
+        dc: 15,
+      },
+      {
+        id: 'nova',
+        name: 'Нова',
+        cost: 'bonus',
+        use: 'nova',
+        dc: 14,
+        automation: {
+          resolution: 'save',
+          save: { ability: 'con', half: true },
+          damage: { dice: '3d6', types: ['thunder'] },
+          targeting: { kind: 'area', area: { shape: 'cone', size: 30 } },
+        },
+      },
+      {
+        id: 'line',
+        name: 'Луч',
+        cost: 'action',
+        dc: 13,
+        automation: {
+          resolution: 'save',
+          save: { ability: 'dex' },
+          damage: { dice: '4d6', types: ['fire'] },
+          targeting: { kind: 'area', area: { shape: 'line', size: 60, width: 5 } },
+        },
+      },
+    ]);
+    const back = itemToDraft(item);
+    expect(back.charges).toBe(3);
+    expect(back.chargesReset).toBe('short');
+    expect(back.actions[0]).toMatchObject({ usage: 'charges', chargesCost: 1, spellKey: 'XPHB:Fireball', dc: '15' });
+    expect(back.actions[1]).toMatchObject({ usage: 'use', useMax: 2, useReset: 'short', targetMode: 'area', areaShape: 'cone' });
+    expect(back.actions[2]).toMatchObject({ targetMode: 'area', areaShape: 'line', areaSize: 60, areaWidth: 5, half: false });
+    expect(draftToItem(back)).toEqual(item);
+  });
+
+  it('валидация действий: id, имя, цена, заряды/использования, СЛ, кости и область', () => {
+    const base = () => {
+      const draft = blankArtifactDraft();
+      draft.name = 'Тест';
+      draft.actions = [{ ...blankArtifactAction('action-1'), name: 'Пламя' }];
+      return draft;
+    };
+    expect(validateArtifactDraft(base())).toBeNull();
+    expect(nextArtifactActionId(base().actions)).toBe('action-2');
+    expect(nextArtifactActionId([...base().actions, { ...blankArtifactAction('action-2') }])).toBe('action-3');
+
+    const chargesWithoutPool = base();
+    chargesWithoutPool.actions[0]!.usage = 'charges';
+    expect(validateArtifactDraft(chargesWithoutPool)).toBe('action');
+    chargesWithoutPool.charges = 2;
+    chargesWithoutPool.actions[0]!.chargesCost = 3;
+    expect(validateArtifactDraft(chargesWithoutPool)).toBe('action');
+    chargesWithoutPool.actions[0]!.chargesCost = 2;
+    expect(validateArtifactDraft(chargesWithoutPool)).toBeNull();
+
+    const badUse = base();
+    badUse.actions[0]!.usage = 'use';
+    badUse.actions[0]!.useMax = 0;
+    expect(validateArtifactDraft(badUse)).toBe('action');
+    badUse.actions[0]!.useMax = 1;
+    expect(validateArtifactDraft(badUse)).toBeNull();
+
+    const badName = base();
+    badName.actions[0]!.name = ' ';
+    expect(validateArtifactDraft(badName)).toBe('action');
+
+    const badDc = base();
+    badDc.actions[0]!.dc = '99';
+    expect(validateArtifactDraft(badDc)).toBe('action');
+
+    const badDice = base();
+    badDice.actions[0]!.dice = 'xyz';
+    expect(validateArtifactDraft(badDice)).toBe('action');
+
+    const badArea = base();
+    badArea.actions[0]!.targetMode = 'area';
+    badArea.actions[0]!.areaSize = 1;
+    expect(validateArtifactDraft(badArea)).toBe('action');
+    badArea.actions[0]!.areaSize = 30;
+    badArea.actions[0]!.areaShape = 'line';
+    badArea.actions[0]!.areaWidth = 2;
+    expect(validateArtifactDraft(badArea)).toBe('action');
+    badArea.actions[0]!.areaWidth = 5;
+    expect(validateArtifactDraft(badArea)).toBeNull();
+
+    const badSpell = base();
+    badSpell.actions[0] = { ...badSpell.actions[0]!, kind: 'spell', spellKey: '' };
+    expect(validateArtifactDraft(badSpell)).toBe('action');
+    badSpell.actions[0]!.spellKey = 'XPHB:Fireball';
+    badSpell.actions[0]!.dc = '';
+    expect(validateArtifactDraft(badSpell)).toBeNull();
+    badSpell.actions[0]!.dc = '0';
+    expect(validateArtifactDraft(badSpell)).toBe('action');
+
+    const duplicate = base();
+    duplicate.actions = [duplicate.actions[0]!, { ...duplicate.actions[0]!, name: 'Дубль' }];
+    expect(validateArtifactDraft(duplicate)).toBe('action');
+
+    const tooMany = base();
+    tooMany.actions = Array.from({ length: 7 }, (_, index) => ({
+      ...blankArtifactAction(`action-${index + 1}`),
+      name: `Действие ${index + 1}`,
+    }));
+    expect(validateArtifactDraft(tooMany)).toBe('action');
   });
 
   it('редактирование: itemToDraft сохраняет ключ и восстанавливает фильтры', () => {

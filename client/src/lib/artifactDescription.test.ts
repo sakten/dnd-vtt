@@ -130,6 +130,110 @@ describe('авто-описание кастомного предмета', () =
     ]);
   });
 
+  it('активные действия, заряды и области в описании (RU/EN)', () => {
+    setLocale('ru');
+    const item = sample({
+      mechanics: {},
+      charges: 3,
+      chargesReset: 'short',
+      uses: [{ id: 'nova', name: 'Нова', max: 2, reset: 'long' }],
+      activeActions: [
+        {
+          id: 'fireball',
+          name: 'Огненный шар',
+          cost: 'action',
+          charges: [1],
+          baseCharges: 1,
+          spellKey: 'XPHB:Fireball',
+          dc: 15,
+        },
+        {
+          id: 'nova',
+          name: 'Нова',
+          cost: 'bonus',
+          use: 'nova',
+          dc: 14,
+          automation: {
+            resolution: 'save',
+            save: { ability: 'con', half: true },
+            damage: { dice: '3d6', types: ['thunder'] },
+            targeting: { kind: 'area', area: { shape: 'cone', size: 30 } },
+          },
+        },
+        {
+          id: 'bolt',
+          name: 'Молния',
+          cost: 'action',
+          use: 'nova',
+          dc: 13,
+          automation: {
+            resolution: 'save',
+            save: { ability: 'dex', half: true },
+            damage: { dice: '4d6', types: ['lightning'] },
+            targeting: { kind: 'area', range: 120, area: { shape: 'line', size: 120, width: 5 } },
+          },
+        },
+        {
+          id: 'sphere',
+          name: 'Шар',
+          cost: 'free',
+          dc: 13,
+          automation: {
+            resolution: 'save',
+            save: { ability: 'dex' },
+            damage: { dice: '2d6', types: ['fire'] },
+            targeting: { kind: 'area', range: 60, area: { shape: 'sphere', size: 20 } },
+          },
+        },
+        {
+          id: 'ray',
+          name: 'Луч',
+          cost: 'bonus',
+          dc: 12,
+          automation: {
+            resolution: 'save',
+            save: { ability: 'wis' },
+            damage: { dice: '1d8', types: ['radiant'] },
+            targeting: { kind: 'creature', range: 60 },
+          },
+        },
+      ],
+    });
+    expect(artifactGeneratedDescription(item).split('\n')).toEqual([
+      'Кольцо',
+      'Редкость: редкий',
+      'Слот: Кольцо',
+      'Заряды: 3 (восстановление: короткий отдых)',
+      '',
+      '«Огненный шар» — действие, 1 заряд.',
+      'Заклинание: «Огненный шар» (СЛ 15).',
+      '«Нова» — бонусное действие, 2 использования (длинный отдых).',
+      'Область: конус 30 фт.',
+      'Спасбросок Телосложения СЛ 14 (половина урона при успехе).',
+      'Урон: 3к6 грома.',
+      '«Молния» — действие, 2 использования (длинный отдых).',
+      'Область: линия 120 фт шириной 5 фт.',
+      'Спасбросок Ловкости СЛ 13 (половина урона при успехе).',
+      'Урон: 4к6 молнии.',
+      '«Шар» — свободное действие.',
+      'Область: сфера 20 фт на дистанции 60 фт.',
+      'Спасбросок Ловкости СЛ 13.',
+      'Урон: 2к6 огня.',
+      '«Луч» — бонусное действие.',
+      'Дистанция 60 фт, спасбросок Мудрости СЛ 12.',
+      'Урон: 1к8 излучения.',
+    ]);
+
+    setLocale('en');
+    expect(artifactGeneratedDescription(item).split('\n').slice(3, 8)).toEqual([
+      'Charges: 3 (recharges on a short rest)',
+      '',
+      '“Огненный шар” — action, 1 charge.',
+      'Spell: “Fireball” (DC 15).',
+      '“Нова” — bonus action, 2 uses (a long rest).',
+    ]);
+  });
+
   it('режимы multiply/set и все варианты атак/проверок', () => {
     setLocale('ru');
     const item = sample();

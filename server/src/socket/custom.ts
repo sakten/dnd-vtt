@@ -1,3 +1,4 @@
+import { effectiveAbilities, sheetMods, syncResources } from 'shared/rules';
 import { importCustomItem } from '../customItems';
 import { importCustomSpell } from '../customSpells';
 import { tokensOfLibraryItem } from '../room/helpers';
@@ -11,16 +12,31 @@ import { syncItemEffects } from './itemEffects';
 /** Лимит JSON кастомного спелла: запись канона ~2–4 КБ, с запасом на патчи. */
 const MAX_CUSTOM_JSON = 100_000;
 
-/** Пересобрать скрытые эффекты надетых предметов после правки/удаления кастомных записей. */
-function resyncCustomItemEffects(ctx: ConnCtx, room: Room): void {
+/** Пересобрать скрытые эффекты и авто-ресурсы надетых предметов после правки/удаления кастомных записей. */
+function resyncCustomItems(ctx: ConnCtx, room: Room): void {
   for (const [playerId, sheet] of Object.entries(room.sheets)) {
     const libraryItemId = room.controllers[playerId];
-    if (!libraryItemId) continue;
-    const tokens = tokensOfLibraryItem(room, libraryItemId);
-    for (const { mapId, token } of tokens) {
-      syncItemEffects(ctx, room, mapId, token, sheet.inventory);
+    if (libraryItemId) {
+      const tokens = tokensOfLibraryItem(room, libraryItemId);
+      for (const { mapId, token } of tokens) {
+        syncItemEffects(ctx, room, mapId, token, sheet.inventory);
+      }
+      if (tokens.length) ctx.emitChanged(room, tokens);
     }
-    if (tokens.length) ctx.emitChanged(room, tokens);
+    const prev = room.resources[playerId];
+    if (prev) {
+      room.resources[playerId] = syncResources(
+        prev,
+        sheet.classes,
+        sheetMods(effectiveAbilities(sheet)),
+        'soft',
+        sheet.choices,
+        sheet.race,
+        sheet.inventory,
+        room.customItems
+      );
+      ctx.emitResources(room, playerId);
+    }
   }
 }
 
@@ -92,7 +108,7 @@ export function registerCustomHandlers(ctx: ConnCtx) {
       return;
     }
     room.customItems = [...room.customItems.filter((item) => item.key !== record.key), record];
-    resyncCustomItemEffects(ctx, room);
+    resyncCustomItems(ctx, room);
     ctx.manager.saveSoon(room);
     ctx.broadcastAll('room:customItems', room.customItems);
   });
@@ -104,7 +120,7 @@ export function registerCustomHandlers(ctx: ConnCtx) {
     const next = room.customItems.filter((item) => item.key !== itemKey);
     if (next.length === room.customItems.length) return;
     room.customItems = next;
-    resyncCustomItemEffects(ctx, room);
+    resyncCustomItems(ctx, room);
     ctx.manager.saveSoon(room);
     ctx.broadcastAll('room:customItems', room.customItems);
   });

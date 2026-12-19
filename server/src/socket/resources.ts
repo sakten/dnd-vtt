@@ -58,7 +58,8 @@ export function registerResourceHandlers(ctx: ConnCtx) {
         hpMax,
         sheet?.choices,
         sheet?.race,
-        sheet?.inventory
+        sheet?.inventory,
+        room.customItems
       );
       // Старый full-update оставляем для старых вкладок, но ревизию не принимаем от клиента.
       next.rev = previous?.rev ?? 0;
@@ -95,7 +96,8 @@ export function registerResourceHandlers(ctx: ConnCtx) {
         hpMax,
         sheet?.choices,
         sheet?.race,
-        sheet?.inventory
+        sheet?.inventory,
+        room.customItems
       );
       if (sheet) manager.syncCharacterMaxHp(room, playerId);
       const changed = manager.characterTokens(room, playerId);

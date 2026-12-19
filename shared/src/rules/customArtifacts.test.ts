@@ -9,6 +9,7 @@ import {
   saveRollParts,
 } from './effects';
 import { equippedItemEffects } from './items';
+import { applyRest, autoResourceDefs, emptyResources, syncResources } from './resources';
 
 const ARTIFACT: ItemDef = {
   key: 'CUSTOM:Test Ring',
@@ -115,5 +116,41 @@ describe('кастомные предметы: пассивные модифик
     expect(damageRollParts([instance], { weapon: false }).dice).toEqual(['1d6fire']);
     expect(damageRollParts([instance], { weapon: true }).dice).toEqual(['2slashing']);
     expect(damageRollParts([instance], {}).dice).toEqual([]);
+  });
+
+  it('кастомный активный предмет: заряды и свои использования — авто-ресурсы со сбросом short/long', () => {
+    const mods = { str: 0, dex: 0, con: 0, int: 0, wis: 0, cha: 0 };
+    const item: ItemDef = {
+      ...ARTIFACT,
+      key: 'CUSTOM:Test Wand',
+      name: 'Test Wand',
+      mechanics: {},
+      charges: 3,
+      chargesReset: 'short',
+      uses: [{ id: 'nova', name: 'Nova', max: 2, reset: 'long' }],
+    };
+    const inventory = [{ id: 'w', key: item.key, equipped: true }];
+    const defs = autoResourceDefs([], mods, undefined, undefined, inventory, [item]);
+    expect(defs).toEqual(
+      expect.arrayContaining([
+        expect.objectContaining({ key: 'item:w', name: 'Test Wand', reset: 'short', max: 3 }),
+        expect.objectContaining({ key: 'item:w:use:nova', reset: 'long', max: 2 }),
+      ])
+    );
+    expect(autoResourceDefs([], mods, undefined, undefined, inventory)).toEqual([]);
+    const full = syncResources(emptyResources(), [], mods, 'full', undefined, undefined, inventory, [item]);
+    expect(full.resources.find((r) => r.key === 'item:w')).toMatchObject({ current: 3, max: 3, reset: 'short' });
+    expect(full.resources.find((r) => r.key === 'item:w:use:nova')).toMatchObject({ current: 2, max: 2, reset: 'long' });
+    const spent = {
+      ...full,
+      resources: full.resources.map((r) =>
+        r.key === 'item:w' || r.key === 'item:w:use:nova' ? { ...r, current: 0 } : r
+      ),
+    };
+    const short = applyRest(spent, 'short');
+    expect(short.resources.find((r) => r.key === 'item:w')?.current).toBe(3);
+    expect(short.resources.find((r) => r.key === 'item:w:use:nova')?.current).toBe(0);
+    const long = applyRest(spent, 'long');
+    expect(long.resources.find((r) => r.key === 'item:w:use:nova')?.current).toBe(2);
   });
 });
