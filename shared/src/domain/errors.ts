@@ -68,6 +68,7 @@ export type ErrorCode =
   | 'wallImmune'
   | 'outOfRange'
   | 'noSlot'
+  | 'noExpendedSlots'
   | 'noResource'
   | 'metamagicUnknown'
   | 'metamagicNotApplicable'

@@ -632,6 +632,50 @@ const CURATED: CuratedItem[] = [
       },
     ],
   },
+  // Партия 7: жезлы-скипетры и жезл (простые + оружейные посохи).
+  ...(['+1 Rod of the Pact Keeper', '+2 Rod of the Pact Keeper', '+3 Rod of the Pact Keeper'] as const).map(
+    (name) => ({
+      name,
+      slot: 'held',
+      charges: 1,
+      activeActions: [
+        {
+          id: 'regain-slot',
+          labelKey: 'regainSlot',
+          cost: 'action',
+          charges: [1],
+          utility: 'restoreSpellSlot',
+        },
+      ],
+    })
+  ),
+  {
+    name: 'Wand of Paralysis',
+    slot: 'held',
+    activeActions: [
+      {
+        id: 'paralyze',
+        labelKey: 'paralyze',
+        cost: 'action',
+        charges: [1],
+        dc: 15,
+        automation: {
+          resolution: 'save',
+          save: { ability: 'con' },
+          effects: [
+            {
+              name: 'Wand of Paralysis',
+              duration: { type: 'untilSave', ability: 'con', dc: 0, timing: 'end' },
+              conditions: ['paralyzed'],
+              modifiers: [],
+              to: 'targets',
+            },
+          ],
+          targeting: { kind: 'creature', range: 60 },
+        },
+      },
+    ],
+  },
 ];
 
 const HEALING_POTIONS: CuratedItem[] = [

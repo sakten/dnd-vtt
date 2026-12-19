@@ -109,6 +109,8 @@ export interface ItemActiveActionDef {
   endAction?: string;
   /** Встроенная атака/автоматизация (Кольцо барана); цель — по `targeting`. */
   automation?: ItemActionAutomationDef;
+  /** Служебное действие без цели (Rod of the Pact Keeper: вернуть одну ячейку заклинаний). */
+  utility?: 'restoreSpellSlot';
 }
 
 /** Вид расходуемого предмета (зелья/гранаты — в будущем). */

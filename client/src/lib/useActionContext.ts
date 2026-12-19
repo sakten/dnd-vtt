@@ -259,9 +259,9 @@ export function useActionContext(): ActionContext | null {
           const name = action.spellKey
             ? `${spell ? spellDisplayName(spell) : action.spellKey} — ${itemDisplayName(def)}`
             : label
-              ? action.automation
-                ? `${label} — ${itemDisplayName(def)}`
-                : label
+              ? action.applyEffect || action.endAction
+                ? label
+                : `${label} — ${itemDisplayName(def)}`
               : itemDisplayName(def);
           itemActions.push({
             id: itemActionKey(item.id, action.id),

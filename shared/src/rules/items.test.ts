@@ -91,9 +91,9 @@ describe('передача предметов', () => {
 });
 
 describe('каталог предметов', () => {
-  it('130 предметов: 84 магических + 13 стандартной брони + 31 зелье + 2 гранаты, уникальные ключи и механика', () => {
-    expect(ITEMS).toHaveLength(130);
-    expect(new Set(ITEMS.map((item) => item.key)).size).toBe(130);
+  it('134 предмета: 88 магических + 13 стандартной брони + 31 зелье + 2 гранаты, уникальные ключи и механика', () => {
+    expect(ITEMS).toHaveLength(134);
+    expect(new Set(ITEMS.map((item) => item.key)).size).toBe(134);
     const slots: ItemSlot[] = [
       'head',
       'eyes',
@@ -111,7 +111,7 @@ describe('каталог предметов', () => {
     const potions = ITEMS.filter((item) => item.consumable === 'potion');
     expect(potions).toHaveLength(31);
     expect(ITEMS.filter((item) => item.standard)).toHaveLength(13);
-    expect(ITEMS.filter((item) => !item.consumable && !item.standard)).toHaveLength(84);
+    expect(ITEMS.filter((item) => !item.consumable && !item.standard)).toHaveLength(88);
     expect(potions.filter((item) => item.use?.heal)).toHaveLength(4);
     expect(
       potions.filter((item) => item.use?.effect?.modifiers?.some((m) => m.mode === 'resistance' && m.filter?.damageType))
@@ -393,6 +393,37 @@ describe('каталог предметов', () => {
         attackAbility: 'str',
         damage: { dice: '2d6+2', types: ['force'], abilityMod: true },
         force: { kind: 'push', feet: 10, proneIfSizeAtMostSource: true },
+      },
+    });
+    // Партия 7: жезлы-скипетры и жезл паралича.
+    for (const n of [1, 2, 3]) {
+      const rod = itemByKey(`XDMG:+${n} Rod of the Pact Keeper`);
+      expect(rod?.charges).toBe(1);
+      expect(rod?.mechanics.effects?.[0]?.modifiers).toEqual([
+        { target: 'spellAttack', mode: 'add', value: n },
+        { target: 'spellDc', mode: 'add', value: n },
+      ]);
+      expect(rod?.activeActions).toEqual([
+        { id: 'regain-slot', labelKey: 'regainSlot', cost: 'action', charges: [1], utility: 'restoreSpellSlot' },
+      ]);
+    }
+    expect(itemByKey('XDMG:Wand of Paralysis')?.charges).toBe(7);
+    expect(itemByKey('XDMG:Wand of Paralysis')?.activeActions?.[0]).toMatchObject({
+      id: 'paralyze',
+      cost: 'action',
+      charges: [1],
+      dc: 15,
+      automation: {
+        resolution: 'save',
+        save: { ability: 'con' },
+        effects: [
+          {
+            name: 'Wand of Paralysis',
+            duration: { type: 'untilSave', ability: 'con', timing: 'end' },
+            conditions: ['paralyzed'],
+            to: 'targets',
+          },
+        ],
       },
     });
     expect(itemByKey('XDMG:Ring of Force Resistance')?.mechanics.effects?.[0]?.modifiers).toContainEqual({

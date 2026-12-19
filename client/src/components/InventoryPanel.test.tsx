@@ -175,7 +175,7 @@ describe('InventoryPanel: рюкзак, пояс и слоты', () => {
     render(<Harness />);
     fireEvent.click(screen.getByTestId('inventory-add'));
     const options = within(picker()).getAllByTestId('inventory-catalog-option');
-    expect(options.length).toBe(130);
+    expect(options.length).toBe(134);
     expect(options.some((el) => el.getAttribute('data-key') === 'XDMG:Potion of Healing')).toBe(true);
 
     fireEvent.click(catalogOption('XDMG:Ring of Protection'));
@@ -194,7 +194,7 @@ describe('InventoryPanel: рюкзак, пояс и слоты', () => {
     const search = screen.getByTestId('inventory-search');
     const filter = screen.getByTestId('inventory-slot-filter');
 
-    expect(within(picker()).getAllByTestId('inventory-catalog-option')).toHaveLength(130);
+    expect(within(picker()).getAllByTestId('inventory-catalog-option')).toHaveLength(134);
 
     fireEvent.change(search, { target: { value: 'интеллект' } });
     expect(within(picker()).getAllByTestId('inventory-catalog-option').map((el) => el.getAttribute('data-key'))).toEqual([
@@ -255,7 +255,7 @@ describe('InventoryPanel: рюкзак, пояс и слоты', () => {
     fireEvent.change(screen.getByTestId('inventory-slot-filter'), { target: { value: 'head' } });
     fireEvent.click(screen.getByRole('button', { name: 'Отмена' }));
     fireEvent.click(screen.getByTestId('inventory-add'));
-    expect(within(picker()).getAllByTestId('inventory-catalog-option')).toHaveLength(130);
+    expect(within(picker()).getAllByTestId('inventory-catalog-option')).toHaveLength(134);
     expect((screen.getByTestId('inventory-search') as HTMLInputElement).value).toBe('');
     expect((screen.getByTestId('inventory-slot-filter') as HTMLSelectElement).value).toBe('all');
   });

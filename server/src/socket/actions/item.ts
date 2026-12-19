@@ -10,6 +10,7 @@ import {
   type InventoryItem,
   type ItemDef,
   type ItemSpellEffectDef,
+  type PlayerResources,
   type Token,
 } from 'shared/domain';
 import {
@@ -47,6 +48,29 @@ import { validateCreatureTargets } from '../targeting';
 import { collectSpellCast } from '../spellTargeting';
 import { validateSpellCast } from '../spellResolve';
 import { chooseSlot } from './common';
+
+/** Есть ли что восстанавливать: потраченная ячейка Колдуна (pact) или обычная. */
+function canRestoreSpellSlot(res: PlayerResources | undefined): boolean {
+  if (!res) return false;
+  if (res.pact.max > 0 && res.pact.current < res.pact.max) return true;
+  return res.spellSlots.some((slot) => slot.current < slot.max);
+}
+
+/** Восстанавливает одну ячейку: сначала pact (Колдун), иначе старшую потраченную обычную. */
+function restoreOneSpellSlot(res: PlayerResources): boolean {
+  if (res.pact.max > 0 && res.pact.current < res.pact.max) {
+    res.pact.current += 1;
+    return true;
+  }
+  for (let i = res.spellSlots.length - 1; i >= 0; i--) {
+    const slot = res.spellSlots[i]!;
+    if (slot.current < slot.max) {
+      slot.current += 1;
+      return true;
+    }
+  }
+  return false;
+}
 
 export interface ItemActionInput {
   room: Room;
@@ -487,6 +511,11 @@ export function useItemAction(ctx: ConnCtx, args: ItemActionInput): void {
       return;
     }
     automationTarget = target;
+  } else if (action.utility === 'restoreSpellSlot') {
+    if (!canRestoreSpellSlot(room.resources[playerId])) {
+      fail(ctx, 'noExpendedSlots');
+      return;
+    }
   } else {
     fail(ctx, 'itemUnavailable');
     return;
@@ -538,7 +567,12 @@ export function useItemAction(ctx: ConnCtx, args: ItemActionInput): void {
       }
     }
     // Оружейная атака предмета (Forceful Bash): бонус = владение + мод характеристики, урон += мод.
-    let stats: SpellStats = { ability: 'int', mod: 0, dc: 10, attack: Math.round(action.attack ?? 0) };
+    let stats: SpellStats = {
+      ability: 'int',
+      mod: 0,
+      dc: action.dc ?? 10,
+      attack: Math.round(action.attack ?? 0),
+    };
     if (attackAbility) {
       const abilities = ctx.manager.abilitiesForToken(room, token);
       const mod = abilityMod(abilities?.[attackAbility] ?? 10);
@@ -546,7 +580,7 @@ export function useItemAction(ctx: ConnCtx, args: ItemActionInput): void {
       stats = {
         ability: attackAbility,
         mod,
-        dc: 10,
+        dc: action.dc ?? 10,
         attack: Math.round(action.attack ?? prof + mod),
       };
     }
@@ -559,6 +593,18 @@ export function useItemAction(ctx: ConnCtx, args: ItemActionInput): void {
       author,
     });
     ctx.syncCombat(room, mapId);
+    return;
+  }
+
+  if (action.utility === 'restoreSpellSlot') {
+    const res = room.resources[playerId];
+    if (!res || !restoreOneSpellSlot(res)) {
+      fail(ctx, 'noExpendedSlots');
+      return;
+    }
+    ctx.manager.saveSoon(room);
+    ctx.emitResources(room, playerId);
+    if (ctx.actingPlayerId === playerId && ctx.playerId) ctx.emitResources(room, ctx.playerId);
     return;
   }
 
