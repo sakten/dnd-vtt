@@ -1,10 +1,11 @@
 import type { AbilityKey, ItemReactionDef, ItemDef, ReactionOption, Token } from 'shared/domain';
-import { findItemDef, itemChargeKey } from 'shared/rules';
-import { hasResourceFor, sheetOfToken } from '../rooms';
+import { findItemDef, gridDistanceFeet, isBanished, itemChargeKey } from 'shared/rules';
+import { gridSizeOfMap, hasResourceFor, sheetOfToken } from '../rooms';
 import type { RoomManager } from '../rooms';
 import type { Room } from '../roomTypes';
-import { reactionSlotFree } from '../room/reactionRules';
+import { audienceOf, reactionSlotFree, type ReactionChoice } from '../room/reactionRules';
 import type { ConnCtx } from './context';
+import { openReactionWindow, type ReactionOfferInput } from './reactions/queue';
 
 /** Префикс id вариантов предметных реакций: `item:<kind>:<instanceId>`. */
 export const ITEM_REACTION_PREFIX = 'item:';
@@ -12,6 +13,12 @@ export const ITEM_REACTION_PREFIX = 'item:';
 /** id варианта реакции предмета (вид + экземпляр). */
 export function itemReactionOptionId(reaction: Pick<ItemReactionDef, 'kind'>, itemId: string): string {
   return `${ITEM_REACTION_PREFIX}${reaction.kind}:${itemId}`;
+}
+
+/** id варианта реакции → id экземпляра предмета (`null` — не опция этого вида). */
+export function parseItemReactionId(optionId: string, kind: ItemReactionDef['kind']): string | null {
+  const prefix = itemReactionOptionId({ kind }, '');
+  return optionId.startsWith(prefix) ? optionId.slice(prefix.length) : null;
 }
 
 /** Сколько зарядов стоит реакция: явное `chargeCost`, иначе 1 при зарядах у предмета. */
@@ -26,10 +33,36 @@ function chargedItemResource(room: Room, controllerId: string, itemId: string): 
   return entry ? { key, current: entry.current } : null;
 }
 
-function saveSuccessReaction(def: ItemDef, ability: AbilityKey): ItemReactionDef | undefined {
-  return def.mechanics.reactions?.find(
-    (reaction) => reaction.kind === 'saveSuccess' && reaction.ability === ability
-  );
+/** Можно ли оплатить реакцию (заряды/ресурс); null — не хватает. */
+function reactionAffordable(
+  room: Room,
+  controllerId: string,
+  itemId: string,
+  def: ItemDef,
+  reaction: ItemReactionDef
+): { cost: number; resource: { key: string; current: number } | null } | null {
+  const cost = reactionChargeCost(def, reaction);
+  if (cost <= 0) return { cost: 0, resource: null };
+  const resource = chargedItemResource(room, controllerId, itemId);
+  if (!resource || resource.current < cost || !hasResourceFor(room, controllerId, resource.key, cost)) return null;
+  return { cost, resource };
+}
+
+function itemReactionOption(
+  itemId: string,
+  def: ItemDef,
+  reaction: ItemReactionDef,
+  resource: { key: string; current: number } | null,
+  cost: number
+): ReactionOption {
+  return {
+    id: itemReactionOptionId(reaction, itemId),
+    name: resource ? `${def.name} (${resource.current})` : def.name,
+    kind: 'feature',
+    ...(resource ? { resourceKey: resource.key, resourceAmount: cost } : {}),
+    itemKey: def.key,
+    ...(resource ? { chargesLeft: resource.current } : {}),
+  };
 }
 
 /**
@@ -50,24 +83,42 @@ export function itemSaveSuccessOptions(
   for (const item of sheet.inventory ?? []) {
     if (!item.equipped) continue;
     const def = findItemDef(item.key, room.customItems);
-    if (!def) continue;
-    const reaction = saveSuccessReaction(def, ability);
-    if (!reaction) continue;
-    const cost = reactionChargeCost(def, reaction);
-    const resource = cost > 0 ? chargedItemResource(room, cid, item.id) : null;
-    if (cost > 0 && (!resource || resource.current < cost || !hasResourceFor(room, cid, resource.key, cost))) {
-      continue;
-    }
-    out.push({
-      id: itemReactionOptionId(reaction, item.id),
-      name: resource ? `${def.name} (${resource.current})` : def.name,
-      kind: 'feature',
-      ...(resource ? { resourceKey: resource.key, resourceAmount: cost } : {}),
-      itemKey: def.key,
-      ...(resource ? { chargesLeft: resource.current } : {}),
-    });
+    const reaction = def?.mechanics.reactions?.find(
+      (entry): entry is Extract<ItemReactionDef, { kind: 'saveSuccess' }> =>
+        entry.kind === 'saveSuccess' && entry.ability === ability
+    );
+    if (!def || !reaction) continue;
+    const affordable = reactionAffordable(room, cid, item.id, def, reaction);
+    if (!affordable) continue;
+    out.push(itemReactionOption(item.id, def, reaction, affordable.resource, affordable.cost));
   }
   return out;
+}
+
+/** Трата слота реакции (и зарядов, если нужны) за реакцию предмета. */
+function spendItemReaction(
+  ctx: ConnCtx,
+  room: Room,
+  mapId: string,
+  token: Token,
+  itemId: string,
+  kind: ItemReactionDef['kind']
+): boolean {
+  const { controllerId: cid, sheet } = sheetOfToken(room, token);
+  if (!cid || !sheet) return false;
+  const item = sheet.inventory?.find((entry) => entry.id === itemId && entry.equipped);
+  const def = item ? findItemDef(item.key, room.customItems) : undefined;
+  const reaction = def?.mechanics.reactions?.find((entry) => entry.kind === kind);
+  if (!item || !def || !reaction) return false;
+  const affordable = reactionAffordable(room, cid, item.id, def, reaction);
+  if (!affordable) return false;
+  if (!ctx.manager.spendSlot(room, mapId, token, 'reaction')) return false;
+  if (affordable.cost > 0) {
+    ctx.manager.spendResource(room, cid, itemChargeKey(item.id), affordable.cost);
+    ctx.emitResources(room, cid);
+  }
+  ctx.syncCombat(room, mapId);
+  return true;
 }
 
 /** Трата реакции и заряда Кольца уклонения; false — предмет/заряд/слот уже недоступны. */
@@ -78,29 +129,104 @@ export function spendItemSaveSuccess(
   token: Token,
   itemId: string
 ): boolean {
-  const { controllerId: cid, sheet } = sheetOfToken(room, token);
-  if (!cid || !sheet) return false;
-  const item = sheet.inventory?.find((entry) => entry.id === itemId && entry.equipped);
-  const def = item ? findItemDef(item.key, room.customItems) : undefined;
-  const reaction = def?.mechanics.reactions?.find((entry) => entry.kind === 'saveSuccess');
-  if (!item || !def || !reaction) return false;
-  const cost = reactionChargeCost(def, reaction);
-  const resource = cost > 0 ? chargedItemResource(room, cid, item.id) : null;
-  if (cost > 0 && (!resource || resource.current < cost || !hasResourceFor(room, cid, resource.key, cost))) {
-    return false;
-  }
-  if (!ctx.manager.spendSlot(room, mapId, token, 'reaction')) return false;
-  if (cost > 0) {
-    ctx.manager.spendResource(room, cid, itemChargeKey(item.id), cost);
-    ctx.emitResources(room, cid);
-  }
-  ctx.syncCombat(room, mapId);
+  if (!spendItemReaction(ctx, room, mapId, token, itemId, 'saveSuccess')) return false;
   ctx.systemMessage(room, { code: 'automation.evasionRing', params: { name: token.name } });
   return true;
 }
 
 /** id варианта реакции → id экземпляра предмета (`null` — не наша опция). */
 export function parseItemSaveReactionId(optionId: string): string | null {
-  const prefix = itemReactionOptionId({ kind: 'saveSuccess' }, '');
-  return optionId.startsWith(prefix) ? optionId.slice(prefix.length) : null;
+  return parseItemReactionId(optionId, 'saveSuccess');
+}
+
+/** Кандидат на реакцию «принять дальнюю атаку на себя» (Arrow-Catching Shield). */
+interface RedirectCandidate {
+  token: Token;
+  itemId: string;
+  def: ItemDef;
+  reaction: Extract<ItemReactionDef, { kind: 'redirectRangedAttack' }>;
+  resource: { key: string; current: number } | null;
+  cost: number;
+}
+
+function itemRedirectAttackCandidates(
+  manager: Pick<RoomManager, 'turnStateFor'>,
+  room: Room,
+  mapId: string,
+  attacker: Token | null,
+  target: Token
+): RedirectCandidate[] {
+  const map = room.scene.maps.find((m) => m.id === mapId);
+  if (!map) return [];
+  const gridSize = gridSizeOfMap(map);
+  const out: RedirectCandidate[] = [];
+  for (const bearer of map.tokens) {
+    if (bearer.id === target.id || bearer.id === attacker?.id) continue;
+    if (isBanished(bearer)) continue;
+    if (!reactionSlotFree(manager, room, mapId, bearer)) continue;
+    const { controllerId: cid, sheet } = sheetOfToken(room, bearer);
+    if (!cid || !sheet) continue;
+    for (const item of sheet.inventory ?? []) {
+      if (!item.equipped) continue;
+      const def = findItemDef(item.key, room.customItems);
+      const reaction = def?.mechanics.reactions?.find(
+        (entry): entry is Extract<ItemReactionDef, { kind: 'redirectRangedAttack' }> =>
+          entry.kind === 'redirectRangedAttack'
+      );
+      if (!def || !reaction) continue;
+      if (gridDistanceFeet(bearer, target, gridSize) > reaction.feet) continue;
+      const affordable = reactionAffordable(room, cid, item.id, def, reaction);
+      if (!affordable) continue;
+      out.push({ token: bearer, itemId: item.id, def, reaction, resource: affordable.resource, cost: affordable.cost });
+      break;
+    }
+  }
+  return out;
+}
+
+/**
+ * Окно реакции «принять дальнюю атаку на себя» (Arrow-Catching Shield): офферы всем,
+ * у кого надет предмет с реакцией `redirectRangedAttack` и цель в радиусе. `resume`
+ * получает нового носителя цели (или null); true — окно открыто, резолв продолжится в resume.
+ */
+export function openRangedAttackIntercept(
+  ctx: ConnCtx,
+  room: Room,
+  mapId: string,
+  target: Token,
+  attacker: Token | null,
+  sourceName: string,
+  resume: (newTarget: Token | null) => void
+): boolean {
+  const candidates = itemRedirectAttackCandidates(ctx.manager, room, mapId, attacker, target);
+  if (!candidates.length) return false;
+  let intercepted: Token | null = null;
+  const offers: ReactionOfferInput[] = [];
+  for (const candidate of candidates) {
+    const { token: bearer, itemId, def, reaction, resource, cost } = candidate;
+    offers.push({
+      token: bearer,
+      audience: audienceOf(ctx.manager, room, mapId, bearer),
+      options: [itemReactionOption(itemId, def, reaction, resource, cost)],
+      apply: (choice: ReactionChoice): boolean => {
+        const currentRoom = ctx.getRoom();
+        if (!choice.optionId || !currentRoom) return true;
+        const id = parseItemReactionId(choice.optionId, 'redirectRangedAttack');
+        if (!id) return true;
+        if (spendItemReaction(ctx, currentRoom, mapId, bearer, id, 'redirectRangedAttack')) {
+          intercepted = bearer;
+          return false;
+        }
+        return true;
+      },
+    });
+  }
+  if (!offers.length) return false;
+  return openReactionWindow(ctx, room, {
+    mapId,
+    trigger: 'attackRoll',
+    sourceName,
+    offers,
+    done: () => resume(intercepted),
+  });
 }

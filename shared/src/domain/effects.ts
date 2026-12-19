@@ -373,6 +373,8 @@ export interface EffectInstance {
   immuneToSpeedReduction?: boolean;
   /** Сложная местность (и союзники) не замедляют (Freedom of Movement). */
   ignoresDifficultTerrain?: boolean;
+  /** Эффект освобождает руку, занятую предметом-источником (Animated Shield). */
+  freesHand?: boolean;
   /** Потраченные кости хитов лечат по максимуму (Potion of Vitality). */
   maximizeHitDice?: boolean;
   /** Типы урона, сопротивление к которым игнорируется уроном носителя (Searing Spellfire). */

@@ -669,6 +669,7 @@ describe('effectFieldsFromDef ↔ normalizeEffects (замок от потери
       immuneToSpeedReduction: true,
       ignoresDifficultTerrain: true,
       maximizeHitDice: true,
+      freesHand: true,
       ignoreResistances: ['radiant'],
       extraDamageDealt: { amount: 3, damageType: 'radiant', oncePerTurn: true },
       seesInvisible: true,

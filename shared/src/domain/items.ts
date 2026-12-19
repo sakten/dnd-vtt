@@ -58,13 +58,11 @@ export type ItemEffectDef = Omit<AutomationEffect, 'name' | 'duration' | 'modifi
 };
 
 /** Декларативная реакция предмета (пока надет). */
-export interface ItemReactionDef {
+export type ItemReactionDef =
   /** Провал спасброска характеристики → преуспеть вместо этого (Кольцо уклонения). */
-  kind: 'saveSuccess';
-  ability: AbilityKey;
-  /** Зарядов за использование; пусто — 1 при наличии зарядов у предмета, иначе 0. */
-  chargeCost?: number;
-}
+  | { kind: 'saveSuccess'; ability: AbilityKey; chargeCost?: number }
+  /** Дальняя атака по существу в `feet` от носителя → стать целью вместо него (Arrow-Catching Shield). */
+  | { kind: 'redirectRangedAttack'; feet: number; chargeCost?: number };
 
 export interface ItemMechanicsDef {
   /** Пассивные эффекты предмета, пока он надет (скрытые `item:<id>#<n>`). */
@@ -81,6 +79,8 @@ export interface ItemActionAutomationDef extends Omit<AutomationDef, 'key' | 'na
   damagePerCharge?: boolean;
   /** Толчок (`force.feet`) умножается на потраченные заряды. */
   forceFeetPerCharge?: boolean;
+  /** Оружейная атака предмета от характеристики (Сила): бонус атаки = владение + мод (Forceful Bash). */
+  attackAbility?: AbilityKey;
 }
 
 /** Действие активного предмета (жезл/кольцо): заклинание, эффект на себя или автоматизация. */

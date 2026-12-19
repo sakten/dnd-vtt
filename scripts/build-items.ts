@@ -38,6 +38,8 @@ interface CuratedItem {
     reactions?: ItemReactionDef[];
     /** Не переносить raw.immune (активный иммунитет вроде Armor of Invulnerability). */
     skipRawImmunity?: boolean;
+    /** Не переносить raw.bonusAc (условный бонус вроде Arrow-Catching Shield). */
+    skipRawBonusAc?: boolean;
   };
   description?: string;
   charges?: number;
@@ -553,6 +555,83 @@ const CURATED: CuratedItem[] = [
     name: 'Shield of Expression',
     slot: 'shield',
   },
+  // Партия 6: сложные щиты (пассивки/активные эффекты/реакции — общие подсистемы).
+  {
+    name: 'Animated Shield',
+    slot: 'shield',
+    activeActions: [
+      {
+        id: 'animate',
+        labelKey: 'animateShield',
+        cost: 'bonus',
+        applyEffect: {
+          duration: { type: 'rounds', rounds: 10 },
+          endsOnConditions: ['incapacitated', 'dead'],
+          freesHand: true,
+        },
+      },
+      { id: 'end-animate', labelKey: 'endAnimateShield', cost: 'bonus', endAction: 'animate' },
+    ],
+  },
+  {
+    name: 'Arrow-Catching Shield',
+    slot: 'shield',
+    // raw bonusAc +2 — это бонус ПРОТИВ дальнобойных атак, а не безусловный +2 AC.
+    extra: {
+      skipRawBonusAc: true,
+      modifiers: [{ target: 'ac', mode: 'add', value: 2, filter: { attackType: 'ranged' } }],
+      reactions: [{ kind: 'redirectRangedAttack', feet: 5 }],
+    },
+  },
+  {
+    name: 'Shield of Missile Attraction',
+    slot: 'shield',
+    description:
+      'You have resistance to damage from attacks made with Ranged weapons. Curse. This Shield is cursed. ' +
+      'Attuning to it curses you until you are targeted by the Remove Curse spell or similar magic. Removing ' +
+      'the Shield fails to end the curse on you. Whenever an attack with a Ranged weapon targets a creature ' +
+      'within 10 feet of you, the curse causes you to become the target instead.',
+    // Проклятие — текстом (решение владельца); сопротивление работает механикой.
+    extra: {
+      modifiers: [{ target: 'damage', mode: 'resistance', filter: { attackType: 'ranged', weapon: true } }],
+    },
+  },
+  {
+    name: 'Shield of the Cavalier',
+    slot: 'shield',
+    description:
+      'While holding this Shield, you have a +2 bonus to AC. This bonus is in addition to the Shield\'s normal ' +
+      'bonus to AC. The Shield has the following additional properties that you can use while holding it. ' +
+      'Forceful Bash. When you take the Attack action, you can make one of the attack rolls using the Shield ' +
+      'against a target within 5 feet of yourself. Apply your Proficiency Bonus and Strength modifier to the ' +
+      'attack roll. On a hit, the Shield deals Force damage to the target equal to 2d6 + 2 plus your Strength ' +
+      'modifier, and if the target is a creature, you can push it up to 10 feet directly away from yourself. ' +
+      'If the creature is your size or smaller, you can also knock it down, giving it the Prone condition. ' +
+      'Protective Field. As a Reaction, when you or an ally you can see within 5 feet of you is targeted by ' +
+      'an attack or makes a saving throw against an area of effect, you can use the Shield to create an ' +
+      'immobile 5-foot Emanation originating from you. When the Emanation appears, any creatures or objects ' +
+      'not fully contained within it are pushed into the nearest unoccupied spaces outside it. The attack or ' +
+      'area of effect that triggered the Reaction has no effect on creatures and objects inside the Emanation, ' +
+      'which lasts as long as you maintain Concentration, up to 1 minute. Nothing can pass into or out of the ' +
+      'Emanation. A creature or object inside the Emanation can\'t be damaged by attacks or effects originating ' +
+      'from outside, nor can a creature inside the Emanation damage anything outside it. Once this property is ' +
+      'used, it can\'t be used again until the next dawn.',
+    activeActions: [
+      {
+        id: 'forceful-bash',
+        labelKey: 'forcefulBash',
+        cost: 'action',
+        automation: {
+          resolution: 'attack',
+          attack: { rangeType: 'melee' },
+          attackAbility: 'str',
+          damage: { dice: '2d6+2', types: ['force'], abilityMod: true },
+          force: { kind: 'push', feet: 10, proneIfSizeAtMostSource: true },
+          targeting: { kind: 'creature', range: 5 },
+        },
+      },
+    ],
+  },
 ];
 
 const HEALING_POTIONS: CuratedItem[] = [
@@ -928,7 +1007,7 @@ function describe(raw: RawItem, curated: CuratedItem): string {
 function buildItem(raw: RawItem, curated: CuratedItem) {
   const name = raw.name ?? curated.name;
   const modifiers: ItemModifier[] = [];
-  const ac = bonus(raw.bonusAc);
+  const ac = curated.extra?.skipRawBonusAc ? undefined : bonus(raw.bonusAc);
   if (ac !== undefined) modifiers.push({ target: 'ac', mode: 'add', value: ac });
   const save = bonus(raw.bonusSavingThrow);
   if (save !== undefined) modifiers.push({ target: 'save', mode: 'add', value: save });

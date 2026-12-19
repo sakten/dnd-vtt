@@ -211,6 +211,8 @@ export interface AutomationEffect {
   ignoresDifficultTerrain?: boolean;
   /** Потраченные кости хитов лечат по максимуму (Potion of Vitality). */
   maximizeHitDice?: boolean;
+  /** Эффект освобождает руку, занятую предметом-источником (Animated Shield парит). */
+  freesHand?: boolean;
   /** Типы урона, сопротивление к которым игнорируется (Searing Spellfire). */
   ignoreResistances?: string[];
   /** Доп. урон носителя при нанесении урона (Celestial Revelation): тип и сумма, раз в ход. */
@@ -292,6 +294,7 @@ export function effectFieldsFromDef(def: AutomationEffect): Partial<EffectInstan
     immuneToSpeedReduction: def.immuneToSpeedReduction,
     ignoresDifficultTerrain: def.ignoresDifficultTerrain,
     maximizeHitDice: def.maximizeHitDice,
+    freesHand: def.freesHand,
     ignoreResistances: def.ignoreResistances ? [...def.ignoreResistances] : undefined,
   extraDamageDealt: def.extraDamageDealt ? { ...def.extraDamageDealt } : undefined,
   seesInvisible: def.seesInvisible,
@@ -636,8 +639,17 @@ export interface AutomationDef extends AutomationPayload {
   summon?: SummonDef;
   /** Трансформа цели (Polymorph): спасбросок + форма-зверь. */
   shape?: ShapeDef;
-  /** Вынужденное перемещение попавших/проваливших сейв целей (Repelling Blast, Thunderwave). */
-  force?: { kind: 'push' | 'pull'; feet: number; maxSize?: 'normal' | 'large' | 'huge' };
+  /**
+   * Вынужденное перемещение попавших/проваливших сейв целей (Repelling Blast, Thunderwave).
+   * `prone` — сбить с ног; `proneIfSizeAtMostSource` — только если цель не крупнее источника.
+   */
+  force?: {
+    kind: 'push' | 'pull';
+    feet: number;
+    maxSize?: 'normal' | 'large' | 'huge';
+    prone?: boolean;
+    proneIfSizeAtMostSource?: boolean;
+  };
   /**
    * Dispel Evil and Good: провал спасброска отправляет существо на родной план —
    * токен удаляется навсегда (без возврата).

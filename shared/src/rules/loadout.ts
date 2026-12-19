@@ -123,7 +123,7 @@ export function loadoutOf(input: LoadoutInput): ActorLoadout {
   // Профишенси-бонус листа мог измениться после добавления оружия: авто-формулы
   // пересобираем из текущего контекста, ручные — не трогаем.
   const refreshAuto = (attack: AttackEntry): AttackEntry =>
-    applyAutoWeaponFields(attack, attacks, input.hands, context, input.inventory);
+    applyAutoWeaponFields(attack, attacks, input.hands, context, input.inventory, effects);
   // Монах: оружие монаха (2024) и кэнсэй-оружие основной руки — max(Сила, Ловкость) и кость боевых искусств.
   const monkLevel = context.classes.find((c) => c.className === 'monk')?.level ?? 0;
   const kenseiKey = kenseiWeaponKeyOf({ attacks, hands: input.hands, classes: input.classes });
@@ -142,7 +142,7 @@ export function loadoutOf(input: LoadoutInput): ActorLoadout {
   // Монах — после авто-обновления: его кость/характеристика имеют приоритет.
   if (hasMonk) {
     mapped = mapped.map((attack) =>
-      applyMonkWeapon(attack, mapped, input.hands, context, kenseiKey, input.inventory)
+      applyMonkWeapon(attack, mapped, input.hands, context, kenseiKey, input.inventory, effects)
     );
   }
   if (hasOverrides) mapped = mapped.map((attack) => applyWeaponOverrides(attack, effects, context));
@@ -165,12 +165,13 @@ function applyAutoWeaponFields(
   attacks: AttackEntry[],
   hands: SheetHands | undefined,
   context: WeaponContext,
-  inventory?: InventoryItem[]
+  inventory?: InventoryItem[],
+  effects?: EffectInstance[]
 ): AttackEntry {
   if (!attack.weaponKey || (attack.manualHit !== false && attack.manualDamage !== false)) return attack;
   const weapon = weaponByKey(attack.weaponKey);
   if (!weapon) return attack;
-  const grip = hands?.right === attack.id ? rightGrip(attacks, hands, inventory) : undefined;
+  const grip = hands?.right === attack.id ? rightGrip(attacks, hands, inventory, effects) : undefined;
   const base = weaponAttackEntry(weapon, context, grip ? { grip } : {});
   const hit = attack.manualHit === false ? base.hit : attack.hit;
   const damage = attack.manualDamage === false ? base.damage : attack.damage;
@@ -190,7 +191,8 @@ function applyMonkWeapon(
   hands: SheetHands | undefined,
   context: WeaponContext,
   kenseiKey: string | undefined,
-  inventory?: InventoryItem[]
+  inventory?: InventoryItem[],
+  effects?: EffectInstance[]
 ): AttackEntry {
   if (!attack.weaponKey) return attack;
   const weapon = weaponByKey(attack.weaponKey);
@@ -198,7 +200,7 @@ function applyMonkWeapon(
   const kensei = attack.weaponKey === kenseiKey;
   if (!kensei && !isMonkWeapon(weapon)) return attack;
   const baseOpts = {
-    ...(!kensei && hands?.right === attack.id ? { grip: rightGrip(attacks, hands, inventory) } : {}),
+    ...(!kensei && hands?.right === attack.id ? { grip: rightGrip(attacks, hands, inventory, effects) } : {}),
   };
   // Базовый (немонашеский) расчёт — для сравнения: совпадает → запись считаем авторасчётом.
   const base = weaponAttackEntry(weapon, context, { ...baseOpts, monkWeapon: false });

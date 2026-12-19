@@ -42,7 +42,7 @@ const HASHES = {
   subclassSpells: '0538db9846fc0bec',
   features: 'd78e880ad9f8c0c4',
   weapons: '7910a91430bd729f',
-  items: 'bc7ba783881e1e06',
+  items: '39811e80131841ac',
   feats: 'cb87367a9f7e75e5',
   bestiary: 'b1692a1f409a3026',
   invocations: '7efff7e520cc92ad',
@@ -325,7 +325,14 @@ describe('снимок данных', () => {
               target: string;
               mode: string;
               value?: number;
-              filter?: { damageType?: string; skill?: string; magical?: boolean; direction?: string; weapon?: boolean };
+              filter?: {
+                damageType?: string;
+                skill?: string;
+                magical?: boolean;
+                direction?: string;
+                weapon?: boolean;
+                attackType?: string;
+              };
             }[];
             abilitySet?: Record<string, number>;
             senseBonus?: { type: string; range: number }[];
@@ -335,7 +342,7 @@ describe('снимок данных', () => {
             ignoresDifficultTerrain?: boolean;
           }[];
           abilityBonus?: Record<string, { value: number; max?: number }>;
-          reactions?: { kind: string; ability: string; chargeCost?: number }[];
+          reactions?: { kind: string; ability?: string; feet?: number; chargeCost?: number }[];
         };
         charges?: number;
         byDesign?: boolean;
@@ -355,14 +362,22 @@ describe('снимок данных', () => {
           applyEffect?: {
             duration?: { type: string; rounds?: number };
             conditions?: string[];
+            endsOnConditions?: string[];
+            freesHand?: boolean;
             modifiers?: { target: string; mode: string; filter?: { damageType?: string } }[];
           };
           endAction?: string;
           automation?: {
             resolution: string;
             attack?: { rangeType?: string };
+            attackAbility?: string;
             damage?: { dice?: string; types?: string[] };
-            force?: { kind: string; feet: number };
+            force?: {
+              kind: string;
+              feet: number;
+              prone?: boolean;
+              proneIfSizeAtMostSource?: boolean;
+            };
             targeting?: { kind: string; range?: number };
             damagePerCharge?: boolean;
             forceFeetPerCharge?: boolean;
@@ -405,7 +420,7 @@ describe('снимок данных', () => {
       }[];
     };
     expect(data.items.length).toBe(data.count);
-    expect(data.count).toBe(126);
+    expect(data.count).toBe(130);
     const slots = new Set(['head', 'eyes', 'neck', 'cloak', 'hands', 'feet', 'belt', 'ring', 'held', 'trinket', 'armor', 'shield']);
     const rarities = new Set(['common', 'uncommon', 'rare', 'very rare', 'legendary', 'artifact']);
     const targets = new Set(['attack', 'ac', 'save', 'check', 'damage', 'spellAttack', 'spellDc', 'initiative']);
@@ -537,8 +552,15 @@ describe('снимок данных', () => {
         }
       }
       for (const reaction of item.mechanics.reactions ?? []) {
-        if (reaction.kind !== 'saveSuccess') bad.push(`${item.key}: вид реакции ${reaction.kind}`);
-        if (!ABILITIES.has(reaction.ability)) bad.push(`${item.key}: реакция спасброска ${reaction.ability}`);
+        if (reaction.kind === 'saveSuccess') {
+          if (!reaction.ability || !ABILITIES.has(reaction.ability)) {
+            bad.push(`${item.key}: реакция спасброска ${reaction.ability}`);
+          }
+        } else if (reaction.kind === 'redirectRangedAttack') {
+          if (!(Number(reaction.feet ?? 0) > 0)) bad.push(`${item.key}: радиус перехвата реакции`);
+        } else {
+          bad.push(`${item.key}: вид реакции ${reaction.kind}`);
+        }
         if (reaction.chargeCost !== undefined && !(Number.isInteger(reaction.chargeCost) && reaction.chargeCost >= 0)) {
           bad.push(`${item.key}: стоимость реакции`);
         }
@@ -576,6 +598,14 @@ describe('снимок данных', () => {
               bad.push(`${item.key}: состояние эффекта ${condition}`);
             }
           }
+          for (const condition of effect.endsOnConditions ?? []) {
+            if (!CONDITION_KEYS.includes(condition as (typeof CONDITION_KEYS)[number])) {
+              bad.push(`${item.key}: обрыв эффекта по состоянию ${condition}`);
+            }
+          }
+          if (effect.freesHand !== undefined && effect.freesHand !== true) {
+            bad.push(`${item.key}: freesHand`);
+          }
           if (effect.duration?.type === 'rounds' && !((effect.duration.rounds ?? 0) > 0)) {
             bad.push(`${item.key}: длительность эффекта действия`);
           }
@@ -592,8 +622,12 @@ describe('снимок данных', () => {
           if (auto.targeting?.kind !== 'creature' || !((auto.targeting.range ?? 0) > 0)) {
             bad.push(`${item.key}: автоматизация — цель/дальность`);
           }
+          if (auto.attackAbility !== undefined && !ABILITIES.has(auto.attackAbility)) {
+            bad.push(`${item.key}: характеристика атаки предмета ${auto.attackAbility}`);
+          }
           if (auto.damagePerCharge && !auto.damage?.dice) bad.push(`${item.key}: damagePerCharge без урона`);
           if (auto.forceFeetPerCharge && !auto.force?.feet) bad.push(`${item.key}: forceFeetPerCharge без толчка`);
+          if (auto.force && !(auto.force.feet > 0)) bad.push(`${item.key}: толчок автоматизации`);
           for (const type of auto.damage?.types ?? []) {
             if (!DAMAGE_KEYS.has(type)) bad.push(`${item.key}: тип урона автоматизации ${type}`);
           }

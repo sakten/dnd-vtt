@@ -450,7 +450,13 @@ export interface AutomationSpec {
   /** Трансформа цели (Polymorph): спасбросок + форма-зверь. */
   shape?: ShapeDef;
   /** Вынужденное перемещение проваливших спас (Thunderous Smite: толчок 10 фт). */
-  force?: { kind: 'push' | 'pull'; feet: number; maxSize?: 'normal' | 'large' | 'huge' };
+  force?: {
+    kind: 'push' | 'pull';
+    feet: number;
+    maxSize?: 'normal' | 'large' | 'huge';
+    prone?: boolean;
+    proneIfSizeAtMostSource?: boolean;
+  };
   /** Melf's Acid Arrow: промах — половина первичного урона. */
   halfOnMiss?: boolean;
   damage?: DamageSpec;

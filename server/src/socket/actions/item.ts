@@ -1,5 +1,6 @@
 import { normalizeSheet, rollDice } from 'shared';
 import {
+  abilityMod,
   gridOfMap,
   type ActionCost,
   type AutomationDef,
@@ -26,6 +27,7 @@ import {
   itemUseEffectToAutomation,
   itemUseSpellEffectDefs,
   parseItemActionKey,
+  proficiencyBonus,
   scaleItemDiceByCharges,
   type SpellStats,
 } from 'shared/rules';
@@ -384,7 +386,7 @@ export function useItemAction(ctx: ConnCtx, args: ItemActionInput): void {
     fail(ctx, 'shapeInForm');
     return;
   }
-  if (def.slot === 'held' && sheet && !hasFreeHand(sheet)) {
+  if (def.slot === 'held' && sheet && !hasFreeHand(sheet, token.effects)) {
     fail(ctx, 'noFreeHand');
     return;
   }
@@ -522,7 +524,7 @@ export function useItemAction(ctx: ConnCtx, args: ItemActionInput): void {
 
   if (action.automation && automationTarget) {
     // Встроенная автоматизация: шаблон AutomationDef + масштаб урона/толчка от потраченных зарядов.
-    const { damagePerCharge, forceFeetPerCharge, ...template } = structuredClone(action.automation);
+    const { damagePerCharge, forceFeetPerCharge, attackAbility, ...template } = structuredClone(action.automation);
     const automationDef: AutomationDef = { key: `${def.key}:${action.id}`, name: def.name, ...template };
     if (charges > 0) {
       if (damagePerCharge && automationDef.damage) {
@@ -535,12 +537,25 @@ export function useItemAction(ctx: ConnCtx, args: ItemActionInput): void {
         automationDef.force = { ...automationDef.force, feet: automationDef.force.feet * charges };
       }
     }
+    // Оружейная атака предмета (Forceful Bash): бонус = владение + мод характеристики, урон += мод.
+    let stats: SpellStats = { ability: 'int', mod: 0, dc: 10, attack: Math.round(action.attack ?? 0) };
+    if (attackAbility) {
+      const abilities = ctx.manager.abilitiesForToken(room, token);
+      const mod = abilityMod(abilities?.[attackAbility] ?? 10);
+      const prof = sheet ? proficiencyBonus(characterLevel(sheet.classes) || 1) : 2;
+      stats = {
+        ability: attackAbility,
+        mod,
+        dc: 10,
+        attack: Math.round(action.attack ?? prof + mod),
+      };
+    }
     executeAutomation(ctx, {
       caster: token,
       mapId,
       def: automationDef,
       targets: [automationTarget],
-      stats: { ability: 'int', mod: 0, dc: 10, attack: Math.round(action.attack ?? 0) },
+      stats,
       author,
     });
     ctx.syncCombat(room, mapId);

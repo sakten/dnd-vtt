@@ -76,7 +76,7 @@ export function runBladeCantrip(ctx: ConnCtx, room: Room, input: SpellCastInput,
     return;
   }
   const weapon = held.weaponKey ? weaponByKey(held.weaponKey) : undefined;
-  const grip = rightGrip(loadout.attacks, loadout.hands, sheet?.inventory);
+  const grip = rightGrip(loadout.attacks, loadout.hands, sheet?.inventory, input.caster.effects);
   // Shillelagh уже подменил кость/тип/характеристику в лоадауте: пересборка
   // атаки из каталожного оружия ниже затёрла бы эту подмену.
   const overridden = (input.caster.effects ?? []).some(

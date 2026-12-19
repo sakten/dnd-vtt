@@ -410,6 +410,7 @@ export function normalizeEffects(raw: unknown): EffectInstance[] {
     if (triggers) effect.triggers = triggers;
     if (e.immuneToSpeedReduction === true) effect.immuneToSpeedReduction = true;
     if (e.ignoresDifficultTerrain === true) effect.ignoresDifficultTerrain = true;
+    if (e.freesHand === true) effect.freesHand = true;
     if (e.maximizeHitDice === true) effect.maximizeHitDice = true;
     if (Array.isArray(e.ignoreResistances)) {
       const types = [

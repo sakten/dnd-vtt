@@ -1,6 +1,8 @@
+import type { EffectInstance } from '../domain/effects';
 import type { InventoryItem } from '../domain/items';
 import type { SheetHands } from '../domain/sheet';
 import type { AttackEntry } from '../domain/token';
+import { itemEffectOwner } from './items';
 import { findUnarmedAttack, unarmedStrikeEntry, weaponByKey, type WeaponContext, type WeaponDef } from './weapons';
 
 /**
@@ -41,12 +43,22 @@ export function handHoldsShield(hands: SheetHands | undefined, hand: HandKey): b
   return hands?.[hand] === HANDS_SHIELD;
 }
 
-/** Предмет инвентаря в руке (щит или `held`), если надет. */
+/** Предмет освобождает руку, пока жив его эффект с `freesHand` (Animated Shield парит). */
+export function itemFreesHand(itemId: string, effects: readonly EffectInstance[] | null | undefined): boolean {
+  return (effects ?? []).some(
+    (effect) => effect.freesHand === true && itemEffectOwner(effect.sourceKey ?? '')?.itemId === itemId
+  );
+}
+
+/** Предмет инвентаря в руке (щит или `held`), если надет и его рука не освобождена эффектом. */
 export function inventoryItemInHand(
   inventory: readonly InventoryItem[] | null | undefined,
-  hand: HandKey
+  hand: HandKey,
+  effects?: readonly EffectInstance[] | null
 ): InventoryItem | undefined {
-  return (inventory ?? []).find((item) => item.equipped && item.hand === hand);
+  return (inventory ?? []).find(
+    (item) => item.equipped && item.hand === hand && !itemFreesHand(item.id, effects)
+  );
 }
 
 /** Рука занята (оружие/щит/предмет инвентаря); двуручное в правой блокирует и левую. */
@@ -54,21 +66,23 @@ export function handOccupied(
   attacks: AttackEntry[] | undefined,
   hands: SheetHands | undefined,
   hand: HandKey,
-  inventory?: readonly InventoryItem[] | null
+  inventory?: readonly InventoryItem[] | null,
+  effects?: readonly EffectInstance[] | null
 ): boolean {
   if (hand === 'left' && isTwoHandedAttack(handAttackOf(attacks, hands, 'right'))) return true;
   if (hands?.[hand]) return true;
-  return !!inventoryItemInHand(inventory, hand);
+  return !!inventoryItemInHand(inventory, hand, effects);
 }
 
 /** Есть ли у персонажа хотя бы одна свободная рука (оружие/щит/предмет/двуручное занимают руки). */
 export function hasFreeHand(
-  sheet?: { attacks?: AttackEntry[]; hands?: SheetHands; inventory?: readonly InventoryItem[] | null } | null
+  sheet?: { attacks?: AttackEntry[]; hands?: SheetHands; inventory?: readonly InventoryItem[] | null } | null,
+  effects?: readonly EffectInstance[] | null
 ): boolean {
   if (!sheet) return false;
   return (
-    !handOccupied(sheet.attacks, sheet.hands, 'right', sheet.inventory) ||
-    !handOccupied(sheet.attacks, sheet.hands, 'left', sheet.inventory)
+    !handOccupied(sheet.attacks, sheet.hands, 'right', sheet.inventory, effects) ||
+    !handOccupied(sheet.attacks, sheet.hands, 'left', sheet.inventory, effects)
   );
 }
 
@@ -76,11 +90,12 @@ export function hasFreeHand(
 export function rightGrip(
   attacks: AttackEntry[] | undefined,
   hands: SheetHands | undefined,
-  inventory?: readonly InventoryItem[] | null
+  inventory?: readonly InventoryItem[] | null,
+  effects?: readonly EffectInstance[] | null
 ): '1h' | '2h' {
   const right = handAttackOf(attacks, hands, 'right');
   if (isTwoHandedAttack(right)) return '2h';
-  if (isVersatileAttack(right) && !handOccupied(attacks, hands, 'left', inventory)) return '2h';
+  if (isVersatileAttack(right) && !handOccupied(attacks, hands, 'left', inventory, effects)) return '2h';
   return '1h';
 }
 

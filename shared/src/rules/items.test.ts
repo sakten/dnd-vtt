@@ -91,9 +91,9 @@ describe('передача предметов', () => {
 });
 
 describe('каталог предметов', () => {
-  it('126 предметов: 80 магических + 13 стандартной брони + 31 зелье + 2 гранаты, уникальные ключи и механика', () => {
-    expect(ITEMS).toHaveLength(126);
-    expect(new Set(ITEMS.map((item) => item.key)).size).toBe(126);
+  it('130 предметов: 84 магических + 13 стандартной брони + 31 зелье + 2 гранаты, уникальные ключи и механика', () => {
+    expect(ITEMS).toHaveLength(130);
+    expect(new Set(ITEMS.map((item) => item.key)).size).toBe(130);
     const slots: ItemSlot[] = [
       'head',
       'eyes',
@@ -111,7 +111,7 @@ describe('каталог предметов', () => {
     const potions = ITEMS.filter((item) => item.consumable === 'potion');
     expect(potions).toHaveLength(31);
     expect(ITEMS.filter((item) => item.standard)).toHaveLength(13);
-    expect(ITEMS.filter((item) => !item.consumable && !item.standard)).toHaveLength(80);
+    expect(ITEMS.filter((item) => !item.consumable && !item.standard)).toHaveLength(84);
     expect(potions.filter((item) => item.use?.heal)).toHaveLength(4);
     expect(
       potions.filter((item) => item.use?.effect?.modifiers?.some((m) => m.mode === 'resistance' && m.filter?.damageType))
@@ -349,6 +349,51 @@ describe('каталог предметов', () => {
     expect(itemByKey('XDMG:Shield of Expression')).toMatchObject({
       slot: 'shield',
       armor: { category: 'shield', baseAc: 2 },
+    });
+    // Партия 6: сложные щиты — активный эффект, условный AC, условное сопротивление, реакция, автоматизация.
+    expect(itemByKey('XDMG:Animated Shield')).toMatchObject({
+      slot: 'shield',
+      armor: { category: 'shield', baseAc: 2 },
+      activeActions: [
+        {
+          id: 'animate',
+          labelKey: 'animateShield',
+          cost: 'bonus',
+          applyEffect: {
+            duration: { type: 'rounds', rounds: 10 },
+            endsOnConditions: ['incapacitated', 'dead'],
+            freesHand: true,
+          },
+        },
+        { id: 'end-animate', labelKey: 'endAnimateShield', cost: 'bonus', endAction: 'animate' },
+      ],
+    });
+    expect(itemByKey('XDMG:Arrow-Catching Shield')).toMatchObject({
+      slot: 'shield',
+      armor: { category: 'shield', baseAc: 2 },
+      mechanics: {
+        effects: [{ modifiers: [{ target: 'ac', mode: 'add', value: 2, filter: { attackType: 'ranged' } }] }],
+        reactions: [{ kind: 'redirectRangedAttack', feet: 5 }],
+      },
+    });
+    expect(itemByKey('XDMG:Shield of Missile Attraction')?.mechanics).toEqual({
+      effects: [
+        { modifiers: [{ target: 'damage', mode: 'resistance', filter: { attackType: 'ranged', weapon: true } }] },
+      ],
+    });
+    expect(itemByKey('XDMG:Shield of the Cavalier')).toMatchObject({
+      slot: 'shield',
+      armor: { category: 'shield', baseAc: 2 },
+      mechanics: { effects: [{ modifiers: [{ target: 'ac', mode: 'add', value: 2 }] }] },
+    });
+    expect(itemByKey('XDMG:Shield of the Cavalier')?.activeActions?.[0]).toMatchObject({
+      id: 'forceful-bash',
+      automation: {
+        resolution: 'attack',
+        attackAbility: 'str',
+        damage: { dice: '2d6+2', types: ['force'], abilityMod: true },
+        force: { kind: 'push', feet: 10, proneIfSizeAtMostSource: true },
+      },
     });
     expect(itemByKey('XDMG:Ring of Force Resistance')?.mechanics.effects?.[0]?.modifiers).toContainEqual({
       target: 'damage',

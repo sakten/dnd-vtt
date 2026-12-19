@@ -175,7 +175,7 @@ describe('InventoryPanel: рюкзак, пояс и слоты', () => {
     render(<Harness />);
     fireEvent.click(screen.getByTestId('inventory-add'));
     const options = within(picker()).getAllByTestId('inventory-catalog-option');
-    expect(options.length).toBe(126);
+    expect(options.length).toBe(130);
     expect(options.some((el) => el.getAttribute('data-key') === 'XDMG:Potion of Healing')).toBe(true);
 
     fireEvent.click(catalogOption('XDMG:Ring of Protection'));
@@ -194,7 +194,7 @@ describe('InventoryPanel: рюкзак, пояс и слоты', () => {
     const search = screen.getByTestId('inventory-search');
     const filter = screen.getByTestId('inventory-slot-filter');
 
-    expect(within(picker()).getAllByTestId('inventory-catalog-option')).toHaveLength(126);
+    expect(within(picker()).getAllByTestId('inventory-catalog-option')).toHaveLength(130);
 
     fireEvent.change(search, { target: { value: 'интеллект' } });
     expect(within(picker()).getAllByTestId('inventory-catalog-option').map((el) => el.getAttribute('data-key'))).toEqual([
@@ -220,6 +220,10 @@ describe('InventoryPanel: рюкзак, пояс и слоты', () => {
       'XDMG:Sentinel Shield',
       'XDMG:Spellguard Shield',
       'XDMG:Shield of Expression',
+      'XDMG:Animated Shield',
+      'XDMG:Arrow-Catching Shield',
+      'XDMG:Shield of Missile Attraction',
+      'XDMG:Shield of the Cavalier',
       'XPHB:Shield',
     ]);
 
@@ -251,7 +255,7 @@ describe('InventoryPanel: рюкзак, пояс и слоты', () => {
     fireEvent.change(screen.getByTestId('inventory-slot-filter'), { target: { value: 'head' } });
     fireEvent.click(screen.getByRole('button', { name: 'Отмена' }));
     fireEvent.click(screen.getByTestId('inventory-add'));
-    expect(within(picker()).getAllByTestId('inventory-catalog-option')).toHaveLength(126);
+    expect(within(picker()).getAllByTestId('inventory-catalog-option')).toHaveLength(130);
     expect((screen.getByTestId('inventory-search') as HTMLInputElement).value).toBe('');
     expect((screen.getByTestId('inventory-slot-filter') as HTMLSelectElement).value).toBe('all');
   });

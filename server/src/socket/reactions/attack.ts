@@ -19,6 +19,7 @@ import { openReactionWindow, type ReactionOfferInput } from './queue';
 import { audienceOf, type ReactionChoice } from '../../room/reactionRules';
 import { applyAttackRollChoices, openRedirectWindow, preRollOffers } from './features';
 import { createAttackWindowChain, offerDamageReactions } from './windows';
+import { openRangedAttackIntercept } from '../itemReactions';
 
 /** Опции смайтов для окон реакций (общие для попадания и промаха). */
 function smiteReactionOptions(smites: SmiteOption[]): ReactionOption[] {
@@ -238,7 +239,7 @@ function continueAfterRoll(
   return result;
 }
 
-/** Атака с окнами: до броска (Warding Flare), после броска (Shield/черты/промах), затем урон. */
+/** Атака с окнами: до броска (Warding Flare/перехват щитом), после броска (Shield/черты/промах), затем урон. */
 export function resolveWeaponAttackWithReactions(
   ctx: ConnCtx,
   input: AttackResolveInput,
@@ -252,6 +253,39 @@ export function resolveWeaponAttackWithReactions(
   const room = ctx.getRoom();
   // Sanctuary: защищённая цель заставляет атакующего пройти спас или потерять атаку.
   if (room && gateAttackOnTarget(ctx, room, input.attacker, input.target)) return {};
+  if (!room) return {};
+  // Arrow-Catching Shield: реакция «принять дальнюю атаку на себя» до броска и AC цели.
+  if (input.attack.rangeType === 'ranged' && input.target && input.targetMapId) {
+    const holder: AttackResolveResult = {};
+    const opened = openRangedAttackIntercept(
+      ctx,
+      room,
+      input.targetMapId,
+      input.target,
+      input.attacker,
+      input.attacker?.name ?? input.prefix ?? '',
+      (newTarget) => {
+        if (!ctx.getRoom()) return;
+        const nextInput =
+          newTarget && newTarget.id !== input.target!.id ? { ...input, target: newTarget } : input;
+        Object.assign(holder, resolveWeaponAttackFlow(ctx, nextInput, opts));
+      }
+    );
+    if (opened) return holder;
+  }
+  return resolveWeaponAttackFlow(ctx, input, opts);
+}
+
+function resolveWeaponAttackFlow(
+  ctx: ConnCtx,
+  input: AttackResolveInput,
+  opts: {
+    beforeRoll?: () => boolean;
+    afterCommit?: () => void;
+    beforeDamage?: (resume: (extraDice?: string) => void) => boolean;
+  }
+): AttackResolveResult {
+  const room = ctx.getRoom();
   const prepared = prepareWeaponAttack(ctx, input);
   if (prepared.error) return { error: prepared.error };
   const prep = prepared.prep;

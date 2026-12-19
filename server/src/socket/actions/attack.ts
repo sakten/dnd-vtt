@@ -191,7 +191,11 @@ export function useAttackAction(ctx: ConnCtx, input: AttackActionInput): void {
     if (weapon?.properties.includes('V') && weapon.versatileDamage) {
       attackEntry = {
         ...entry,
-        damage: gripAdjustedDamage(entry.damage, weapon, rightGrip(loadout.attacks, loadout.hands, sheet?.inventory)),
+        damage: gripAdjustedDamage(
+          entry.damage,
+          weapon,
+          rightGrip(loadout.attacks, loadout.hands, sheet?.inventory, token.effects)
+        ),
       };
     }
   }
