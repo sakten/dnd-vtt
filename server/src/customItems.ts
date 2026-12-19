@@ -5,6 +5,7 @@ import type {
   GrantedAction,
   ItemDef,
   ItemRarity,
+  ItemSlot,
   ItemSpellEffectDef,
   ItemUseDef,
   ItemUseEffectDef,
@@ -33,6 +34,21 @@ import {
 
 const ABILITY_KEYS: AbilityKey[] = ['str', 'dex', 'con', 'int', 'wis', 'cha'];
 const RARITIES: ItemRarity[] = ['common', 'uncommon', 'rare', 'very rare', 'legendary'];
+const ARTIFACT_RARITIES: ItemRarity[] = [...RARITIES, 'artifact'];
+const ITEM_SLOTS: ItemSlot[] = [
+  'head',
+  'eyes',
+  'neck',
+  'cloak',
+  'hands',
+  'feet',
+  'belt',
+  'ring',
+  'held',
+  'trinket',
+  'armor',
+  'shield',
+];
 const COSTS = ['action', 'bonus', 'free'] as const;
 const MOD_TARGETS: ModifierTarget[] = [
   'attack',
@@ -108,6 +124,11 @@ function conditionList(value: unknown, what: string): ConditionKey[] | undefined
 function filter(value: unknown, what: string): ModifierFilter | undefined {
   const r = rec(value, what);
   const out: ModifierFilter = {};
+  if (r.attackType !== undefined) {
+    const attackType = text(r.attackType, `${what}.attackType`, 10);
+    if (attackType !== 'melee' && attackType !== 'ranged') bad(`${what}.attackType: ${attackType}`);
+    out.attackType = attackType;
+  }
   if (r.damageType !== undefined) {
     const type = text(r.damageType, `${what}.damageType`, 30);
     if (!DAMAGE_SET.has(type)) bad(`${what}.damageType: тип ${type}`);
@@ -256,9 +277,54 @@ function spellEffectDef(raw: unknown): ItemSpellEffectDef {
   };
 }
 
-/** Собирает и проверяет кастомное зелье; неизвестные поля отбрасываются. */
+/** Собирает и проверяет кастомный предмет; неизвестные поля отбрасываются. */
 export function buildCustomItem(raw: unknown): ItemDef {
   const r = rec(raw, 'запись');
+  const isArtifact = r.consumable === undefined && (r.slot !== undefined || r.use === undefined);
+  if (isArtifact) return buildCustomArtifact(r);
+  return buildCustomPotion(r);
+}
+
+/** Кастомный предмет (пассивные модификаторы, слот экипировки). */
+function buildCustomArtifact(r: Record<string, unknown>): ItemDef {
+  const name = text(r.name, 'name', 80);
+  const rawKey = typeof r.key === 'string' && r.key.trim() ? r.key.trim() : `${CUSTOM_ITEM_PREFIX}${name}`;
+  const key = rawKey.startsWith(CUSTOM_ITEM_PREFIX) ? rawKey : `${CUSTOM_ITEM_PREFIX}${rawKey}`;
+  if (key.length > 120) bad('ключ длиннее 120 символов');
+  if (r.consumable !== undefined) bad('предмет не может быть расходником');
+  if (r.use !== undefined) bad('у предмета не должно быть use');
+  const slotText = text(r.slot, 'slot', 20);
+  if (!ITEM_SLOTS.includes(slotText as ItemSlot)) bad(`slot: ${slotText}`);
+  const rarity = ARTIFACT_RARITIES.includes(r.rarity as ItemRarity) ? (r.rarity as ItemRarity) : 'uncommon';
+  const rawDescription = typeof r.description === 'string' ? r.description.trim() : '';
+  const description = rawDescription.slice(0, CUSTOM_ITEM_DESCRIPTION_MAX);
+  const mechanicsRaw = r.mechanics === undefined ? {} : rec(r.mechanics, 'mechanics');
+  const effectsRaw = mechanicsRaw.effects;
+  if (!Array.isArray(effectsRaw) || effectsRaw.length === 0 || effectsRaw.length > 8) {
+    bad('mechanics.effects — массив 1..8');
+  }
+  const effects = effectsRaw.map((entry, index) => {
+    const effectRaw = rec(entry, `mechanics.effects[${index}]`);
+    if (Array.isArray(effectRaw.modifiers) && effectRaw.modifiers.length > 8) {
+      bad(`mechanics.effects[${index}]: слишком много модификаторов (максимум 8)`);
+    }
+    const mods = modifiers(effectRaw.modifiers);
+    if (!mods?.length) bad(`mechanics.effects[${index}]: нужен хотя бы один модификатор`);
+    return { modifiers: mods };
+  });
+  return {
+    key,
+    name,
+    source: 'CUSTOM',
+    rarity,
+    slot: slotText as ItemSlot,
+    description,
+    mechanics: { effects },
+  };
+}
+
+/** Собирает и проверяет кастомное зелье; неизвестные поля отбрасываются. */
+function buildCustomPotion(r: Record<string, unknown>): ItemDef {
   const name = text(r.name, 'name', 80);
   const rawKey = typeof r.key === 'string' && r.key.trim() ? r.key.trim() : `${CUSTOM_ITEM_PREFIX}${name}`;
   const key = rawKey.startsWith(CUSTOM_ITEM_PREFIX) ? rawKey : `${CUSTOM_ITEM_PREFIX}${rawKey}`;

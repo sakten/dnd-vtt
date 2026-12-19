@@ -26,6 +26,7 @@ import { customPotionDisplayParts, itemDisplayDescription, itemDisplayName } fro
 import { newId } from '../lib/id';
 import { itemArtUrl, potionLiquidColor } from '../lib/itemVisual';
 import { useGameStore } from '../store/useGameStore';
+import ItemGlyph from './ItemGlyph';
 import Modal from './Modal';
 import PotionGlyph from './PotionGlyph';
 
@@ -173,6 +174,7 @@ function ItemVisual({ def, className }: { def: ItemDef; className?: string }) {
   if (def.consumable === 'potion') {
     return <PotionGlyph className={className} color={potionLiquidColor(def)} />;
   }
+  if (def.slot) return <ItemGlyph def={def} className={className} />;
   return null;
 }
 
@@ -489,7 +491,7 @@ export default function InventoryPanel({ inventory, onChange, recipients = [], o
           const item = equipped[slot.key];
           const def = item ? lookup(item.key) : undefined;
           const label = t(slot.label);
-          const hasVisual = !!def?.consumable || (def ? itemArtUrl(def) !== undefined : false);
+          const hasVisual = !!def?.consumable || !!def?.slot || (def ? itemArtUrl(def) !== undefined : false);
           const canDrop = !!dragId && canDropTo(dragId, slot.key);
           return (
             <button
@@ -647,6 +649,8 @@ export default function InventoryPanel({ inventory, onChange, recipients = [], o
                       <img src={art} className="inv-visual" alt="" draggable={false} />
                     ) : def.consumable === 'potion' ? (
                       <PotionGlyph className="inv-visual" color={potionLiquidColor(def)} />
+                    ) : def.slot ? (
+                      <ItemGlyph def={def} className="inv-visual" />
                     ) : (
                       <span className="inv-cell-name">{itemDisplayName(def)}</span>
                     )}

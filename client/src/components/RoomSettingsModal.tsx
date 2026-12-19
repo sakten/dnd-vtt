@@ -4,6 +4,7 @@ import { useGameStore } from '../store/useGameStore';
 import { t } from '../i18n';
 import { blankRecord } from '../lib/spellConstructor';
 import { CheckboxRow } from './Field';
+import ArtifactConstructorModal from './ArtifactConstructorModal';
 import Modal from './Modal';
 import PotionConstructorModal from './PotionConstructorModal';
 import SpellConstructorModal from './SpellConstructorModal';
@@ -15,8 +16,8 @@ interface EditorState {
   start: 'wizard' | 'base' | 'form';
 }
 
-/** Экспорт записи 1:1: скачивание JSON кастомного заклинания целиком. */
-function downloadSpell(def: SpellDef) {
+/** Экспорт записи 1:1: скачивание JSON кастомного заклинания/предмета целиком. */
+function downloadJson(def: { key: string }) {
   const blob = new Blob([JSON.stringify(def, null, 2)], { type: 'application/json' });
   const url = URL.createObjectURL(blob);
   const link = document.createElement('a');
@@ -34,12 +35,17 @@ export default function RoomSettingsModal() {
   const apply = useGameStore((s) => s.setRoomSettings);
   const importCustom = useGameStore((s) => s.importCustomSpell);
   const removeCustom = useGameStore((s) => s.removeCustomSpell);
+  const importCustomItem = useGameStore((s) => s.importCustomItem);
   const removeCustomItem = useGameStore((s) => s.removeCustomItem);
   const close = useGameStore((s) => s.setRoomSettingsOpen);
   const [draft, setDraft] = useState(testMode);
   const [customJson, setCustomJson] = useState('');
+  const [artifactJson, setArtifactJson] = useState('');
   const [editor, setEditor] = useState<EditorState | null>(null);
+  const [artifactEditor, setArtifactEditor] = useState<{ item: ItemDef | null } | null>(null);
   const [potionEditor, setPotionEditor] = useState<{ item: ItemDef | null } | null>(null);
+  const customArtifacts = customItems.filter((item) => item.consumable !== 'potion');
+  const customPotions = customItems.filter((item) => item.consumable === 'potion');
 
   useEffect(() => {
     setDraft(testMode);
@@ -67,7 +73,7 @@ export default function RoomSettingsModal() {
                 <button type="button" onClick={() => setEditor({ record: spell, lockedKey: true, start: 'form' })}>
                   {t('ui.roomSettings.customEdit')}
                 </button>
-                <button type="button" onClick={() => downloadSpell(spell)}>
+                <button type="button" onClick={() => downloadJson(spell)}>
                   {t('ui.roomSettings.customExport')}
                 </button>
                 <button type="button" onClick={() => removeCustom(spell.key)}>
@@ -102,14 +108,66 @@ export default function RoomSettingsModal() {
       </section>
 
       <section className="room-custom">
+        <h4>{t('ui.roomSettings.artifactTitle')}</h4>
+        <p className="hint">{t('ui.roomSettings.artifactHint')}</p>
+        {customArtifacts.length === 0 ? (
+          <p className="hint" data-testid="artifact-empty">
+            {t('ui.roomSettings.artifactEmpty')}
+          </p>
+        ) : (
+          <ul className="room-custom-list">
+            {customArtifacts.map((item) => (
+              <li key={item.key} data-testid="artifact-list-item" data-key={item.key}>
+                <span className="room-custom-name" title={item.key}>
+                  {item.name}
+                </span>
+                <button type="button" data-testid="artifact-edit" onClick={() => setArtifactEditor({ item })}>
+                  {t('ui.roomSettings.customEdit')}
+                </button>
+                <button type="button" data-testid="artifact-export" onClick={() => downloadJson(item)}>
+                  {t('ui.roomSettings.customExport')}
+                </button>
+                <button type="button" data-testid="artifact-remove" onClick={() => removeCustomItem(item.key)}>
+                  {t('ui.roomSettings.customRemove')}
+                </button>
+              </li>
+            ))}
+          </ul>
+        )}
+        <button
+          type="button"
+          className="primary"
+          data-testid="artifact-create"
+          onClick={() => setArtifactEditor({ item: null })}
+        >
+          {t('ui.roomSettings.artifactCreate')}
+        </button>
+        <textarea
+          className="room-custom-json"
+          data-testid="artifact-import-json"
+          placeholder={t('ui.roomSettings.artifactImportPlaceholder')}
+          value={artifactJson}
+          onChange={(e) => setArtifactJson(e.target.value)}
+        />
+        <button
+          type="button"
+          data-testid="artifact-import"
+          disabled={!artifactJson.trim()}
+          onClick={() => importCustomItem(artifactJson)}
+        >
+          {t('ui.roomSettings.customImport')}
+        </button>
+      </section>
+
+      <section className="room-custom">
         <h4>{t('ui.roomSettings.potionTitle')}</h4>
         <p className="hint">{t('ui.roomSettings.potionHint')}</p>
-        {customItems.length === 0 ? (
+        {customPotions.length === 0 ? (
           <p className="hint">{t('ui.roomSettings.potionEmpty')}</p>
         ) : (
           <ul className="room-custom-list">
-            {customItems.map((item) => (
-              <li key={item.key}>
+            {customPotions.map((item) => (
+              <li key={item.key} data-testid="potion-list-item" data-key={item.key}>
                 <span className="room-custom-name" title={item.key}>
                   {item.name}
                 </span>
@@ -147,6 +205,9 @@ export default function RoomSettingsModal() {
           start={editor.start}
           onClose={() => setEditor(null)}
         />
+      )}
+      {artifactEditor && (
+        <ArtifactConstructorModal initial={artifactEditor.item} onClose={() => setArtifactEditor(null)} />
       )}
       {potionEditor && (
         <PotionConstructorModal initial={potionEditor.item} onClose={() => setPotionEditor(null)} />

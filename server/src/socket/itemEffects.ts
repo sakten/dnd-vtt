@@ -15,7 +15,7 @@ function pruneItemEffects(
   token: Token,
   inventory: readonly InventoryItem[] | undefined
 ): void {
-  const desired = new Set(equippedItemEffects(inventory).map((spec) => spec.sourceKey));
+  const desired = new Set(equippedItemEffects(inventory, room.customItems).map((spec) => spec.sourceKey));
   const equippedIds = new Set((inventory ?? []).filter((item) => item.equipped).map((item) => item.id));
   for (const effect of [...token.effects]) {
     const key = effect.sourceKey;
@@ -45,7 +45,7 @@ export function syncItemEffects(
   inventory: readonly InventoryItem[] | undefined
 ): void {
   pruneItemEffects(ctx, room, token, inventory);
-  for (const { sourceKey, effectDef } of equippedItemEffects(inventory)) {
+  for (const { sourceKey, effectDef } of equippedItemEffects(inventory, room.customItems)) {
     applyEffectTo(ctx, room, {
       sourceKey,
       sourceId: sourceKey,

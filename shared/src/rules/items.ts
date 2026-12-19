@@ -381,12 +381,13 @@ export interface ItemEffectSpec {
  * эффектами на все токены персонажа (`item:<instanceId>#<n>`).
  */
 export function equippedItemEffects(
-  inventory: readonly InventoryItem[] | undefined
+  inventory: readonly InventoryItem[] | undefined,
+  customItems?: readonly ItemDef[] | null
 ): ItemEffectSpec[] {
   const out: ItemEffectSpec[] = [];
   for (const item of inventory ?? []) {
     if (!item.equipped) continue;
-    const def = itemByKey(item.key);
+    const def = findItemDef(item.key, customItems);
     if (!def || def.consumable) continue;
     const effectDefs: ItemEffectDef[] = (def.mechanics.effects ?? []).map((effect) => structuredClone(effect));
     // Предмет-оружие (посох): бонус к атаке/урону этим оружием и магический тип его атак.

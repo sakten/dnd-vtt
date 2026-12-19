@@ -24,7 +24,9 @@ import { itemDisplayName } from '../i18n/items';
 import { acBreakdownOf, acTipOf } from '../lib/ac';
 import { itemArtUrl } from '../lib/itemVisual';
 import { thumbUrl } from '../lib/imageVariants';
+import { useGameStore } from '../store/useGameStore';
 import ActionIcon from './ActionIcon';
+import ItemGlyph from './ItemGlyph';
 import WeaponIcon from './WeaponIcon';
 
 /**
@@ -44,6 +46,7 @@ type HandKey = 'right' | 'left';
 
 export default function LoadoutPanel({ token, sheet, resources, readOnly, onOpenSheet, onChange }: Props) {
   const [picker, setPicker] = useState<HandKey | null>(null);
+  const customItems = useGameStore((s) => s.customItems);
   const loadout = loadoutOf({
     attacks: sheet.attacks,
     hands: sheet.hands,
@@ -57,7 +60,7 @@ export default function LoadoutPanel({ token, sheet, resources, readOnly, onOpen
   // Предметы в руках из инвентаря (щит — только левая; held — правая/левая).
   const handItem = (hand: HandKey) => {
     const entry = (sheet.inventory ?? []).find((item) => item.equipped && item.hand === hand);
-    const def = entry ? findItemDef(entry.key) : undefined;
+    const def = entry ? findItemDef(entry.key, customItems) : undefined;
     return entry && def ? { entry, def } : undefined;
   };
   const rightItem = handItem('right');
@@ -111,6 +114,8 @@ export default function LoadoutPanel({ token, sheet, resources, readOnly, onOpen
     ) : item ? (
       itemArt ? (
         <img src={itemArt} className="ap-icon" alt="" draggable={false} />
+      ) : item.def.slot ? (
+        <ItemGlyph def={item.def} className="ap-icon" />
       ) : hand === 'left' && leftShield ? (
         <ActionIcon id="shield" className="ap-icon" />
       ) : (

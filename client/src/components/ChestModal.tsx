@@ -11,6 +11,7 @@ import { itemDisplayDescription, itemDisplayName } from '../i18n/items';
 import { itemArtUrl, potionLiquidColor } from '../lib/itemVisual';
 import { useIsDm } from '../lib/control';
 import { useGameStore } from '../store/useGameStore';
+import ItemGlyph from './ItemGlyph';
 import Modal from './Modal';
 import PotionGlyph from './PotionGlyph';
 
@@ -29,6 +30,7 @@ function ItemVisual({ def, className }: { def: ItemDef; className?: string }) {
   if (def.consumable === 'potion') {
     return <PotionGlyph className={className} color={potionLiquidColor(def)} />;
   }
+  if (def.slot) return <ItemGlyph def={def} className={className} />;
   return <span className="chest-slot-name">{itemDisplayName(def)}</span>;
 }
 
@@ -96,7 +98,7 @@ export default function ChestModal() {
             );
           }
           const consumable = !!def.consumable;
-          const hasVisual = !!itemArtUrl(def) || def.consumable === 'potion';
+          const hasVisual = !!itemArtUrl(def) || def.consumable === 'potion' || !!def.slot;
           return (
             <div
               key={item.id}
