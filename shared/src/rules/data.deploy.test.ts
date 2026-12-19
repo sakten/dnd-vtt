@@ -42,7 +42,7 @@ const HASHES = {
   subclassSpells: '0538db9846fc0bec',
   features: 'd78e880ad9f8c0c4',
   weapons: '7910a91430bd729f',
-  items: '0d589af9475af79c',
+  items: '47c7b55529a57fa1',
   feats: 'cb87367a9f7e75e5',
   bestiary: 'b1692a1f409a3026',
   invocations: '7efff7e520cc92ad',
@@ -370,6 +370,7 @@ describe('снимок данных', () => {
           spellKey?: string;
           utility?: string;
           use?: string;
+          byDesign?: boolean;
           cost: string;
           charges?: number[];
           baseCharges?: number;
@@ -451,7 +452,7 @@ describe('снимок данных', () => {
       }[];
     };
     expect(data.items.length).toBe(data.count);
-    expect(data.count).toBe(137);
+    expect(data.count).toBe(138);
     const slots = new Set(['head', 'eyes', 'neck', 'cloak', 'hands', 'feet', 'belt', 'ring', 'held', 'trinket', 'armor', 'shield']);
     const rarities = new Set(['common', 'uncommon', 'rare', 'very rare', 'legendary', 'artifact']);
     const targets = new Set(['attack', 'ac', 'save', 'check', 'damage', 'spellAttack', 'spellDc', 'initiative']);
@@ -670,12 +671,20 @@ describe('снимок данных', () => {
         if (action.area && (!AREA_SHAPES.has(action.area.shape) || !(action.area.size > 0))) {
           bad.push(`${item.key}: область действия`);
         }
-        const kinds = [action.spellKey, action.applyEffect, action.endAction, action.automation, action.utility].filter(
-          Boolean
-        ).length;
+        const kinds = [
+          action.spellKey,
+          action.applyEffect,
+          action.endAction,
+          action.automation,
+          action.utility,
+          action.byDesign,
+        ].filter(Boolean).length;
         if (kinds !== 1) bad.push(`${item.key}: действие ${action.id} должно иметь одну механику`);
         if (action.utility !== undefined && action.utility !== 'restoreSpellSlot') {
           bad.push(`${item.key}: служебное действие ${action.utility}`);
+        }
+        if (action.byDesign !== undefined && action.byDesign !== true) {
+          bad.push(`${item.key}: byDesign действия ${action.id}`);
         }
         if (action.applyEffect) {
           const effect = action.applyEffect;

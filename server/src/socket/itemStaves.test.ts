@@ -117,6 +117,34 @@ describe('посохи-оружие: бонусы и райдеры попада
     );
   });
 
+  it('Staff of the Woodlands: +2 к оружию и заклинательным атакам, 6 зарядов, Tree Form тратит действие и заряд', () => {
+    const { room, caster, f } = setup(equip('wd', 'XDMG:Staff of the Woodlands'));
+    const effect = caster.effects.find((e) => e.sourceKey === 'item:wd#0');
+    expect(effect?.magicWeaponKeys).toEqual(['XPHB:Quarterstaff']);
+    expect(effect?.modifiers).toEqual(
+      expect.arrayContaining([
+        expect.objectContaining({ target: 'spellAttack', mode: 'add', value: 2 }),
+        expect.objectContaining({
+          target: 'attack',
+          mode: 'add',
+          value: 2,
+          filter: { weapon: true, weaponKey: 'XPHB:Quarterstaff' },
+        }),
+        expect.objectContaining({
+          target: 'damage',
+          mode: 'add',
+          value: 2,
+          filter: { weapon: true, weaponKey: 'XPHB:Quarterstaff' },
+        }),
+      ])
+    );
+    expect(charge(room, 'item:wd')).toBe(6);
+    f.invoke('action:use', { mapId: 'm1', tokenId: 't1', actionId: 'item:wd:tree-form' });
+    expect(lastError(f)).toBeUndefined();
+    expect(charge(room, 'item:wd')).toBe(5);
+    expect(combatOf(room).turns.e1!.actionUsed).toBe(true);
+  });
+
   it('Staff of Thunder and Lightning: Lightning 1/рассвет +2d6, Thunderclap по эманации 60 фт с Deafened', () => {
     const { room, target, other, far, f } = setup(equip('tl', 'XDMG:Staff of Thunder and Lightning'), {
       targetAc: '5',

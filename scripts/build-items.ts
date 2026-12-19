@@ -729,6 +729,36 @@ const CURATED: CuratedItem[] = [
     ],
   },
   {
+    name: 'Staff of the Woodlands',
+    slot: 'held',
+    description:
+      'This staff has 6 charges and can be wielded as a magic Quarterstaff that grants a +2 bonus to attack rolls and ' +
+      'damage rolls made with it. While holding it, you have a +2 bonus to spell attack rolls. Spells. While holding ' +
+      'the staff, you can cast one of the spells on the following table from it, using your spell save DC: ' +
+      'Animal Friendship (1 charge), Speak with Animals (1 charge), Barkskin (2 charges), Locate Animals or Plants ' +
+      '(2 charges), Pass without Trace (2 charges), Speak with Plants (3 charges), Awaken (5 charges), Wall of Thorns ' +
+      '(6 charges). Tree Form. You can take a Magic action to plant one end of the staff in earth in an unoccupied ' +
+      'space and expend 1 charge to transform the staff into a healthy tree. The tree is 60 feet tall and has a ' +
+      '5-foot-diameter trunk, and its branches at the top spread out in a 20-foot radius. The tree appears ordinary ' +
+      'but radiates a faint aura of Transmutation magic that can be discerned with the Detect Magic spell. While ' +
+      'touching the tree and using a Magic action, you return the staff to its normal form. Any creature in the tree ' +
+      'falls when the tree reverts to a staff. Regaining Charges. The staff regains 1d6 expended charges daily at ' +
+      'dawn. If you expend the last charge, roll 1d20. On a 1, the staff loses its properties and becomes a ' +
+      'nonmagical Quarterstaff.',
+    weapon: { weaponKey: 'XPHB:Quarterstaff', magic: true },
+    activeActions: [
+      { id: 'animal-friendship', spellKey: 'XPHB:Animal Friendship', cost: 'action', charges: [1] },
+      { id: 'speak-with-animals', spellKey: 'XPHB:Speak with Animals', cost: 'action', charges: [1] },
+      { id: 'barkskin', spellKey: 'XPHB:Barkskin', cost: 'action', charges: [2], baseCharges: 2 },
+      { id: 'locate-animals-or-plants', spellKey: 'XPHB:Locate Animals or Plants', cost: 'action', charges: [2], baseCharges: 2 },
+      { id: 'pass-without-trace', spellKey: 'XPHB:Pass without Trace', cost: 'action', charges: [2], baseCharges: 2 },
+      { id: 'speak-with-plants', spellKey: 'XPHB:Speak with Plants', cost: 'action', charges: [3], baseCharges: 3 },
+      { id: 'awaken', spellKey: 'XPHB:Awaken', cost: 'action', charges: [5], baseCharges: 5 },
+      { id: 'wall-of-thorns', spellKey: 'XPHB:Wall of Thorns', cost: 'action', charges: [6], baseCharges: 6 },
+      { id: 'tree-form', labelKey: 'treeForm', cost: 'action', charges: [1], byDesign: true },
+    ],
+  },
+  {
     name: 'Staff of Thunder and Lightning',
     slot: 'held',
     description:

@@ -92,9 +92,9 @@ describe('передача предметов', () => {
 });
 
 describe('каталог предметов', () => {
-  it('137 предметов: 91 магический + 13 стандартной брони + 31 зелье + 2 гранаты, уникальные ключи и механика', () => {
-    expect(ITEMS).toHaveLength(137);
-    expect(new Set(ITEMS.map((item) => item.key)).size).toBe(137);
+  it('138 предметов: 92 магических + 13 стандартной брони + 31 зелье + 2 гранаты, уникальные ключи и механика', () => {
+    expect(ITEMS).toHaveLength(138);
+    expect(new Set(ITEMS.map((item) => item.key)).size).toBe(138);
     const slots: ItemSlot[] = [
       'head',
       'eyes',
@@ -112,7 +112,7 @@ describe('каталог предметов', () => {
     const potions = ITEMS.filter((item) => item.consumable === 'potion');
     expect(potions).toHaveLength(31);
     expect(ITEMS.filter((item) => item.standard)).toHaveLength(13);
-    expect(ITEMS.filter((item) => !item.consumable && !item.standard)).toHaveLength(91);
+    expect(ITEMS.filter((item) => !item.consumable && !item.standard)).toHaveLength(92);
     expect(potions.filter((item) => item.use?.heal)).toHaveLength(4);
     expect(
       potions.filter((item) => item.use?.effect?.modifiers?.some((m) => m.mode === 'resistance' && m.filter?.damageType))
@@ -411,6 +411,28 @@ describe('каталог предметов', () => {
         { id: 'regain-slot', labelKey: 'regainSlot', cost: 'action', charges: [1], utility: 'restoreSpellSlot' },
       ]);
     }
+    const woodlands = itemByKey('XDMG:Staff of the Woodlands');
+    expect(woodlands?.charges).toBe(6);
+    expect(woodlands?.weapon).toEqual({ weaponKey: 'XPHB:Quarterstaff', bonus: 2, magic: true });
+    expect(woodlands?.mechanics.effects?.[0]?.modifiers).toEqual([{ target: 'spellAttack', mode: 'add', value: 2 }]);
+    expect(woodlands?.activeActions?.map((action) => action.id)).toEqual([
+      'animal-friendship',
+      'speak-with-animals',
+      'barkskin',
+      'locate-animals-or-plants',
+      'pass-without-trace',
+      'speak-with-plants',
+      'awaken',
+      'wall-of-thorns',
+      'tree-form',
+    ]);
+    expect(woodlands?.activeActions?.at(-1)).toEqual({
+      id: 'tree-form',
+      labelKey: 'treeForm',
+      cost: 'action',
+      charges: [1],
+      byDesign: true,
+    });
     expect(itemByKey('XDMG:Wand of Paralysis')?.charges).toBe(7);
     expect(itemByKey('XDMG:Wand of Paralysis')?.activeActions?.[0]).toMatchObject({
       id: 'paralyze',

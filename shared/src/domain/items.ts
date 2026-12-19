@@ -158,6 +158,8 @@ export interface ItemActiveActionDef {
   automation?: ItemActionAutomationDef;
   /** Служебное действие без цели (Rod of the Pact Keeper: вернуть одну ячейку заклинаний). */
   utility?: 'restoreSpellSlot';
+  /** Действие-текст по решению владельца (Tree Form: тратит действие/заряд, эффект ведёт DM). */
+  byDesign?: true;
 }
 
 /** Вид расходуемого предмета (зелья/гранаты — в будущем). */

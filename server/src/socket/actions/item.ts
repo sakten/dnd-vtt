@@ -557,6 +557,8 @@ export function useItemAction(ctx: ConnCtx, args: ItemActionInput): void {
       fail(ctx, 'noExpendedSlots');
       return;
     }
+  } else if (action.byDesign) {
+    // Действие-текст (Tree Form): тратит действие/заряды, остальное ведёт DM.
   } else {
     fail(ctx, 'itemUnavailable');
     return;

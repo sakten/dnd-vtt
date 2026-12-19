@@ -854,6 +854,7 @@ export const ru = {
   'ui.item.action.paralyze': 'Парализующий луч',
   'ui.item.action.lightningStrike': 'Удар молнии',
   'ui.item.action.thunderclap': 'Раскат грома',
+  'ui.item.action.treeForm': 'Превратить в дерево',
   'ui.item.action.give': 'Дать: {name}',
   'ui.aim.blocked': 'Нет чистого пути до точки: мешает стена или дверь',
   'ui.aim.wallChain': 'Стена: {n} из {max} секций',

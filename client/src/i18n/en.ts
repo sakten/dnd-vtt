@@ -857,6 +857,7 @@ export const en: Partial<Record<MessageKey, string>> = {
   'ui.item.action.paralyze': 'Paralyzing ray',
   'ui.item.action.lightningStrike': 'Lightning Strike',
   'ui.item.action.thunderclap': 'Thunderclap',
+  'ui.item.action.treeForm': 'Tree Form',
   'ui.item.action.give': 'Give: {name}',
   'ui.aim.wallChain': 'Wall: {n} of {max} sections',
   'ui.aim.wallStart': 'Click the map to start the wall · Esc to cancel',
