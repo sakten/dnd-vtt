@@ -22,6 +22,48 @@ const laughter = (dc: number): EffectInstance =>
     triggers: [{ on: 'damaged', repeatSave: { advantage: true } }],
   });
 
+describe('applyDamage: условные защиты по контексту атаки', () => {
+  it('сопротивление урону от дальнобойного оружия действует только с контекстом ranged-оружия', () => {
+    const { target, ctx } = setup([]);
+    target.effects = [
+      {
+        id: 'shield',
+        name: 'Shield of Missile Attraction',
+        duration: { type: 'permanent' },
+        modifiers: [
+          { id: 'm1', target: 'damage', mode: 'resistance', filter: { attackType: 'ranged', weapon: true } },
+        ],
+      },
+    ];
+    const ranged = applyDamage(ctx, {
+      target,
+      mapId: 'm1',
+      amount: 20,
+      damageType: 'piercing',
+      attack: { attackType: 'ranged', rangeType: 'ranged', weapon: true },
+    });
+    expect(ranged.amount).toBe(10);
+    target.hpCurrent = 50;
+    const melee = applyDamage(ctx, {
+      target,
+      mapId: 'm1',
+      amount: 20,
+      damageType: 'slashing',
+      attack: { attackType: 'melee', rangeType: 'melee', weapon: true },
+    });
+    expect(melee.amount).toBe(20);
+    target.hpCurrent = 50;
+    const rangedSpell = applyDamage(ctx, {
+      target,
+      mapId: 'm1',
+      amount: 20,
+      damageType: 'fire',
+      attack: { attackType: 'ranged', rangeType: 'ranged', weapon: false },
+    });
+    expect(rangedSpell.amount).toBe(20);
+  });
+});
+
 describe('applyDamage: составной урон', () => {
   it('иммунитет к огню режет только огненную часть', () => {
     const { target, ctx } = setup([{ id: 'd1', type: 'immunity', damageType: 'fire' }]);

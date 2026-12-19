@@ -325,7 +325,17 @@ export function applyResult(
     ...(opts.halve !== undefined ? { halve: opts.halve } : mods?.halveDamage ? { halve: true } : {}),
     ...(opts.crit !== undefined && { crit: opts.crit }),
     // Ближние заклинательные атаки (Shocking Grasp/Vampiric Touch) — триггер ответок цели.
-    ...(run.def.attack ? { attacker: run.caster, melee: run.def.attack.rangeType === 'melee' } : {}),
+    ...(run.def.attack
+      ? {
+          attacker: run.caster,
+          melee: run.def.attack.rangeType === 'melee',
+          attack: {
+            rangeType: run.def.attack.rangeType,
+            attackType: run.def.attack.rangeType,
+            weapon: false,
+          },
+        }
+      : {}),
   });
   // Negative Energy Flood: убитый этим уроном сразу поднимается зомби.
   if (!run.healing && aliveBefore && (target.hpCurrent ?? 0) <= 0 && run.def.key === 'XGE:Negative Energy Flood') {

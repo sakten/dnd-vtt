@@ -26,6 +26,7 @@ import {
   restrictionsFor,
   rollParts,
   slotSpendable,
+  type ModifierContext,
 } from 'shared/rules';
 import { rollDice, type DiceRollResult } from 'shared';
 import type { Room } from '../roomTypes';
@@ -407,10 +408,13 @@ export function abilitiesForToken(room: Room, token: Token): Record<AbilityKey, 
   return actorStats(room, token).abilities;
 }
 
-/** Эффективный AC токена с учётом эффектов (Shield, Mage Armor, Barkskin…). */
-export function acForToken(room: Room, token: Token): number {
+/**
+ * Эффективный AC токена с учётом эффектов (Shield, Mage Armor, Barkskin…).
+ * `ctx` — контекст атаки для условных бонусов (Arrow-Catching Shield: +2 против ranged).
+ */
+export function acForToken(room: Room, token: Token, ctx: ModifierContext = {}): number {
   const stats = actorStats(room, token);
-  return modifiedValue(stats.ac > 0 ? stats.ac : DEFAULT_AC, token.effects, 'ac', {}, stats.abilities);
+  return modifiedValue(stats.ac > 0 ? stats.ac : DEFAULT_AC, token.effects, 'ac', ctx, stats.abilities);
 }
 
 /** Модификатор характеристики токена: из листа персонажа или статблока монстра. */

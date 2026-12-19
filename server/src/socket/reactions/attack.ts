@@ -7,6 +7,7 @@ import {
   applyWeaponAttackDamage,
   prepareWeaponAttack,
   rollPreparedAttack,
+  weaponAttackContext,
   type AttackResolveInput,
   type AttackResolveResult,
   type WeaponAttackPlan,
@@ -185,7 +186,8 @@ function continueAfterRoll(
     ];
   };
 
-  const targetAc = (): number => (target ? ctx.manager.acForToken(room, target) : 0);
+  const targetAc = (): number =>
+    target ? ctx.manager.acForToken(room, target, weaponAttackContext(plan.attack)) : 0;
   const chain = createAttackWindowChain({
     ctx,
     room,

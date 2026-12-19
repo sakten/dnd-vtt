@@ -5,7 +5,7 @@ import {
   type RollLabelParams,
   type Token,
 } from 'shared/domain';
-import { healBlocked, ignoredResistanceTypes } from 'shared/rules';
+import { healBlocked, ignoredResistanceTypes, type ModifierContext } from 'shared/rules';
 import { type DiceRollResult } from 'shared';
 import { controllerIdOfToken } from '../rooms';
 import type { Room } from '../roomTypes';
@@ -48,6 +48,8 @@ export interface ApplyDamageInput {
   attacker?: Token;
   /** Ближняя атака — ответный урон срабатывает. */
   melee?: boolean;
+  /** Контекст атаки для условных защит (оружие/дальность): «сопротивление ranged-оружию». */
+  attack?: ModifierContext;
   /** Урон нельзя уменьшить: защиты, Resistance и перенос Warding Bond пропускаются. */
   unreducible?: boolean;
   /** Типы урона, чьё сопротивление игнорируется (Searing Spellfire). */
@@ -94,7 +96,7 @@ export function applyDamage(ctx: ConnCtx, input: ApplyDamageInput): DamageApplic
   ]);
   const defenses = target
     ? ctx.manager
-        .damageDefensesForToken(room, target)
+        .damageDefensesForToken(room, target, input.attack)
         .filter((defense) => !(defense.type === 'resistance' && ignored.has(defense.damageType)))
     : [];
   const groups =

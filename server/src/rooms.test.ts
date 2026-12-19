@@ -1200,6 +1200,22 @@ describe('RoomManager эффекты', () => {
     expect(manager.acForToken(room, tk)).toBe(18);
   });
 
+  it('условный бонус к AC (против ranged) учитывается только с контекстом атаки', () => {
+    const manager = setup();
+    const room = makeRoom();
+    const tk = token('t1', { ac: '12' });
+    room.scene.maps[0]!.tokens = [tk];
+    manager.applyEffect(room, tk, {
+      id: 'ef1',
+      name: 'Arrow-Catching Shield',
+      duration: { type: 'permanent' },
+      modifiers: [{ id: 'm1', target: 'ac', mode: 'add', value: 2, filter: { attackType: 'ranged' } }],
+    });
+    expect(manager.acForToken(room, tk)).toBe(12);
+    expect(manager.acForToken(room, tk, { attackType: 'ranged', rangeType: 'ranged' })).toBe(14);
+    expect(manager.acForToken(room, tk, { attackType: 'melee', rangeType: 'melee' })).toBe(12);
+  });
+
   it('эффекты меняют AC, скорость и доп. действия', () => {
     const manager = setup();
     const room = makeRoom();

@@ -161,10 +161,10 @@ function releaseBanishEffect(
   return false;
 }
 
-/** Защиты токена: у персонажа — из листа, у монстра — из токена, плюс эффекты. */
-export function damageDefensesForToken(room: Room, token: Token): DamageDefense[] {
+/** Защиты токена: у персонажа — из листа, у монстра — из токена, плюс эффекты (с контекстом атаки). */
+export function damageDefensesForToken(room: Room, token: Token, ctx?: ModifierContext): DamageDefense[] {
   const base = actorStats(room, token).damageDefenses;
-  const extra = effectDefenses(token.effects);
+  const extra = effectDefenses(token.effects, ctx);
   const all = extra.length ? [...base, ...extra] : base;
   // Elemental Bane: пока эффект жив, сопротивление выбранному типу не действует.
   const lost = new Set(elementalBaneTypes(token.effects));

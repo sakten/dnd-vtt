@@ -552,11 +552,33 @@ export function savedAgainst(
   );
 }
 
-export function effectDefenses(effects: EffectInstance[] | undefined): DamageDefense[] {
+/**
+ * Применима ли защита эффекта к данной атаке: `filter.damageType` — тип, к которому
+ * защита, остальные поля фильтра — контекст атаки (оружие/дальность/магия/тип существа).
+ */
+function defenseFilterMatches(mod: Modifier, ctx?: ModifierContext): boolean {
+  const f = mod.filter;
+  if (!f) return true;
+  if (f.attackType && f.attackType !== ctx?.attackType) return false;
+  if (f.rangeType && f.rangeType !== ctx?.rangeType) return false;
+  if (f.weapon !== undefined && f.weapon !== ctx?.weapon) return false;
+  if (f.unarmed !== undefined && f.unarmed !== ctx?.unarmed) return false;
+  if (f.magical !== undefined && f.magical !== ctx?.magical) return false;
+  if (f.creatureTypes && (!ctx?.attackerType || !f.creatureTypes.includes(ctx.attackerType))) return false;
+  if (f.direction && f.direction !== ctx?.direction) return false;
+  return true;
+}
+
+/**
+ * Защиты (сопротивления/иммунитеты/уязвимости) от эффектов; `ctx` — контекст атаки,
+ * для условных защит вроде «сопротивление урону от дальнобойного оружия».
+ */
+export function effectDefenses(effects: EffectInstance[] | undefined, ctx?: ModifierContext): DamageDefense[] {
   const out: DamageDefense[] = [];
   for (const effect of effects ?? []) {
     for (const mod of effect.modifiers) {
       if (mod.mode !== 'resistance' && mod.mode !== 'immunity' && mod.mode !== 'vulnerability') continue;
+      if (!defenseFilterMatches(mod, ctx)) continue;
       const damageType = mod.filter?.damageType;
       out.push({ id: `${mod.id}:${mod.mode}`, type: mod.mode, damageType: damageType ?? '*' });
     }

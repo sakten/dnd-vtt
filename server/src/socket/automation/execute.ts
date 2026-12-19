@@ -388,7 +388,8 @@ function runWeaponAttacks(run: AutomationRun, stats: SpellStats): boolean {
       }
     }
     const { advantage, disadvantage } = sourcesCounts(sources);
-    const ac = ctx.manager.acForToken(room, target);
+    const attackCtx = { rangeType, attackType: rangeType, weapon: false } as const;
+    const ac = ctx.manager.acForToken(room, target, attackCtx);
     const rollHit = () =>
       attackHitRoll({
         attackExpr: withRollParts(d20Expr(stats.attack), { flat: effectParts.flat, dice: effectParts.dice }),
@@ -589,7 +590,7 @@ function runWeaponAttacks(run: AutomationRun, stats: SpellStats): boolean {
       crit: () => hit.crit,
       fumble: () => isCriticalFail(hit.hitRoll),
       ac: () => ac,
-      recheckAc: (mods) => acAfterMods(ctx.manager.acForToken(room, target), mods),
+      recheckAc: (mods) => acAfterMods(ctx.manager.acForToken(room, target, attackCtx), mods),
       canOpenHitWindows: () => !!castMap,
       onMissBonus: () => {
         bonusGranted = true;

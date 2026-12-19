@@ -14,7 +14,7 @@ import type {
   TokenFields,
   TurnState,
 } from 'shared/domain';
-import type { RollParts } from 'shared/rules';
+import type { ModifierContext, RollParts } from 'shared/rules';
 import type { DiceRollResult } from 'shared';
 import { DEFAULT_GRID } from 'shared/domain';
 import { createRoomRepository, removeRoomUploadDir, type RoomRepository } from './store';
@@ -261,8 +261,8 @@ export class RoomManager {
     return Combat.abilitiesForToken(room, token);
   }
 
-  acForToken(room: Room, token: Token): number {
-    return Combat.acForToken(room, token);
+  acForToken(room: Room, token: Token, ctx?: ModifierContext): number {
+    return Combat.acForToken(room, token, ctx);
   }
 
   abilityModForToken(room: Room, token: Token, ability: AbilityKey): number {
@@ -343,8 +343,8 @@ export class RoomManager {
     return controllerIdOfToken(room, token);
   }
 
-  damageDefensesForToken(room: Room, token: Token): DamageDefense[] {
-    return Effects.damageDefensesForToken(room, token);
+  damageDefensesForToken(room: Room, token: Token, ctx?: ModifierContext): DamageDefense[] {
+    return Effects.damageDefensesForToken(room, token, ctx);
   }
 
   savePartsForToken(room: Room, token: Token, ability: AbilityKey): RollParts {

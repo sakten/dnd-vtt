@@ -44,6 +44,7 @@ import {
   weaponRolls,
   weaponHasProperty,
   withRollParts,
+  type ModifierContext,
 } from 'shared/rules';
 import { DiceParseError, parseDiceExpression, type DiceRollResult } from 'shared';
 import type { ConnCtx } from './context';
@@ -330,7 +331,7 @@ export function prepareWeaponAttack(
     sources: sources.length ? sources : undefined,
   };
 
-  const targetAc = target ? manager.acForToken(room, target) : (input.targetAcOverride ?? 0);
+  const targetAc = target ? manager.acForToken(room, target, weaponAttackContext(attack)) : (input.targetAcOverride ?? 0);
   const attackExpr = hit ? withRollParts(attackRollExpression(hit), { flat: effectParts.flat, dice: effectParts.dice }) : '';
   const damageParts = combineRollParts([
     damageRollParts(
@@ -511,6 +512,17 @@ function savageAttackerRoll(
   return roll;
 }
 
+/** Контекст оружейной атаки для условных AC и защит от урона (Shield of Missile Attraction). */
+export function weaponAttackContext(attack: AttackEntry): ModifierContext {
+  const rangeType = attack.rangeType;
+  return {
+    rangeType,
+    ...(rangeType === 'melee' || rangeType === 'ranged' ? { attackType: rangeType } : {}),
+    weapon: true,
+    unarmed: isUnarmedAttack(attack),
+  };
+}
+
 /** Урон по плану атаки; пересчитывает попадание (реакции могли поднять AC). */
 export function applyWeaponAttackDamage(
   ctx: ConnCtx,
@@ -538,10 +550,16 @@ export function applyWeaponAttackDamage(
     );
   const magicWeapon = magicWeaponAttacks(plan.attacker?.effects) || kenseiMagic;
   const damageTypeOf = (type: string | undefined) => (magicWeapon ? magicalDamageType(type) : type);
+  const attackCtx = weaponAttackContext(attack);
+  const damageAttack: ModifierContext = {
+    ...attackCtx,
+    attackerType: creatureTypeOf(room, plan.attacker),
+    ...(plan.attacker ? { attackerId: plan.attacker.id } : {}),
+  };
 
   let hitSuccess = plan.hitSuccess;
   if (hitSuccess !== false && plan.hitRoll && target) {
-    const ac = manager.acForToken(room, target) + (mods.extraAc ?? 0);
+    const ac = manager.acForToken(room, target, attackCtx) + (mods.extraAc ?? 0);
     if (ac > 0) hitSuccess = resolveAttack(plan.hitRoll.total + plan.penalty, crit, false, ac);
   }
   const hit = hitSuccess !== false;
@@ -558,6 +576,7 @@ export function applyWeaponAttackDamage(
           damageType: damageTypeOf(attack.damageType),
           author: plan.author,
           params: baseParams,
+          attack: damageAttack,
         });
       }
     }
@@ -606,6 +625,7 @@ export function applyWeaponAttackDamage(
       params: mods.replaceDamageType ? { ...baseParams, damageType: mods.replaceDamageType } : baseParams,
       crit,
       ...(plan.attacker ? { attacker: plan.attacker, melee: attack.rangeType === 'melee' } : {}),
+      attack: damageAttack,
     });
     // Vex/Slow: срабатывают при нанесённом попаданием уроне.
     if (damage.applied && hit && plan.attacker && plan.attackerMapId && target && targetMapId) {

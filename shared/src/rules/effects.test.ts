@@ -253,6 +253,26 @@ describe('производные значения', () => {
     const defenses = effectDefenses([stoneskin]);
     expect(defenses.map((d) => `${d.type}:${d.damageType}`)).toEqual(['resistance:slashing', 'resistance:piercing']);
   });
+
+  it('условный AC и условные защиты по контексту атаки', () => {
+    const shield = effect({
+      modifiers: [mod({ target: 'ac', mode: 'add', value: 2, filter: { attackType: 'ranged' } })],
+    });
+    expect(modifiedValue(15, [shield], 'ac', { attackType: 'ranged', rangeType: 'ranged', weapon: true })).toBe(17);
+    expect(modifiedValue(15, [shield], 'ac', { attackType: 'melee', rangeType: 'melee', weapon: true })).toBe(15);
+    expect(modifiedValue(15, [shield], 'ac')).toBe(15);
+
+    const missile = effect({
+      modifiers: [mod({ target: 'damage', mode: 'resistance', value: 0, filter: { attackType: 'ranged', weapon: true } })],
+    });
+    const keys = (ctx?: Parameters<typeof effectDefenses>[1]) =>
+      effectDefenses([missile], ctx).map((d) => `${d.type}:${d.damageType}`);
+    // Без контекста условная защита не действует; с контекстом — только ranged-оружие.
+    expect(keys()).toEqual([]);
+    expect(keys({ attackType: 'ranged', weapon: true })).toEqual(['resistance:*']);
+    expect(keys({ attackType: 'melee', weapon: true })).toEqual([]);
+    expect(keys({ attackType: 'ranged', weapon: false })).toEqual([]);
+  });
 });
 
 describe('концентрация', () => {
