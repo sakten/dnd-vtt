@@ -19,6 +19,7 @@ import {
   characterLevel,
   findItemDef,
   gridDistanceFeet,
+  bestiaryTokenFields,
   hasFreeHand,
   isBanished,
   itemActionEffectKey,
@@ -46,6 +47,7 @@ import { rejectIfSpellsBlocked } from '../guards';
 import { pushSaveMessage } from '../messages';
 import { resolveSpellCastWithReactions } from '../reactions';
 import { casterStatsFor, spellStatsFor } from '../spellStats';
+import { hasFreeSummonSpot, removeSummonToken, runSummon, summonEntry } from '../summons';
 import { validateCreatureTargets } from '../targeting';
 import { collectSpellCast } from '../spellTargeting';
 import { validateSpellCast } from '../spellResolve';
@@ -72,6 +74,21 @@ function restoreOneSpellSlot(res: PlayerResources): boolean {
     }
   }
   return false;
+}
+
+/** Призыв-существо предмета (Staff of the Python): токен с `summon.itemId` у кастера. */
+function findItemSummon(
+  room: Room,
+  itemId: string,
+  casterTokenId: string
+): { mapId: string; token: Token } | undefined {
+  for (const map of room.scene.maps) {
+    const token = map.tokens.find(
+      (entry) => entry.summon?.itemId === itemId && entry.summon?.casterTokenId === casterTokenId
+    );
+    if (token) return { mapId: map.id, token };
+  }
+  return undefined;
 }
 
 export interface ItemActionInput {
@@ -552,6 +569,41 @@ export function useItemAction(ctx: ConnCtx, args: ItemActionInput): void {
       fail(ctx, 'itemUnavailable');
       return;
     }
+  } else if (action.summon) {
+    const map = ctx.manager.findMap(room, mapId);
+    if (!map || !origin || !Number.isFinite(origin.x) || !Number.isFinite(origin.y)) {
+      fail(ctx, 'summonNoPoint');
+      return;
+    }
+    const grid = gridOfMap(map, room.scene.grid);
+    const feet = (Math.hypot(origin.x - token.x, origin.y - token.y) / grid.size) * 5;
+    if (feet > (action.summon.rangeFeet ?? 10)) {
+      fail(ctx, 'outOfRange', { feet: Math.round(feet) });
+      return;
+    }
+    if (findItemSummon(room, item.id, token.id)) {
+      fail(ctx, 'itemUnavailable');
+      return;
+    }
+    if (token.effects.some((effect) => effect.sourceKey === itemActionEffectKey(item.id, action.id))) {
+      fail(ctx, 'itemUnavailable');
+      return;
+    }
+    const entry = summonEntry(action.summon.creature);
+    if (!entry) {
+      fail(ctx, 'summonNoCreature');
+      return;
+    }
+    const cells = bestiaryTokenFields(entry, { slotLevel: 1 }).cells;
+    if (!hasFreeSummonSpot(room, mapId, cells, origin)) {
+      fail(ctx, 'summonNoSpace');
+      return;
+    }
+  } else if (action.revertSummon) {
+    if (!findItemSummon(room, item.id, token.id)) {
+      fail(ctx, 'itemUnavailable');
+      return;
+    }
   } else if (action.utility === 'restoreSpellSlot') {
     if (!canRestoreSpellSlot(room.resources[playerId])) {
       fail(ctx, 'noExpendedSlots');
@@ -596,6 +648,62 @@ export function useItemAction(ctx: ConnCtx, args: ItemActionInput): void {
   if (input && spell) {
     const result = resolveSpellCastWithReactions(ctx, input);
     if (result.error) ctx.socket.emit('chat:error', result.error);
+    return;
+  }
+
+  if (action.summon) {
+    // Staff of the Python: бросить посох в точку → существо из бестиария (инициатива после кастера).
+    const spawned = runSummon(ctx, {
+      caster: token,
+      mapId,
+      level: 1,
+      def: {
+        creature: action.summon.creature,
+        duration: { type: 'permanent' },
+        initiative: 'afterCaster',
+      },
+      stats: null,
+      origin: origin ?? null,
+      spellKey: `${def.key}:${action.id}`,
+    });
+    const summon = spawned[0];
+    if (summon) {
+      summon.summon = { ...(summon.summon ?? { casterTokenId: token.id }), itemId: item.id, itemKey: def.key };
+      ctx.emitToken(room, 'token:update', mapId, summon);
+      applyEffectTo(ctx, room, {
+        sourceKey: `item:${item.id}:summoned`,
+        sourceId: `item:${item.id}:summoned`,
+        mapId,
+        target: token,
+        effectDef: itemEffectToAutomation(def.name, { freesHand: true }, { hidden: true }),
+      });
+      ctx.emitToken(room, 'token:update', mapId, token);
+    }
+    ctx.syncCombat(room, mapId);
+    return;
+  }
+
+  if (action.revertSummon) {
+    const found = findItemSummon(room, item.id, token.id);
+    if (found) {
+      removeSummonToken(ctx, room, found.mapId, found.token);
+      for (const effect of token.effects.filter((entry) => entry.sourceKey === `item:${item.id}:summoned`)) {
+        ctx.manager.removeEffect(room, token, effect.id);
+      }
+      ctx.emitToken(room, 'token:update', mapId, token);
+      const summonAction = def.activeActions?.find((entry) => entry.id === action.revertSummon);
+      const rounds = Math.max(1, Math.round(summonAction?.summon?.cooldownRounds ?? 600));
+      const cooldownKey = itemActionEffectKey(item.id, action.revertSummon);
+      applyEffectTo(ctx, room, {
+        sourceKey: cooldownKey,
+        sourceId: cooldownKey,
+        mapId,
+        target: token,
+        effectDef: { name: def.name, duration: { type: 'rounds', rounds }, modifiers: [], hidden: true },
+      });
+      ctx.emitToken(room, 'token:update', mapId, token);
+      ctx.syncCombat(room, mapId);
+    }
     return;
   }
 

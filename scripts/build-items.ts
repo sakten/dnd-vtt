@@ -729,6 +729,19 @@ const CURATED: CuratedItem[] = [
     ],
   },
   {
+    name: 'Staff of the Python',
+    slot: 'held',
+    activeActions: [
+      {
+        id: 'summon',
+        labelKey: 'throwStaff',
+        cost: 'action',
+        summon: { creature: 'XMM:Giant Constrictor Snake', rangeFeet: 10, cooldownRounds: 600 },
+      },
+      { id: 'revert', labelKey: 'revertStaff', cost: 'bonus', revertSummon: 'summon' },
+    ],
+  },
+  {
     name: 'Staff of the Woodlands',
     slot: 'held',
     description:

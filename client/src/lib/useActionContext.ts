@@ -252,9 +252,14 @@ export function useActionContext(): ActionContext | null {
         if (!item.equipped || !def.activeActions?.length) continue;
         const effectActive = (actionId: string) =>
           token.effects.some((effect) => effect.sourceKey === itemActionEffectKey(item.id, actionId));
+        const summonAlive = (map.tokens ?? []).some(
+          (t) => !isBanished(t) && t.summon?.itemId === item.id && t.summon?.casterTokenId === token.id
+        );
         for (const action of def.activeActions) {
           if (action.applyEffect && effectActive(action.id)) continue;
           if (action.endAction && !effectActive(action.endAction)) continue;
+          if (action.summon && (summonAlive || effectActive(action.id))) continue;
+          if (action.revertSummon && !summonAlive) continue;
           const spell = action.spellKey ? spells?.find((entry) => entry.key === action.spellKey) : undefined;
           const label = action.labelKey ? t(`ui.item.action.${action.labelKey}` as MessageKey) : undefined;
           const name = action.spellKey

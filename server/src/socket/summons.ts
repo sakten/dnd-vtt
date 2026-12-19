@@ -1,4 +1,5 @@
 import { randomUUID } from 'node:crypto';
+import { normalizeSheet } from 'shared';
 import {
   gridOfMap,
   snapToGrid,
@@ -288,9 +289,32 @@ export function removeConcSummonsOf(ctx: ConnCtx, room: Room, casterTokenIds: Se
   return removed;
 }
 
+/** Гибель призыва-предмета (Staff of the Python): предмет-источник уничтожается. */
+function destroySummonItem(ctx: ConnCtx, room: Room, casterTokenId: string, itemId: string): void {
+  for (const map of room.scene.maps) {
+    const caster = map.tokens.find((t) => t.id === casterTokenId);
+    if (!caster) continue;
+    const summonedKey = `item:${itemId}:summoned`;
+    for (const effect of [...caster.effects]) {
+      if (effect.sourceKey === summonedKey) ctx.manager.removeEffect(room, caster, effect.id);
+    }
+    ctx.emitToken(room, 'token:update', map.id, caster);
+  }
+  for (const [playerId, sheet] of Object.entries(room.sheets)) {
+    if (!sheet.inventory?.some((entry) => entry.id === itemId)) continue;
+    const inventory = sheet.inventory.filter((entry) => entry.id !== itemId);
+    const updated = normalizeSheet({ ...sheet, inventory }, { customItems: room.customItems });
+    room.sheets[playerId] = updated;
+    ctx.emitTo(room, playerId, 'sheet:update', { sheet: updated });
+  }
+}
+
 /** Призыв пал в бою: токен исчезает (эффекты/инициатива чистятся в `removeSummonToken`). */
 export function checkSummonDeath(ctx: ConnCtx, room: Room, mapId: string, token: Token): void {
-  if (token.summon && token.hpCurrent <= 0) removeSummonToken(ctx, room, mapId, token);
+  if (!token.summon || token.hpCurrent > 0) return;
+  const info = token.summon;
+  removeSummonToken(ctx, room, mapId, token);
+  if (info.itemId) destroySummonItem(ctx, room, info.casterTokenId, info.itemId);
 }
 
 /**

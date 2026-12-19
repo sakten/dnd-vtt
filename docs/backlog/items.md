@@ -6,13 +6,13 @@
 
 ## Итог
 
-- **Стандартная броня XPHB — 13 предметов** (12 доспехов + щит) добавлена в каталог (`items.json`: `standard: true`, паспорт `armor`; слоты `armor`/`shield`, щит — левая рука; AC — `rules/armor.ts`, галка ручного AC `acManual`). Каталог: **130 предметов** (117 XDMG + 13 XPHB).
+- **Стандартная броня XPHB — 13 предметов** (12 доспехов + щит) добавлена в каталог (`items.json`: `standard: true`, паспорт `armor`; слоты `armor`/`shield`, щит — левая рука; AC — `rules/armor.ts`, галка ручного AC `acManual`). Каталог: **139 предметов** (126 XDMG + 13 XPHB).
 - **149** — немагические записи (сокровища, безделушки, провизия, взрывчатка): в каталог магических предметов не входят (две гранаты уже добавлены вручную).
 - **28** — групповые/табличные записи-указатели (`varies` и списки вариантов), не отдельные предметы: Armor of Resistance (rare), Armor of Vulnerability (rare), Bag of Tricks (uncommon), Belt of Giant Strength (varies), Carpet of Flying (very rare), Dragon Scale Mail (very rare), Elemental Gem (uncommon), Enspelled Armor (varies), Enspelled Staff (varies), Enspelled Weapon (varies), Eye and Hand of Vecna (artifact), Figurine of Wondrous Power (varies), Horn of Valhalla (varies), Instrument of the Bards (varies), Ioun Stone (varies), Manual of Golems (very rare), Potion of Giant Strength (varies), Potion of Resistance (uncommon), Potions of Healing (varies), Quaal's Feather Token (varies), Ring of Elemental Command (legendary), Ring of Resistance (rare), Rod of the Pact Keeper (varies), Scroll of Protection (rare), Scroll of Titan Summoning (legendary), Spell Scroll (varies), Wand of the War Mage (varies), Wraps of Unarmed Power (varies).
 - **435** конкретных магических предметов:
   - **простые: 91** — 53 уже в каталоге (25 снаряжения + 28 зелий) + 20 новых из партии 1 + 15 из партии 2 (поддержаны движком: `abilityBonus`, `baseCharges`, `selfOnly`, активные действия-заклинания) + 3 из партии 3 (`endsConditions`, `damage`+`save`, `maximizeHitDice`);
-  - **из сложных реализовано: 24** — кольца партии 4 (5) + магические доспехи/щиты партии 5 (15: паспорт `armor` из raw, активный иммунитет, `initiative`-модификаторы) + сложные щиты партии 6 (4: активный эффект, условный AC/защиты, реакция перехвата, автоматизация);
-  - **сложные: 320** — по категориям: Жезлы-скипетры — 11, Чудесные предметы, фокусы, инструменты — 204, Оружие — 18, Зелья и масла — 14, Посохи — 22, Кольца — 13, Свитки — 31, Жезлы — 7.
+  - **из сложных реализовано: 33** — кольца партии 4 (5) + магические доспехи/щиты партии 5 (15: паспорт `armor` из raw, активный иммунитет, `initiative`-модификаторы) + сложные щиты партии 6 (4: активный эффект, условный AC/защиты, реакция перехвата, автоматизация) + партия 7 (9: жезлы/скипетры и посохи-оружие, `uses`/on-hit райдеры, призыв-посох);
+  - **сложные: 311** — по категориям: Жезлы-скипетры — 8, Чудесные предметы, фокусы, инструменты — 204, Оружие — 18, Зелья и масла — 14, Посохи — 17, Кольца — 13, Свитки — 31, Жезлы — 6.
 
 ## Простые — уже в каталоге (53)
 
@@ -43,14 +43,22 @@ Black/Blue/Brass/Bronze/Copper/Gold/Green/Red/Silver/White Dragon Scale Mail (п
 
 Animated Shield (бонус-действие «Анимация» — активный эффект 10 раундов с `freesHand`: AC щита сохраняется, руки свободны; снятие бонус-действием, обрыв на Incapacitated/death), Arrow-Catching Shield (+2 AC против ranged-атак — условный модификатор; реакция `redirectRangedAttack`: стать целью дальней атаки по существу в 5 фт), Shield of Missile Attraction (сопротивление урону от ranged-оружия — условная защита; проклятие — текстом по решению владельца), Shield of the Cavalier (+2 AC; Forceful Bash — автоматизация атаки предметом от Силы с толчком 10 фт и prone по размеру; Protective Field — текстом/byDesign). Пассивные эффекты предметов переведены на декларативный формат `AutomationEffect` (`mechanics.effects`), активные действия — на `applyEffect`/`endAction`/`automation`, реакции — на `mechanics.reactions`.
 
-## Сложные (320)
+## Из сложных — партия 7, добавлены (9)
+
+- **+1/+2/+3 Rod of the Pact Keeper:** пассивные `spellAttack`/`spellDc` из raw (бонус движок даёт всем заклинаниям, не только колдуна) + действие `restoreSpellSlot` (1/долгий отдых): возвращает 1 ячейку pact-магии, иначе старшую потраченную обычную.
+- **Wand of Paralysis:** item-автоматизация с `resolution: 'save'` (Con СЛ 15 → Paralyzed 1 мин, повтор в конце ходов); предметная автоматизация теперь поддерживает спас/область/`autoTargets`.
+- **Staff of Striking / Withering / Thunder and Lightning:** `ItemDef.weapon` (Quarterstaff + бонус из raw `bonusWeapon`, магический тип через `magicWeaponKeys`), синтетическая атака Quarterstaff в `loadoutOf` (если такой атаки нет в листе) и on-hit райдеры в окне попадания (`onHit`: заряды/`uses`, доп. урон типом, спас/эффект, бонус-действие). Именованные использования `uses` → авто-ресурсы `item:<id>:use:<id>` (1/рассвет); для Lightning Strike/Thunderclap — `automation` с областью/линией и `autoTargets`.
+- **Staff of the Woodlands:** +2 оружие (raw) и +2 к заклинательным атакам, таблица заклинаний по зарядам (1–6), Tree Form — действие `byDesign` (тратит действие и 1 заряд; дерево ведёт DM).
+- **Staff of the Python:** действие `summon` (бросок в точку в 10 фт → Giant Constrictor Snake через движок призывов, инициатива после кастера, `summon.itemId`), `revertSummon` бонус-действием с кулдауном 600 раундов (1 час) и освобождением руки (`freesHand`), гибель змеи уничтожает посох в инвентаре.
+- **Enspelled Staff (9 шт.)** — отложено до системы создания магических вещей (выбор заклинания при создании); правила последнего заряда d20=1 — текстом.
+
+## Сложные (311)
 
 Нужны новые механики/подсистемы: оружие и доспехи (нет системы экипировки оружия/брони), свитки (нет расходника-свитка), хранение/призывы/превращения/скорости (плавание, лазание, полёт), реакции, случайные таблицы, выбор типа/существа, владение/языки, лечение вне заклинаний, урон-снижение и т.п.
 
-### Жезлы-скипетры (11)
+### Жезлы-скипетры (8)
 
-
-+1 Rod of the Pact Keeper, +2 Rod of the Pact Keeper, +3 Rod of the Pact Keeper, Immovable Rod, Rod of Absorption, Rod of Alertness, Rod of Lordly Might, Rod of Resurrection, Rod of Rulership, Rod of Security, Tentacle Rod
+Immovable Rod, Rod of Absorption, Rod of Alertness, Rod of Lordly Might, Rod of Resurrection, Rod of Rulership, Rod of Security, Tentacle Rod
 
 ### Чудесные предметы, фокусы, инструменты (204)
 
@@ -70,9 +78,9 @@ Oil of Etherealness, Oil of Sharpness, Oil of Slipperiness, Philter of Love, Pot
 
 Причины: нет заклинания/эфирного слоя (Oil of Etherealness), нет баффа оружия (Oil of Sharpness), нужна зона Grease для второго режима (Oil of Slipperiness), отложенный триггер «увиденное существо» (Philter of Love), каст по зверям (Animal Friendship), нет автоматизации заклинаний/размера/газообразной формы/языков/чтения мыслей (Clairvoyance, Comprehension, Diminution, Gaseous Form, Growth, Mind Reading), нет скоростей/дыхания (Climbing, Water Breathing), нет возраста (Longevity).
 
-### Посохи (22)
+### Посохи (17)
 
-Enspelled Staff (Cantrip), Enspelled Staff (Level 1), Enspelled Staff (Level 2), Enspelled Staff (Level 3), Enspelled Staff (Level 4), Enspelled Staff (Level 5), Enspelled Staff (Level 6), Enspelled Staff (Level 7), Enspelled Staff (Level 8), Staff of Adornment, Staff of Birdcalls, Staff of Charming, Staff of Flowers, Staff of Power, Staff of Striking, Staff of Swarming Insects, Staff of the Adder, Staff of the Magi, Staff of the Python, Staff of the Woodlands, Staff of Thunder and Lightning, Staff of Withering
+Enspelled Staff (Cantrip), Enspelled Staff (Level 1), Enspelled Staff (Level 2), Enspelled Staff (Level 3), Enspelled Staff (Level 4), Enspelled Staff (Level 5), Enspelled Staff (Level 6), Enspelled Staff (Level 7), Enspelled Staff (Level 8), Staff of Adornment, Staff of Birdcalls, Staff of Charming, Staff of Flowers, Staff of Power, Staff of Swarming Insects, Staff of the Adder, Staff of the Magi
 
 ### Кольца (13)
 
@@ -82,9 +90,9 @@ Ring of Djinni Summoning, Ring of Elemental Command (Air), Ring of Elemental Com
 
 Scroll of Protection (Aberrations), Scroll of Protection (Beasts), Scroll of Protection (Celestials), Scroll of Protection (Constructs), Scroll of Protection (Dragons), Scroll of Protection (Elementals), Scroll of Protection (Fey), Scroll of Protection (Fiends), Scroll of Protection (Giants), Scroll of Protection (Humanoids), Scroll of Protection (Monstrosities), Scroll of Protection (Oozes), Scroll of Protection (Plants), Scroll of Protection (Undead), Scroll of Titan Summoning (Animal Lord), Scroll of Titan Summoning (Blob of Annihilation), Scroll of Titan Summoning (Colossus), Scroll of Titan Summoning (Elemental Cataclysm), Scroll of Titan Summoning (Empyrean), Scroll of Titan Summoning (Kraken), Scroll of Titan Summoning (Tarrasque), Spell Scroll (Cantrip), Spell Scroll (Level 1), Spell Scroll (Level 2), Spell Scroll (Level 3), Spell Scroll (Level 4), Spell Scroll (Level 5), Spell Scroll (Level 6), Spell Scroll (Level 7), Spell Scroll (Level 8), Spell Scroll (Level 9)
 
-### Жезлы (7)
+### Жезлы (6)
 
-Wand of Conducting, Wand of Enemy Detection, Wand of Orcus, Wand of Paralysis, Wand of Pyrotechnics, Wand of Secrets, Wand of Wonder
+Wand of Conducting, Wand of Enemy Detection, Wand of Orcus, Wand of Pyrotechnics, Wand of Secrets, Wand of Wonder
 
 ## Немагические (149, не в каталоге)
 

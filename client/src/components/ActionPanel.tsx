@@ -627,6 +627,17 @@ export default function ActionPanel() {
         });
         return;
       }
+      if (action.summon) {
+        startAim({
+          tokenId: token.id,
+          actionId: f.id,
+          slot,
+          spec: { shape: 'sphere', size: 0 },
+          originKind: 'point',
+          rangeFeet: action.summon.rangeFeet ?? 10,
+        });
+        return;
+      }
       if (action.automation) {
         const charges = action.charges?.length ? action.charges : [];
         if (charges.length > 1) {

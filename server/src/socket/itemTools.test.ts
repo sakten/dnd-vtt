@@ -4,6 +4,7 @@ import { makeConnCtx } from '../test/ctx';
 import { makeCombatRoom, makeResources, makeToken } from '../test/fixtures';
 import { combatOf } from '../test/handlers';
 import { registerActionHandlers } from './actions';
+import { applyDamage } from './damage';
 import { registerSheetHandlers } from './sheet';
 
 function setup(inventory: unknown[], sheetExtra: Partial<CharacterSheet> = {}) {
@@ -81,6 +82,67 @@ describe('Rod of the Pact Keeper', () => {
     expect(lastError(none.f)).toBe('noExpendedSlots');
     expect(charge(none.room, 'r2')).toBe(1);
     expect(combatOf(none.room).turns.e1!.actionUsed).toBe(false);
+  });
+});
+
+describe('Staff of the Python', () => {
+  it('бросок призывает гигантского удава-констриктора; возврат бонус-действием и кулдаун 1 час', () => {
+    const { room, caster, f } = setup(equip('py', 'XDMG:Staff of the Python'));
+    f.invoke('action:use', {
+      mapId: 'm1',
+      tokenId: 't1',
+      actionId: 'item:py:summon',
+      origin: { x: 100, y: 150 },
+    });
+    expect(lastError(f)).toBeUndefined();
+    const snake = room.scene.maps[0]!.tokens.find((t) => t.summon?.itemId === 'py');
+    expect(snake).toBeDefined();
+    expect(snake?.summon).toMatchObject({
+      casterTokenId: 't1',
+      itemId: 'py',
+      itemKey: 'XDMG:Staff of the Python',
+    });
+    expect(Number(snake?.hpMax)).toBeGreaterThan(0);
+    expect(combatOf(room).turns.e1!.actionUsed).toBe(true);
+    expect(caster.effects.some((e) => e.sourceKey === 'item:py:summoned' && e.freesHand)).toBe(true);
+    // Змея получает запись в бою после кастера.
+    expect(combatOf(room).entries.some((e) => e.tokenId === snake!.id)).toBe(true);
+
+    combatOf(room).turns.e1!.bonusActionUsed = false;
+    f.invoke('action:use', { mapId: 'm1', tokenId: 't1', actionId: 'item:py:revert' });
+    expect(lastError(f)).toBeUndefined();
+    expect(room.scene.maps[0]!.tokens.some((t) => t.summon?.itemId === 'py')).toBe(false);
+    expect(caster.effects.some((e) => e.sourceKey === 'item:py:summoned')).toBe(false);
+    const cooldown = caster.effects.find((e) => e.sourceKey === 'item:py:summon');
+    expect(cooldown?.duration).toEqual({ type: 'rounds', rounds: 600 });
+    expect(cooldown?.hidden).toBe(true);
+    expect(combatOf(room).turns.e1!.bonusActionUsed).toBe(true);
+    expect(room.sheets.p1!.inventory?.some((it) => it.id === 'py')).toBe(true);
+
+    // До истечения кулдауна посох снова бросить нельзя.
+    combatOf(room).turns.e1!.actionUsed = false;
+    f.invoke('action:use', {
+      mapId: 'm1',
+      tokenId: 't1',
+      actionId: 'item:py:summon',
+      origin: { x: 100, y: 150 },
+    });
+    expect(lastError(f)).toBe('itemUnavailable');
+  });
+
+  it('гибель змеи уничтожает посох (исчезает из инвентаря), токен призыва убирается', () => {
+    const { room, caster, f } = setup(equip('py', 'XDMG:Staff of the Python'));
+    f.invoke('action:use', {
+      mapId: 'm1',
+      tokenId: 't1',
+      actionId: 'item:py:summon',
+      origin: { x: 100, y: 150 },
+    });
+    const snake = room.scene.maps[0]!.tokens.find((t) => t.summon?.itemId === 'py')!;
+    applyDamage(f.ctx, { target: snake, mapId: 'm1', amount: 999, damageType: 'slashing' });
+    expect(room.scene.maps[0]!.tokens.some((t) => t.summon?.itemId === 'py')).toBe(false);
+    expect((room.sheets.p1!.inventory ?? []).some((it) => it.id === 'py')).toBe(false);
+    expect(caster.effects.some((e) => e.sourceKey === 'item:py:summoned')).toBe(false);
   });
 });
 

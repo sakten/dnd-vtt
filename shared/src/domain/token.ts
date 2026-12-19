@@ -47,6 +47,9 @@ export interface TokenSummon {
   formKey?: string;
   /** Особая форма Pact of the Chain: фамильяр может атаковать. */
   pact?: boolean;
+  /** Предмет-источник призыва (Staff of the Python): экземпляр и ключ каталога. */
+  itemId?: string;
+  itemKey?: string;
 }
 
 /** Форма Wild Shape/Polymorph: подмена статов резолвером и свой пул HP. */

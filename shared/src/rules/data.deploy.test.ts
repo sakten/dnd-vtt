@@ -42,7 +42,7 @@ const HASHES = {
   subclassSpells: '0538db9846fc0bec',
   features: 'd78e880ad9f8c0c4',
   weapons: '7910a91430bd729f',
-  items: '47c7b55529a57fa1',
+  items: '00c5255245e4a66e',
   feats: 'cb87367a9f7e75e5',
   bestiary: 'b1692a1f409a3026',
   invocations: '7efff7e520cc92ad',
@@ -371,6 +371,8 @@ describe('снимок данных', () => {
           utility?: string;
           use?: string;
           byDesign?: boolean;
+          summon?: { creature: string; rangeFeet?: number; cooldownRounds?: number };
+          revertSummon?: string;
           cost: string;
           charges?: number[];
           baseCharges?: number;
@@ -452,7 +454,7 @@ describe('снимок данных', () => {
       }[];
     };
     expect(data.items.length).toBe(data.count);
-    expect(data.count).toBe(138);
+    expect(data.count).toBe(139);
     const slots = new Set(['head', 'eyes', 'neck', 'cloak', 'hands', 'feet', 'belt', 'ring', 'held', 'trinket', 'armor', 'shield']);
     const rarities = new Set(['common', 'uncommon', 'rare', 'very rare', 'legendary', 'artifact']);
     const targets = new Set(['attack', 'ac', 'save', 'check', 'damage', 'spellAttack', 'spellDc', 'initiative']);
@@ -678,6 +680,8 @@ describe('снимок данных', () => {
           action.automation,
           action.utility,
           action.byDesign,
+          action.summon,
+          action.revertSummon,
         ].filter(Boolean).length;
         if (kinds !== 1) bad.push(`${item.key}: действие ${action.id} должно иметь одну механику`);
         if (action.utility !== undefined && action.utility !== 'restoreSpellSlot') {
@@ -685,6 +689,21 @@ describe('снимок данных', () => {
         }
         if (action.byDesign !== undefined && action.byDesign !== true) {
           bad.push(`${item.key}: byDesign действия ${action.id}`);
+        }
+        if (action.summon) {
+          if (!action.summon.creature) bad.push(`${item.key}: существо призыва предмета`);
+          if (action.summon.rangeFeet !== undefined && !(action.summon.rangeFeet > 0)) {
+            bad.push(`${item.key}: дальность призыва предмета`);
+          }
+          if (action.summon.cooldownRounds !== undefined && !(action.summon.cooldownRounds > 0)) {
+            bad.push(`${item.key}: кулдаун призыва предмета`);
+          }
+        }
+        if (
+          action.revertSummon &&
+          !(item.activeActions ?? []).some((other) => other.id === action.revertSummon && other.summon)
+        ) {
+          bad.push(`${item.key}: revertSummon ${action.revertSummon}`);
         }
         if (action.applyEffect) {
           const effect = action.applyEffect;

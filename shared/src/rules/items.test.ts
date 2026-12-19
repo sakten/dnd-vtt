@@ -92,9 +92,9 @@ describe('передача предметов', () => {
 });
 
 describe('каталог предметов', () => {
-  it('138 предметов: 92 магических + 13 стандартной брони + 31 зелье + 2 гранаты, уникальные ключи и механика', () => {
-    expect(ITEMS).toHaveLength(138);
-    expect(new Set(ITEMS.map((item) => item.key)).size).toBe(138);
+  it('139 предметов: 93 магических + 13 стандартной брони + 31 зелье + 2 гранаты, уникальные ключи и механика', () => {
+    expect(ITEMS).toHaveLength(139);
+    expect(new Set(ITEMS.map((item) => item.key)).size).toBe(139);
     const slots: ItemSlot[] = [
       'head',
       'eyes',
@@ -112,7 +112,7 @@ describe('каталог предметов', () => {
     const potions = ITEMS.filter((item) => item.consumable === 'potion');
     expect(potions).toHaveLength(31);
     expect(ITEMS.filter((item) => item.standard)).toHaveLength(13);
-    expect(ITEMS.filter((item) => !item.consumable && !item.standard)).toHaveLength(92);
+    expect(ITEMS.filter((item) => !item.consumable && !item.standard)).toHaveLength(93);
     expect(potions.filter((item) => item.use?.heal)).toHaveLength(4);
     expect(
       potions.filter((item) => item.use?.effect?.modifiers?.some((m) => m.mode === 'resistance' && m.filter?.damageType))
@@ -433,6 +433,15 @@ describe('каталог предметов', () => {
       charges: [1],
       byDesign: true,
     });
+    expect(itemByKey('XDMG:Staff of the Python')?.activeActions).toEqual([
+      {
+        id: 'summon',
+        labelKey: 'throwStaff',
+        cost: 'action',
+        summon: { creature: 'XMM:Giant Constrictor Snake', rangeFeet: 10, cooldownRounds: 600 },
+      },
+      { id: 'revert', labelKey: 'revertStaff', cost: 'bonus', revertSummon: 'summon' },
+    ]);
     expect(itemByKey('XDMG:Wand of Paralysis')?.charges).toBe(7);
     expect(itemByKey('XDMG:Wand of Paralysis')?.activeActions?.[0]).toMatchObject({
       id: 'paralyze',

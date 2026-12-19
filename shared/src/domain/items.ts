@@ -118,6 +118,16 @@ export interface ItemMechanicsDef {
   reactions?: ItemReactionDef[];
 }
 
+/** Призыв-превращение предмета (Staff of the Python): бросить посох → существо из бестиария. */
+export interface ItemSummonDef {
+  /** Ключ существа в бестиарии (`XMM:Giant Constrictor Snake`). */
+  creature: string;
+  /** Дальность броска, футы (по умолчанию 10). */
+  rangeFeet?: number;
+  /** Кулдаун после возврата в форму предмета, раунды (1 час = 600). */
+  cooldownRounds?: number;
+}
+
 /** Встроенная автоматизация активного действия предмета: `AutomationDef` без key/name. */
 export interface ItemActionAutomationDef extends Omit<AutomationDef, 'key' | 'name'> {
   /** Кости урона умножаются на потраченные заряды (Кольцо барана: 2d10 × заряд). */
@@ -160,6 +170,10 @@ export interface ItemActiveActionDef {
   utility?: 'restoreSpellSlot';
   /** Действие-текст по решению владельца (Tree Form: тратит действие/заряд, эффект ведёт DM). */
   byDesign?: true;
+  /** Бросить предмет и призвать существо (Staff of the Python). */
+  summon?: ItemSummonDef;
+  /** Вернуть существо, призванное действием с этим id (бонус-действие). */
+  revertSummon?: string;
 }
 
 /** Вид расходуемого предмета (зелья/гранаты — в будущем). */
