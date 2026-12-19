@@ -4,6 +4,7 @@ import { POTION_SPELL_EFFECTS } from 'shared/rules';
 import { t, type MessageKey } from '../i18n';
 import { abilityName, conditionLabel, damageLabel, defenseLabel, skillName } from '../i18n/domain';
 import { spellDisplayName } from '../i18n/names';
+import { artifactSlotLabel } from '../lib/artifactDescription';
 import {
   ARTIFACT_ABILITIES,
   ARTIFACT_DAMAGE_TYPES,
@@ -98,12 +99,6 @@ const MODE_KEYS: Record<string, MessageKey> = {
 
 function componentTitle(kind: PotionComponentKind): MessageKey {
   return `ui.potion.kind.${kind}` as MessageKey;
-}
-
-function slotLabel(slot: string): MessageKey {
-  if (slot === 'ring') return 'ui.inventory.filter.ring';
-  if (slot === 'shield') return 'ui.hands.shield';
-  return `ui.inventory.slot.${slot}` as MessageKey;
 }
 
 function hasValue(mode: ArtifactModifierDraft['mode']): boolean {
@@ -268,7 +263,7 @@ export default function ItemConstructorModal({ initial, onClose }: Props) {
                 >
                   {ARTIFACT_SLOTS.map((slot) => (
                     <option key={slot} value={slot}>
-                      {t(slotLabel(slot))}
+                      {artifactSlotLabel(slot)}
                     </option>
                   ))}
                 </select>
@@ -871,7 +866,7 @@ export default function ItemConstructorModal({ initial, onClose }: Props) {
               <div className="hint">
                 {t(`ui.inventory.rarity.${rarity}` as MessageKey)} ·{' '}
                 {kind === 'artifact'
-                  ? t(slotLabel(artifactSlot))
+                  ? artifactSlotLabel(artifactSlot)
                   : t(`ui.potion.cost.${potionCost}` as MessageKey)}
               </div>
             </div>

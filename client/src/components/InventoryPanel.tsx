@@ -22,7 +22,7 @@ import {
   itemSlotCapacity,
 } from 'shared/rules';
 import { t, type MessageKey } from '../i18n';
-import { customPotionDisplayParts, itemDisplayDescription, itemDisplayName } from '../i18n/items';
+import { customItemDisplayParts, itemDisplayDescription, itemDisplayName } from '../i18n/items';
 import { newId } from '../lib/id';
 import { itemArtUrl, potionLiquidColor } from '../lib/itemVisual';
 import { useGameStore } from '../store/useGameStore';
@@ -726,7 +726,7 @@ export default function InventoryPanel({ inventory, onChange, recipients = [], o
               </p>
             )}
             {catalogItems.map((def) => {
-              const potionParts = customPotionDisplayParts(def, {
+              const itemParts = customItemDisplayParts(def, {
                 omitHeaderName: def.key.startsWith(CUSTOM_ITEM_PREFIX),
               });
               return (
@@ -749,16 +749,16 @@ export default function InventoryPanel({ inventory, onChange, recipients = [], o
                       · {def.standard ? t('ui.inventory.kind.standard') : t(RARITY_LABEL[def.rarity])}
                     </em>
                   </span>
-                  {potionParts ? (
+                  {itemParts ? (
                     <span className="inv-picker-desc potion-desc">
-                      {potionParts.dm && <span className="potion-desc-dm">{potionParts.dm}</span>}
+                      {itemParts.dm && <span className="potion-desc-dm">{itemParts.dm}</span>}
                       <span className="potion-desc-header">
-                        {potionParts.header.map((line) => (
+                        {itemParts.header.map((line) => (
                           <span key={line}>{line}</span>
                         ))}
                       </span>
                       <span className="potion-desc-body">
-                        {potionParts.body.map((line, index) => (
+                        {itemParts.body.map((line, index) => (
                           <span key={index}>{line}</span>
                         ))}
                       </span>

@@ -1,5 +1,6 @@
 import type { ItemDef } from 'shared/domain';
 import { CUSTOM_ITEM_DESCRIPTION_MAX, CUSTOM_ITEM_PREFIX, isLegacyCustomItemDescription } from 'shared/rules';
+import { artifactGeneratedDescription, artifactGeneratedParts } from '../lib/artifactDescription';
 import { potionGeneratedDescription, potionGeneratedParts } from '../lib/potionDescription';
 import { getLocale } from './index';
 
@@ -655,29 +656,41 @@ export function itemDisplayName(item: Pick<ItemDef, 'key' | 'name'>): string {
   return getLocale() === 'ru' ? RU[item.key]?.name ?? item.name : item.name;
 }
 
+function generatedCustomDescription(item: ItemDef, opts: { omitHeaderName?: boolean } = {}): string | undefined {
+  if (!item.key.startsWith(CUSTOM_ITEM_PREFIX)) return undefined;
+  if (item.use) return potionGeneratedDescription(item, { includeName: opts.omitHeaderName !== true });
+  if (item.slot) return artifactGeneratedDescription(item, { includeName: opts.omitHeaderName !== true });
+  return undefined;
+}
+
 export function itemDisplayDescription(item: ItemDef, opts: { omitHeaderName?: boolean } = {}): string {
-  if (item.key.startsWith(CUSTOM_ITEM_PREFIX) && item.use) {
+  const generated = generatedCustomDescription(item, opts);
+  if (generated !== undefined) {
     const dm = isLegacyCustomItemDescription(item.description, item.name) ? '' : item.description.trim();
-    const generated = potionGeneratedDescription(item, { includeName: opts.omitHeaderName !== true });
     return (dm ? `${dm}\n\n${generated}` : generated).slice(0, CUSTOM_ITEM_DESCRIPTION_MAX);
   }
   return getLocale() === 'ru' ? RU[item.key]?.description ?? item.description : item.description;
 }
 
-export interface CustomPotionDisplayParts {
+export interface CustomItemDisplayParts {
   dm: string;
   header: string[];
   body: string[];
 }
 
-/** Структурированное описание кастомного зелья для визуального выделения шапки. */
-export function customPotionDisplayParts(
+/** Структурированное описание кастомного предмета/зелья для визуального выделения шапки. */
+export function customItemDisplayParts(
   item: ItemDef,
   opts: { omitHeaderName?: boolean } = {}
-): CustomPotionDisplayParts | undefined {
-  if (!item.key.startsWith(CUSTOM_ITEM_PREFIX) || !item.use) return undefined;
+): CustomItemDisplayParts | undefined {
+  if (!item.key.startsWith(CUSTOM_ITEM_PREFIX)) return undefined;
+  const parts = item.use
+    ? potionGeneratedParts(item, { includeName: opts.omitHeaderName !== true })
+    : item.slot
+      ? artifactGeneratedParts(item, { includeName: opts.omitHeaderName !== true })
+      : undefined;
+  if (!parts) return undefined;
   const dm = isLegacyCustomItemDescription(item.description, item.name) ? '' : item.description.trim();
-  const parts = potionGeneratedParts(item, { includeName: opts.omitHeaderName !== true });
   const combined = [dm, parts.header.join('\n'), parts.body.join('\n')].filter(Boolean).join('\n\n');
   if (combined.length > CUSTOM_ITEM_DESCRIPTION_MAX) return undefined;
   return { dm, ...parts };
