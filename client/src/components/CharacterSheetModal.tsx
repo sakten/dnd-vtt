@@ -6,6 +6,7 @@ import {
   type AbilityKey,
   type CharacterSheet,
   type ClassLevel,
+  type EffectInstance,
   type InventoryDelta,
   type InventoryItem,
   type RaceSelection,
@@ -18,6 +19,8 @@ import {
   computedMaxHp,
   conditionImmunities,
   effectiveAbilities,
+  equippedItemEffects,
+  itemEffectOwner,
   raceSkill,
   raceSpeed,
   sheetBaseAc,
@@ -30,6 +33,7 @@ import { useCharacterToken } from '../store/hooks';
 import { t } from '../i18n';
 import { abilityName, classLabel, conditionLabel, skillName, subclassLabel } from '../i18n/domain';
 import { raceDisplayName } from '../i18n/names';
+import { acBreakdownOf } from '../lib/ac';
 import { thumbUrl } from '../lib/imageVariants';
 import { bonusPart, defaultSheet, skillPreview } from '../lib/sheet';
 import ConditionIcon from './ConditionIcon';
@@ -137,7 +141,25 @@ export default function CharacterSheetModal({
   if (!open || !draft) return null;
 
   const manualAc = draft.acManual !== false;
-  const computedAc = sheetBaseAc(draft, effectiveAbilities(draft, characterToken?.effects));
+  const acAbilities = effectiveAbilities(draft, characterToken?.effects);
+  // Пассивные эффекты предметов считаем из черновика инвентаря (чтобы AC менялся сразу при надевании),
+  // а сохранённые item-эффекты из token.effects исключаем, чтобы не удвоить их; прочие эффекты токена оставляем.
+  const acEffects: EffectInstance[] = [
+    ...(characterToken?.effects ?? []).filter((effect) => {
+      if (!effect.sourceKey?.startsWith('item:')) return true;
+      return itemEffectOwner(effect.sourceKey)?.passive !== true;
+    }),
+    ...equippedItemEffects(draft.inventory, customItems).map((spec, index) => ({
+      id: `draft-item:${index}`,
+      name: spec.effectDef.name,
+      duration: { type: 'permanent' as const },
+      modifiers: (spec.effectDef.modifiers ?? []).map((mod, modIndex) => ({
+        ...mod,
+        id: `draft-item:${index}:${modIndex}`,
+      })),
+    })),
+  ];
+  const computedAc = acBreakdownOf(sheetBaseAc(draft, acAbilities), acEffects, acAbilities).effective;
 
   const setAbility = (key: AbilityKey, value: number) => {
     const n = Number(value);

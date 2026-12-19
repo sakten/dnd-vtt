@@ -264,4 +264,77 @@ describe('CharacterSheetModal', () => {
     expect(screen.getByText('Испуган')).toBeTruthy();
     expect(screen.getByText('Отравлен')).toBeTruthy();
   });
+
+  it('AC: пассивные эффекты надетых предметов из черновика меняют расчётный AC сразу', () => {
+    const artifact = {
+      key: 'CUSTOM:Амулет защиты',
+      name: 'Амулет защиты',
+      source: 'CUSTOM',
+      rarity: 'rare' as const,
+      slot: 'trinket' as const,
+      description: '',
+      mechanics: { effects: [{ modifiers: [{ target: 'ac' as const, mode: 'add' as const, value: 2 }] }] },
+    } as const;
+    useGameStore.setState({
+      customItems: [artifact as never],
+      scene: makeScene([]),
+      viewMapId: 'm1',
+      currentCharacterId: null,
+      sheet: {
+        ...defaultSheet(),
+        name: 'Тест',
+        abilities: { str: 10, dex: 16, con: 10, int: 10, wis: 10, cha: 10 },
+        inventory: [{ id: 'trinket', key: artifact.key }],
+      },
+      sheetDelta: null,
+    });
+    render(<CharacterSheetModal open onClose={vi.fn()} />);
+    expect((screen.getByTestId('sheet-ac-input') as HTMLInputElement).value).toBe('13');
+
+    fireEvent.click(document.querySelectorAll('.sheet-tabs button')[3]!);
+    fireEvent.click(screen.getByTestId('inventory-item'));
+    fireEvent.click(document.querySelectorAll('.sheet-tabs button')[0]!);
+    expect((screen.getByTestId('sheet-ac-input') as HTMLInputElement).value).toBe('15');
+  });
+
+  it('AC: сохранённый item-эффект не удваивается, прочие эффекты токена учитываются', () => {
+    useGameStore.setState({
+      customItems: [],
+      sheet: {
+        ...defaultSheet(),
+        name: 'Тест',
+        abilities: { str: 10, dex: 16, con: 10, int: 10, wis: 10, cha: 10 },
+        inventory: [{ id: 'ring', key: 'XDMG:Ring of Protection', equipped: true }],
+      },
+      scene: makeScene([
+        makeMap('m1', [
+          makeToken('t1', {
+            libraryItemId: 'lib1',
+            effects: [
+              {
+                id: 'ef-item',
+                name: 'Ring of Protection',
+                sourceKey: 'item:ring#0',
+                duration: { type: 'permanent' },
+                modifiers: [{ id: 'm1', target: 'ac', mode: 'add', value: 1 }],
+              },
+              {
+                id: 'ef-shield',
+                name: 'Shield',
+                sourceKey: 'spell:shield',
+                duration: { type: 'rounds', rounds: 1 },
+                modifiers: [{ id: 'm2', target: 'ac', mode: 'add', value: 1 }],
+              },
+            ],
+          }),
+        ]),
+      ]),
+      viewMapId: 'm1',
+      currentCharacterId: 'lib1',
+      sheetDelta: null,
+    });
+    render(<CharacterSheetModal open onClose={vi.fn()} />);
+    const input = screen.getByTestId('sheet-ac-input') as HTMLInputElement;
+    expect(input.value).toBe('15'); // 10 + dex 3 + item 1 + spell 1
+  });
 });
