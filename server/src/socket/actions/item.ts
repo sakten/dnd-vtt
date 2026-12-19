@@ -18,14 +18,15 @@ import {
   gridDistanceFeet,
   hasFreeHand,
   isBanished,
+  itemActionEffectKey,
   itemChargeKey,
-  itemInvulnerabilityKey,
-  itemInvisibilityKey,
+  itemEffectToAutomation,
   itemQty,
   itemUseEffectDefs,
   itemUseEffectToAutomation,
   itemUseSpellEffectDefs,
   parseItemActionKey,
+  scaleItemDiceByCharges,
   type SpellStats,
 } from 'shared/rules';
 import type { Room } from '../../roomTypes';
@@ -409,7 +410,7 @@ export function useItemAction(ctx: ConnCtx, args: ItemActionInput): void {
   // Собираем и валидируем заклинание/эффект до траты слота действия.
   let spell: ReturnType<typeof findSpell> | undefined;
   let input: ReturnType<typeof collectSpellCast> | undefined;
-  let ramTarget: Token | undefined;
+  let automationTarget: Token | undefined;
   if (action.spellKey) {
     spell = findSpell(action.spellKey, room);
     if (!spell) {
@@ -451,31 +452,39 @@ export function useItemAction(ctx: ConnCtx, args: ItemActionInput): void {
       ctx.socket.emit('chat:error', invalid);
       return;
     }
-  } else if (action.effect === 'invisibility') {
-    if (token.effects.some((effect) => effect.sourceKey === itemInvisibilityKey(item.id))) {
+  } else if (action.applyEffect) {
+    // Эффект на себя (невидимость, металлическая оболочка): пока активен, повторно нельзя.
+    const sourceKey = itemActionEffectKey(item.id, action.id);
+    if (token.effects.some((effect) => effect.sourceKey === sourceKey)) {
       fail(ctx, 'itemUnavailable');
       return;
     }
-  } else if (action.effect === 'endInvisibility') {
-    if (!token.effects.some((effect) => effect.sourceKey === itemInvisibilityKey(item.id))) {
+  } else if (action.endAction) {
+    const sourceKey = itemActionEffectKey(item.id, action.endAction);
+    if (!token.effects.some((effect) => effect.sourceKey === sourceKey)) {
       fail(ctx, 'itemUnavailable');
       return;
     }
-  } else if (action.effect === 'invulnerability') {
-    // Проверок цели нет: эффект на себя; заряд и действие проверяются общим путём.
-  } else if (action.effect === 'ram') {
+  } else if (action.automation) {
+    // Встроенная автоматизация (Кольцо барана): цель по `targeting` — существо.
+    if (action.automation.targeting?.kind !== 'creature') {
+      fail(ctx, 'itemUnavailable');
+      return;
+    }
     const targetId = targetIds[0];
     const target = targetId ? ctx.manager.findToken(room, mapId, targetId) : undefined;
     if (!target || target.id === token.id || isBanished(target)) {
       fail(ctx, 'spellNoTarget');
       return;
     }
-    const issue = validateCreatureTargets(room, mapId, token, [target], { rangeFeet: 60 });
+    const issue = validateCreatureTargets(room, mapId, token, [target], {
+      rangeFeet: action.automation.targeting.range ?? 60,
+    });
     if (issue) {
       fail(ctx, issue.code, issue.params);
       return;
     }
-    ramTarget = target;
+    automationTarget = target;
   } else {
     fail(ctx, 'itemUnavailable');
     return;
@@ -511,71 +520,55 @@ export function useItemAction(ctx: ConnCtx, args: ItemActionInput): void {
     return;
   }
 
-  if (action.effect === 'ram' && ramTarget) {
-    // Кольцо барана: дальняя атака заклинанием +7, 2d10 силового за заряд и толчок 5 фт за заряд.
-    const ramDef: AutomationDef = {
-      key: `${def.key}:ram`,
-      name: def.name,
-      resolution: 'attack',
-      attack: { rangeType: 'ranged' },
-      damage: { dice: `${charges * 2}d10`, types: ['force'] },
-      force: { kind: 'push', feet: charges * 5 },
-      targeting: { kind: 'creature', range: 60 },
-    };
+  if (action.automation && automationTarget) {
+    // Встроенная автоматизация: шаблон AutomationDef + масштаб урона/толчка от потраченных зарядов.
+    const { damagePerCharge, forceFeetPerCharge, ...template } = structuredClone(action.automation);
+    const automationDef: AutomationDef = { key: `${def.key}:${action.id}`, name: def.name, ...template };
+    if (charges > 0) {
+      if (damagePerCharge && automationDef.damage) {
+        automationDef.damage = {
+          ...automationDef.damage,
+          dice: scaleItemDiceByCharges(automationDef.damage.dice, charges),
+        };
+      }
+      if (forceFeetPerCharge && automationDef.force) {
+        automationDef.force = { ...automationDef.force, feet: automationDef.force.feet * charges };
+      }
+    }
     executeAutomation(ctx, {
       caster: token,
       mapId,
-      def: ramDef,
-      targets: [ramTarget],
-      stats: { ability: 'int', mod: 0, dc: 10, attack: Math.round(action.attack ?? 7) },
+      def: automationDef,
+      targets: [automationTarget],
+      stats: { ability: 'int', mod: 0, dc: 10, attack: Math.round(action.attack ?? 0) },
       author,
     });
     ctx.syncCombat(room, mapId);
     return;
   }
 
-  if (action.effect === 'invulnerability') {
-    // Armor of Invulnerability: иммунитет к B/P/S на 10 минут (100 раундов); снимается вместе с бронёй.
-    const invulnKey = itemInvulnerabilityKey(item.id);
+  if (action.applyEffect) {
+    // Активный эффект предмета: `item:<id>:<actionId>`, живёт до снятия действием/раздевания.
+    const sourceKey = itemActionEffectKey(item.id, action.id);
     applyEffectTo(ctx, room, {
-      sourceKey: invulnKey,
-      sourceId: invulnKey,
+      sourceKey,
+      sourceId: sourceKey,
       mapId,
       target: token,
-      effectDef: {
-        name: def.name,
-        duration: { type: 'rounds', rounds: 100 },
-        modifiers: [
-          { target: 'damage', mode: 'immunity', filter: { damageType: 'bludgeoning' } },
-          { target: 'damage', mode: 'immunity', filter: { damageType: 'piercing' } },
-          { target: 'damage', mode: 'immunity', filter: { damageType: 'slashing' } },
-        ],
-      },
+      effectDef: itemEffectToAutomation(def.name, action.applyEffect),
     });
     ctx.emitToken(room, 'token:update', mapId, token);
     ctx.syncCombat(room, mapId);
     return;
   }
 
-  const key = itemInvisibilityKey(item.id);
-  if (action.effect === 'invisibility') {
-    applyEffectTo(ctx, room, {
-      sourceKey: key,
-      sourceId: key,
-      mapId,
-      target: token,
-      effectDef: {
-        name: def.name,
-        duration: { type: 'permanent' },
-        modifiers: [],
-        conditions: ['invisible'],
-      },
-    });
-  } else if (action.effect === 'endInvisibility') {
-    for (const effect of token.effects.filter((entry) => entry.sourceKey === key)) {
+  if (action.endAction) {
+    const sourceKey = itemActionEffectKey(item.id, action.endAction);
+    for (const effect of token.effects.filter((entry) => entry.sourceKey === sourceKey)) {
       ctx.manager.removeEffect(room, token, effect.id);
     }
+    ctx.emitToken(room, 'token:update', mapId, token);
+    ctx.syncCombat(room, mapId);
+    return;
   }
-  ctx.emitToken(room, 'token:update', mapId, token);
-  ctx.syncCombat(room, mapId);
 }

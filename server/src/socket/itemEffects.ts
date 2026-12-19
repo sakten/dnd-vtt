@@ -1,11 +1,12 @@
 import type { InventoryItem, Token } from 'shared/domain';
-import { equippedItemEffects } from 'shared/rules';
+import { equippedItemEffects, itemEffectOwner } from 'shared/rules';
 import type { Room } from '../roomTypes';
 import { tokensOfLibraryItem } from '../room/helpers';
 import type { ConnCtx } from './context';
 import { applyEffectTo } from './effectsApply';
 
-const ITEM_PREFIX = 'item:';
+/** Старые sourceKey активных эффектов (до унификации `item:<id>:<actionId>`) — чистка сохранённых комнат. */
+const LEGACY_ACTION_PREFIXES = ['item-invis:', 'item-invuln:'];
 
 /** Снимает с токена скрытые эффекты надетых предметов, которых больше нет в инвентаре. */
 function pruneItemEffects(
@@ -16,17 +17,20 @@ function pruneItemEffects(
 ): void {
   const desired = new Set(equippedItemEffects(inventory).map((spec) => spec.sourceKey));
   const equippedIds = new Set((inventory ?? []).filter((item) => item.equipped).map((item) => item.id));
-  const dynamicPrefixes = ['item-invis:', 'item-invuln:'];
   for (const effect of [...token.effects]) {
     const key = effect.sourceKey;
-    if (!key) continue;
-    if (key.startsWith(ITEM_PREFIX) && !desired.has(key)) {
-      ctx.manager.removeEffect(room, token, effect.id);
-    } else if (
-      dynamicPrefixes.some(
-        (prefix) => key.startsWith(prefix) && !equippedIds.has(key.slice(prefix.length))
-      )
-    ) {
+    if (!key || desired.has(key)) continue;
+    if (key.startsWith('item:')) {
+      const owner = itemEffectOwner(key);
+      // Пассивный эффект без совпадения устарел (список эффектов изменился);
+      // эффект активного действия живёт, пока предмет надет.
+      if (!owner || owner.passive || !equippedIds.has(owner.itemId)) {
+        ctx.manager.removeEffect(room, token, effect.id);
+      }
+      continue;
+    }
+    const legacyPrefix = LEGACY_ACTION_PREFIXES.find((prefix) => key.startsWith(prefix));
+    if (legacyPrefix && !equippedIds.has(key.slice(legacyPrefix.length))) {
       ctx.manager.removeEffect(room, token, effect.id);
     }
   }

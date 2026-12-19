@@ -6,6 +6,7 @@ import type {
   InventoryDelta,
   InventoryItem,
   ItemDef,
+  ItemEffectDef,
   ItemSlot,
   ItemSpellEffectDef,
   ItemUseEffectDef,
@@ -94,14 +95,48 @@ export function itemChargeKey(itemId: string): string {
   return `item:${itemId}`;
 }
 
-/** Ключ динамического эффекта предмета (Кольцо невидимости): `item-invis:<instanceId>`. */
-export function itemInvisibilityKey(itemId: string): string {
-  return `item-invis:${itemId}`;
+/**
+ * Ключ динамического эффекта активного действия предмета: `item:<id>:<actionId>`.
+ * Живёт, пока предмет надет; снимается при раздетании и действием `endAction`.
+ */
+export function itemActionEffectKey(itemId: string, actionId: string): string {
+  return `item:${itemId}:${actionId}`;
 }
 
-/** Ключ динамического эффекта предмета (Armor of Invulnerability): `item-invuln:<instanceId>`. */
-export function itemInvulnerabilityKey(itemId: string): string {
-  return `item-invuln:${itemId}`;
+/** Владелец динамического эффекта предмета по sourceKey (`item:<id>#<n>` — пассивный, `item:<id>:<actionId>` — активный). */
+export function itemEffectOwner(key: string): { itemId: string; passive: boolean } | undefined {
+  if (!key.startsWith('item:')) return undefined;
+  const rest = key.slice('item:'.length);
+  const hash = rest.indexOf('#');
+  if (hash > 0) return { itemId: rest.slice(0, hash), passive: true };
+  const colon = rest.indexOf(':');
+  if (colon > 0) return { itemId: rest.slice(0, colon), passive: false };
+  return undefined;
+}
+
+/**
+ * `ItemEffectDef` → `AutomationEffect`: имя по умолчанию — имя предмета, длительность —
+ * постоянная, модификаторы — пустой список; `hidden` включает скрытые пассивные эффекты.
+ */
+export function itemEffectToAutomation(name: string, def: ItemEffectDef, opts: { hidden?: boolean } = {}): AutomationEffect {
+  const effect = structuredClone(def) as ItemEffectDef;
+  return {
+    ...effect,
+    name: effect.name ?? name,
+    duration: effect.duration ?? { type: 'permanent' },
+    modifiers: (effect.modifiers ?? []).map((mod) => ({
+      ...mod,
+      ...(mod.filter ? { filter: { ...mod.filter } } : {}),
+    })),
+    ...(opts.hidden ? { hidden: true } : {}),
+  };
+}
+
+/** Умножение костей выражения на число зарядов (`2d10` × 2 → `4d10`); модификаторы не трогаются. */
+export function scaleItemDiceByCharges(dice: string, charges: number): string {
+  const n = Math.max(1, Math.round(charges));
+  if (n === 1) return dice;
+  return dice.replace(/(\d*)d(\d+)/gi, (_match, count: string, sides: string) => `${(count ? Number(count) : 1) * n}d${sides}`);
 }
 
 /** Ключ действия предмета для `action:use`: `item:<instanceId>:<actionId>`. */
@@ -309,7 +344,7 @@ export function effectiveAbilities(
   for (const item of sheet.inventory ?? []) {
     if (!item.equipped) continue;
     const mechanics = itemByKey(item.key)?.mechanics;
-    out = applyAbilitySet(out, mechanics?.abilitySet);
+    for (const effect of mechanics?.effects ?? []) out = applyAbilitySet(out, effect.abilitySet);
     out = applyAbilityBonus(out, mechanics?.abilityBonus);
   }
   for (const effect of effects ?? []) out = applyAbilitySet(out, effect.abilitySet);
@@ -348,58 +383,22 @@ export function equippedItemEffects(
     if (!item.equipped) continue;
     const def = itemByKey(item.key);
     if (!def || def.consumable) continue;
-    const mechanics = def.mechanics;
+    const effectDefs: ItemEffectDef[] = (def.mechanics.effects ?? []).map((effect) => structuredClone(effect));
     // Броня с пометкой stealth: помеха Ловкости (Скрытность), пока надета.
-    const armorStealth = def.armor?.stealthDisadvantage === true;
-    const modifiers = [
-      ...(mechanics.modifiers ?? []),
-      ...(armorStealth
-        ? [{ target: 'check' as const, mode: 'disadvantage' as const, filter: { skill: 'stealth' } }]
-        : []),
-    ];
-    const damageReduction = mechanics.damageReduction ?? [];
-    if (
-      !modifiers.length &&
-      !mechanics.senses?.length &&
-      !mechanics.senseBonus?.length &&
-      !mechanics.conditionImmunities?.length &&
-      !damageReduction.length &&
-      !mechanics.immuneToSpeedReduction &&
-      !mechanics.ignoresDifficultTerrain
-    ) {
-      continue;
+    if (def.armor?.stealthDisadvantage === true) {
+      const stealth = { target: 'check' as const, mode: 'disadvantage' as const, filter: { skill: 'stealth' } };
+      const first = effectDefs[0];
+      if (first) {
+        effectDefs[0] = { ...first, modifiers: [...(first.modifiers ?? []), stealth] };
+      } else {
+        effectDefs.push({ modifiers: [stealth] });
+      }
     }
-    out.push({
-      sourceKey: `item:${item.id}#0`,
-      effectDef: {
-        name: def.name,
-        duration: { type: 'permanent' },
-        modifiers: modifiers.map((mod) => ({
-          target: mod.target,
-          mode: mod.mode,
-          ...(mod.value !== undefined ? { value: mod.value } : {}),
-          ...(mod.min !== undefined ? { min: mod.min } : {}),
-          ...(mod.filter ? { filter: { ...mod.filter } } : {}),
-        })),
-        ...(mechanics.senses?.length ? { senses: mechanics.senses.map((sense) => ({ ...sense })) } : {}),
-        ...(mechanics.senseBonus?.length
-          ? { senseBonus: mechanics.senseBonus.map((sense) => ({ ...sense })) }
-          : {}),
-        ...(mechanics.conditionImmunities?.length
-          ? { conditionImmunities: [...mechanics.conditionImmunities] }
-          : {}),
-        ...(damageReduction.length
-          ? {
-              triggers: damageReduction.map((entry) => ({
-                on: 'damaged' as const,
-                reduce: { dice: entry.dice, types: [entry.damageType] },
-              })),
-            }
-          : {}),
-        ...(mechanics.immuneToSpeedReduction ? { immuneToSpeedReduction: true } : {}),
-        ...(mechanics.ignoresDifficultTerrain ? { ignoresDifficultTerrain: true } : {}),
-        hidden: true,
-      },
+    effectDefs.forEach((effect, index) => {
+      out.push({
+        sourceKey: `item:${item.id}#${index}`,
+        effectDef: itemEffectToAutomation(def.name, effect, { hidden: true }),
+      });
     });
   }
   return out;

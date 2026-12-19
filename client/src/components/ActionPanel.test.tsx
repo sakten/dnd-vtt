@@ -330,7 +330,7 @@ describe('Кольцо барана: выбор зарядов', () => {
     render(<ActionPanel />);
 
     fireEvent.click(screen.getByRole('button', { name: 'Удар барана — Кольцо барана (2)' }));
-    expect(screen.getByTestId('ram-picker')).toBeTruthy();
+    expect(screen.getByTestId('item-charge-picker')).toBeTruthy();
     expect(screen.getByRole('button', { name: '3 заряда' }).hasAttribute('disabled')).toBe(true);
 
     fireEvent.click(screen.getByRole('button', { name: '2 заряда' }));

@@ -1,4 +1,4 @@
-import type { AbilityKey, ReactionOption, Token } from 'shared/domain';
+import type { AbilityKey, ItemReactionDef, ItemDef, ReactionOption, Token } from 'shared/domain';
 import { findItemDef, itemChargeKey } from 'shared/rules';
 import { hasResourceFor, sheetOfToken } from '../rooms';
 import type { RoomManager } from '../rooms';
@@ -6,8 +6,19 @@ import type { Room } from '../roomTypes';
 import { reactionSlotFree } from '../room/reactionRules';
 import type { ConnCtx } from './context';
 
-/** id варианта реакции Кольца уклонения: `item:evasion:<instanceId>`. */
-export const ITEM_SAVE_REACTION_PREFIX = 'item:evasion:';
+/** Префикс id вариантов предметных реакций: `item:<kind>:<instanceId>`. */
+export const ITEM_REACTION_PREFIX = 'item:';
+
+/** id варианта реакции предмета (вид + экземпляр). */
+export function itemReactionOptionId(reaction: Pick<ItemReactionDef, 'kind'>, itemId: string): string {
+  return `${ITEM_REACTION_PREFIX}${reaction.kind}:${itemId}`;
+}
+
+/** Сколько зарядов стоит реакция: явное `chargeCost`, иначе 1 при зарядах у предмета. */
+function reactionChargeCost(def: ItemDef, reaction: ItemReactionDef): number {
+  if (reaction.chargeCost !== undefined) return Math.max(0, Math.round(reaction.chargeCost));
+  return (def.charges ?? 0) > 0 ? 1 : 0;
+}
 
 function chargedItemResource(room: Room, controllerId: string, itemId: string): { key: string; current: number } | null {
   const key = itemChargeKey(itemId);
@@ -15,9 +26,15 @@ function chargedItemResource(room: Room, controllerId: string, itemId: string): 
   return entry ? { key, current: entry.current } : null;
 }
 
+function saveSuccessReaction(def: ItemDef, ability: AbilityKey): ItemReactionDef | undefined {
+  return def.mechanics.reactions?.find(
+    (reaction) => reaction.kind === 'saveSuccess' && reaction.ability === ability
+  );
+}
+
 /**
  * Реакции предметов на провал спасброска (Кольцо уклонения): надетый предмет с
- * `mechanics.saveSuccessReaction` под характеристику, есть заряд и свободная реакция.
+ * реакцией `saveSuccess` под характеристику, есть заряд (если нужен) и свободная реакция.
  */
 export function itemSaveSuccessOptions(
   manager: Pick<RoomManager, 'turnStateFor'>,
@@ -33,18 +50,21 @@ export function itemSaveSuccessOptions(
   for (const item of sheet.inventory ?? []) {
     if (!item.equipped) continue;
     const def = findItemDef(item.key, room.customItems);
-    if (!def?.mechanics.saveSuccessReaction || def.mechanics.saveSuccessReaction.ability !== ability) continue;
-    const resource = chargedItemResource(room, cid, item.id);
-    if (!resource || resource.current <= 0) continue;
-    if (!hasResourceFor(room, cid, resource.key, 1)) continue;
+    if (!def) continue;
+    const reaction = saveSuccessReaction(def, ability);
+    if (!reaction) continue;
+    const cost = reactionChargeCost(def, reaction);
+    const resource = cost > 0 ? chargedItemResource(room, cid, item.id) : null;
+    if (cost > 0 && (!resource || resource.current < cost || !hasResourceFor(room, cid, resource.key, cost))) {
+      continue;
+    }
     out.push({
-      id: `${ITEM_SAVE_REACTION_PREFIX}${item.id}`,
-      name: `${def.name} (${resource.current})`,
+      id: itemReactionOptionId(reaction, item.id),
+      name: resource ? `${def.name} (${resource.current})` : def.name,
       kind: 'feature',
-      resourceKey: resource.key,
-      resourceAmount: 1,
+      ...(resource ? { resourceKey: resource.key, resourceAmount: cost } : {}),
       itemKey: def.key,
-      chargesLeft: resource.current,
+      ...(resource ? { chargesLeft: resource.current } : {}),
     });
   }
   return out;
@@ -62,12 +82,18 @@ export function spendItemSaveSuccess(
   if (!cid || !sheet) return false;
   const item = sheet.inventory?.find((entry) => entry.id === itemId && entry.equipped);
   const def = item ? findItemDef(item.key, room.customItems) : undefined;
-  if (!item || !def?.mechanics.saveSuccessReaction) return false;
-  const resource = chargedItemResource(room, cid, item.id);
-  if (!resource || resource.current <= 0 || !hasResourceFor(room, cid, resource.key, 1)) return false;
+  const reaction = def?.mechanics.reactions?.find((entry) => entry.kind === 'saveSuccess');
+  if (!item || !def || !reaction) return false;
+  const cost = reactionChargeCost(def, reaction);
+  const resource = cost > 0 ? chargedItemResource(room, cid, item.id) : null;
+  if (cost > 0 && (!resource || resource.current < cost || !hasResourceFor(room, cid, resource.key, cost))) {
+    return false;
+  }
   if (!ctx.manager.spendSlot(room, mapId, token, 'reaction')) return false;
-  ctx.manager.spendResource(room, cid, resource.key, 1);
-  ctx.emitResources(room, cid);
+  if (cost > 0) {
+    ctx.manager.spendResource(room, cid, itemChargeKey(item.id), cost);
+    ctx.emitResources(room, cid);
+  }
   ctx.syncCombat(room, mapId);
   ctx.systemMessage(room, { code: 'automation.evasionRing', params: { name: token.name } });
   return true;
@@ -75,5 +101,6 @@ export function spendItemSaveSuccess(
 
 /** id варианта реакции → id экземпляра предмета (`null` — не наша опция). */
 export function parseItemSaveReactionId(optionId: string): string | null {
-  return optionId.startsWith(ITEM_SAVE_REACTION_PREFIX) ? optionId.slice(ITEM_SAVE_REACTION_PREFIX.length) : null;
+  const prefix = itemReactionOptionId({ kind: 'saveSuccess' }, '');
+  return optionId.startsWith(prefix) ? optionId.slice(prefix.length) : null;
 }

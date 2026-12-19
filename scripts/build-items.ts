@@ -1,7 +1,7 @@
 import { mkdirSync, writeFileSync } from 'node:fs';
 import { dirname, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import type { AreaSpec, ItemUseDef } from 'shared/domain';
+import type { ItemActiveActionDef, ItemReactionDef, ItemUseDef } from 'shared/domain';
 
 /**
  * Сборка стартового каталога магических предметов
@@ -20,18 +20,7 @@ interface ItemModifier {
   filter?: Record<string, unknown>;
 }
 
-interface ActiveAction {
-  id: string;
-  spellKey?: string;
-  cost: 'action' | 'bonus' | 'free';
-  charges?: number[];
-  baseCharges?: number;
-  selfOnly?: boolean;
-  area?: AreaSpec;
-  dc?: number;
-  attack?: number;
-  effect?: 'invisibility' | 'endInvisibility' | 'ram' | 'invulnerability';
-}
+type ActiveAction = ItemActiveActionDef;
 
 interface CuratedItem {
   name: string;
@@ -46,7 +35,7 @@ interface CuratedItem {
     damageReduction?: { damageType: string; dice: string }[];
     immuneToSpeedReduction?: boolean;
     ignoresDifficultTerrain?: boolean;
-    saveSuccessReaction?: { ability: string };
+    reactions?: ItemReactionDef[];
     /** Не переносить raw.immune (активный иммунитет вроде Armor of Invulnerability). */
     skipRawImmunity?: boolean;
   };
@@ -163,8 +152,13 @@ const CURATED: CuratedItem[] = [
       'While wearing this ring, you can take a Magic action to give yourself the Invisible condition. ' +
       'You remain Invisible until the ring is removed or you take a Bonus action to become visible again.',
     activeActions: [
-      { id: 'invisibility', cost: 'action', effect: 'invisibility' },
-      { id: 'end-invisibility', cost: 'bonus', effect: 'endInvisibility' },
+      {
+        id: 'invisibility',
+        labelKey: 'invisibility',
+        cost: 'action',
+        applyEffect: { conditions: ['invisible'] },
+      },
+      { id: 'end-invisibility', labelKey: 'endInvisibility', cost: 'bonus', endAction: 'invisibility' },
     ],
   },
   {
@@ -450,7 +444,7 @@ const CURATED: CuratedItem[] = [
     name: 'Ring of Evasion',
     slot: 'ring',
     charges: 3,
-    extra: { saveSuccessReaction: { ability: 'dex' } },
+    extra: { reactions: [{ kind: 'saveSuccess', ability: 'dex' }] },
   },
   {
     name: 'Ring of Regeneration',
@@ -461,7 +455,24 @@ const CURATED: CuratedItem[] = [
     name: 'Ring of the Ram',
     slot: 'ring',
     charges: 3,
-    activeActions: [{ id: 'ram', cost: 'action', charges: [1, 2, 3], effect: 'ram', attack: 7 }],
+    activeActions: [
+      {
+        id: 'ram',
+        labelKey: 'ram',
+        cost: 'action',
+        charges: [1, 2, 3],
+        attack: 7,
+        automation: {
+          resolution: 'attack',
+          attack: { rangeType: 'ranged' },
+          damage: { dice: '2d10', types: ['force'] },
+          force: { kind: 'push', feet: 5 },
+          targeting: { kind: 'creature', range: 60 },
+          damagePerCharge: true,
+          forceFeetPerCharge: true,
+        },
+      },
+    ],
   },
   // Магические доспехи/щиты, партия 5 (простые).
   ...(
@@ -520,7 +531,22 @@ const CURATED: CuratedItem[] = [
       'Metal Shell. You can take a Magic action to give yourself Immunity to Bludgeoning, Piercing, and ' +
       'Slashing damage for 10 minutes or until you are no longer wearing the armor. Once this property is ' +
       'used, it can\'t be used again until the next dawn.',
-    activeActions: [{ id: 'metal-shell', cost: 'action', charges: [1], effect: 'invulnerability' }],
+    activeActions: [
+      {
+        id: 'metal-shell',
+        labelKey: 'invulnerability',
+        cost: 'action',
+        charges: [1],
+        applyEffect: {
+          duration: { type: 'rounds', rounds: 100 },
+          modifiers: [
+            { target: 'damage', mode: 'immunity', filter: { damageType: 'bludgeoning' } },
+            { target: 'damage', mode: 'immunity', filter: { damageType: 'piercing' } },
+            { target: 'damage', mode: 'immunity', filter: { damageType: 'slashing' } },
+          ],
+        },
+      },
+    ],
     extra: { skipRawImmunity: true },
   },
   {
@@ -921,23 +947,31 @@ function buildItem(raw: RawItem, curated: CuratedItem) {
     }
   }
   for (const mod of curated.extra?.modifiers ?? []) modifiers.push(structuredClone(mod));
-  const mechanics: Record<string, unknown> = {};
-  if (modifiers.length) mechanics.modifiers = modifiers;
+  // Пассивная механика — один декларативный эффект в общем формате (AutomationEffect).
+  const effect: Record<string, unknown> = {};
+  if (modifiers.length) effect.modifiers = modifiers;
   const abilitySet: Record<string, number> = {};
   for (const [key, value] of Object.entries(raw.ability?.static ?? {})) {
     if (['str', 'dex', 'con', 'int', 'wis', 'cha'].includes(key) && Number.isFinite(value)) {
       abilitySet[key] = Math.round(value);
     }
   }
-  if (Object.keys(abilitySet).length) mechanics.abilitySet = abilitySet;
-  if (curated.extra?.abilityBonus) mechanics.abilityBonus = structuredClone(curated.extra.abilityBonus);
+  if (Object.keys(abilitySet).length) effect.abilitySet = abilitySet;
   const conditionImmunities = [...new Set([...(curated.extra?.conditionImmunities ?? []), ...(raw.conditionImmune ?? [])])];
-  if (conditionImmunities.length) mechanics.conditionImmunities = conditionImmunities;
-  if (curated.extra?.senseBonus?.length) mechanics.senseBonus = structuredClone(curated.extra.senseBonus);
-  if (curated.extra?.damageReduction?.length) mechanics.damageReduction = structuredClone(curated.extra.damageReduction);
-  if (curated.extra?.immuneToSpeedReduction) mechanics.immuneToSpeedReduction = true;
-  if (curated.extra?.ignoresDifficultTerrain) mechanics.ignoresDifficultTerrain = true;
-  if (curated.extra?.saveSuccessReaction) mechanics.saveSuccessReaction = { ...curated.extra.saveSuccessReaction };
+  if (conditionImmunities.length) effect.conditionImmunities = conditionImmunities;
+  if (curated.extra?.senseBonus?.length) effect.senseBonus = structuredClone(curated.extra.senseBonus);
+  if (curated.extra?.damageReduction?.length) {
+    effect.triggers = curated.extra.damageReduction.map((entry) => ({
+      on: 'damaged',
+      reduce: { dice: entry.dice, types: [entry.damageType] },
+    }));
+  }
+  if (curated.extra?.immuneToSpeedReduction) effect.immuneToSpeedReduction = true;
+  if (curated.extra?.ignoresDifficultTerrain) effect.ignoresDifficultTerrain = true;
+  const mechanics: Record<string, unknown> = {};
+  if (Object.keys(effect).length) mechanics.effects = [effect];
+  if (curated.extra?.abilityBonus) mechanics.abilityBonus = structuredClone(curated.extra.abilityBonus);
+  if (curated.extra?.reactions?.length) mechanics.reactions = structuredClone(curated.extra.reactions);
   const charges = raw.charges ?? curated.charges;
   const armor = armorFromRaw(raw);
   return {

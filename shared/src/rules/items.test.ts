@@ -10,8 +10,11 @@ import {
   equippedItemEffects,
   equippedSlotCounts,
   inventoryDelta,
+  itemActionEffectKey,
   itemByKey,
+  itemEffectOwner,
   itemSlotCapacity,
+  scaleItemDiceByCharges,
   takeInventoryItemForGive,
   itemUseEffectDef,
   ITEMS,
@@ -152,30 +155,23 @@ describe('каталог предметов', () => {
       expect(slots).toContain(item.slot);
       const mechanics = item.mechanics;
       const hasEffect =
-        (mechanics.modifiers?.length ?? 0) > 0 ||
-        (mechanics.senses?.length ?? 0) > 0 ||
-        (mechanics.senseBonus?.length ?? 0) > 0 ||
-        Object.keys(mechanics.abilitySet ?? {}).length > 0 ||
+        (mechanics.effects?.length ?? 0) > 0 ||
         Object.keys(mechanics.abilityBonus ?? {}).length > 0 ||
-        (mechanics.conditionImmunities?.length ?? 0) > 0 ||
-        (mechanics.damageReduction?.length ?? 0) > 0 ||
-        mechanics.immuneToSpeedReduction === true ||
-        mechanics.ignoresDifficultTerrain === true ||
-        !!mechanics.saveSuccessReaction ||
+        (mechanics.reactions?.length ?? 0) > 0 ||
         (item.activeActions?.length ?? 0) > 0 ||
         !!item.armor ||
         item.byDesign === true;
       expect(hasEffect, item.key).toBe(true);
     }
     expect(itemByKey('XDMG:Cloak of Protection')?.slot).toBe('cloak');
-    expect(itemByKey('XDMG:Belt of Storm Giant Strength')?.mechanics.abilitySet).toEqual({ str: 29 });
-    expect(itemByKey('XDMG:Gloves of Thievery')?.mechanics.modifiers).toContainEqual({
+    expect(itemByKey('XDMG:Belt of Storm Giant Strength')?.mechanics.effects?.[0]?.abilitySet).toEqual({ str: 29 });
+    expect(itemByKey('XDMG:Gloves of Thievery')?.mechanics.effects?.[0]?.modifiers).toContainEqual({
       target: 'check',
       mode: 'add',
       value: 5,
       filter: { skill: 'sleightOfHand' },
     });
-    expect(itemByKey('XDMG:+2 Wand of the War Mage')?.mechanics.modifiers).toContainEqual({
+    expect(itemByKey('XDMG:+2 Wand of the War Mage')?.mechanics.effects?.[0]?.modifiers).toContainEqual({
       target: 'spellAttack',
       mode: 'add',
       value: 2,
@@ -216,12 +212,12 @@ describe('каталог предметов', () => {
       { id: 'lesser-restoration', spellKey: 'XPHB:Lesser Restoration', cost: 'bonus', charges: [2], baseCharges: 2 },
       { id: 'mass-cure-wounds', spellKey: 'XPHB:Mass Cure Wounds', cost: 'action', charges: [5], baseCharges: 5 },
     ]);
-    expect(itemByKey('XDMG:Staff of Fire')?.mechanics.modifiers).toContainEqual({
+    expect(itemByKey('XDMG:Staff of Fire')?.mechanics.effects?.[0]?.modifiers).toContainEqual({
       target: 'damage',
       mode: 'resistance',
       filter: { damageType: 'fire' },
     });
-    expect(itemByKey('XDMG:Staff of Frost')?.mechanics.modifiers).toContainEqual({
+    expect(itemByKey('XDMG:Staff of Frost')?.mechanics.effects?.[0]?.modifiers).toContainEqual({
       target: 'damage',
       mode: 'resistance',
       filter: { damageType: 'cold' },
@@ -240,20 +236,39 @@ describe('каталог предметов', () => {
       cost: 'action',
     });
     // Партия 3 (кольца): снижение урона, свобода действий, реакция уклонения, баранизация, регенерация.
-    expect(itemByKey('XDMG:Ring of Warmth')?.mechanics.damageReduction).toEqual([
-      { damageType: 'cold', dice: '2d8' },
+    expect(itemByKey('XDMG:Ring of Warmth')?.mechanics.effects?.[0]?.triggers).toEqual([
+      { on: 'damaged', reduce: { dice: '2d8', types: ['cold'] } },
     ]);
-    expect(itemByKey('XDMG:Ring of Free Action')?.mechanics).toMatchObject({
+    expect(itemByKey('XDMG:Ring of Free Action')?.mechanics.effects?.[0]).toMatchObject({
       conditionImmunities: ['paralyzed', 'restrained'],
       immuneToSpeedReduction: true,
       ignoresDifficultTerrain: true,
     });
     expect(itemByKey('XDMG:Ring of Evasion')?.charges).toBe(3);
-    expect(itemByKey('XDMG:Ring of Evasion')?.mechanics.saveSuccessReaction).toEqual({ ability: 'dex' });
+    expect(itemByKey('XDMG:Ring of Evasion')?.mechanics.reactions).toEqual([{ kind: 'saveSuccess', ability: 'dex' }]);
     expect(itemByKey('XDMG:Ring of Regeneration')?.byDesign).toBe(true);
+    expect(itemByKey('XDMG:Ring of Invisibility')?.activeActions).toEqual([
+      { id: 'invisibility', labelKey: 'invisibility', cost: 'action', applyEffect: { conditions: ['invisible'] } },
+      { id: 'end-invisibility', labelKey: 'endInvisibility', cost: 'bonus', endAction: 'invisibility' },
+    ]);
     expect(itemByKey('XDMG:Ring of the Ram')?.charges).toBe(3);
     expect(itemByKey('XDMG:Ring of the Ram')?.activeActions).toEqual([
-      { id: 'ram', cost: 'action', charges: [1, 2, 3], effect: 'ram', attack: 7 },
+      {
+        id: 'ram',
+        labelKey: 'ram',
+        cost: 'action',
+        charges: [1, 2, 3],
+        attack: 7,
+        automation: {
+          resolution: 'attack',
+          attack: { rangeType: 'ranged' },
+          damage: { dice: '2d10', types: ['force'] },
+          force: { kind: 'push', feet: 5 },
+          targeting: { kind: 'creature', range: 60 },
+          damagePerCharge: true,
+          forceFeetPerCharge: true,
+        },
+      },
     ]);
     // Стандартная броня XPHB: слоты armor/shield и паспорт AC.
     expect(itemByKey('XPHB:Leather Armor')?.armor).toEqual({ category: 'light', baseAc: 11 });
@@ -281,19 +296,19 @@ describe('каталог предметов', () => {
       dexMax: 2,
       stealthDisadvantage: true,
     });
-    expect(itemByKey('XDMG:Black Dragon Scale Mail')?.mechanics.modifiers).toEqual(
+    expect(itemByKey('XDMG:Black Dragon Scale Mail')?.mechanics.effects?.[0]?.modifiers).toEqual(
       expect.arrayContaining([
         { target: 'ac', mode: 'add', value: 1 },
         { target: 'damage', mode: 'resistance', filter: { damageType: 'acid' } },
       ])
     );
-    expect(itemByKey('XDMG:Sentinel Shield')?.mechanics.modifiers).toEqual(
+    expect(itemByKey('XDMG:Sentinel Shield')?.mechanics.effects?.[0]?.modifiers).toEqual(
       expect.arrayContaining([
         { target: 'initiative', mode: 'advantage' },
         { target: 'check', mode: 'advantage', filter: { skill: 'perception' } },
       ])
     );
-    expect(itemByKey('XDMG:Spellguard Shield')?.mechanics.modifiers).toEqual(
+    expect(itemByKey('XDMG:Spellguard Shield')?.mechanics.effects?.[0]?.modifiers).toEqual(
       expect.arrayContaining([
         { target: 'save', mode: 'advantage', filter: { magical: true } },
         { target: 'attack', mode: 'disadvantage', filter: { direction: 'against', weapon: false } },
@@ -302,7 +317,7 @@ describe('каталог предметов', () => {
     expect(itemByKey('XDMG:Glamoured Studded Leather')).toMatchObject({
       slot: 'armor',
       armor: { category: 'light', baseAc: 12 },
-      mechanics: { modifiers: [{ target: 'ac', mode: 'add', value: 1 }] },
+      mechanics: { effects: [{ modifiers: [{ target: 'ac', mode: 'add', value: 1 }] }] },
     });
     // Armor of Invulnerability: постоянное сопротивление B/P/S, без ложного иммунитета из raw.immune.
     const invuln = itemByKey('XDMG:Armor of Invulnerability');
@@ -312,17 +327,30 @@ describe('каталог предметов', () => {
       strength: 15,
       stealthDisadvantage: true,
     });
-    expect(invuln?.mechanics.modifiers?.filter((m) => m.mode === 'immunity')).toEqual([]);
-    expect(invuln?.mechanics.modifiers?.filter((m) => m.mode === 'resistance')).toHaveLength(3);
+    expect(invuln?.mechanics.effects?.[0]?.modifiers?.filter((m) => m.mode === 'immunity')).toEqual([]);
+    expect(invuln?.mechanics.effects?.[0]?.modifiers?.filter((m) => m.mode === 'resistance')).toHaveLength(3);
     expect(invuln?.charges).toBe(1);
     expect(invuln?.activeActions).toEqual([
-      { id: 'metal-shell', cost: 'action', charges: [1], effect: 'invulnerability' },
+      {
+        id: 'metal-shell',
+        labelKey: 'invulnerability',
+        cost: 'action',
+        charges: [1],
+        applyEffect: {
+          duration: { type: 'rounds', rounds: 100 },
+          modifiers: [
+            { target: 'damage', mode: 'immunity', filter: { damageType: 'bludgeoning' } },
+            { target: 'damage', mode: 'immunity', filter: { damageType: 'piercing' } },
+            { target: 'damage', mode: 'immunity', filter: { damageType: 'slashing' } },
+          ],
+        },
+      },
     ]);
     expect(itemByKey('XDMG:Shield of Expression')).toMatchObject({
       slot: 'shield',
       armor: { category: 'shield', baseAc: 2 },
     });
-    expect(itemByKey('XDMG:Ring of Force Resistance')?.mechanics.modifiers).toContainEqual({
+    expect(itemByKey('XDMG:Ring of Force Resistance')?.mechanics.effects?.[0]?.modifiers).toContainEqual({
       target: 'damage',
       mode: 'resistance',
       filter: { damageType: 'force' },
@@ -404,6 +432,17 @@ describe('каталог предметов', () => {
       durationRounds: 600,
     });
     expect(itemByKey('missing')).toBeUndefined();
+  });
+
+  it('ключи эффектов предметов и масштаб костей зарядами', () => {
+    expect(itemActionEffectKey('r1', 'invisibility')).toBe('item:r1:invisibility');
+    expect(itemEffectOwner('item:r1:invisibility')).toEqual({ itemId: 'r1', passive: false });
+    expect(itemEffectOwner('item:r1#0')).toEqual({ itemId: 'r1', passive: true });
+    expect(itemEffectOwner('item-potion:p1')).toBeUndefined();
+    expect(itemEffectOwner('item:')).toBeUndefined();
+    expect(scaleItemDiceByCharges('2d10', 2)).toBe('4d10');
+    expect(scaleItemDiceByCharges('1d6+1d4', 3)).toBe('3d6+3d4');
+    expect(scaleItemDiceByCharges('2d10', 1)).toBe('2d10');
   });
 
   it('allowlist зелий: все заклинания есть в каталоге и дают эффект автоматизации', () => {

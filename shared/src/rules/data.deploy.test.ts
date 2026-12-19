@@ -42,7 +42,7 @@ const HASHES = {
   subclassSpells: '0538db9846fc0bec',
   features: 'd78e880ad9f8c0c4',
   weapons: '7910a91430bd729f',
-  items: '5acc0c81b4bf8d05',
+  items: 'bc7ba783881e1e06',
   feats: 'cb87367a9f7e75e5',
   bestiary: 'b1692a1f409a3026',
   invocations: '7efff7e520cc92ad',
@@ -320,15 +320,22 @@ describe('снимок данных', () => {
         consumable?: string;
         description: string;
         mechanics: {
-          modifiers?: { target: string; mode: string; value?: number; filter?: { damageType?: string; skill?: string; magical?: boolean } }[];
-          abilitySet?: Record<string, number>;
+          effects?: {
+            modifiers?: {
+              target: string;
+              mode: string;
+              value?: number;
+              filter?: { damageType?: string; skill?: string; magical?: boolean; direction?: string; weapon?: boolean };
+            }[];
+            abilitySet?: Record<string, number>;
+            senseBonus?: { type: string; range: number }[];
+            conditionImmunities?: string[];
+            triggers?: { on: string; reduce?: { dice: string; types: string[] } }[];
+            immuneToSpeedReduction?: boolean;
+            ignoresDifficultTerrain?: boolean;
+          }[];
           abilityBonus?: Record<string, { value: number; max?: number }>;
-          senseBonus?: { type: string; range: number }[];
-          conditionImmunities?: string[];
-          damageReduction?: { damageType: string; dice: string }[];
-          immuneToSpeedReduction?: boolean;
-          ignoresDifficultTerrain?: boolean;
-          saveSuccessReaction?: { ability: string };
+          reactions?: { kind: string; ability: string; chargeCost?: number }[];
         };
         charges?: number;
         byDesign?: boolean;
@@ -336,6 +343,7 @@ describe('снимок данных', () => {
         armor?: { category: string; baseAc: number; dexMax?: number; strength?: number; stealthDisadvantage?: boolean };
         activeActions?: {
           id: string;
+          labelKey?: string;
           spellKey?: string;
           cost: string;
           charges?: number[];
@@ -343,7 +351,22 @@ describe('снимок данных', () => {
           selfOnly?: boolean;
           area?: { shape: string; size: number };
           dc?: number;
-          effect?: string;
+          attack?: number;
+          applyEffect?: {
+            duration?: { type: string; rounds?: number };
+            conditions?: string[];
+            modifiers?: { target: string; mode: string; filter?: { damageType?: string } }[];
+          };
+          endAction?: string;
+          automation?: {
+            resolution: string;
+            attack?: { rangeType?: string };
+            damage?: { dice?: string; types?: string[] };
+            force?: { kind: string; feet: number };
+            targeting?: { kind: string; range?: number };
+            damagePerCharge?: boolean;
+            forceFeetPerCharge?: boolean;
+          };
         }[];
         use?: {
           cost: string;
@@ -483,32 +506,42 @@ describe('снимок данных', () => {
         continue;
       }
       if (!slots.has(item.slot ?? '')) bad.push(`${item.key}: слот ${item.slot}`);
-      const modifiers = item.mechanics.modifiers ?? [];
+      const effects = item.mechanics.effects ?? [];
       const hasEffect =
-        modifiers.length > 0 ||
-        (item.mechanics.conditionImmunities?.length ?? 0) > 0 ||
-        Object.keys(item.mechanics.abilitySet ?? {}).length > 0 ||
+        effects.length > 0 ||
         Object.keys(item.mechanics.abilityBonus ?? {}).length > 0 ||
-        (item.mechanics.senseBonus?.length ?? 0) > 0 ||
-        (item.mechanics.damageReduction?.length ?? 0) > 0 ||
-        item.mechanics.immuneToSpeedReduction === true ||
-        item.mechanics.ignoresDifficultTerrain === true ||
-        !!item.mechanics.saveSuccessReaction ||
+        (item.mechanics.reactions?.length ?? 0) > 0 ||
         (item.activeActions?.length ?? 0) > 0 ||
         !!item.armor ||
         item.byDesign === true;
       if (!hasEffect) bad.push(`${item.key}: нет механики`);
-      for (const reduction of item.mechanics.damageReduction ?? []) {
-        if (!DAMAGE_KEYS.has(reduction.damageType) || !reduction.dice) {
-          bad.push(`${item.key}: снижение урона ${reduction.damageType}`);
+      for (const effect of effects) {
+        for (const trigger of effect.triggers ?? []) {
+          if (trigger.on !== 'damaged' || !trigger.reduce?.dice) {
+            bad.push(`${item.key}: триггер эффекта`);
+            continue;
+          }
+          for (const type of trigger.reduce.types) {
+            if (!DAMAGE_KEYS.has(type)) bad.push(`${item.key}: снижение урона ${type}`);
+          }
+        }
+        if (effect.immuneToSpeedReduction !== undefined && effect.immuneToSpeedReduction !== true) {
+          bad.push(`${item.key}: immuneToSpeedReduction`);
+        }
+        if (effect.ignoresDifficultTerrain !== undefined && effect.ignoresDifficultTerrain !== true) {
+          bad.push(`${item.key}: ignoresDifficultTerrain`);
+        }
+        for (const mod of effect.modifiers ?? []) {
+          if (!targets.has(mod.target)) bad.push(`${item.key}: цель ${mod.target}`);
+          if (!modes.has(mod.mode)) bad.push(`${item.key}: режим ${mod.mode}`);
         }
       }
-      if (item.mechanics.saveSuccessReaction && !ABILITIES.has(item.mechanics.saveSuccessReaction.ability)) {
-        bad.push(`${item.key}: реакция спасброска ${item.mechanics.saveSuccessReaction.ability}`);
-      }
-      for (const mod of modifiers) {
-        if (!targets.has(mod.target)) bad.push(`${item.key}: цель ${mod.target}`);
-        if (!modes.has(mod.mode)) bad.push(`${item.key}: режим ${mod.mode}`);
+      for (const reaction of item.mechanics.reactions ?? []) {
+        if (reaction.kind !== 'saveSuccess') bad.push(`${item.key}: вид реакции ${reaction.kind}`);
+        if (!ABILITIES.has(reaction.ability)) bad.push(`${item.key}: реакция спасброска ${reaction.ability}`);
+        if (reaction.chargeCost !== undefined && !(Number.isInteger(reaction.chargeCost) && reaction.chargeCost >= 0)) {
+          bad.push(`${item.key}: стоимость реакции`);
+        }
       }
       for (const [ability, entry] of Object.entries(item.mechanics.abilityBonus ?? {})) {
         if (!['str', 'dex', 'con', 'int', 'wis', 'cha'].includes(ability)) {
@@ -530,11 +563,40 @@ describe('снимок данных', () => {
         if (action.area && (!AREA_SHAPES.has(action.area.shape) || !(action.area.size > 0))) {
           bad.push(`${item.key}: область действия`);
         }
+        const kinds = [action.spellKey, action.applyEffect, action.endAction, action.automation].filter(Boolean).length;
+        if (kinds !== 1) bad.push(`${item.key}: действие ${action.id} должно иметь одну механику`);
+        if (action.applyEffect) {
+          const effect = action.applyEffect;
+          for (const mod of effect.modifiers ?? []) {
+            if (!targets.has(mod.target)) bad.push(`${item.key}: цель ${mod.target}`);
+            if (!modes.has(mod.mode)) bad.push(`${item.key}: режим ${mod.mode}`);
+          }
+          for (const condition of effect.conditions ?? []) {
+            if (!CONDITION_KEYS.includes(condition as (typeof CONDITION_KEYS)[number])) {
+              bad.push(`${item.key}: состояние эффекта ${condition}`);
+            }
+          }
+          if (effect.duration?.type === 'rounds' && !((effect.duration.rounds ?? 0) > 0)) {
+            bad.push(`${item.key}: длительность эффекта действия`);
+          }
+        }
         if (
-          action.effect !== undefined &&
-          !['invisibility', 'endInvisibility', 'ram', 'invulnerability'].includes(action.effect)
+          action.endAction &&
+          !(item.activeActions ?? []).some((other) => other.id === action.endAction && other.applyEffect)
         ) {
-          bad.push(`${item.key}: эффект действия ${action.effect}`);
+          bad.push(`${item.key}: endAction ${action.endAction}`);
+        }
+        if (action.automation) {
+          const auto = action.automation;
+          if (!auto.resolution) bad.push(`${item.key}: автоматизация без resolution`);
+          if (auto.targeting?.kind !== 'creature' || !((auto.targeting.range ?? 0) > 0)) {
+            bad.push(`${item.key}: автоматизация — цель/дальность`);
+          }
+          if (auto.damagePerCharge && !auto.damage?.dice) bad.push(`${item.key}: damagePerCharge без урона`);
+          if (auto.forceFeetPerCharge && !auto.force?.feet) bad.push(`${item.key}: forceFeetPerCharge без толчка`);
+          for (const type of auto.damage?.types ?? []) {
+            if (!DAMAGE_KEYS.has(type)) bad.push(`${item.key}: тип урона автоматизации ${type}`);
+          }
         }
       }
       if (

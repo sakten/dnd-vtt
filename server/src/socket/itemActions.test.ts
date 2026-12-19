@@ -178,7 +178,7 @@ describe('активные предметы: action:use', () => {
     });
     expect(lastError(f)).toBeUndefined();
     expect(caster.conditions.some((c) => c.key === 'invisible')).toBe(true);
-    expect(caster.effects.some((e) => e.sourceKey === 'item-invis:r1')).toBe(true);
+    expect(caster.effects.some((e) => e.sourceKey === 'item:r1:invisibility')).toBe(true);
     expect(combatOf(room).turns.e1!.actionUsed).toBe(true);
 
     f.invoke('action:use', {
@@ -188,7 +188,7 @@ describe('активные предметы: action:use', () => {
       slot: 'bonus',
     });
     expect(caster.conditions.some((c) => c.key === 'invisible')).toBe(false);
-    expect(caster.effects.some((e) => e.sourceKey === 'item-invis:r1')).toBe(false);
+    expect(caster.effects.some((e) => e.sourceKey === 'item:r1:invisibility')).toBe(false);
     expect(combatOf(room).turns.e1!.bonusActionUsed).toBe(true);
 
     // Повторно надеть невидимость и снять кольцо — эффект исчезает.
@@ -205,7 +205,7 @@ describe('активные предметы: action:use', () => {
       inventory: [{ id: 'r2', key: 'XDMG:Ring of Invisibility' }],
     });
     expect(again.caster.conditions.some((c) => c.key === 'invisible')).toBe(false);
-    expect(again.caster.effects.some((e) => e.sourceKey === 'item-invis:r2')).toBe(false);
+    expect(again.caster.effects.some((e) => e.sourceKey === 'item:r2:invisibility')).toBe(false);
   });
 
   it('жезл сковывания: «Удержание личности» тратит 2 заряда, «Удержание монстра» — 5', () => {
@@ -331,7 +331,7 @@ describe('активные предметы: action:use', () => {
 
     f.invoke('action:use', { mapId: 'm1', tokenId: 't1', actionId: 'item:a1:metal-shell' });
     expect(lastError(f)).toBeUndefined();
-    const effect = caster.effects.find((e) => e.sourceKey === 'item-invuln:a1');
+    const effect = caster.effects.find((e) => e.sourceKey === 'item:a1:metal-shell');
     expect(effect?.duration).toEqual({ type: 'rounds', rounds: 100 });
     expect(effect?.modifiers.filter((m) => m.mode === 'immunity').map((m) => m.filter?.damageType)).toEqual([
       'bludgeoning',
@@ -352,7 +352,7 @@ describe('активные предметы: action:use', () => {
       ...room.sheets.p1!,
       inventory: [{ id: 'a1', key: 'XDMG:Armor of Invulnerability' }],
     });
-    expect(caster.effects.some((e) => e.sourceKey === 'item-invuln:a1')).toBe(false);
+    expect(caster.effects.some((e) => e.sourceKey === 'item:a1:metal-shell')).toBe(false);
   });
 
   it('кольцо барана: атака +7, 2d10 силового за заряд, толчок 5 фт за заряд', () => {

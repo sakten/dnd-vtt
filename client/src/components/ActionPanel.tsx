@@ -171,7 +171,12 @@ export default function ActionPanel() {
   const [tip, setTip] = useState<IconTipState | null>(null);
   const [shapeOpen, setShapeOpen] = useState(false);
   const [sharpen, setSharpen] = useState<ActionDef | null>(null);
-  const [ram, setRam] = useState<{ action: ActionDef; chargesLeft: number; slot: ActionCost } | null>(null);
+  const [itemChargePick, setItemChargePick] = useState<{
+    action: ActionDef;
+    chargesLeft: number;
+    charges: number[];
+    slot: ActionCost;
+  } | null>(null);
   const [lay, setLay] = useState<ActionDef | null>(null);
   const [layAmount, setLayAmount] = useState(1);
   const [layPoison, setLayPoison] = useState(false);
@@ -622,11 +627,19 @@ export default function ActionPanel() {
         });
         return;
       }
-      if (action.effect === 'ram') {
-        const chargesLeft = action.charges?.length
-          ? (resources?.resources.find((r) => r.key === `item:${invItem.id}`)?.current ?? 0)
-          : 0;
-        setRam({ action: f, chargesLeft, slot });
+      if (action.automation) {
+        const charges = action.charges?.length ? action.charges : [];
+        if (charges.length > 1) {
+          const chargesLeft =
+            resources?.resources.find((r) => r.key === itemChargeKey(invItem.id))?.current ?? 0;
+          setItemChargePick({ action: f, chargesLeft, charges, slot });
+          return;
+        }
+        if (action.automation.targeting?.kind === 'creature') {
+          startTargeting({ kind: 'action', tokenId: token.id, actionId: f.id, slot, label: f.name });
+          return;
+        }
+        runAction(token.id, f.id, { slot });
         return;
       }
       runAction(token.id, f.id, { slot });
@@ -1265,34 +1278,45 @@ export default function ActionPanel() {
           </div>
         </div>
       )}
-      {ram && (
+      {itemChargePick && (
         <div className="ap-shape-picker">
-          <div className="sharpen-picker" data-testid="ram-picker">
+          <div className="sharpen-picker" data-testid="item-charge-picker">
             <strong>{t('ui.action.ramTitle')}</strong>
             <span className="sharpen-amounts">
-              {([1, 2, 3] as const).map((n) => (
+              {itemChargePick.charges.map((n) => (
                 <button
                   key={n}
                   type="button"
                   className="sharpen-amount"
-                  disabled={ram.chargesLeft < n}
+                  disabled={itemChargePick.chargesLeft < n}
                   onClick={() => {
-                    startTargeting({
-                      kind: 'action',
-                      tokenId: token.id,
-                      actionId: ram.action.id,
-                      slot: ram.slot,
-                      label: ram.action.name,
-                      itemCharges: n,
-                    });
-                    setRam(null);
+                    const pick = itemChargePick;
+                    setItemChargePick(null);
+                    if (pick.action.targeting?.kind === 'creature') {
+                      startTargeting({
+                        kind: 'action',
+                        tokenId: token.id,
+                        actionId: pick.action.id,
+                        slot: pick.slot,
+                        label: pick.action.name,
+                        itemCharges: n,
+                      });
+                    } else {
+                      runAction(token.id, pick.action.id, { slot: pick.slot, itemCharges: n });
+                    }
                   }}
                 >
-                  {n === 1 ? t('ui.action.ramCharge1') : n === 2 ? t('ui.action.ramCharge2') : t('ui.action.ramCharge3')}
+                  {n === 1
+                    ? t('ui.action.ramCharge1')
+                    : n === 2
+                      ? t('ui.action.ramCharge2')
+                      : n === 3
+                        ? t('ui.action.ramCharge3')
+                        : String(n)}
                 </button>
               ))}
             </span>
-            <button type="button" className="icon" onClick={() => setRam(null)}>
+            <button type="button" className="icon" onClick={() => setItemChargePick(null)}>
               {t('ui.common.close')}
             </button>
           </div>

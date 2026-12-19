@@ -1,8 +1,7 @@
-import type { GrantedAction } from './automation';
-import type { ActionCost, AreaSpec, ConditionKey } from './base';
+import type { AutomationDef, AutomationEffect, GrantedAction } from './automation';
+import type { ActionCost, AreaSpec, ConditionKey, EffectDuration } from './base';
 import type { AbilityKey } from './core';
 import type { Modifier, TriggerInstance } from './effects';
-import type { Sense } from './sense';
 
 /** Слоты экипировки: ring — два кольца; held — две руки; armor/shield — броня и щит (левая рука). */
 export type ItemSlot =
@@ -47,37 +46,49 @@ export interface ItemAbilityBonusDef {
   max?: number;
 }
 
-/** Снижение получаемого урона указанного типа (Кольцо тепла: холод −2d8, пока надето). */
-export interface ItemDamageReductionDef {
-  damageType: string;
-  dice: string;
+/**
+ * Эффект предмета в общем рантайм-формате `AutomationEffect` (тот же, что у заклинаний):
+ * модификаторы, чувства, иммунитеты, триггеры и т.п. Имя/длительность по умолчанию —
+ * имя предмета и «постоянно»; `hidden` пассивных эффектов выставляет движок.
+ */
+export type ItemEffectDef = Omit<AutomationEffect, 'name' | 'duration' | 'modifiers'> & {
+  name?: string;
+  duration?: EffectDuration;
+  modifiers?: Omit<Modifier, 'id'>[];
+};
+
+/** Декларативная реакция предмета (пока надет). */
+export interface ItemReactionDef {
+  /** Провал спасброска характеристики → преуспеть вместо этого (Кольцо уклонения). */
+  kind: 'saveSuccess';
+  ability: AbilityKey;
+  /** Зарядов за использование; пусто — 1 при наличии зарядов у предмета, иначе 0. */
+  chargeCost?: number;
 }
 
 export interface ItemMechanicsDef {
-  modifiers?: ItemModifierDef[];
-  /** Установка характеристики не ниже значения (Перчатки силы огров: str: 19). */
-  abilitySet?: Partial<Record<AbilityKey, number>>;
+  /** Пассивные эффекты предмета, пока он надет (скрытые `item:<id>#<n>`). */
+  effects?: ItemEffectDef[];
   /** Прибавка к характеристике с потолком (Иунские камни: +2, максимум 20). */
   abilityBonus?: Partial<Record<AbilityKey, ItemAbilityBonusDef>>;
-  /** Обычные чувства эффекта (максимум с базовыми). */
-  senses?: Sense[];
-  /** Прибавка к дальности чувства (Очки ночного зрения: +60 к тёмному зрению). */
-  senseBonus?: Sense[];
-  conditionImmunities?: ConditionKey[];
-  /** Снижение входящего урона по типам без зарядов (Кольцо тепла). */
-  damageReduction?: ItemDamageReductionDef[];
-  /** Магические эффекты не снижают скорость (Кольцо свободы действий). */
-  immuneToSpeedReduction?: boolean;
-  /** Труднопроходимая местность не замедляет (Кольцо свободы действий). */
-  ignoresDifficultTerrain?: boolean;
-  /** Реакция на провал спасброска этой характеристики: потратить заряд и преуспеть (Кольцо уклонения). */
-  saveSuccessReaction?: { ability: AbilityKey };
+  /** Реакции предмета (Кольцо уклонения). */
+  reactions?: ItemReactionDef[];
 }
 
-/** Действие активного предмета (жезл/кольцо): заклинание или встроенный эффект. */
+/** Встроенная автоматизация активного действия предмета: `AutomationDef` без key/name. */
+export interface ItemActionAutomationDef extends Omit<AutomationDef, 'key' | 'name'> {
+  /** Кости урона умножаются на потраченные заряды (Кольцо барана: 2d10 × заряд). */
+  damagePerCharge?: boolean;
+  /** Толчок (`force.feet`) умножается на потраченные заряды. */
+  forceFeetPerCharge?: boolean;
+}
+
+/** Действие активного предмета (жезл/кольцо): заклинание, эффект на себя или автоматизация. */
 export interface ItemActiveActionDef {
   id: string;
-  /** Ключ заклинания каталога; пусто — встроенный эффект. */
+  /** Ключ подписи действия в i18n (`ui.item.action.<labelKey>`), пусто — имя заклинания/предмета. */
+  labelKey?: string;
+  /** Ключ заклинания каталога; пусто — встроенный эффект/автоматизация. */
   spellKey?: string;
   cost: Extract<ActionCost, 'action' | 'bonus' | 'free'>;
   /** Допустимые траты зарядов (например [1, 2, 3] — апкаст); пусто — без зарядов. */
@@ -90,10 +101,14 @@ export interface ItemActiveActionDef {
   area?: AreaSpec;
   /** Фиксированная СЛ предмета; пусто — СЛ персонажа. */
   dc?: number;
-  /** Фиксированный бонус атаки предмета; пусто — бонус атаки персонажа. */
+  /** Фиксированный бонус атаки предмета (заклинания/автоматизации); пусто — персонажа. */
   attack?: number;
-  /** Встроенное действие без заклинания. */
-  effect?: 'invisibility' | 'endInvisibility' | 'ram' | 'invulnerability';
+  /** Наложить эффект на носителя (`item:<id>:<actionId>`); повторно, пока активен, нельзя. */
+  applyEffect?: ItemEffectDef;
+  /** Снять эффект другого действия этого же предмета (id действия-источника). */
+  endAction?: string;
+  /** Встроенная атака/автоматизация (Кольцо барана); цель — по `targeting`. */
+  automation?: ItemActionAutomationDef;
 }
 
 /** Вид расходуемого предмета (зелья/гранаты — в будущем). */

@@ -21,9 +21,10 @@ import {
   isBanished,
   isIncapacitated,
   isTriggeredAbility,
+  itemActionEffectKey,
   itemActionKey,
   findItemDef,
-  itemInvisibilityKey,
+  itemChargeKey,
   itemQty,
   LARGE_FORM_ACTION,
   LARGE_FORM_END_ACTION,
@@ -34,7 +35,7 @@ import {
 } from 'shared/rules';
 import { attackIsActive } from 'shared';
 import { useGameStore } from '../store/useGameStore';
-import { t } from '../i18n';
+import { t, type MessageKey } from '../i18n';
 import { itemDisplayName } from '../i18n/items';
 import { spellDisplayName } from '../i18n/names';
 import { useActiveMap } from '../store/hooks';
@@ -248,27 +249,28 @@ export function useActionContext(): ActionContext | null {
           continue;
         }
         if (!item.equipped || !def.activeActions?.length) continue;
-        const invisible = token.effects.some((effect) => effect.sourceKey === itemInvisibilityKey(item.id));
+        const effectActive = (actionId: string) =>
+          token.effects.some((effect) => effect.sourceKey === itemActionEffectKey(item.id, actionId));
         for (const action of def.activeActions) {
-          if (action.effect === 'invisibility' && invisible) continue;
-          if (action.effect === 'endInvisibility' && !invisible) continue;
+          if (action.applyEffect && effectActive(action.id)) continue;
+          if (action.endAction && !effectActive(action.endAction)) continue;
           const spell = action.spellKey ? spells?.find((entry) => entry.key === action.spellKey) : undefined;
+          const label = action.labelKey ? t(`ui.item.action.${action.labelKey}` as MessageKey) : undefined;
           const name = action.spellKey
             ? `${spell ? spellDisplayName(spell) : action.spellKey} — ${itemDisplayName(def)}`
-            : action.effect === 'invisibility'
-              ? t('ui.item.action.invisibility')
-              : action.effect === 'ram'
-                ? `${t('ui.item.action.ram')} — ${itemDisplayName(def)}`
-                : action.effect === 'invulnerability'
-                  ? `${t('ui.item.action.invulnerability')} — ${itemDisplayName(def)}`
-                  : t('ui.item.action.endInvisibility');
+            : label
+              ? action.automation
+                ? `${label} — ${itemDisplayName(def)}`
+                : label
+              : itemDisplayName(def);
           itemActions.push({
             id: itemActionKey(item.id, action.id),
             name,
             source: 'basic',
             costs: [action.cost],
+            ...(action.automation?.targeting ? { targeting: action.automation.targeting } : {}),
             ...(action.charges?.length
-              ? { resourceKey: `item:${item.id}`, resourceAmount: Math.min(...action.charges) }
+              ? { resourceKey: itemChargeKey(item.id), resourceAmount: Math.min(...action.charges) }
               : {}),
           });
         }
