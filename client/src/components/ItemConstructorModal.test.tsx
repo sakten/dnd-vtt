@@ -44,9 +44,14 @@ describe('ItemConstructorModal: предметы', () => {
     fireEvent.change(screen.getAllByTestId('artifact-attack-range')[0]!, { target: { value: 'ranged' } });
 
     fireEvent.click(screen.getByTestId('artifact-add-modifier'));
-    fireEvent.change(screen.getAllByTestId('artifact-target')[3]!, { target: { value: 'damage' } });
-    fireEvent.change(screen.getAllByTestId('artifact-mode')[3]!, { target: { value: 'resistance' } });
+    fireEvent.change(screen.getAllByTestId('artifact-target')[3]!, { target: { value: 'damageDefense' } });
     fireEvent.change(screen.getAllByTestId('artifact-damage-type')[0]!, { target: { value: 'fire' } });
+
+    fireEvent.click(screen.getByTestId('artifact-add-modifier'));
+    fireEvent.change(screen.getAllByTestId('artifact-target')[4]!, { target: { value: 'damageBonus' } });
+    fireEvent.change(screen.getAllByTestId('artifact-value')[2]!, { target: { value: '1d6' } });
+    fireEvent.change(screen.getAllByTestId('artifact-damage-kind')[0]!, { target: { value: 'spell' } });
+    fireEvent.change(screen.getAllByTestId('artifact-damage-type')[1]!, { target: { value: 'fire' } });
 
     fireEvent.click(screen.getByTestId('item-save'));
 
@@ -64,6 +69,7 @@ describe('ItemConstructorModal: предметы', () => {
       { target: 'save', mode: 'add', value: 3, filter: { ability: 'dex' } },
       { target: 'attack', mode: 'advantage', filter: { attackType: 'ranged', weapon: false } },
       { target: 'damage', mode: 'resistance', filter: { damageType: 'fire' } },
+      { target: 'damage', mode: 'add', value: '1d6fire', filter: { weapon: false } },
     ]);
     expect(onClose).toHaveBeenCalled();
   });

@@ -206,6 +206,19 @@ describe('типы урона в формуле', () => {
   it('неизвестный суффикс — ошибка формулы', () => {
     expect(() => parseDiceExpression('1d6firee')).toThrowError();
   });
+
+  it('типизированные кости и плоский урон (включая camelCase-типы)', () => {
+    const parsed = parseDiceExpression('1d6magicalSlashing + 2fire');
+    expect(parsed.dice[0]?.damageType).toBe('magicalSlashing');
+    expect(parsed.modifiers).toEqual([{ amount: 2, damageType: 'fire' }]);
+    const roll = rollDice('1d6magicalSlashing + 2fire', seq([0.4]));
+    expect(roll.damageParts).toEqual(
+      expect.arrayContaining([
+        { damageType: 'magicalSlashing', amount: 3 },
+        { damageType: 'fire', amount: 2 },
+      ])
+    );
+  });
 });
 
 describe('rerollDamageDice (Empowered Spell)', () => {

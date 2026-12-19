@@ -1,6 +1,7 @@
 import type { ItemDef, ItemModifierDef, ItemSlot } from 'shared/domain';
 import { getLocale, t, type MessageKey } from '../i18n';
-import { abilityName, skillName } from '../i18n/domain';
+import { abilityName, damageLabel, skillName } from '../i18n/domain';
+import { splitTypedDamageValue } from './artifactConstructor';
 
 const DEFAULT_SLOT: ItemSlot = 'trinket';
 
@@ -133,9 +134,29 @@ function defenseLine(mod: ItemModifierDef): string | undefined {
   });
 }
 
+function damageBonusLine(mod: ItemModifierDef): string | undefined {
+  if (mod.target !== 'damage' || mod.mode !== 'add' && mod.mode !== 'multiply' && mod.mode !== 'set') return undefined;
+  const kind =
+    mod.filter?.weapon === false
+      ? t('ui.artifact.desc.damageBonusSpells')
+      : mod.filter?.weapon === true
+        ? t('ui.artifact.desc.damageBonusNonSpell')
+        : t('ui.artifact.target.damageBonus');
+  const typed =
+    mod.mode === 'add'
+      ? splitTypedDamageValue(mod.value)
+      : { value: mod.value === undefined ? '' : String(mod.value), damageType: '' };
+  const label = typed.damageType
+    ? `${kind}${t('ui.artifact.desc.damageTypeSuffix', { type: damageLabel(typed.damageType).toLowerCase() })}`
+    : kind;
+  return modeLine(label, { ...mod, value: typed.value });
+}
+
 function artifactModifierLine(mod: ItemModifierDef): string {
   const defense = defenseLine(mod);
   if (defense) return defense;
+  const bonus = damageBonusLine(mod);
+  if (bonus) return bonus;
   if (mod.target === 'save') return saveLine(mod);
   if (mod.target === 'attack') return attackLine(mod);
   if (mod.target === 'check') return checkLine(mod);

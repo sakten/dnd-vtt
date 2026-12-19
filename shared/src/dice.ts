@@ -65,8 +65,13 @@ const MAX_SIDES = 1000;
 /** Лимит длины выражения: до цикла разбора (защита от O(n²) на огромных строках). */
 const MAX_EXPR_LENGTH = 200;
 
-/** Тип урона в суффиксе терма: `1d6fire`, `+3force` (только канонические ключи). */
-const TYPE_PATTERN = DAMAGE_TYPES.map((d) => d.key).join('|');
+/** Тип урона в суффиксе терма: `1d6fire`, `+3force` (канонические ключи, ввод в нижнем регистре). */
+const DAMAGE_TYPE_BY_LOWER = new Map(DAMAGE_TYPES.map((d) => [d.key.toLowerCase(), d.key]));
+const TYPE_PATTERN = [...DAMAGE_TYPE_BY_LOWER.keys()]
+  .sort((a, b) => b.length - a.length)
+  .join('|');
+const canonicalDamageType = (token: string | undefined): string | undefined =>
+  token ? (DAMAGE_TYPE_BY_LOWER.get(token) ?? token) : undefined;
 
 export function parseDiceExpression(expr: string): {
   dice: ParsedDie[];
@@ -117,7 +122,7 @@ export function parseDiceExpression(expr: string): {
         m[5] ? parseInt(m[5], 10) : null,
         (m[4] as 'a' | 'd' | undefined) ?? null,
         1,
-        m[3]
+        canonicalDamageType(m[3])
       );
       pos += m[0].length;
       continue;
@@ -130,20 +135,20 @@ export function parseDiceExpression(expr: string): {
         m[6] ? parseInt(m[6], 10) : null,
         (m[5] as 'a' | 'd' | undefined) ?? null,
         m[1] === '-' ? -1 : 1,
-        m[4]
+        canonicalDamageType(m[4])
       );
       pos += m[0].length;
       continue;
     }
     m = rest.match(new RegExp(`^([+-])(\\d+)(${TYPE_PATTERN})?`));
     if (m) {
-      pushFlat(parseInt((m[1] ?? '') + (m[2] ?? ''), 10), m[3]);
+      pushFlat(parseInt((m[1] ?? '') + (m[2] ?? ''), 10), canonicalDamageType(m[3]));
       pos += m[0].length;
       continue;
     }
     m = rest.match(new RegExp(`^(\\d+)(${TYPE_PATTERN})?`));
     if (m) {
-      pushFlat(parseInt(m[1]!, 10), m[2]);
+      pushFlat(parseInt(m[1]!, 10), canonicalDamageType(m[2]));
       pos += m[0].length;
       continue;
     }

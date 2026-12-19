@@ -476,7 +476,7 @@ function runWeaponAttacks(run: AutomationRun, stats: SpellStats): boolean {
         ? combineRollParts([
             damageRollParts(
               caster.effects,
-              { rangeType, attackType: rangeType, damageType, targetId: target.id },
+              { rangeType, attackType: rangeType, damageType, targetId: target.id, weapon: false },
               abilities
             ),
             // Доп. урон по цели от атак кастера (Spirit Shroud: цель под аурой).
@@ -762,7 +762,7 @@ function runSave(run: AutomationRun, stats: SpellStats): void {
   if (!def.save) return;
   // Enervation: успех — отдельный бросок `successDamage` (не половина общего).
   const successExpr = def.successDamage ? resolveDiceExpression(def.successDamage, abilities, run.proficiency) : null;
-  const rollParts = damageRollParts(caster.effects, { damageType: run.damageType }, abilities);
+  const rollParts = damageRollParts(caster.effects, { damageType: run.damageType, weapon: false }, abilities);
   // Один бросок урона на всё заклинание (5e: AoE кидает урон один раз). При
   // `successDamage` бросок свой на каждую цель: успех и провал — разные кости.
   // Бросок делаем до спасбросков (прежний порядок), но показываем/предлагаем

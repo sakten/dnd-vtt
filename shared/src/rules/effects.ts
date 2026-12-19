@@ -148,13 +148,28 @@ function rollBias(mods: Modifier[]): { adv: number; dis: number } {
 }
 
 /** Слагаемые и кости (`add`) плюс преимущество/помеха с модификаторов. */
+const TYPED_FLAT_PATTERN = new RegExp(
+  `^[+-]?\\d+(?:${DAMAGE_TYPES.map((d) => d.key.toLowerCase())
+    .sort((a, b) => b.length - a.length)
+    .join('|')})$`
+);
+
+/** Плоское значение с типом урона (`3fire`, `-2poison`): идёт в выражение как типизированная часть. */
+export function isTypedFlatValue(value: number | string | undefined): value is string {
+  return typeof value === 'string' && TYPED_FLAT_PATTERN.test(value.replace(/\s+/g, '').toLowerCase());
+}
+
+/** Собирает `add`-модификаторы в плоскую сумму и кости/типизированные части выражения. */
 export function rollParts(mods: Modifier[], abilities?: Partial<Record<AbilityKey, number>>): RollParts {
   let flat = 0;
   const dice: string[] = [];
   for (const mod of mods) {
     if (mod.mode !== 'add' || mod.value === undefined) continue;
-    if (isDiceValue(mod.value)) dice.push(String(mod.value).trim().toLowerCase());
-    else flat += Math.max(mod.min ?? Number.NEGATIVE_INFINITY, evalModifierValue(mod.value, abilities));
+    if (isDiceValue(mod.value) || isTypedFlatValue(mod.value)) {
+      dice.push(String(mod.value).replace(/\s+/g, '').toLowerCase());
+    } else {
+      flat += Math.max(mod.min ?? Number.NEGATIVE_INFINITY, evalModifierValue(mod.value, abilities));
+    }
   }
   const { adv, dis } = rollBias(mods);
   return { flat, dice, mode: rollMode(adv, dis) };

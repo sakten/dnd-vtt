@@ -3,6 +3,7 @@ import type { EffectInstance, ItemDef } from '../domain';
 import {
   attackRollParts,
   checkRollParts,
+  damageRollParts,
   effectDefenses,
   modifiedValue,
   saveRollParts,
@@ -87,5 +88,32 @@ describe('кастомные предметы: пассивные модифик
     expect(effectDefenses([customEffect()], { damageType: 'fire' })).toContainEqual(
       expect.objectContaining({ type: 'resistance', damageType: 'fire' })
     );
+  });
+
+  it('дополнительный урон: тип урона и фильтр spells / non-spell attacks', () => {
+    const item: ItemDef = {
+      ...ARTIFACT,
+      key: 'CUSTOM:Test Strike',
+      mechanics: {
+        effects: [
+          {
+            modifiers: [
+              { target: 'damage', mode: 'add', value: '1d6fire', filter: { weapon: false } },
+              { target: 'damage', mode: 'add', value: '2slashing', filter: { weapon: true } },
+            ],
+          },
+        ],
+      },
+    };
+    const spec = equippedItemEffects([{ id: 'r', key: item.key, equipped: true }], [item])[0]!;
+    const instance = {
+      id: 'dmg-effect',
+      name: spec.effectDef.name,
+      duration: { type: 'permanent' },
+      modifiers: spec.effectDef.modifiers.map((mod, index) => ({ ...mod, id: `d${index}` })),
+    } as EffectInstance;
+    expect(damageRollParts([instance], { weapon: false }).dice).toEqual(['1d6fire']);
+    expect(damageRollParts([instance], { weapon: true }).dice).toEqual(['2slashing']);
+    expect(damageRollParts([instance], {}).dice).toEqual([]);
   });
 });

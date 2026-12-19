@@ -103,6 +103,33 @@ describe('авто-описание кастомного предмета', () =
     ]);
   });
 
+  it('дополнительный урон: тип, spells / non-spell attacks, плоский и костяной', () => {
+    setLocale('ru');
+    const item = sample();
+    item.mechanics = {
+      effects: [
+        {
+          modifiers: [
+            { target: 'damage', mode: 'add', value: '1d6fire', filter: { weapon: false } },
+            { target: 'damage', mode: 'add', value: '2slashing', filter: { weapon: true } },
+            { target: 'damage', mode: 'add', value: '1d4' },
+          ],
+        },
+      ],
+    };
+    expect(artifactGeneratedDescription(item).split('\n').slice(4)).toEqual([
+      'Дополнительный урон заклинаниями (огонь) +1к6',
+      'Дополнительный урон не-заклинательными атаками (режущий) +2',
+      'Дополнительный урон +1к4',
+    ]);
+    setLocale('en');
+    expect(artifactGeneratedDescription(item).split('\n').slice(4)).toEqual([
+      'Bonus spell damage (fire) +1d6',
+      'Bonus non-spell attack damage (slashing) +2',
+      'Bonus damage +1d4',
+    ]);
+  });
+
   it('режимы multiply/set и все варианты атак/проверок', () => {
     setLocale('ru');
     const item = sample();

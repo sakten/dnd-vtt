@@ -39,9 +39,15 @@ export const ARTIFACT_ABILITIES: AbilityKey[] = ABILITIES.map((entry) => entry.k
 export const ARTIFACT_SKILLS: string[] = SKILLS.map((entry) => entry.key);
 export const ARTIFACT_DAMAGE_TYPES: string[] = DAMAGE_TYPES.map((type) => type.key);
 
-export const ARTIFACT_MODIFIER_TARGETS: ModifierTarget[] = [
+export type ArtifactModifierTarget =
+  | Exclude<ModifierTarget, 'damage' | 'spellAttack'>
+  | 'damageBonus'
+  | 'damageDefense';
+
+export const ARTIFACT_MODIFIER_TARGETS: ArtifactModifierTarget[] = [
   'attack',
-  'damage',
+  'damageBonus',
+  'damageDefense',
   'ac',
   'save',
   'check',
@@ -54,10 +60,30 @@ export const ARTIFACT_MODIFIER_TARGETS: ModifierTarget[] = [
   'reach',
 ];
 
-export function artifactModesFor(target: ModifierTarget): ModifierMode[] {
+export function artifactModesFor(target: ArtifactModifierTarget): ModifierMode[] {
   if (target === 'attack' || target === 'save' || target === 'check') return ['add', 'advantage', 'disadvantage'];
-  if (target === 'damage') return ['add', 'resistance', 'immunity', 'vulnerability'];
+  if (target === 'damageDefense') return ['resistance', 'immunity', 'vulnerability'];
+  if (target === 'damageBonus') return ['add', 'multiply', 'set'];
   return ['add', 'multiply', 'set'];
+}
+
+const DAMAGE_TYPES_BY_LENGTH = [...ARTIFACT_DAMAGE_TYPES].sort((a, b) => b.length - a.length);
+
+/** Разбирает типизированное значение урона (`1d6fire`, `2fire`) на формулу и тип. */
+export function splitTypedDamageValue(value: number | string | undefined): { value: string; damageType: string } {
+  if (value === undefined) return { value: '', damageType: '' };
+  const raw = String(value).trim();
+  const lower = raw.toLowerCase();
+  for (const type of DAMAGE_TYPES_BY_LENGTH) {
+    const typeLower = type.toLowerCase();
+    if (!lower.endsWith(typeLower) || lower.length <= typeLower.length) continue;
+    const prefix = raw.slice(0, raw.length - type.length).trim();
+    if (!prefix) continue;
+    if (/^[+-]?\d+$/.test(prefix) || /\d*d\d+/.test(prefix.toLowerCase())) {
+      return { value: prefix, damageType: type };
+    }
+  }
+  return { value: raw, damageType: '' };
 }
 
 export type ArtifactAttackKind = '' | 'weapon' | 'spell';
@@ -65,7 +91,7 @@ export type ArtifactAttackRange = '' | 'melee' | 'ranged';
 export type ArtifactCheckKind = '' | 'ability' | 'skill';
 
 export interface ArtifactModifierDraft {
-  target: ModifierTarget;
+  target: ArtifactModifierTarget;
   mode: ModifierMode;
   value: string;
   saveAbility: AbilityKey | '';
@@ -121,9 +147,16 @@ function hasValue(mode: ModifierMode): boolean {
 }
 
 export function draftToModifier(mod: ArtifactModifierDraft): Omit<Modifier, 'id'> {
-  const out: Omit<Modifier, 'id'> = { target: mod.target, mode: mod.mode };
+  const canonicalTarget: ModifierTarget =
+    mod.target === 'damageBonus' || mod.target === 'damageDefense' ? 'damage' : mod.target;
+  const out: Omit<Modifier, 'id'> = { target: canonicalTarget, mode: mod.mode };
   if (hasValue(mod.mode)) {
-    const raw = mod.value.trim();
+    let raw = mod.value.trim().replace(/^\+/, '');
+    if (raw && mod.target === 'damageBonus' && mod.mode === 'add' && mod.damageType) {
+      const lower = raw.toLowerCase();
+      const typeLower = mod.damageType.toLowerCase();
+      if (!lower.endsWith(typeLower)) raw = `${raw}${mod.damageType}`;
+    }
     if (raw) out.value = parseValue(raw);
   }
   const filter: ModifierFilter = {};
@@ -132,13 +165,13 @@ export function draftToModifier(mod: ArtifactModifierDraft): Omit<Modifier, 'id'
     if (mod.checkKind === 'ability' && mod.checkAbility) filter.ability = mod.checkAbility;
     if (mod.checkKind === 'skill' && mod.checkSkill) filter.skill = mod.checkSkill;
   }
-  if (mod.target === 'attack') {
+  if (mod.target === 'attack' || mod.target === 'damageBonus') {
     if (mod.attackKind === 'weapon') filter.weapon = true;
     if (mod.attackKind === 'spell') filter.weapon = false;
     if (mod.attackRange === 'melee' || mod.attackRange === 'ranged') filter.attackType = mod.attackRange;
   }
   if (
-    mod.target === 'damage' &&
+    mod.target === 'damageDefense' &&
     (mod.mode === 'resistance' || mod.mode === 'immunity' || mod.mode === 'vulnerability') &&
     mod.damageType
   ) {
@@ -150,17 +183,26 @@ export function draftToModifier(mod: ArtifactModifierDraft): Omit<Modifier, 'id'
 
 function modifierToDraft(mod: Omit<Modifier, 'id'>): ArtifactModifierDraft {
   const f = mod.filter;
+  const defense =
+    mod.target === 'damage' && (mod.mode === 'resistance' || mod.mode === 'immunity' || mod.mode === 'vulnerability');
+  const typed = mod.target === 'damage' && !defense && mod.mode === 'add' ? splitTypedDamageValue(mod.value) : undefined;
+  const target: ArtifactModifierTarget =
+    mod.target === 'damage'
+      ? defense
+        ? 'damageDefense'
+        : 'damageBonus'
+      : (mod.target as Exclude<ModifierTarget, 'damage' | 'spellAttack'>);
   return {
-    target: mod.target,
+    target,
     mode: mod.mode,
-    value: mod.value === undefined ? '' : String(mod.value),
+    value: typed ? typed.value : mod.value === undefined ? '' : String(mod.value),
     saveAbility: mod.target === 'save' && f?.ability ? f.ability : '',
     checkKind: f?.skill ? 'skill' : f?.ability ? 'ability' : '',
     checkAbility: f?.ability ?? '',
     checkSkill: f?.skill ?? '',
     attackKind: f?.weapon === true ? 'weapon' : f?.weapon === false ? 'spell' : '',
     attackRange: f?.attackType ?? '',
-    damageType: f?.damageType ?? '',
+    damageType: defense ? (f?.damageType ?? '') : (typed?.damageType ?? ''),
   };
 }
 
@@ -226,14 +268,8 @@ export function validateArtifactDraft(draft: ArtifactDraft): ArtifactValidationE
       }
       if (mod.checkKind === 'skill' && !ARTIFACT_SKILLS.includes(mod.checkSkill)) return 'modifier';
     }
-    if (mod.target === 'damage') {
-      if (
-        (mod.mode === 'resistance' || mod.mode === 'immunity' || mod.mode === 'vulnerability') &&
-        mod.damageType &&
-        !ARTIFACT_DAMAGE_TYPES.includes(mod.damageType)
-      ) {
-        return 'modifier';
-      }
+    if (mod.target === 'damageDefense' || mod.target === 'damageBonus') {
+      if (mod.damageType && !ARTIFACT_DAMAGE_TYPES.includes(mod.damageType)) return 'modifier';
     }
   }
   return null;

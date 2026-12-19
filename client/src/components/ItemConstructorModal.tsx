@@ -101,6 +101,12 @@ function componentTitle(kind: PotionComponentKind): MessageKey {
   return `ui.potion.kind.${kind}` as MessageKey;
 }
 
+function artifactTargetLabel(target: ArtifactModifierDraft['target']): string {
+  if (target === 'damageBonus') return t('ui.artifact.target.damageBonus');
+  if (target === 'damageDefense') return t('ui.artifact.target.damageDefense');
+  return t(`ui.potion.modTarget.${target}` as MessageKey);
+}
+
 function hasValue(mode: ArtifactModifierDraft['mode']): boolean {
   return mode === 'add' || mode === 'multiply' || mode === 'set';
 }
@@ -660,7 +666,7 @@ export default function ItemConstructorModal({ initial, onClose }: Props) {
                       >
                         {ARTIFACT_MODIFIER_TARGETS.map((target) => (
                           <option key={target} value={target}>
-                            {t(`ui.potion.modTarget.${target}` as MessageKey)}
+                            {artifactTargetLabel(target)}
                           </option>
                         ))}
                       </select>
@@ -811,9 +817,45 @@ export default function ItemConstructorModal({ initial, onClose }: Props) {
                     </div>
                   )}
 
-                  {mod.target === 'damage' &&
-                    (mod.mode === 'resistance' || mod.mode === 'immunity' || mod.mode === 'vulnerability') && (
-                      <div className="field-row">
+                  {mod.target === 'damageDefense' && (
+                    <div className="field-row">
+                      <Field label={t('ui.artifact.damageType')}>
+                        <select
+                          data-testid="artifact-damage-type"
+                          aria-label={t('ui.artifact.damageType')}
+                          value={mod.damageType}
+                          onChange={(e) => patchModifier(index, { damageType: e.target.value })}
+                        >
+                          <option value="">{t('ui.artifact.allDamage')}</option>
+                          {ARTIFACT_DAMAGE_TYPES.map((type) => (
+                            <option key={type} value={type}>
+                              {damageLabel(type)}
+                            </option>
+                          ))}
+                        </select>
+                      </Field>
+                    </div>
+                  )}
+
+                  {mod.target === 'damageBonus' && (
+                    <div className="field-row">
+                      <Field label={t('ui.artifact.attackKind')}>
+                        <select
+                          data-testid="artifact-damage-kind"
+                          aria-label={t('ui.artifact.attackKind')}
+                          value={mod.attackKind}
+                          onChange={(e) =>
+                            patchModifier(index, {
+                              attackKind: e.target.value as ArtifactModifierDraft['attackKind'],
+                            })
+                          }
+                        >
+                          <option value="">{t('ui.artifact.attackAny')}</option>
+                          <option value="spell">{t('ui.artifact.damageKindSpells')}</option>
+                          <option value="weapon">{t('ui.artifact.damageKindNonSpell')}</option>
+                        </select>
+                      </Field>
+                      {mod.mode === 'add' && (
                         <Field label={t('ui.artifact.damageType')}>
                           <select
                             data-testid="artifact-damage-type"
@@ -821,7 +863,7 @@ export default function ItemConstructorModal({ initial, onClose }: Props) {
                             value={mod.damageType}
                             onChange={(e) => patchModifier(index, { damageType: e.target.value })}
                           >
-                            <option value="">{t('ui.artifact.allDamage')}</option>
+                            <option value="">{t('ui.artifact.damageTypeInherit')}</option>
                             {ARTIFACT_DAMAGE_TYPES.map((type) => (
                               <option key={type} value={type}>
                                 {damageLabel(type)}
@@ -829,8 +871,9 @@ export default function ItemConstructorModal({ initial, onClose }: Props) {
                             ))}
                           </select>
                         </Field>
-                      </div>
-                    )}
+                      )}
+                    </div>
+                  )}
                 </div>
               ))}
               <button type="button" data-testid="artifact-add-modifier" onClick={addModifier}>
@@ -875,7 +918,7 @@ export default function ItemConstructorModal({ initial, onClose }: Props) {
             <ul className="artifact-preview-list">
               {artifactModifiers.map((mod, index) => (
                 <li key={index} data-testid="artifact-preview-modifier">
-                  {t(`ui.potion.modTarget.${mod.target}` as MessageKey)}:{' '}
+                  {artifactTargetLabel(mod.target)}:{' '}
                   {t(MODE_KEYS[mod.mode] ?? 'ui.constructor.mmode.add')}
                   {hasValue(mod.mode) && mod.value.trim() ? ` ${mod.value.trim()}` : ''}
                 </li>
