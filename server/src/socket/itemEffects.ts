@@ -5,9 +5,6 @@ import { tokensOfLibraryItem } from '../room/helpers';
 import type { ConnCtx } from './context';
 import { applyEffectTo } from './effectsApply';
 
-/** Старые sourceKey активных эффектов (до унификации `item:<id>:<actionId>`) — чистка сохранённых комнат. */
-const LEGACY_ACTION_PREFIXES = ['item-invis:', 'item-invuln:'];
-
 /** Снимает с токена скрытые эффекты надетых предметов, которых больше нет в инвентаре. */
 function pruneItemEffects(
   ctx: ConnCtx,
@@ -27,11 +24,6 @@ function pruneItemEffects(
       if (!owner || owner.passive || !equippedIds.has(owner.itemId)) {
         ctx.manager.removeEffect(room, token, effect.id);
       }
-      continue;
-    }
-    const legacyPrefix = LEGACY_ACTION_PREFIXES.find((prefix) => key.startsWith(prefix));
-    if (legacyPrefix && !equippedIds.has(key.slice(legacyPrefix.length))) {
-      ctx.manager.removeEffect(room, token, effect.id);
     }
   }
 }

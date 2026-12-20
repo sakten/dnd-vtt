@@ -96,7 +96,7 @@ export function rollTargetSaveFor(
   return save;
 }
 
-/** Окно реакций на спасброски: хуки 10–12, вдохновение и легаси-Кольцо уклонения. */
+/** Окно реакций на спасброски: хуки 10–12 и вдохновение. */
 export function openSaveWindow(
   ctx: ConnCtx,
   room: Room,

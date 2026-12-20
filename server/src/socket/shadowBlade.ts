@@ -1,5 +1,5 @@
 import { type AttackEntry, type Token } from 'shared/domain';
-import { isShadowBladeThrown, shadowBladeEffectIdOf, shadowBladeReturnAction } from 'shared/rules';
+import { isShadowBladeThrown, shadowBladeEffectIdOf } from 'shared/rules';
 import type { Room } from '../roomTypes';
 import type { ConnCtx } from './context';
 
@@ -26,9 +26,5 @@ export function markShadowBladeThrown(
   const effect = token.effects.find((e) => e.id === effectId);
   if (!effect?.shadowBlade?.inHand) return;
   effect.shadowBlade = { ...effect.shadowBlade, inHand: false };
-  // Эффекты старых кастов могли не иметь статичного действия возврата — достраиваем.
-  if (!effect.actions?.some((a) => a.id === 'return')) {
-    effect.actions = [shadowBladeReturnAction(), ...(effect.actions ?? [])];
-  }
   ctx.emitToken(room, 'token:update', mapId, token);
 }

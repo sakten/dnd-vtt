@@ -284,6 +284,7 @@ describe('отдых и удаление токена', () => {
       ],
       { p1: 'lib1' }
     );
+    room.sheets.p1 = { ...casterSheet(), hpMax: '20' };
     room.resources.p1 = {
       ...casterResources(),
       hp: { current: 15, max: 25, temp: 0, deathSuccesses: 0, deathFailures: 0 },

@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from 'vitest';
-import { type EffectInstance, type PlayerResources, type TokenStatblock } from 'shared/domain';
+import { type EffectInstance, type TokenStatblock } from 'shared/domain';
 import { registerActionHandlers } from '../actions';
 import { registerResourceHandlers } from '../resources';
 import { registerSpellHandlers } from '../spells';
@@ -856,7 +856,7 @@ describe('spell:cast', () => {
     expect(target.effects).toHaveLength(1);
   });
 
-  it('resources:update не затирает max HP от Aid', () => {
+  it('resources:patch не затирает max HP от Aid', () => {
     const room = makeRoom([makeToken('t1', { libraryItemId: 'lib1' })], { p1: 'lib1' });
     room.sheets.p1 = { ...casterSheet(), hpMax: '20', classes: [{ className: 'cleric', level: 5 }], spells: [] };
     room.resources.p1 = makeResources({
@@ -876,11 +876,9 @@ describe('spell:cast', () => {
     f.ctx.manager.applyEffect(room, token, aid);
     expect(room.resources.p1!.hp.max).toBe(25);
 
-    const stale: PlayerResources = {
-      ...room.resources.p1!,
-      hp: { ...room.resources.p1!.hp, max: 20, current: 25 },
-    };
-    f.invoke('resources:update', stale);
+    const base = structuredClone(room.resources.p1!);
+    const stale = { ...structuredClone(base), hp: { ...base.hp, max: 20, current: 25 } };
+    f.invoke('resources:patch', { base, resources: stale, baseRev: base.rev ?? 0 });
 
     expect(room.resources.p1!.hp.max).toBe(25);
     expect(room.resources.p1!.hp.current).toBe(25);
@@ -921,6 +919,7 @@ describe('spell:cast', () => {
     room.resources.p2 = makeResources({
       hp: { current: 20, max: 20, temp: 0, deathSuccesses: 0, deathFailures: 0 },
     });
+    room.sheets.p2 = { ...casterSheet(), hpMax: '20' };
     room.sheets.p1 = {
       ...casterSheet(),
       classes: [{ className: 'cleric', level: 11 }],

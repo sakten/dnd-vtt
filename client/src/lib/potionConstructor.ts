@@ -11,7 +11,7 @@ import type {
   ModifierTarget,
 } from 'shared/domain';
 import { DAMAGE_TYPES, parseDiceExpression } from 'shared';
-import { CONDITION_KEYS, POTION_SPELL_EFFECTS, customItemKey, isLegacyCustomItemDescription } from 'shared/rules';
+import { CONDITION_KEYS, POTION_SPELL_EFFECTS, customItemKey } from 'shared/rules';
 
 /** Состояния, доступные в конструкторе зелий (без служебных и «мёртв»). */
 export const POTION_CONDITIONS: ConditionKey[] = CONDITION_KEYS.filter(
@@ -77,21 +77,12 @@ export interface PotionDraft {
 /** Длительность нового зелья по умолчанию, мин. */
 export const DEFAULT_POTION_DURATION_MIN = 60;
 
-/** Общая длительность зелья в раундах: `use.durationRounds` или минимальная из эффектов. */
+/** Общая длительность зелья в раундах (`use.durationRounds`). */
 export function potionDurationRounds(use?: ItemUseDef): number | undefined {
-  if (!use) return undefined;
-  if (typeof use.durationRounds === 'number' && Number.isFinite(use.durationRounds) && use.durationRounds > 0) {
-    return Math.max(1, Math.round(use.durationRounds));
+  if (typeof use?.durationRounds !== 'number' || !Number.isFinite(use.durationRounds) || use.durationRounds <= 0) {
+    return undefined;
   }
-  const durations = [
-    ...(use.effect ? [use.effect] : []),
-    ...(use.effects ?? []),
-    ...(use.spellEffect ? [use.spellEffect] : []),
-    ...(use.spellEffects ?? []),
-  ]
-    .map((entry) => entry.durationRounds)
-    .filter((value): value is number => typeof value === 'number' && Number.isFinite(value) && value > 0);
-  return durations.length ? Math.min(...durations) : undefined;
+  return Math.max(1, Math.round(use.durationRounds));
 }
 
 export type PotionValidationError = 'name' | 'empty' | 'heal' | 'component';
@@ -343,10 +334,8 @@ function effectToComponents(effect: ItemUseEffectDef): PotionComponent[] {
 /** Каноническое зелье → Draft конструктора (для редактирования). */
 export function itemToDraft(item: ItemDef): PotionDraft {
   const components: PotionComponent[] = [];
-  const effects = [...(item.use?.effect ? [item.use.effect] : []), ...(item.use?.effects ?? [])];
-  for (const effect of effects) components.push(...effectToComponents(effect));
-  const spellEffects = [...(item.use?.spellEffect ? [item.use.spellEffect] : []), ...(item.use?.spellEffects ?? [])];
-  for (const spell of spellEffects) {
+  for (const effect of item.use?.effects ?? []) components.push(...effectToComponents(effect));
+  for (const spell of item.use?.spellEffects ?? []) {
     const option = POTION_SPELL_EFFECTS.find((entry) => entry.key === spell.spellKey);
     components.push({
       kind: 'spell',
@@ -358,7 +347,7 @@ export function itemToDraft(item: ItemDef): PotionDraft {
   return {
     key: item.key || undefined,
     name: item.name,
-    description: isLegacyCustomItemDescription(item.description, item.name) ? '' : item.description,
+    description: item.description,
     rarity: item.rarity,
     color: item.color ?? '#ff5c6c',
     cost: item.use?.cost ?? 'bonus',

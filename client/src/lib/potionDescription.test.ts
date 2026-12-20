@@ -196,12 +196,11 @@ describe('авто-описание кастомного зелья', () => {
     ]);
   });
 
-  it('старая авто-заглушка не считается текстом ДМ и не дублирует название', () => {
+  it('текст ДМ сохраняется перед авто-блоком', () => {
     setLocale('ru');
     const item = sample({ description: 'Зелье «Огненный спринт».' });
     const display = itemDisplayDescription(item);
-    expect(display.startsWith('Огненный спринт\nРедкость: редкий\n')).toBe(true);
-    expect(display.match(/Огненный спринт/g)).toHaveLength(1);
-    expect(itemDisplayDescription(item, { omitHeaderName: true }).startsWith('Редкость: редкий\n')).toBe(true);
+    expect(display.startsWith('Зелье «Огненный спринт».\n\nОгненный спринт\nРедкость: редкий\n')).toBe(true);
+    expect(itemDisplayDescription(item, { omitHeaderName: true }).startsWith('Зелье «Огненный спринт».\n\nРедкость: редкий\n')).toBe(true);
   });
 });

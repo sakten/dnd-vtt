@@ -1,5 +1,4 @@
 import { describe, expect, it } from 'vitest';
-import { normalizeSheet } from 'shared';
 import { makeRoom } from '../test/fixtures';
 import { makeConnCtx, type TestCtx } from '../test/ctx';
 import { hydrateRoom } from '../roomNormalize';
@@ -92,19 +91,6 @@ describe('вход в комнату по имени', () => {
     expect(res.ok).toBe(true);
     expect(restored.players).toHaveLength(1);
     expect(restored.players[0]!.id).toBe('c1');
-  });
-
-  it('при легаси-дублях выбирает аккаунт с листом, а не пустую запись', async () => {
-    const { room, a } = setup();
-    room.players.push({ id: 'ghost', name: 'Грим', role: 'player', isConnected: false, socketId: null });
-    room.players.push({ id: 'real', name: 'Грим', role: 'player', isConnected: false, socketId: null });
-    room.sheets.real = normalizeSheet({ name: 'Грим' });
-
-    const res = await joinAck(a, { code: room.code, name: 'грим', clientId: 'c1' });
-
-    expect(res.ok).toBe(true);
-    expect(room.players.find((p) => p.id === 'c1')).toBeUndefined();
-    expect(room.players.find((p) => p.socketId !== null)?.id).toBe('real');
   });
 
   it('имя ведущего нельзя занять чужому, но ведущий входит со своим браузером', async () => {

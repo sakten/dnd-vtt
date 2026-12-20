@@ -100,11 +100,11 @@ describe('кастомные зелья комнаты (конструктор)'
     expect(room.customItems).toHaveLength(1);
     expect(room.customItems[0]).toMatchObject({ key: POTION.key, name: 'Огненный спринт', rarity: 'rare' });
     expect(room.customItems[0]!.use?.effects).toHaveLength(4);
-    // Старая запись без use.durationRounds: общая длительность — минимальная из эффектов (10).
-    expect(room.customItems[0]!.use?.durationRounds).toBe(10);
-    expect(room.customItems[0]!.use?.effects?.every((effect) => effect.durationRounds === 10)).toBe(true);
+    // Без use.durationRounds общая длительность — 1 час; эффекты выравниваются по ней.
+    expect(room.customItems[0]!.use?.durationRounds).toBe(600);
+    expect(room.customItems[0]!.use?.effects?.every((effect) => effect.durationRounds === 600)).toBe(true);
     expect(room.customItems[0]!.use?.spellEffects).toEqual([
-      { spellKey: 'XPHB:Haste', durationRounds: 10, stripOnEnd: true },
+      { spellKey: 'XPHB:Haste', durationRounds: 600, stripOnEnd: true },
     ]);
     expect(f.emitted.some((e) => e.event === 'room:customItems')).toBe(true);
   });
@@ -126,14 +126,14 @@ describe('кастомные зелья комнаты (конструктор)'
     expect(room.customItems[0]!.use?.spellEffects?.[0]?.spellKey).toBe('XPHB:Haste');
   });
 
-  it('описание ДМ длиннее 1000 символов обрезается; старая заглушка очищается; неверная длительность отклоняется', () => {
+  it('описание ДМ длиннее 1000 символов обрезается; текст ДМ сохраняется; неверная длительность отклоняется', () => {
     const { room, f } = dmSetup();
     f.invoke('customItem:import', { json: JSON.stringify({ ...POTION, description: 'я'.repeat(1200) }) });
     expect(room.customItems[0]!.description).toHaveLength(1000);
     f.invoke('customItem:import', {
       json: JSON.stringify({ ...POTION, description: 'Зелье «Огненный спринт».' }),
     });
-    expect(room.customItems[0]!.description).toBe('');
+    expect(room.customItems[0]!.description).toBe('Зелье «Огненный спринт».');
     f.invoke('customItem:import', {
       json: JSON.stringify({ ...POTION, use: { ...POTION.use, durationRounds: 0 } }),
     });

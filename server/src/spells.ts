@@ -1,5 +1,4 @@
 import { type Spell, type SpellDef } from 'shared/domain';
-import { automationForSpell } from 'shared/rules';
 import spellData from 'shared/spellsData';
 import type { Room } from './roomTypes';
 
@@ -18,18 +17,4 @@ export function findSpell(key: string, room?: Room): Spell | undefined {
 export function findSpellByName(name: string): Spell | undefined {
   const target = name.toLowerCase();
   return spellData.spells.find((s) => s.name.toLowerCase() === target);
-}
-
-let zoneAuraKeys: ReadonlySet<string> | null = null;
-
-/**
- * Ключи заклинаний, чьи эффекты на цели накладываются **только зонами-аурами**
- * (Spirit Shroud, Spirit Guardians, Hunger of Hadar и подобные). Нужны очистке
- * легаси-снимков: аура-эффект без живой зоны — осиротевший.
- */
-export function zoneAuraSpellKeys(): ReadonlySet<string> {
-  zoneAuraKeys ??= new Set(
-    spellData.spells.filter((s) => automationForSpell(s).zone?.aura).map((s) => s.key)
-  );
-  return zoneAuraKeys;
 }

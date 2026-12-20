@@ -5,7 +5,7 @@ import type { FeatureChoice, FeatureChoiceKind } from '../domain/feature';
 import type { RaceSelection } from '../domain/race';
 import type { CharacterSheet, ClassLevel, SheetSpell } from '../domain/sheet';
 import { normalizeAttacks, normalizeDamageDefenses } from './attacks';
-import { HANDS_SHIELD, handAttackOf, isTwoHandedAttack, normalizeHands } from '../rules/hands';
+import { handAttackOf, isTwoHandedAttack, normalizeHands } from '../rules/hands';
 import { findItemDef } from '../rules/items';
 import type { InventoryItem, ItemDef } from '../domain/items';
 import type { AttackEntry } from '../domain/token';
@@ -156,15 +156,7 @@ function reconcileHands(
   opts: InventoryNormalizeOptions
 ): { inventory: InventoryItem[]; hands: CharacterSheet['hands'] } {
   const defOf = (item: InventoryItem): ItemDef | undefined => findItemDef(item.key, opts.customItems);
-  let hands = handsInput;
-  // Старая заглушка «Щит» в левой руке уступает место реальному щиту из инвентаря.
-  const hasShieldItem = inventory.some(
-    (item) => item.equipped && item.hand === 'left' && defOf(item)?.slot === 'shield'
-  );
-  if (hasShieldItem && hands?.left === HANDS_SHIELD) {
-    const { left: _legacy, ...rest } = hands;
-    hands = rest.right ? { ...(rest.right ? { right: rest.right } : {}) } : undefined;
-  }
+  const hands = handsInput;
   const rightTwoHanded = isTwoHandedAttack(handAttackOf(attacks, hands, 'right'));
   let rightFree = !hands?.right && !rightTwoHanded;
   let leftFree = !hands?.left && !rightTwoHanded;

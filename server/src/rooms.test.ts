@@ -1843,7 +1843,12 @@ describe('RoomManager эффекты', () => {
 
   it('Aid у персонажа идёт в ресурсы и откатывается', () => {
     const manager = setup();
-    const room = makeRoom({ controllers: { p1: 'lib1' }, resources: { p1: resources(20, 10) } });
+    const sheet = normalizeSheet({ name: 'Иван', hpMax: '20' });
+    const room = makeRoom({
+      controllers: { p1: 'lib1' },
+      resources: { p1: resources(20, 10) },
+      sheets: { p1: sheet },
+    });
     const tk = token('t1', { libraryItemId: 'lib1' });
     room.scene.maps[0]!.tokens = [tk];
     const aid: EffectInstance = {
@@ -1896,7 +1901,12 @@ describe('RoomManager эффекты', () => {
 
   it('clearEffectsForPlayer снимает эффекты, состояния и концентрацию', () => {
     const manager = setup();
-    const room = makeRoom({ controllers: { p1: 'lib1' }, resources: { p1: resources(20, 20) } });
+    const sheet = normalizeSheet({ name: 'Иван', hpMax: '20' });
+    const room = makeRoom({
+      controllers: { p1: 'lib1' },
+      resources: { p1: resources(20, 20) },
+      sheets: { p1: sheet },
+    });
     const conc = (id: string, sourceId: string): EffectInstance => ({
       id,
       name: 'Hex',

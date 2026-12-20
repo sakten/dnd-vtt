@@ -72,19 +72,6 @@ describe('resources:patch', () => {
 
     expect(room.resources.p1!.hp.current).toBe(20);
   });
-
-  it('legacy resources:update не принимает rev клиента и двигает свою', () => {
-    const { room, f } = patchSetup();
-    room.resources.p1!.rev = 7;
-    const payload = structuredClone(room.resources.p1!);
-    payload.rev = 100;
-    payload.notes = 'новая заметка';
-
-    f.invoke('resources:update', payload);
-
-    expect(room.resources.p1!.notes).toBe('новая заметка');
-    expect(room.resources.p1!.rev).toBe(8);
-  });
 });
 
 describe('resources:arcaneRecovery', () => {

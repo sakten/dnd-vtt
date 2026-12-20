@@ -39,38 +39,6 @@ function reduceExhaustion(ctx: ConnCtx, room: Room, playerId: string): void {
 export function registerResourceHandlers(ctx: ConnCtx) {
   const { manager, emitChanged } = ctx;
 
-    ctx.on('resources:update', (payload) => {
-      const scope = playerScope(ctx);
-      if (!scope) return;
-      if (rejectIfReaction(ctx, true)) return;
-      const { room, playerId } = scope;
-      if (!isRecord(payload)) return;
-      const sheet = room.sheets[playerId];
-      const classes = sheet?.classes ?? [];
-      const mods = sheet ? sheetMods(effectiveAbilities(sheet)) : sheetMods(DEFAULT_ABILITIES);
-      // hp.max не берём у клиента: лист + агрегированные maxHp-эффекты.
-      const hpMax = sheet ? manager.characterMaxHp(room, playerId) : undefined;
-      const previous = room.resources[playerId];
-      const next = sanitizeResources(
-        payload as PlayerResources,
-        classes,
-        mods,
-        hpMax,
-        sheet?.choices,
-        sheet?.race,
-        sheet?.inventory,
-        room.customItems
-      );
-      // Старый full-update оставляем для старых вкладок, но ревизию не принимаем от клиента.
-      next.rev = previous?.rev ?? 0;
-      room.resources[playerId] = next;
-      if (sheet) manager.syncCharacterMaxHp(room, playerId);
-      const changed = manager.characterTokens(room, playerId);
-      ctx.emitResources(room, playerId);
-      emitChanged(room, changed);
-      ctx.notifyPlayers(room);
-    });
-
     ctx.on('resources:patch', (payload) => {
       const scope = playerScope(ctx);
       if (!scope) return;

@@ -202,11 +202,7 @@ function normalizeModifierFilter(raw: unknown): ModifierFilter | undefined {
   if (typeof f.sourceOnly === 'boolean') out.sourceOnly = f.sourceOnly;
   if (typeof f.weapon === 'boolean') out.weapon = f.weapon;
   if (typeof f.unarmed === 'boolean') out.unarmed = f.unarmed;
-  // Легаси `condition` (одиночный) приводим к `conditions`: оба — «совпадение с любым».
-  const rawConditions = [
-    ...(typeof f.condition === 'string' ? [f.condition] : []),
-    ...(Array.isArray(f.conditions) ? f.conditions : []),
-  ];
+  const rawConditions = Array.isArray(f.conditions) ? f.conditions : [];
   const conditions = rawConditions.filter(
     (c): c is ConditionKey => typeof c === 'string' && (CONDITION_KEYS as string[]).includes(c)
   );

@@ -272,7 +272,7 @@ describe('hydrateRoom', () => {
     expect(room.scene.maps[1]!.zones).toHaveLength(1);
   });
 
-  it('сносит аура-эффекты без живой зоны, легаси-ауру привязывает к живой зоне', () => {
+  it('сносит аура-эффекты с исчезнувшей зоной, эффекты без зоны не трогает', () => {
     const aura = (id: string, name: string, sourceKey: string, extra: Record<string, unknown> = {}) => ({
       id,
       name,
@@ -326,11 +326,7 @@ describe('hydrateRoom', () => {
                 aura('live', 'Hunger of Hadar', 'XPHB:Hunger of Hadar', { zoneId: 'z1' }),
                 // zoneId на исчезнувшую зону — сносится вместе с состоянием.
                 aura('orphan', 'Spirit Shroud', 'TCE:Spirit Shroud', { zoneId: 'zz' }),
-                // Легаси без zoneId, зоны того же источника нет — сносится.
-                aura('legacyGone', 'Spirit Shroud', 'TCE:Spirit Shroud'),
-                // Легаси без zoneId, зона жива — остаётся и привязывается.
-                aura('legacyLive', 'Hunger of Hadar', 'XPHB:Hunger of Hadar'),
-                // Обычный эффект без зоны — не трогаем.
+                // Эффект без зоны — не трогаем.
                 aura('bless', 'Bless', 'XPHB:Bless'),
               ],
             },
@@ -344,9 +340,8 @@ describe('hydrateRoom', () => {
     const room = hydrateRoom(base({ scene }));
     const bat = room.scene.maps[0]!.tokens.find((t) => t.id === 'bat')!;
 
-    expect(bat.effects.map((e) => e.id)).toEqual(['live', 'legacyLive', 'bless']);
+    expect(bat.effects.map((e) => e.id)).toEqual(['live', 'bless']);
     expect(bat.effects.find((e) => e.id === 'live')!.zoneId).toBe('z1');
-    expect(bat.effects.find((e) => e.id === 'legacyLive')!.zoneId).toBe('z1');
     expect(bat.conditions).toEqual([]);
   });
 

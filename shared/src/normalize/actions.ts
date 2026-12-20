@@ -114,9 +114,9 @@ export function normalizeActions(raw: unknown): ActionDef[] {
   const out: ActionDef[] = [];
   for (const item of raw.slice(0, 50)) {
     if (!item || typeof item !== 'object') continue;
-    const a = item as Partial<ActionDef> & { cost?: unknown };
+    const a = item as Partial<ActionDef>;
     if (typeof a.name !== 'string' || !a.name.trim()) continue;
-    const rawCosts = Array.isArray(a.costs) ? a.costs : a.cost !== undefined ? [a.cost] : [];
+    const rawCosts = Array.isArray(a.costs) ? a.costs : [];
     const costs = [...new Set(rawCosts.filter((c): c is ActionCost => ACTION_COSTS.includes(c as ActionCost)))];
     const legendaryCost =
       typeof a.legendaryCost === 'number' && a.legendaryCost >= 1 ? clampInt(a.legendaryCost, 1, 3, 1) : 0;

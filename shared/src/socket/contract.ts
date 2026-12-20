@@ -293,7 +293,6 @@ export interface ClientToServerEvents {
   ) => void;
   /** Завершить управление игроком. */
   'player:actAsStop': (cb: Ack) => void;
-  'resources:update': (resources: PlayerResources) => void;
   /** Патч ресурсов: `base` — снимок до правки, `resources` — черновик; сервер трёхсторонне мержит с текущим состоянием. */
   'resources:patch': (payload: { base: PlayerResources; resources: PlayerResources; baseRev: number }) => void;
   'player:setCharacter': (

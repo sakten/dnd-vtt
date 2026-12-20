@@ -157,16 +157,6 @@ export function summonSourceIds(room: Room, caster: Token): Set<string> {
 /** Ключ эффекта «смотреть глазами фамильяра» (Find Familiar). */
 export const FAMILIAR_SENSES_KEY = 'XPHB:Find Familiar:senses';
 
-/** Сенсы формы бестиария: у старых призывов их нет — досыпаем по ключу формы/имени. */
-function summonSenses(token: Token): void {
-  if (token.senses.length) return;
-  const formKey = token.summon?.formKey;
-  const entry =
-    (formKey ? bestiaryData.entries.find((e) => e.key === formKey) : undefined) ??
-    bestiaryData.entries.find((e) => e.name === token.name && (e.familiar || e.pactOfChain));
-  if (entry?.senses.length) token.senses = [...entry.senses];
-}
-
 /**
  * Бонусное действие Find Familiar: смотреть глазами фамильяра до начала
  * следующего хода (XPHB 2024). Своё восприятие сохраняется, обзор дополняется.
@@ -207,7 +197,6 @@ export function toggleFamiliarSenses(ctx: ConnCtx, room: Room, mapId: string, ca
     fail(ctx, 'noActions');
     return;
   }
-  summonSenses(familiar);
   ctx.emitToken(room, 'token:update', mapId, familiar);
   ctx.manager.applyEffect(room, caster, {
     id: randomUUID(),

@@ -1,29 +1,10 @@
-import type { GrantedAction } from '../../domain/automation';
 import type { Spell } from '../spells';
 
 /**
- * Вспомогательное автоматизации: хелперы костей (сумма/апкаст) и выданное
- * действие Shadow Blade. Билдеры заклинаний мигрированы в спеки (R16, `specs/`);
- * части урона карточек — `spellDamageParts` (по ролям частей данных).
+ * Вспомогательное автоматизации: хелперы костей (сумма/апкаст). Билдеры
+ * заклинаний мигрированы в спеки (R16, `specs/`); части урона карточек —
+ * `spellDamageParts` (по ролям частей данных).
  */
-
-/**
- * Shadow Blade: выданное действие «Вернуть клинок» (живёт в эффекте всегда;
- * клиент показывает его, только пока клинок брошен — `shadowBlade.inHand`).
- */
-export function shadowBladeReturnAction(): GrantedAction {
-  return {
-    id: 'return',
-    name: 'Вернуть клинок',
-    cost: 'bonus',
-    def: {
-      key: 'XGE:Shadow Blade:return',
-      name: 'Вернуть клинок',
-      resolution: 'utility',
-      utility: { kind: 'recallWeapon' },
-    },
-  };
-}
 
 /** Складывает базовую кость с однотипными костями апкаста: `'1d8'` + `'1d8 + 1d8'` → `'3d8'`. */
 export function addDiceExpression(base: string, extra: string | undefined): string {

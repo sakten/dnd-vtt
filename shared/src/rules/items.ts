@@ -33,16 +33,6 @@ export const CUSTOM_ITEM_PREFIX = 'CUSTOM:';
 /** Максимальная длина итогового описания кастомного зелья (текст ДМ + авто-блок), символы. */
 export const CUSTOM_ITEM_DESCRIPTION_MAX = 1000;
 
-/** Старая авто-заглушка описания кастомного зелья (до появления авто-блока). */
-export function legacyCustomItemDescription(name: string): string {
-  return `Зелье «${name.trim()}».`;
-}
-
-/** true, если сохранённое описание — старая авто-заглушка, а не текст ДМ. */
-export function isLegacyCustomItemDescription(description: string, name: string): boolean {
-  return description.trim() === legacyCustomItemDescription(name);
-}
-
 /** Ключ кастомного предмета из имени (сервер дополняет префикс, если его нет). */
 export function customItemKey(name: string): string {
   return `${CUSTOM_ITEM_PREFIX}${name.trim()}`;

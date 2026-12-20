@@ -176,20 +176,6 @@ describe('падение с высоты', () => {
     expect(target.elevation).toBe(0);
   });
 
-  it('осиротевшее состояние flying снимается и не держит в воздухе', () => {
-    const token = makeFlyer({
-      altitude: FLY_HEIGHT_FEET,
-      elevation: FLY_HEIGHT_FEET,
-      conditions: [{ key: 'flying', name: 'Полёт', rounds: null, effectId: 'missing' }],
-    });
-    const room = makeCombatRoom([token], { p1: 'lib1' });
-    const f = makeConnCtx(room, { dm: true });
-    settleAltitudes(f.ctx, room);
-    expect(token.conditions.some((c) => c.key === 'flying')).toBe(false);
-    expect(token.altitude).toBe(0);
-    expect(token.elevation).toBe(0);
-  });
-
   it('реальный каст Fly на себя: снятие концентрации убирает полёт', () => {
     const caster = makeToken('t1', {
       libraryItemId: 'lib1',

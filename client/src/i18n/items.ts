@@ -1,5 +1,5 @@
 import type { ItemDef } from 'shared/domain';
-import { CUSTOM_ITEM_DESCRIPTION_MAX, CUSTOM_ITEM_PREFIX, isLegacyCustomItemDescription } from 'shared/rules';
+import { CUSTOM_ITEM_DESCRIPTION_MAX, CUSTOM_ITEM_PREFIX } from 'shared/rules';
 import { artifactGeneratedDescription, artifactGeneratedParts } from '../lib/artifactDescription';
 import { potionGeneratedDescription, potionGeneratedParts } from '../lib/potionDescription';
 import { getLocale } from './index';
@@ -666,7 +666,7 @@ function generatedCustomDescription(item: ItemDef, opts: { omitHeaderName?: bool
 export function itemDisplayDescription(item: ItemDef, opts: { omitHeaderName?: boolean } = {}): string {
   const generated = generatedCustomDescription(item, opts);
   if (generated !== undefined) {
-    const dm = isLegacyCustomItemDescription(item.description, item.name) ? '' : item.description.trim();
+    const dm = item.description.trim();
     return (dm ? `${dm}\n\n${generated}` : generated).slice(0, CUSTOM_ITEM_DESCRIPTION_MAX);
   }
   return getLocale() === 'ru' ? RU[item.key]?.description ?? item.description : item.description;
@@ -690,7 +690,7 @@ export function customItemDisplayParts(
       ? artifactGeneratedParts(item, { includeName: opts.omitHeaderName !== true })
       : undefined;
   if (!parts) return undefined;
-  const dm = isLegacyCustomItemDescription(item.description, item.name) ? '' : item.description.trim();
+  const dm = item.description.trim();
   const combined = [dm, parts.header.join('\n'), parts.body.join('\n')].filter(Boolean).join('\n\n');
   if (combined.length > CUSTOM_ITEM_DESCRIPTION_MAX) return undefined;
   return { dm, ...parts };

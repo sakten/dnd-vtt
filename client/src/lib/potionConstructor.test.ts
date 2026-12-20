@@ -118,24 +118,25 @@ describe('конструктор зелий: сериализация', () => {
     ]);
   });
 
-  it('старое зелье с разными длительностями: в конструктор попадает минимальная', () => {
-    const legacy = draftToItem({ ...blankPotionDraft(), name: 'Старое' });
-    legacy.description = 'Зелье «Старое».';
-    legacy.use = {
+  it('конструктор читает массивы effects/spellEffects, текст ДМ и общую длительность', () => {
+    const item = draftToItem({ ...blankPotionDraft(), name: 'Зелье', description: 'Текст ДМ', durationMin: 15 });
+    item.use = {
       cost: 'bonus',
+      durationRounds: 150,
       effects: [
-        { durationRounds: 600, tempHp: 5 },
-        { durationRounds: 100, abilitySet: { str: 21 } },
+        { durationRounds: 150, tempHp: 5 },
+        { durationRounds: 150, abilitySet: { str: 21 } },
       ],
-      spellEffects: [{ spellKey: 'XPHB:Haste', durationRounds: 10, stripOnEnd: true }],
+      spellEffects: [{ spellKey: 'XPHB:Haste', durationRounds: 150, stripOnEnd: true }],
     };
-    const draft = itemToDraft(legacy);
-    expect(draft.durationMin).toBe(1);
-    expect(draft.description).toBe('');
-    const resaved = draftToItem({ ...draft, durationMin: 15 });
-    expect(resaved.use?.durationRounds).toBe(150);
-    expect(resaved.use?.effects?.map((effect) => effect.durationRounds)).toEqual([150, 150]);
-    expect(resaved.use?.spellEffects?.[0]?.durationRounds).toBe(150);
+    const draft = itemToDraft(item);
+    expect(draft.durationMin).toBe(15);
+    expect(draft.description).toBe('Текст ДМ');
+    expect(draft.components.map((component) => component.kind)).toEqual(['tempHp', 'abilitySet', 'spell']);
+    const resaved = draftToItem({ ...draft, durationMin: 30 });
+    expect(resaved.use?.durationRounds).toBe(300);
+    expect(resaved.use?.effects?.map((effect) => effect.durationRounds)).toEqual([300, 300]);
+    expect(resaved.use?.spellEffects?.[0]?.durationRounds).toBe(300);
   });
 
   it('описание ДМ хранится отдельно от авто-блока (пустое допустимо)', () => {

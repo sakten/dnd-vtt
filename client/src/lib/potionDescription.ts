@@ -243,10 +243,8 @@ export function potionGeneratedParts(
   );
   const body: string[] = [];
   if (use?.heal?.trim()) body.push(t('ui.potion.desc.heal', { dice: localizeDice(use.heal.trim()) }));
-  const effects = [...(use?.effect ? [use.effect] : []), ...(use?.effects ?? [])];
-  for (const effect of effects) body.push(...effectLines(effect));
-  const spellEffects = [...(use?.spellEffect ? [use.spellEffect] : []), ...(use?.spellEffects ?? [])];
-  for (const spell of spellEffects) body.push(spellLine(spell.spellKey, spell.stripOnEnd === true));
+  for (const effect of use?.effects ?? []) body.push(...effectLines(effect));
+  for (const spell of use?.spellEffects ?? []) body.push(spellLine(spell.spellKey, spell.stripOnEnd === true));
   return { header, body };
 }
 

@@ -222,16 +222,18 @@ export function createRoomRepository(options: RoomRepositoryOptions = {}): RoomR
           const raw = await fs.readFile(path.join(dir, file), 'utf8');
           const room = JSON.parse(raw) as PersistedRoom;
           const code = typeof room.code === 'string' && room.code ? room.code : file.replace(/\.json$/, '');
-          // Чат до этого среза лежал в файле комнаты: подхватываем отдельный файл, если он есть.
           const chatRaw = await fs.readFile(chatPath(code), 'utf8').catch(() => null);
-          if (chatRaw !== null) {
+          if (chatRaw === null) {
+            room.chat = [];
+          } else {
             try {
               room.chat = JSON.parse(chatRaw) as PersistedRoom['chat'];
             } catch (e) {
               console.warn(`Не удалось прочитать чат комнаты ${code}:`, e);
+              room.chat = [];
             }
           }
-          lastChat.set(code, JSON.stringify(room.chat ?? []));
+          lastChat.set(code, JSON.stringify(room.chat));
           rooms.push(room);
         } catch (e) {
           console.warn(`Не удалось прочитать комнату ${file}:`, e);

@@ -56,14 +56,6 @@ export function fallFromAltitude(ctx: ConnCtx, room: Room, mapId: string, token:
 export function settleAltitudes(ctx: ConnCtx, room: Room): void {
   for (const map of room.scene.maps) {
     for (const token of [...map.tokens]) {
-      // Состояние без живого эффекта-источника (legacy-снимок или ручной патч)
-      // не должно держать полёт: иначе `flying` без Fly оставляет бейдж и кнопки.
-      const effectIds = new Set(token.effects.map((e) => e.id));
-      const conditions = token.conditions.filter((c) => !c.effectId || effectIds.has(c.effectId));
-      if (conditions.length !== token.conditions.length) {
-        token.conditions = conditions;
-        ctx.emitChanged(room, [{ mapId: map.id, token }]);
-      }
       if (!isHigh(token)) continue;
       const hp = hasHpTracking(room, token) ? actorStats(room, token).hp.current : undefined;
       const mustFall =

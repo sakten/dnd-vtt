@@ -417,7 +417,7 @@ export interface AttackHitWindowInput {
   total: number;
   melee: boolean;
   crit?: boolean;
-  /** Только реакции предметов на крит (легаси-черты/заклинания не предлагать). */
+  /** Только реакции предметов (без черт/заклинаний). */
   itemOnly?: boolean;
 }
 

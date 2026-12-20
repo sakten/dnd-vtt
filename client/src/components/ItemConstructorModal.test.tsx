@@ -529,7 +529,7 @@ describe('ItemConstructorModal: зелья (тип potion)', () => {
     expect(item.use?.spellEffects?.[0]?.durationRounds).toBe(150);
   });
 
-  it('зелье: длительность берётся из минимальной у старого предмета', () => {
+  it('зелье: длительность берётся из use.durationRounds', () => {
     const existing: ItemDef = {
       key: 'CUSTOM:Смесь',
       name: 'Смесь',
@@ -540,7 +540,8 @@ describe('ItemConstructorModal: зелья (тип potion)', () => {
       mechanics: {},
       use: {
         cost: 'action',
-        effects: [{ durationRounds: 600, tempHp: 5 }],
+        durationRounds: 200,
+        effects: [{ durationRounds: 200, tempHp: 5 }],
         spellEffects: [{ spellKey: 'XPHB:Haste', durationRounds: 200 }],
       },
     };

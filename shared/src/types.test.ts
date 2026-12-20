@@ -243,10 +243,10 @@ describe('normalizeEffects', () => {
 });
 
 describe('normalizeActions', () => {
-  it('читает costs и legacy cost, чинит пустые стоимости', () => {
+  it('читает costs и чинит пустые стоимости', () => {
     const list = normalizeActions([
       { name: 'Dash', costs: ['action', 'bonus'] },
-      { name: 'Bite', cost: 'action' },
+      { name: 'Bite' },
       { name: 'Weird', costs: ['nope'] },
       { name: '', costs: ['action'] },
       null,

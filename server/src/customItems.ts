@@ -33,7 +33,6 @@ import {
   CUSTOM_ITEM_DESCRIPTION_MAX,
   CUSTOM_ITEM_PREFIX,
   POTION_SPELL_EFFECTS,
-  isLegacyCustomItemDescription,
   potionSpellEffectOption,
 } from 'shared/rules';
 
@@ -1074,9 +1073,7 @@ function buildCustomPotion(r: Record<string, unknown>): ItemDef {
     color = colorText.toLowerCase();
   }
   const rawDescription = typeof r.description === 'string' ? r.description.trim() : '';
-  const description = isLegacyCustomItemDescription(rawDescription, name)
-    ? ''
-    : rawDescription.slice(0, CUSTOM_ITEM_DESCRIPTION_MAX);
+  const description = rawDescription.slice(0, CUSTOM_ITEM_DESCRIPTION_MAX);
   const useRaw = rec(r.use, 'use');
   const cost = text(useRaw.cost, 'use.cost', 12);
   if (!COSTS.includes(cost as (typeof COSTS)[number])) bad('use.cost');
@@ -1086,7 +1083,6 @@ function buildCustomPotion(r: Record<string, unknown>): ItemDef {
   if (useRaw.heal !== undefined) heal = dice(useRaw.heal, 'use.heal');
 
   const rawEffects: unknown[] = [];
-  if (useRaw.effect !== undefined) rawEffects.push(useRaw.effect);
   if (useRaw.effects !== undefined) {
     if (!Array.isArray(useRaw.effects)) bad('use.effects — массив');
     rawEffects.push(...useRaw.effects);
@@ -1095,7 +1091,6 @@ function buildCustomPotion(r: Record<string, unknown>): ItemDef {
   const effects = rawEffects.map(effectDef);
 
   const rawSpells: unknown[] = [];
-  if (useRaw.spellEffect !== undefined) rawSpells.push(useRaw.spellEffect);
   if (useRaw.spellEffects !== undefined) {
     if (!Array.isArray(useRaw.spellEffects)) bad('use.spellEffects — массив');
     rawSpells.push(...useRaw.spellEffects);
@@ -1104,12 +1099,9 @@ function buildCustomPotion(r: Record<string, unknown>): ItemDef {
   const spellEffects = rawSpells.map(spellEffectDef);
   if (!heal && !effects.length && !spellEffects.length) bad('нужен хотя бы один эффект или лечение');
 
-  // Единая длительность зелья: явная `use.durationRounds`, иначе минимальная из эффектов
-  // (старые записи), иначе 1 час. Все эффекты выравниваются по ней.
-  const declaredDurations = [...effects, ...spellEffects]
-    .map((entry) => entry.durationRounds)
-    .filter((value): value is number => typeof value === 'number' && Number.isFinite(value) && value > 0);
-  const durationRounds = rawDuration ?? (declaredDurations.length ? Math.min(...declaredDurations) : 600);
+  // Единая длительность зелья: явная `use.durationRounds`, иначе 1 час.
+  // Все эффекты выравниваются по ней.
+  const durationRounds = rawDuration ?? 600;
   for (const effect of effects) effect.durationRounds = durationRounds;
   for (const spell of spellEffects) spell.durationRounds = durationRounds;
 
