@@ -1,6 +1,6 @@
 import { describe, expect, it, vi } from 'vitest';
 import { normalizeSheet, type CharacterSheet } from 'shared';
-import { modifiedValue } from 'shared/rules';
+import { modifiedValue, sheetBaseAc } from 'shared/rules';
 import { hydrateRoom } from '../roomNormalize';
 import { toPersistedRoom } from '../room/state';
 import { makeConnCtx } from '../test/ctx';
@@ -131,6 +131,17 @@ const REACTION_ARTIFACT_JSON = {
   uses: [{ id: 'reaction-2', name: 'Принять удар', max: 2, reset: 'short' }],
 };
 
+const ARMOR_ARTIFACT_JSON = {
+  key: 'CUSTOM:Панцирь мастера',
+  name: 'Панцирь мастера',
+  source: 'CUSTOM',
+  rarity: 'rare',
+  slot: 'armor',
+  description: '',
+  armor: { category: 'medium', baseAc: 15, dexMax: 2, stealthDisadvantage: true },
+  mechanics: {},
+};
+
 function dmSetup() {
   const room = makeRoom();
   const f = makeConnCtx(room, { dm: true });
@@ -219,6 +230,61 @@ describe('кастомные предметы (артефакты): импорт
     registerCustomHandlers(player.ctx);
     player.invoke('customItem:import', { json: JSON.stringify(ARTIFACT_JSON) });
     expect(room2.customItems).toHaveLength(0);
+  });
+
+  it('DM импортирует кастомный доспех и щит с паспортом armor; AC считается по типу и dexMax', () => {
+    const { room, f } = dmSetup();
+    f.invoke('customItem:import', { json: JSON.stringify(ARMOR_ARTIFACT_JSON) });
+    f.invoke('customItem:import', {
+      json: JSON.stringify({
+        ...ARMOR_ARTIFACT_JSON,
+        key: 'CUSTOM:Щит мастера',
+        name: 'Щит мастера',
+        slot: 'shield',
+        armor: { category: 'shield', baseAc: 3 },
+      }),
+    });
+    expect(room.customItems).toHaveLength(2);
+    expect(room.customItems[0]?.armor).toEqual({
+      category: 'medium',
+      baseAc: 15,
+      dexMax: 2,
+      stealthDisadvantage: true,
+    });
+    expect(room.customItems[1]?.armor).toEqual({ category: 'shield', baseAc: 3 });
+
+    const sheet = normalizeSheet(
+      {
+        acManual: false,
+        abilities: { str: 10, dex: 20, con: 10, int: 10, wis: 10, cha: 10 },
+        inventory: [
+          { id: 'a', key: 'CUSTOM:Панцирь мастера', equipped: true },
+          { id: 's', key: 'CUSTOM:Щит мастера', equipped: true, hand: 'left' },
+        ],
+      },
+      { customItems: room.customItems }
+    );
+    expect(sheetBaseAc(sheet, undefined, room.customItems)).toBe(20); // 15 + 2 + 3
+
+    const restored = hydrateRoom(toPersistedRoom(room));
+    expect(restored.customItems).toEqual(room.customItems);
+  });
+
+  it('битый паспорт armor отклоняется', () => {
+    const { room, f } = dmSetup();
+    const bad = (json: Record<string, unknown>) => {
+      f.invoke('customItem:import', { json: JSON.stringify(json) });
+      expect(lastError(f)).toBe('customInvalid');
+    };
+    bad({ ...ARMOR_ARTIFACT_JSON, slot: 'ring' });
+    bad({ ...ARMOR_ARTIFACT_JSON, armor: { category: 'shield', baseAc: 2 } });
+    bad({ ...ARMOR_ARTIFACT_JSON, armor: { category: 'medium', baseAc: 0 } });
+    bad({ ...ARMOR_ARTIFACT_JSON, armor: { category: 'light', baseAc: 11, dexMax: 2 } });
+    bad({ ...ARMOR_ARTIFACT_JSON, armor: { category: 'medium', baseAc: 15, dexMax: 11 } });
+    bad({ ...ARMOR_ARTIFACT_JSON, armor: { category: 'medium', baseAc: 15, stealthDisadvantage: 'yes' } });
+    bad({ ...ARMOR_ARTIFACT_JSON, slot: 'shield' });
+    bad({ ...ARMOR_ARTIFACT_JSON, slot: 'shield', armor: { category: 'shield', baseAc: 2, dexMax: 2 } });
+    expect(room.customItems).toHaveLength(0);
   });
 
   it('DM импортирует активный предмет: заряды, использования и действия сохраняются и переживают загрузку', () => {

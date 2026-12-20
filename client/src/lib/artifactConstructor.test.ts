@@ -145,6 +145,44 @@ describe('конструктор кастомных предметов', () => {
     expect(inherit).toEqual({ target: 'damage', mode: 'add', value: 2 });
   });
 
+  it('доспех и щит: паспорт armor, roundtrip и валидация', () => {
+    const draft = blankArtifactDraft();
+    draft.name = 'Панцирь мастера';
+    draft.slot = 'armor';
+    draft.armorCategory = 'medium';
+    draft.armorBaseAc = 15;
+    draft.armorDexMax = 1;
+    draft.armorStealthDisadvantage = true;
+    expect(validateArtifactDraft(draft)).toBeNull();
+    const item = draftToItem(draft);
+    expect(item.armor).toEqual({ category: 'medium', baseAc: 15, dexMax: 1, stealthDisadvantage: true });
+    expect(item.mechanics).toEqual({});
+    expect(itemToDraft(item)).toMatchObject({
+      slot: 'armor',
+      armorCategory: 'medium',
+      armorBaseAc: 15,
+      armorDexMax: 1,
+      armorStealthDisadvantage: true,
+    });
+
+    draft.armorCategory = 'light';
+    expect(draftToItem(draft).armor).toEqual({ category: 'light', baseAc: 15, stealthDisadvantage: true });
+    draft.armorCategory = 'medium';
+    draft.armorDexMax = 11;
+    expect(validateArtifactDraft(draft)).toBe('armor');
+    draft.armorDexMax = 2;
+    draft.armorBaseAc = 0;
+    expect(validateArtifactDraft(draft)).toBe('armor');
+
+    const shield = blankArtifactDraft();
+    shield.name = 'Щит стража';
+    shield.slot = 'shield';
+    shield.shieldBaseAc = 3;
+    expect(validateArtifactDraft(shield)).toBeNull();
+    expect(draftToItem(shield).armor).toEqual({ category: 'shield', baseAc: 3 });
+    expect(itemToDraft(draftToItem(shield)).shieldBaseAc).toBe(3);
+  });
+
   it('активные действия: заклинание за заряды, спасбросок-область со своим использованием, без модификаторов', () => {
     const draft = blankArtifactDraft();
     draft.name = 'Жезл пламени';

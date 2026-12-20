@@ -105,6 +105,7 @@ export default function ResourcesPanel() {
   const arcaneRecovery = useGameStore((s) => s.arcaneRecovery);
   const rollHitDie = useGameStore((s) => s.rollHitDie);
   const currentCharacterId = useGameStore((s) => s.currentCharacterId);
+  const customItems = useGameStore((s) => s.customItems);
   const maps = useGameStore((s) => s.scene.maps);
   const endConcentration = useGameStore((s) => s.endConcentration);
   const dmActing = useGameStore((s) => s.dmActing);
@@ -144,7 +145,7 @@ export default function ResourcesPanel() {
     ? effectiveAbilities(sheet, characterToken?.effects)
     : characterToken?.statblock?.abilities;
   const ac = acBreakdownOf(
-    sheet ? sheetBaseAc(sheet, acAbilities) : characterToken?.ac,
+    sheet ? sheetBaseAc(sheet, acAbilities, customItems) : characterToken?.ac,
     characterToken?.effects,
     acAbilities
   );

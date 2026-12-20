@@ -71,7 +71,7 @@ export default function LoadoutPanel({ token, sheet, resources, readOnly, onOpen
     resources && resources.hp.max > 0
       ? resources.hp
       : { current: token.hpCurrent, max: statNumber(token.hpMax), temp: token.hpTemp ?? 0 };
-  const ac = acBreakdownOf(sheetBaseAc(sheet, abilities), token.effects, abilities);
+  const ac = acBreakdownOf(sheetBaseAc(sheet, abilities, customItems), token.effects, abilities);
   const pickerValue = picker ? loadout.hands?.[picker] : undefined;
 
   const setHand = (hand: HandKey, value: string | undefined) => {

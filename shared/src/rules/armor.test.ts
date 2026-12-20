@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { normalizeSheet } from '../normalize';
-import type { AttackEntry, InventoryItem } from '../domain';
+import type { AttackEntry, InventoryItem, ItemDef } from '../domain';
 import { hasFreeHand, rightGrip } from './hands';
 import { isManualAc, sheetBaseAc } from './armor';
 
@@ -85,6 +85,54 @@ describe('AC по правилам: ручной режим и броня/щит
     });
     expect(sheetBaseAc(plate)).toBe(20); // 18 + 2
     expect(sheetBaseAc({ ...plate, acManual: true, ac: '12' })).toBe(12);
+  });
+
+  it('кастомные доспехи и щит: паспорт armor работает и в расчёте AC, и в нормализации', () => {
+    const customItems: ItemDef[] = [
+      {
+        key: 'CUSTOM:Панцирь',
+        name: 'Панцирь',
+        source: 'CUSTOM',
+        rarity: 'rare',
+        slot: 'armor',
+        description: '',
+        mechanics: {},
+        armor: { category: 'medium', baseAc: 15, dexMax: 1, stealthDisadvantage: true },
+      },
+      {
+        key: 'CUSTOM:Щит',
+        name: 'Щит',
+        source: 'CUSTOM',
+        rarity: 'rare',
+        slot: 'shield',
+        description: '',
+        mechanics: {},
+        armor: { category: 'shield', baseAc: 3 },
+      },
+    ];
+    const abilities = { str: 10, dex: 20, con: 10, int: 10, wis: 10, cha: 10 };
+    const normal = normalizeSheet(
+      {
+        acManual: false,
+        abilities,
+        inventory: [equipped('a', 'CUSTOM:Панцирь'), equipped('s', 'CUSTOM:Щит', { hand: 'left' })],
+      },
+      { customItems }
+    );
+    expect(normal.inventory?.find((item) => item.id === 's')).toMatchObject({ equipped: true, hand: 'left' });
+    expect(sheetBaseAc(normal, undefined, customItems)).toBe(19); // 15 + dexMax 1 + щит 3
+
+    const light = normalizeSheet(
+      { acManual: false, abilities, inventory: [equipped('a', 'CUSTOM:Панцирь')] },
+      { customItems: [{ ...customItems[0]!, armor: { category: 'light', baseAc: 12 } }] }
+    );
+    expect(sheetBaseAc(light, undefined, [{ ...customItems[0]!, armor: { category: 'light', baseAc: 12 } }])).toBe(17);
+
+    const heavy = normalizeSheet(
+      { acManual: false, abilities, inventory: [equipped('a', 'CUSTOM:Панцирь')] },
+      { customItems: [{ ...customItems[0]!, armor: { category: 'heavy', baseAc: 18 } }] }
+    );
+    expect(sheetBaseAc(heavy, undefined, [{ ...customItems[0]!, armor: { category: 'heavy', baseAc: 18 } }])).toBe(18);
   });
 });
 

@@ -404,6 +404,36 @@ describe('ItemConstructorModal: предметы', () => {
     ]);
   });
 
+  it('создаёт кастомный доспех: тип, базовый AC, потолок Ловкости и помеха Скрытности', () => {
+    const onClose = vi.fn();
+    render(<ItemConstructorModal initial={null} onClose={onClose} />);
+    fireEvent.change(screen.getByTestId('item-name'), { target: { value: 'Панцирь мастера' } });
+    fireEvent.change(screen.getByTestId('artifact-slot'), { target: { value: 'armor' } });
+    fireEvent.change(screen.getByTestId('artifact-armor-category'), { target: { value: 'medium' } });
+    fireEvent.change(screen.getByTestId('artifact-armor-base-ac'), { target: { value: '15' } });
+    fireEvent.change(screen.getByTestId('artifact-armor-dex-max'), { target: { value: '1' } });
+    fireEvent.click(screen.getByLabelText('Помеха Скрытности'));
+    fireEvent.click(screen.getByTestId('item-save'));
+
+    const item = importedItem();
+    expect(item).toMatchObject({
+      key: 'CUSTOM:Панцирь мастера',
+      slot: 'armor',
+      armor: { category: 'medium', baseAc: 15, dexMax: 1, stealthDisadvantage: true },
+      mechanics: {},
+    });
+    expect(onClose).toHaveBeenCalled();
+  });
+
+  it('создаёт кастомный щит с бонусом AC', () => {
+    render(<ItemConstructorModal initial={null} onClose={vi.fn()} />);
+    fireEvent.change(screen.getByTestId('item-name'), { target: { value: 'Щит мастера' } });
+    fireEvent.change(screen.getByTestId('artifact-slot'), { target: { value: 'shield' } });
+    fireEvent.change(screen.getByTestId('artifact-shield-base-ac'), { target: { value: '3' } });
+    fireEvent.click(screen.getByTestId('item-save'));
+    expect(importedItem().armor).toEqual({ category: 'shield', baseAc: 3 });
+  });
+
   it('показывает ошибки валидации и не отправляет пустой предмет', () => {
     const onClose = vi.fn();
     render(<ItemConstructorModal initial={null} onClose={onClose} />);

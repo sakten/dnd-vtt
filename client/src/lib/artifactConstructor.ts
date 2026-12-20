@@ -5,6 +5,7 @@ import type {
   ConditionKey,
   ItemActiveActionDef,
   ItemActionAutomationDef,
+  ItemArmorDef,
   ItemDef,
   ItemHookReactionDef,
   ItemModifierDef,
@@ -36,6 +37,9 @@ export const ARTIFACT_SLOTS: ItemSlot[] = [
   'armor',
   'shield',
 ];
+
+export const ARTIFACT_ARMOR_CATEGORIES = ['light', 'medium', 'heavy'] as const;
+export type ArtifactArmorCategory = (typeof ARTIFACT_ARMOR_CATEGORIES)[number];
 
 export const ARTIFACT_RARITIES: ItemRarity[] = [
   'common',
@@ -330,6 +334,13 @@ export interface ArtifactDraft {
   description: string;
   rarity: ItemRarity;
   slot: ItemSlot;
+  /** Паспорт доспеха для слота `armor`: тип, базовый AC, потолок Ловкости (medium), помеха Скрытности. */
+  armorCategory: ArtifactArmorCategory;
+  armorBaseAc: number;
+  armorDexMax: number;
+  armorStealthDisadvantage: boolean;
+  /** Бонус AC для слота `shield`. */
+  shieldBaseAc: number;
   charges: number;
   chargesReset: ArtifactReset;
   modifiers: ArtifactModifierDraft[];
@@ -456,6 +467,11 @@ export function blankArtifactDraft(): ArtifactDraft {
     description: '',
     rarity: 'uncommon',
     slot: 'trinket',
+    armorCategory: 'light',
+    armorBaseAc: 11,
+    armorDexMax: 2,
+    armorStealthDisadvantage: false,
+    shieldBaseAc: 2,
     charges: 0,
     chargesReset: 'long',
     modifiers: [],
@@ -878,6 +894,19 @@ export function draftToItem(draft: ArtifactDraft): ItemDef {
   const activeActions = draft.actions.map(actionDraftToItem);
   const reactions = draft.reactions.map(reactionDraftToItem);
   const charges = draft.charges > 0 ? Math.round(draft.charges) : undefined;
+  const armor: ItemArmorDef | undefined =
+    draft.slot === 'armor'
+      ? {
+          category: draft.armorCategory,
+          baseAc: Math.max(1, Math.round(draft.armorBaseAc)),
+          ...(draft.armorCategory === 'medium'
+            ? { dexMax: Math.max(0, Math.round(draft.armorDexMax)) }
+            : {}),
+          ...(draft.armorStealthDisadvantage ? { stealthDisadvantage: true } : {}),
+        }
+      : draft.slot === 'shield'
+        ? { category: 'shield', baseAc: Math.max(1, Math.round(draft.shieldBaseAc)) }
+        : undefined;
   const mechanics: ItemDef['mechanics'] = {
     ...(modifiers.length ? { effects: [{ modifiers }] } : {}),
     ...(reactions.length ? { reactions } : {}),
@@ -889,6 +918,7 @@ export function draftToItem(draft: ArtifactDraft): ItemDef {
     rarity: draft.rarity,
     slot: draft.slot,
     description: draft.description.trim(),
+    ...(armor ? { armor } : {}),
     ...(charges !== undefined ? { charges, chargesReset: draft.chargesReset } : {}),
     ...(uses.length ? { uses } : {}),
     ...(activeActions.length ? { activeActions } : {}),
@@ -1085,12 +1115,22 @@ export function itemToDraft(item: ItemDef): ArtifactDraft {
     for (const mod of effect.modifiers ?? []) modifiers.push(modifierToDraft(mod));
   }
   const uses = new Map((item.uses ?? []).map((use) => [use.id, use]));
+  const armor = item.armor;
+  const armorCategory: ArtifactArmorCategory =
+    armor && (armor.category === 'light' || armor.category === 'medium' || armor.category === 'heavy')
+      ? armor.category
+      : 'light';
   return {
     key: item.key || undefined,
     name: item.name,
     description: item.description,
     rarity: item.rarity,
     slot: item.slot ?? 'trinket',
+    armorCategory,
+    armorBaseAc: item.slot === 'armor' && armor && armor.category !== 'shield' ? armor.baseAc : 11,
+    armorDexMax: armor?.dexMax ?? 2,
+    armorStealthDisadvantage: armor?.stealthDisadvantage === true,
+    shieldBaseAc: item.slot === 'shield' && armor ? armor.baseAc : 2,
     charges: item.charges ?? 0,
     chargesReset: item.chargesReset ?? 'long',
     modifiers,
@@ -1099,7 +1139,7 @@ export function itemToDraft(item: ItemDef): ArtifactDraft {
   };
 }
 
-export type ArtifactValidationError = 'name' | 'empty' | 'modifier' | 'action' | 'reaction';
+export type ArtifactValidationError = 'name' | 'empty' | 'armor' | 'modifier' | 'action' | 'reaction';
 
 function isIntInRange(raw: string, min: number, max: number): boolean {
   const text = raw.trim();
@@ -1427,7 +1467,20 @@ function validateReactionDraft(draft: ArtifactDraft, reaction: ArtifactReactionD
 
 export function validateArtifactDraft(draft: ArtifactDraft): ArtifactValidationError | null {
   if (!draft.name.trim()) return 'name';
-  if (draft.modifiers.length === 0 && draft.actions.length === 0 && draft.reactions.length === 0) {
+  if (draft.slot === 'armor') {
+    if (!ARTIFACT_ARMOR_CATEGORIES.includes(draft.armorCategory)) return 'armor';
+    if (!isIntBetween(draft.armorBaseAc, 1, 30)) return 'armor';
+    if (draft.armorCategory === 'medium' && !isIntBetween(draft.armorDexMax, 0, 10)) return 'armor';
+  } else if (draft.slot === 'shield') {
+    if (!isIntBetween(draft.shieldBaseAc, 1, 30)) return 'armor';
+  }
+  if (
+    draft.modifiers.length === 0 &&
+    draft.actions.length === 0 &&
+    draft.reactions.length === 0 &&
+    draft.slot !== 'armor' &&
+    draft.slot !== 'shield'
+  ) {
     return 'empty';
   }
   if (draft.modifiers.length > 8) return 'modifier';

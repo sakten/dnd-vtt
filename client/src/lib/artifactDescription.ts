@@ -173,10 +173,25 @@ function artifactModifierLine(mod: ItemModifierDef): string {
 }
 
 type ArtifactDescriptionSource = Pick<ItemDef, 'name' | 'rarity' | 'slot' | 'mechanics'> &
-  Partial<Pick<ItemDef, 'activeActions' | 'charges' | 'chargesReset' | 'uses'>>;
+  Partial<Pick<ItemDef, 'activeActions' | 'charges' | 'chargesReset' | 'uses' | 'armor'>>;
 
 function restLabel(reset: 'short' | 'long' | undefined): string {
   return t(reset === 'short' ? 'ui.artifact.rest.short' : 'ui.artifact.rest.long');
+}
+
+function armorLines(armor: NonNullable<ItemDef['armor']>): string[] {
+  const lines: string[] = [];
+  if (armor.category === 'shield') {
+    lines.push(t('ui.artifact.desc.armor.shield', { bonus: armor.baseAc }));
+  } else if (armor.category === 'medium') {
+    lines.push(t('ui.artifact.desc.armor.medium', { ac: armor.baseAc, dex: armor.dexMax ?? 2 }));
+  } else if (armor.category === 'heavy') {
+    lines.push(t('ui.artifact.desc.armor.heavy', { ac: armor.baseAc }));
+  } else {
+    lines.push(t('ui.artifact.desc.armor.light', { ac: armor.baseAc }));
+  }
+  if (armor.stealthDisadvantage) lines.push(t('ui.artifact.desc.armor.stealth'));
+  return lines;
 }
 
 function actionCostLabel(cost: string): string {
@@ -664,6 +679,7 @@ export function artifactGeneratedParts(
     header.push(t('ui.artifact.desc.charges', { n: item.charges, rest: restLabel(item.chargesReset) }));
   }
   const body: string[] = [];
+  if (item.armor) body.push(...armorLines(item.armor));
   for (const effect of item.mechanics?.effects ?? []) {
     for (const mod of effect.modifiers ?? []) body.push(artifactModifierLine(mod));
   }

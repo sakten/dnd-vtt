@@ -159,7 +159,7 @@ export default function CharacterSheetModal({
       })),
     })),
   ];
-  const computedAc = acBreakdownOf(sheetBaseAc(draft, acAbilities), acEffects, acAbilities).effective;
+  const computedAc = acBreakdownOf(sheetBaseAc(draft, acAbilities, customItems), acEffects, acAbilities).effective;
 
   const setAbility = (key: AbilityKey, value: number) => {
     const n = Number(value);

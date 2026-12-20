@@ -2,12 +2,14 @@ import type {
   AbilityKey,
   ActionTargeting,
   AreaSpec,
+  ArmorCategory,
   AutomationDef,
   ConditionKey,
   EffectDuration,
   GrantedAction,
   ItemActionAutomationDef,
   ItemActiveActionDef,
+  ItemArmorDef,
   ItemDef,
   ItemHookReactionDef,
   ItemRarity,
@@ -990,6 +992,31 @@ function artifactReactions(
   });
 }
 
+function customArmor(value: unknown, slot: 'armor' | 'shield'): ItemArmorDef {
+  const a = rec(value, 'armor');
+  const categoryText = text(a.category, 'armor.category', 12);
+  if (slot === 'shield') {
+    if (categoryText !== 'shield') bad('armor.category: для щита — shield');
+  } else if (categoryText !== 'light' && categoryText !== 'medium' && categoryText !== 'heavy') {
+    bad(`armor.category: ${categoryText}`);
+  }
+  const out: ItemArmorDef = {
+    category: categoryText as ArmorCategory,
+    baseAc: intIn(a.baseAc, 'armor.baseAc', 1, 30),
+  };
+  if (slot === 'armor' && categoryText === 'medium') {
+    if (a.dexMax !== undefined) out.dexMax = intIn(a.dexMax, 'armor.dexMax', 0, 10);
+  } else if (a.dexMax !== undefined) {
+    bad('armor.dexMax — только для среднего доспеха');
+  }
+  if (a.stealthDisadvantage !== undefined) {
+    if (slot !== 'armor') bad('armor.stealthDisadvantage — только для доспеха');
+    if (typeof a.stealthDisadvantage !== 'boolean') bad('armor.stealthDisadvantage — boolean');
+    if (a.stealthDisadvantage) out.stealthDisadvantage = true;
+  }
+  return out;
+}
+
 /** Кастомный предмет (пассивные модификаторы, действия, реакции, заряды/использования). */
 function buildCustomArtifact(r: Record<string, unknown>): ItemDef {
   const name = text(r.name, 'name', 80);
@@ -1003,6 +1030,11 @@ function buildCustomArtifact(r: Record<string, unknown>): ItemDef {
   const rarity = ARTIFACT_RARITIES.includes(r.rarity as ItemRarity) ? (r.rarity as ItemRarity) : 'uncommon';
   const rawDescription = typeof r.description === 'string' ? r.description.trim() : '';
   const description = rawDescription.slice(0, CUSTOM_ITEM_DESCRIPTION_MAX);
+  let armor: ItemArmorDef | undefined;
+  if (r.armor !== undefined) {
+    if (slotText !== 'armor' && slotText !== 'shield') bad('armor — только для слотов armor и shield');
+    armor = customArmor(r.armor, slotText as 'armor' | 'shield');
+  }
   const mechanicsRaw = r.mechanics === undefined ? {} : rec(r.mechanics, 'mechanics');
   let effects: { modifiers: Omit<Modifier, 'id'>[] }[] = [];
   if (mechanicsRaw.effects !== undefined) {
@@ -1036,7 +1068,7 @@ function buildCustomArtifact(r: Record<string, unknown>): ItemDef {
   const activeActions = artifactActiveActions(r.activeActions, charges, uses);
   const actionIds = new Set((activeActions ?? []).map((action) => action.id));
   const reactions = artifactReactions(mechanicsRaw.reactions, charges, uses, actionIds);
-  if (!effects.length && !activeActions?.length && !reactions?.length) {
+  if (!effects.length && !activeActions?.length && !reactions?.length && !armor) {
     bad('нужен хотя бы один модификатор, активное действие или реакция');
   }
   return {
@@ -1046,6 +1078,7 @@ function buildCustomArtifact(r: Record<string, unknown>): ItemDef {
     rarity,
     slot: slotText as ItemSlot,
     description,
+    ...(armor ? { armor } : {}),
     ...(charges !== undefined ? { charges } : {}),
     ...(chargesReset !== undefined ? { chargesReset } : {}),
     ...(uses ? { uses } : {}),

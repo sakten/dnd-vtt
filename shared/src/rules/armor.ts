@@ -1,7 +1,7 @@
 import { abilityMod, statNumber, type AbilityKey } from '../domain/core';
 import type { CharacterSheet } from '../domain/sheet';
-import type { ItemArmorDef } from '../domain/items';
-import { effectiveAbilities, itemByKey } from './items';
+import type { ItemArmorDef, ItemDef } from '../domain/items';
+import { effectiveAbilities, findItemDef } from './items';
 
 /** Ручной AC: только при явном `acManual: true`; иначе — расчёт по правилам. */
 export function isManualAc(sheet: Pick<CharacterSheet, 'acManual'> | null | undefined): boolean {
@@ -10,8 +10,11 @@ export function isManualAc(sheet: Pick<CharacterSheet, 'acManual'> | null | unde
 
 type AcSheet = Pick<CharacterSheet, 'abilities' | 'inventory'> & Partial<Pick<CharacterSheet, 'ac' | 'acManual'>>;
 
-/** Надетые доспех (тело) и щит (левая рука) — паспорта из каталога. */
-export function equippedArmor(sheet: Pick<CharacterSheet, 'inventory'>): {
+/** Надетые доспех (тело) и щит (левая рука) — паспорта из каталога и кастомов комнаты. */
+export function equippedArmor(
+  sheet: Pick<CharacterSheet, 'inventory'>,
+  customItems?: readonly ItemDef[] | null
+): {
   armor?: ItemArmorDef;
   shield?: ItemArmorDef;
 } {
@@ -19,7 +22,7 @@ export function equippedArmor(sheet: Pick<CharacterSheet, 'inventory'>): {
   let shield: ItemArmorDef | undefined;
   for (const item of sheet.inventory ?? []) {
     if (!item.equipped) continue;
-    const def = itemByKey(item.key);
+    const def = findItemDef(item.key, customItems);
     const pass = def?.armor;
     if (!pass) continue;
     if (pass.category === 'shield') {
@@ -39,12 +42,13 @@ export function equippedArmor(sheet: Pick<CharacterSheet, 'inventory'>): {
  */
 export function sheetBaseAc(
   sheet: AcSheet & { ac: string },
-  abilities?: Partial<Record<AbilityKey, number>>
+  abilities?: Partial<Record<AbilityKey, number>>,
+  customItems?: readonly ItemDef[] | null
 ): number {
   if (sheet.acManual === true) return statNumber(sheet.ac);
   const abil = abilities ?? effectiveAbilities(sheet as Pick<CharacterSheet, 'abilities' | 'inventory'>);
   const dexMod = abilityMod(abil.dex ?? 10);
-  const { armor, shield } = equippedArmor(sheet);
+  const { armor, shield } = equippedArmor(sheet, customItems);
   let base: number;
   if (armor) {
     const dex =

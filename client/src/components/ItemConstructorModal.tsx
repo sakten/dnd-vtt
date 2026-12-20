@@ -7,6 +7,7 @@ import { spellDisplayName } from '../i18n/names';
 import { artifactSlotLabel } from '../lib/artifactDescription';
 import {
   ARTIFACT_ABILITIES,
+  ARTIFACT_ARMOR_CATEGORIES,
   ARTIFACT_DAMAGE_TYPES,
   ARTIFACT_MODIFIER_TARGETS,
   ARTIFACT_RARITIES,
@@ -25,6 +26,7 @@ import {
   nextArtifactReactionId,
   validateArtifactDraft,
   type ArtifactActionDraft,
+  type ArtifactArmorCategory,
   type ArtifactDraft,
   type ArtifactModifierDraft,
   type ArtifactReactionDraft,
@@ -137,6 +139,11 @@ export default function ItemConstructorModal({ initial, onClose }: Props) {
   );
   const [rarity, setRarity] = useState<ItemRarity>(initial?.rarity ?? 'uncommon');
   const [artifactSlot, setArtifactSlot] = useState(initialArtifact.slot);
+  const [artifactArmorCategory, setArtifactArmorCategory] = useState(initialArtifact.armorCategory);
+  const [artifactArmorBaseAc, setArtifactArmorBaseAc] = useState(initialArtifact.armorBaseAc);
+  const [artifactArmorDexMax, setArtifactArmorDexMax] = useState(initialArtifact.armorDexMax);
+  const [artifactArmorStealth, setArtifactArmorStealth] = useState(initialArtifact.armorStealthDisadvantage);
+  const [artifactShieldBaseAc, setArtifactShieldBaseAc] = useState(initialArtifact.shieldBaseAc);
   const [artifactCharges, setArtifactCharges] = useState(initialArtifact.charges);
   const [artifactChargesReset, setArtifactChargesReset] = useState(initialArtifact.chargesReset);
   const [artifactModifiers, setArtifactModifiers] = useState<ArtifactModifierDraft[]>(initialArtifact.modifiers);
@@ -230,6 +237,11 @@ export default function ItemConstructorModal({ initial, onClose }: Props) {
     description,
     rarity,
     slot: artifactSlot,
+    armorCategory: artifactArmorCategory,
+    armorBaseAc: artifactArmorBaseAc,
+    armorDexMax: artifactArmorDexMax,
+    armorStealthDisadvantage: artifactArmorStealth,
+    shieldBaseAc: artifactShieldBaseAc,
     charges: artifactCharges,
     chargesReset: artifactChargesReset,
     modifiers: artifactModifiers,
@@ -359,6 +371,75 @@ export default function ItemConstructorModal({ initial, onClose }: Props) {
               </>
             )}
           </div>
+
+          {kind === 'artifact' && artifactSlot === 'armor' && (
+            <>
+              <div className="field-row">
+                <Field label={t('ui.artifact.armorCategory')}>
+                  <select
+                    data-testid="artifact-armor-category"
+                    value={artifactArmorCategory}
+                    onChange={(e) => setArtifactArmorCategory(e.target.value as ArtifactArmorCategory)}
+                  >
+                    {ARTIFACT_ARMOR_CATEGORIES.map((category) => (
+                      <option key={category} value={category}>
+                        {t(`ui.artifact.armorCategory.${category}` as MessageKey)}
+                      </option>
+                    ))}
+                  </select>
+                </Field>
+                <Field label={t('ui.artifact.armorBaseAc')}>
+                  <input
+                    type="number"
+                    min={1}
+                    max={30}
+                    value={artifactArmorBaseAc}
+                    data-testid="artifact-armor-base-ac"
+                    onChange={(e) =>
+                      setArtifactArmorBaseAc(Math.min(30, Math.max(1, Math.round(Number(e.target.value) || 1))))
+                    }
+                  />
+                </Field>
+                {artifactArmorCategory === 'medium' && (
+                  <Field label={t('ui.artifact.armorDexMax')}>
+                    <input
+                      type="number"
+                      min={0}
+                      max={10}
+                      value={artifactArmorDexMax}
+                      data-testid="artifact-armor-dex-max"
+                      onChange={(e) =>
+                        setArtifactArmorDexMax(Math.min(10, Math.max(0, Math.round(Number(e.target.value) || 0))))
+                      }
+                    />
+                  </Field>
+                )}
+              </div>
+              <CheckboxRow
+                className="inline"
+                checked={artifactArmorStealth}
+                onChange={setArtifactArmorStealth}
+              >
+                {t('ui.artifact.armorStealth')}
+              </CheckboxRow>
+            </>
+          )}
+          {kind === 'artifact' && artifactSlot === 'shield' && (
+            <div className="field-row">
+              <Field label={t('ui.artifact.shieldBaseAc')}>
+                <input
+                  type="number"
+                  min={1}
+                  max={30}
+                  value={artifactShieldBaseAc}
+                  data-testid="artifact-shield-base-ac"
+                  onChange={(e) =>
+                    setArtifactShieldBaseAc(Math.min(30, Math.max(1, Math.round(Number(e.target.value) || 1))))
+                  }
+                />
+              </Field>
+            </div>
+          )}
 
           {kind === 'artifact' && (
             <div className="field-row">
@@ -1050,6 +1131,20 @@ export default function ItemConstructorModal({ initial, onClose }: Props) {
           </div>
           {kind === 'artifact' ? (
             <ul className="artifact-preview-list">
+              {artifactSlot === 'armor' && (
+                <li data-testid="artifact-preview-armor">
+                  {t(`ui.artifact.armorCategory.${artifactArmorCategory}` as MessageKey)} · AC {artifactArmorBaseAc}
+                  {artifactArmorCategory === 'medium'
+                    ? ` · ${t('ui.artifact.armorDexMax')} ${artifactArmorDexMax}`
+                    : ''}
+                  {artifactArmorStealth ? ` · ${t('ui.artifact.armorStealth')}` : ''}
+                </li>
+              )}
+              {artifactSlot === 'shield' && (
+                <li data-testid="artifact-preview-armor">
+                  {t('ui.artifact.desc.armor.shield', { bonus: artifactShieldBaseAc })}
+                </li>
+              )}
               {artifactCharges > 0 && (
                 <li data-testid="artifact-preview-charges">
                   {t('ui.artifact.charges')}: {artifactCharges} ·{' '}

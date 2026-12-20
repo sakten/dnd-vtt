@@ -187,7 +187,7 @@ export function actorStats(room: Room, token: Token): ActorStats {
     controllerId,
     name: sheet.name.trim() || token.name,
     abilities: sheetAbilities,
-    ac: sheetBaseAc(sheet, sheetAbilities),
+    ac: sheetBaseAc(sheet, sheetAbilities, room.customItems),
     speed: sheet.speed ?? DEFAULT_SPEED,
     senses,
     attacks: sheet.attacks ?? [],

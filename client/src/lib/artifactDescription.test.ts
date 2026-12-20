@@ -76,6 +76,40 @@ describe('авто-описание кастомного предмета', () =
     ]);
   });
 
+  it('доспех и щит: строки паспорта armor (RU/EN)', () => {
+    setLocale('ru');
+    const armor = sample({
+      key: 'CUSTOM:Панцирь',
+      name: 'Панцирь',
+      slot: 'armor',
+      mechanics: {},
+      armor: { category: 'medium', baseAc: 15, dexMax: 2, stealthDisadvantage: true },
+    });
+    expect(artifactGeneratedDescription(armor).split('\n')).toEqual([
+      'Панцирь',
+      'Редкость: редкий',
+      `Слот: ${artifactSlotLabel('armor')}`,
+      '',
+      'Средний доспех: AC 15 + Ловкость (не выше 2)',
+      'Помеха проверкам Ловкости (Скрытность).',
+    ]);
+    setLocale('en');
+    const shield = sample({
+      key: 'CUSTOM:Shield',
+      name: 'Shield',
+      slot: 'shield',
+      mechanics: {},
+      armor: { category: 'shield', baseAc: 3 },
+    });
+    expect(artifactGeneratedDescription(shield).split('\n')).toEqual([
+      'Shield',
+      'Rarity: rare',
+      `Slot: ${artifactSlotLabel('shield')}`,
+      '',
+      'Shield: +3 AC',
+    ]);
+  });
+
   it('EN: шапка и строки с фильтрами', () => {
     setLocale('en');
     const item = sample({ key: 'CUSTOM:Ring', name: 'Ring' });
