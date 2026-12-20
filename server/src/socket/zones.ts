@@ -157,7 +157,7 @@ function applyZonePayload(
     }
     if (payload.damage) {
       const roll = rollDice(payload.damage.dice);
-      const dealt = applyDamage(ctx, {
+      applyDamage(ctx, {
         target,
         mapId,
         amount: roll.total,
@@ -169,12 +169,14 @@ function applyZonePayload(
         author: zone.name,
         kind: 'damage',
         params: { subject: `${zone.name} · ${target.name}`, damageType },
+        onResolved: (resolved) => {
+          // Guardian of Faith: счётчик фактически нанесённого урона (60 — исчезает).
+          if (zone.dealtLimit != null) {
+            zone.dealtTotal = (zone.dealtTotal ?? 0) + resolved.amount;
+          }
+        },
       });
-      // Guardian of Faith: счётчик фактически нанесённого урона (60 — исчезает).
-      if (zone.dealtLimit != null) {
-        zone.dealtTotal = (zone.dealtTotal ?? 0) + dealt.amount;
-        changed = true;
-      }
+      if (zone.dealtLimit != null) changed = true;
     }
     for (const effectDef of payload.effects ?? []) {
       applyEffectTo(ctx, room, {

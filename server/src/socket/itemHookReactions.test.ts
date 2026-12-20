@@ -6,6 +6,7 @@ import { makeCombatRoom as makeRoom, makeResources, makeToken } from '../test/fi
 import { combatOf } from '../test/handlers';
 import { pendingOffers, registerReactionHandlers } from './reactions';
 import { resolveWeaponAttackWithReactions } from './reactions/attack';
+import { applyDamage } from './damage';
 import { registerSheetHandlers } from './sheet';
 
 const longsword: AttackEntry = {
@@ -332,6 +333,280 @@ describe('реакции предметов: хуки попадания (hitByA
 
     expect(second.attacker.hpCurrent).toBeLessThan(50);
     expect(combatOf(second.room).turns.e2!.reactionUsed).toBe(true);
+  });
+
+  it('damaged: снижение урона формулой и фильтр по типу урона (до нуля)', () => {
+    const formula = customItem([
+      {
+        id: 'soften',
+        name: 'Смягчение',
+        hook: { kind: 'damaged' },
+        effect: { kind: 'reduceDamage', value: 5 },
+      },
+    ]);
+    const first = setupSolo(formula);
+    applyDamage(first.dm.ctx, {
+      target: first.victim,
+      mapId: 'm1',
+      amount: 10,
+      damageType: 'slashing',
+      attacker: first.attacker,
+      author: 'A',
+      kind: 'damage',
+    });
+    const offer = reactionOffer('item:reaction:ring:soften')!;
+    expect(offer).toBeDefined();
+    first.p1.invoke('reaction:respond', { id: offer.id, optionId: 'item:reaction:ring:soften' });
+    expect(first.room.resources.p1!.hp.current).toBe(45);
+    expect(combatOf(first.room).turns.e2!.reactionUsed).toBe(true);
+
+    const zero = customItem([
+      {
+        id: 'fireward',
+        name: 'Защита от огня',
+        hook: { kind: 'damaged' },
+        effect: { kind: 'reduceDamage', zero: true, damageType: 'fire' },
+      },
+    ]);
+    const second = setupSolo(zero);
+    applyDamage(second.dm.ctx, {
+      target: second.victim,
+      mapId: 'm1',
+      amount: 10,
+      damageType: 'slashing',
+      attacker: second.attacker,
+      author: 'A',
+      kind: 'damage',
+    });
+    expect(reactionOffer('item:reaction:ring:fireward')).toBeUndefined();
+    expect(second.room.resources.p1!.hp.current).toBe(40);
+    applyDamage(second.dm.ctx, {
+      target: second.victim,
+      mapId: 'm1',
+      amount: 10,
+      damageType: 'fire',
+      attacker: second.attacker,
+      author: 'A',
+      kind: 'damage',
+    });
+    const fireOffer = reactionOffer('item:reaction:ring:fireward')!;
+    expect(fireOffer).toBeDefined();
+    second.p1.invoke('reaction:respond', { id: fireOffer.id, optionId: 'item:reaction:ring:fireward' });
+    expect(second.room.resources.p1!.hp.current).toBe(40);
+  });
+
+  it('damaged: сопротивление/иммунитет с длительностью, эффект на себя, ответ и контратака', () => {
+    const resist = customItem([
+      {
+        id: 'ward',
+        name: 'Защита от огня',
+        hook: { kind: 'damaged' },
+        effect: { kind: 'resistDamage', mode: 'immunity', damageType: 'fire', duration: { type: 'rounds', rounds: 1 } },
+      },
+    ]);
+    const first = setupSolo(resist);
+    const rand = seqRandom([0.5, 0.5]);
+    applyDamage(first.dm.ctx, {
+      target: first.victim,
+      mapId: 'm1',
+      amount: 10,
+      damageType: 'fire',
+      attacker: first.attacker,
+      author: 'A',
+      kind: 'damage',
+    });
+    const offer = reactionOffer('item:reaction:ring:ward')!;
+    first.p1.invoke('reaction:respond', { id: offer.id, optionId: 'item:reaction:ring:ward' });
+    rand.mockRestore();
+    expect(first.room.resources.p1!.hp.current).toBe(50);
+    const effect = first.victim.effects.find((e) => e.sourceKey === 'item-reaction:ring:ward:resist');
+    expect(effect?.duration).toEqual({ type: 'rounds', rounds: 1 });
+    expect(
+      effect?.modifiers.some(
+        (mod) => mod.target === 'damage' && mod.mode === 'immunity' && mod.filter?.damageType === 'fire'
+      )
+    ).toBe(true);
+
+    const response = customItem([
+      {
+        id: 'spite',
+        name: 'Возмездие',
+        hook: { kind: 'damaged' },
+        effect: { kind: 'attackResponse', damage: { dice: '1d6', damageType: 'fire' } },
+      },
+    ]);
+    const second = setupSolo(response, { attacks: [longsword] });
+    const rand2 = seqRandom([0.5]);
+    applyDamage(second.dm.ctx, {
+      target: second.victim,
+      mapId: 'm1',
+      amount: 10,
+      damageType: 'slashing',
+      attacker: second.attacker,
+      author: 'A',
+      kind: 'damage',
+    });
+    const responseOffer = reactionOffer('item:reaction:ring:spite')!;
+    second.p1.invoke('reaction:respond', { id: responseOffer.id, optionId: 'item:reaction:ring:spite' });
+    rand2.mockRestore();
+    expect(second.attacker.hpCurrent).toBe(46);
+    expect(second.room.resources.p1!.hp.current).toBe(40);
+
+    const counter = customItem([
+      {
+        id: 'riposte',
+        name: 'Контратака',
+        hook: { kind: 'damaged' },
+        effect: { kind: 'counterAttack' },
+      },
+    ]);
+    const third = setupSolo(counter, { attacks: [longsword] });
+    const rand3 = seqRandom([0.75, 0.5]);
+    applyDamage(third.dm.ctx, {
+      target: third.victim,
+      mapId: 'm1',
+      amount: 10,
+      damageType: 'slashing',
+      attacker: third.attacker,
+      author: 'A',
+      kind: 'damage',
+    });
+    const counterOffer = reactionOffer('item:reaction:ring:riposte')!;
+    third.p1.invoke('reaction:respond', { id: counterOffer.id, optionId: 'item:reaction:ring:riposte' });
+    rand3.mockRestore();
+    expect(third.attacker.hpCurrent).toBeLessThan(50);
+  });
+
+  it('allyDamaged: принять урон на себя, временные HP и эффект на союзника', () => {
+    const take = customItem([
+      {
+        id: 'shield',
+        name: 'Щит',
+        hook: { kind: 'allyDamaged', radiusFeet: 5 },
+        effect: { kind: 'takeDamage' },
+      },
+    ]);
+    const first = setupAlly(take);
+    applyDamage(first.dm.ctx, {
+      target: first.ally,
+      mapId: 'm1',
+      amount: 10,
+      damageType: 'slashing',
+      attacker: first.attacker,
+      author: 'A',
+      kind: 'damage',
+    });
+    const offer = reactionOffer('item:reaction:ring:shield')!;
+    expect(offer).toBeDefined();
+    expect(offer.tokenId).toBe(first.bearer.id);
+    first.p2.invoke('reaction:respond', { id: offer.id, optionId: 'item:reaction:ring:shield' });
+    expect(first.ally.hpCurrent).toBe(50);
+    expect(first.room.resources.p2!.hp.current).toBe(40);
+    expect(combatOf(first.room).turns.e3!.reactionUsed).toBe(true);
+
+    const temp = customItem([
+      {
+        id: 'ward',
+        name: 'Оберег',
+        hook: { kind: 'allyDamaged', radiusFeet: 5 },
+        effect: { kind: 'tempHp', amount: 7 },
+      },
+    ]);
+    const second = setupAlly(temp);
+    applyDamage(second.dm.ctx, {
+      target: second.ally,
+      mapId: 'm1',
+      amount: 5,
+      damageType: 'slashing',
+      attacker: second.attacker,
+      author: 'A',
+      kind: 'damage',
+    });
+    const tempOffer = reactionOffer('item:reaction:ring:ward')!;
+    second.p2.invoke('reaction:respond', { id: tempOffer.id, optionId: 'item:reaction:ring:ward' });
+    expect(second.ally.hpTemp).toBe(2);
+    expect(second.ally.hpCurrent).toBe(50);
+
+    const effectItem = customItem([
+      {
+        id: 'veil',
+        name: 'Покров',
+        hook: { kind: 'allyDamaged', radiusFeet: 5 },
+        effect: { kind: 'applyEffect', conditions: ['invisible'], duration: { type: 'rounds', rounds: 1 } },
+      },
+    ]);
+    const third = setupAlly(effectItem);
+    applyDamage(third.dm.ctx, {
+      target: third.ally,
+      mapId: 'm1',
+      amount: 5,
+      damageType: 'slashing',
+      attacker: third.attacker,
+      author: 'A',
+      kind: 'damage',
+    });
+    const veilOffer = reactionOffer('item:reaction:ring:veil')!;
+    third.p2.invoke('reaction:respond', { id: veilOffer.id, optionId: 'item:reaction:ring:veil' });
+    expect(third.ally.effects.some((e) => e.sourceKey === 'item-reaction:ring:veil')).toBe(true);
+    expect(third.ally.effects.find((e) => e.sourceKey === 'item-reaction:ring:veil')?.conditions).toContain('invisible');
+  });
+
+  it('critReceived: погасить критический удар и защита от урона крита', () => {
+    const negate = customItem([
+      {
+        id: 'negate',
+        name: 'Погасить крит',
+        hook: { kind: 'critReceived' },
+        effect: { kind: 'negateCrit' },
+      },
+    ]);
+    const first = setupSolo(negate);
+    // Нат. 20 — крит; после погашения урон обычный: 1d8+3 = 5+3 = 8.
+    const rand = seqRandom([0.99, 0.5, 0.5]);
+    first.attack();
+    const offer = reactionOffer('item:reaction:ring:negate')!;
+    expect(offer).toBeDefined();
+    first.p1.invoke('reaction:respond', { id: offer.id, optionId: 'item:reaction:ring:negate' });
+    rand.mockRestore();
+    expect(first.room.resources.p1!.hp.current).toBe(42);
+
+    const protection = customItem([
+      {
+        id: 'protect',
+        name: 'Защита от крита',
+        hook: { kind: 'critReceived' },
+        effect: {
+          kind: 'critProtection',
+          reduce: { halve: true },
+          resist: { mode: 'immunity', damageType: 'slashing', duration: { type: 'rounds', rounds: 1 } },
+        },
+      },
+    ]);
+    const second = setupSolo(protection);
+    const rand2 = seqRandom([0.99, 0.5, 0.5]);
+    second.attack();
+    const protectOffer = reactionOffer('item:reaction:ring:protect')!;
+    second.p1.invoke('reaction:respond', { id: protectOffer.id, optionId: 'item:reaction:ring:protect' });
+    rand2.mockRestore();
+    expect(second.room.resources.p1!.hp.current).toBe(50);
+    expect(second.victim.effects.some((e) => e.sourceKey === 'item-reaction:ring:protect:resist')).toBe(true);
+  });
+
+  it('critReceived: на обычном попадании не предлагается', () => {
+    const item = customItem([
+      {
+        id: 'negate',
+        name: 'Погасить крит',
+        hook: { kind: 'critReceived' },
+        effect: { kind: 'negateCrit' },
+      },
+    ]);
+    const { attack, room } = setupSolo(item);
+    const rand = seqRandom([0.5, 0.5]);
+    attack();
+    rand.mockRestore();
+    expect(reactionOffer('item:reaction:ring:negate')).toBeUndefined();
+    expect(room.resources.p1!.hp.current).toBe(42);
   });
 
   it('allyHitByAttack: эффект на союзника за своё использование (uses)', () => {

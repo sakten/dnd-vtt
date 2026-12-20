@@ -24,7 +24,7 @@ export function fallFromAltitude(ctx: ConnCtx, room: Room, mapId: string, token:
   token.altitude = 0;
   token.elevation = 0;
   const roll = rollDice('1d6');
-  const result = applyDamage(ctx, {
+  applyDamage(ctx, {
     target: token,
     mapId,
     amount: roll.total,
@@ -32,16 +32,19 @@ export function fallFromAltitude(ctx: ConnCtx, room: Room, mapId: string, token:
     roll,
     author: token.name,
     params: { subject: `${token.name} — падение`, damageType: 'bludgeoning' },
+    onResolved: (result) => {
+      if (!ctx.manager.findToken(room, mapId, token.id)) return;
+      ctx.systemMessage(room, {
+        code: 'system.movement.fell',
+        params: { name: token.name, damage: result.amount },
+      });
+    },
   });
   // Урон мог удалить призыв/токен с карты.
   if (!ctx.manager.findToken(room, mapId, token.id)) return;
   if (!hasCondition(token.conditions, 'prone')) {
     token.conditions.push({ key: 'prone', name: conditionName('prone'), rounds: null });
   }
-  ctx.systemMessage(room, {
-    code: 'system.movement.fell',
-    params: { name: token.name, damage: result.amount },
-  });
   ctx.emitChanged(room, [{ mapId, token }]);
 }
 

@@ -180,7 +180,7 @@ function applySecondary(
   const expr = [mod > 0 ? String(mod) : '', spec.dice ?? ''].filter(Boolean).join('+');
   if (!expr) return;
   const roll = rollDice(expr);
-  const result = applyDamage(ctx, {
+  applyDamage(ctx, {
     target: victim,
     mapId: input.mapId,
     amount: roll.total,
@@ -189,16 +189,18 @@ function applySecondary(
     roll,
     author: input.author,
     params: { subject: `${input.spell.name} · ${victim.name}`, damageType: spec.damageType },
+    onResolved: (result) => {
+      if (result.applied && result.amount > 0) {
+        ctx.systemMessage(room, {
+          code: 'automation.greenFlame',
+          params: {
+            name: input.caster.name,
+            target: victim.name,
+            amount: result.amount,
+            type: spec.damageType,
+          },
+        });
+      }
+    },
   });
-  if (result.applied && result.amount > 0) {
-    ctx.systemMessage(room, {
-      code: 'automation.greenFlame',
-      params: {
-        name: input.caster.name,
-        target: victim.name,
-        amount: result.amount,
-        type: spec.damageType,
-      },
-    });
-  }
 }

@@ -129,11 +129,22 @@ export const ARTIFACT_CONDITIONS: ConditionKey[] = CONDITION_KEYS.filter(
   (key) => key !== 'dead' && key !== 'custom' && key !== 'surrounded'
 );
 
-export const ARTIFACT_REACTION_HOOKS = ['hitByAttack', 'allyHitByAttack'] as const;
+export const ARTIFACT_REACTION_HOOKS = [
+  'hitByAttack',
+  'allyHitByAttack',
+  'damaged',
+  'allyDamaged',
+  'critReceived',
+] as const;
 export const ARTIFACT_REACTION_EFFECTS = [
   'acBonus',
   'reduceDamage',
+  'resistDamage',
   'takeHit',
+  'takeDamage',
+  'tempHp',
+  'negateCrit',
+  'critProtection',
   'attackResponse',
   'applyEffect',
   'counterAttack',
@@ -144,6 +155,9 @@ export const ARTIFACT_REACTION_EFFECTS_BY_HOOK: Record<
 > = {
   hitByAttack: ['acBonus', 'reduceDamage', 'attackResponse', 'applyEffect', 'counterAttack'],
   allyHitByAttack: ['acBonus', 'reduceDamage', 'takeHit', 'attackResponse', 'applyEffect', 'counterAttack'],
+  damaged: ['reduceDamage', 'resistDamage', 'attackResponse', 'applyEffect', 'counterAttack'],
+  allyDamaged: ['reduceDamage', 'resistDamage', 'takeDamage', 'attackResponse', 'applyEffect', 'counterAttack', 'tempHp'],
+  critReceived: ['negateCrit', 'critProtection', 'attackResponse', 'applyEffect', 'counterAttack'],
 };
 export const ARTIFACT_REACTION_MODIFIER_TARGETS: ModifierTarget[] = [
   'attack',
@@ -191,8 +205,18 @@ export interface ArtifactReactionDraft {
   useMax: number;
   useReset: ArtifactReset;
   acBonus: number;
-  reduceMode: 'formula' | 'half';
+  reduceMode: 'formula' | 'half' | 'zero';
   reduceValue: string;
+  reduceDamageType: string;
+  resistMode: 'resistance' | 'immunity';
+  resistDamageType: string;
+  critReduceEnabled: boolean;
+  critReduceMode: 'formula' | 'half' | 'zero';
+  critReduceValue: string;
+  critResistEnabled: boolean;
+  critResistMode: 'resistance' | 'immunity';
+  critResistDamageType: string;
+  tempHp: number;
   hasDamage: boolean;
   damageDice: string;
   damageType: string;
@@ -303,6 +327,16 @@ export function blankArtifactReaction(id: string): ArtifactReactionDraft {
     acBonus: 5,
     reduceMode: 'formula',
     reduceValue: '1d10',
+    reduceDamageType: '',
+    resistMode: 'resistance',
+    resistDamageType: '',
+    critReduceEnabled: true,
+    critReduceMode: 'formula',
+    critReduceValue: '1d10',
+    critResistEnabled: false,
+    critResistMode: 'resistance',
+    critResistDamageType: '',
+    tempHp: 10,
     hasDamage: false,
     damageDice: '1d6',
     damageType: 'fire',
@@ -492,11 +526,60 @@ function reactionEffectFromDraft(reaction: ArtifactReactionDraft): ItemReactionE
   switch (reaction.effectKind) {
     case 'acBonus':
       return { kind: 'acBonus', amount: Math.max(1, Math.round(reaction.acBonus)) };
-    case 'reduceDamage':
-      if (reaction.reduceMode === 'half') return { kind: 'reduceDamage', halve: true };
-      return { kind: 'reduceDamage', value: parseValue(reaction.reduceValue.trim()) };
+    case 'reduceDamage': {
+      const damageType = reaction.reduceDamageType.trim();
+      return {
+        kind: 'reduceDamage',
+        ...(reaction.reduceMode === 'half'
+          ? { halve: true }
+          : reaction.reduceMode === 'zero'
+            ? { zero: true }
+            : { value: parseValue(reaction.reduceValue.trim()) }),
+        ...(damageType ? { damageType } : {}),
+      };
+    }
+    case 'resistDamage': {
+      const damageType = reaction.resistDamageType.trim();
+      return {
+        kind: 'resistDamage',
+        mode: reaction.resistMode,
+        ...(damageType ? { damageType } : {}),
+        duration: effectDurationByKey(reaction.durationKey),
+      };
+    }
     case 'takeHit':
       return { kind: 'takeHit' };
+    case 'takeDamage':
+      return { kind: 'takeDamage' };
+    case 'tempHp':
+      return { kind: 'tempHp', amount: Math.max(1, Math.round(reaction.tempHp)) };
+    case 'negateCrit':
+      return { kind: 'negateCrit' };
+    case 'critProtection': {
+      const reduce = reaction.critReduceEnabled
+        ? {
+            ...(reaction.critReduceMode === 'half'
+              ? { halve: true }
+              : reaction.critReduceMode === 'zero'
+                ? { zero: true }
+                : { value: parseValue(reaction.critReduceValue.trim()) }),
+          }
+        : undefined;
+      const resist = reaction.critResistEnabled
+        ? {
+            mode: reaction.critResistMode,
+            ...(reaction.critResistDamageType.trim()
+              ? { damageType: reaction.critResistDamageType.trim() }
+              : {}),
+            duration: effectDurationByKey(reaction.durationKey),
+          }
+        : undefined;
+      return {
+        kind: 'critProtection',
+        ...(reduce ? { reduce } : {}),
+        ...(resist ? { resist } : {}),
+      };
+    }
     case 'counterAttack':
       return { kind: 'counterAttack' };
     case 'attackResponse': {
@@ -524,11 +607,17 @@ function reactionEffectFromDraft(reaction: ArtifactReactionDraft): ItemReactionE
   }
 }
 
+function reactionHookFromDraft(reaction: ArtifactReactionDraft): ItemReactionHook {
+  if (reaction.hook === 'allyHitByAttack' || reaction.hook === 'allyDamaged') {
+    return { kind: reaction.hook, radiusFeet: Math.max(1, Math.round(reaction.radiusFeet)) };
+  }
+  if (reaction.hook === 'damaged') return { kind: 'damaged' };
+  if (reaction.hook === 'critReceived') return { kind: 'critReceived' };
+  return { kind: 'hitByAttack' };
+}
+
 function reactionDraftToItem(reaction: ArtifactReactionDraft): ItemHookReactionDef {
-  const hook: ItemReactionHook =
-    reaction.hook === 'allyHitByAttack'
-      ? { kind: 'allyHitByAttack', radiusFeet: Math.max(1, Math.round(reaction.radiusFeet)) }
-      : { kind: 'hitByAttack' };
+  const hook: ItemReactionHook = reactionHookFromDraft(reaction);
   const out: ItemHookReactionDef = {
     id: reaction.id,
     name: reaction.name.trim(),
@@ -625,7 +714,10 @@ function reactionToDraft(
     ...base,
     name: reaction.name,
     hook: reaction.hook.kind,
-    radiusFeet: reaction.hook.kind === 'allyHitByAttack' ? reaction.hook.radiusFeet : base.radiusFeet,
+    radiusFeet:
+      reaction.hook.kind === 'allyHitByAttack' || reaction.hook.kind === 'allyDamaged'
+        ? reaction.hook.radiusFeet
+        : base.radiusFeet,
     effectKind: effect.kind,
     usage: reaction.use ? 'use' : (reaction.chargeCost ?? 0) > 0 ? 'charges' : 'none',
     chargeCost: reaction.chargeCost && reaction.chargeCost > 0 ? reaction.chargeCost : 1,
@@ -634,10 +726,33 @@ function reactionToDraft(
   };
   if (effect.kind === 'acBonus') out.acBonus = effect.amount;
   else if (effect.kind === 'reduceDamage') {
-    if (effect.halve) out.reduceMode = 'half';
+    if (effect.zero) out.reduceMode = 'zero';
+    else if (effect.halve) out.reduceMode = 'half';
     else {
       out.reduceMode = 'formula';
       out.reduceValue = effect.value === undefined ? '' : String(effect.value);
+    }
+    out.reduceDamageType = effect.damageType ?? '';
+  } else if (effect.kind === 'resistDamage') {
+    out.resistMode = effect.mode;
+    out.resistDamageType = effect.damageType ?? '';
+    out.durationKey = effectDurationKey(effect.duration);
+  } else if (effect.kind === 'tempHp') out.tempHp = effect.amount;
+  else if (effect.kind === 'critProtection') {
+    out.critReduceEnabled = !!effect.reduce;
+    if (effect.reduce) {
+      if (effect.reduce.zero) out.critReduceMode = 'zero';
+      else if (effect.reduce.halve) out.critReduceMode = 'half';
+      else {
+        out.critReduceMode = 'formula';
+        out.critReduceValue = effect.reduce.value === undefined ? '' : String(effect.reduce.value);
+      }
+    }
+    out.critResistEnabled = !!effect.resist;
+    if (effect.resist) {
+      out.critResistMode = effect.resist.mode;
+      out.critResistDamageType = effect.resist.damageType ?? '';
+      out.durationKey = effectDurationKey(effect.resist.duration);
     }
   } else if (effect.kind === 'attackResponse' || effect.kind === 'applyEffect') {
     out.conditions = [...(effect.conditions ?? [])];
@@ -760,7 +875,12 @@ function validateReactionDraft(draft: ArtifactDraft, reaction: ArtifactReactionD
   if (!/^[a-z0-9_-]{1,30}$/i.test(reaction.id)) return false;
   if (!reaction.name.trim() || reaction.name.trim().length > 40) return false;
   if (!ARTIFACT_REACTION_HOOKS.includes(reaction.hook)) return false;
-  if (reaction.hook === 'allyHitByAttack' && !isIntBetween(reaction.radiusFeet, 5, 300)) return false;
+  if (
+    (reaction.hook === 'allyHitByAttack' || reaction.hook === 'allyDamaged') &&
+    !isIntBetween(reaction.radiusFeet, 5, 300)
+  ) {
+    return false;
+  }
   if (!ARTIFACT_REACTION_EFFECTS_BY_HOOK[reaction.hook].includes(reaction.effectKind)) return false;
   if (!ARTIFACT_ACTION_USAGES.includes(reaction.usage)) return false;
   if (reaction.usage === 'charges') {
@@ -775,8 +895,9 @@ function validateReactionDraft(draft: ArtifactDraft, reaction: ArtifactReactionD
   switch (reaction.effectKind) {
     case 'acBonus':
       return isIntBetween(reaction.acBonus, 1, 30);
-    case 'reduceDamage':
-      if (reaction.reduceMode === 'half') return true;
+    case 'reduceDamage': {
+      if (reaction.reduceDamageType && !ARTIFACT_DAMAGE_TYPES.includes(reaction.reduceDamageType)) return false;
+      if (reaction.reduceMode === 'zero' || reaction.reduceMode === 'half') return true;
       if (reaction.reduceMode !== 'formula') return false;
       if (!reaction.reduceValue.trim()) return false;
       if (/^[+-]?\d+$/.test(reaction.reduceValue.trim())) return true;
@@ -786,9 +907,42 @@ function validateReactionDraft(draft: ArtifactDraft, reaction: ArtifactReactionD
       } catch {
         return false;
       }
+    }
+    case 'resistDamage':
+      if (reaction.resistMode !== 'resistance' && reaction.resistMode !== 'immunity') return false;
+      return !reaction.resistDamageType || ARTIFACT_DAMAGE_TYPES.includes(reaction.resistDamageType);
     case 'takeHit':
+    case 'takeDamage':
+    case 'negateCrit':
     case 'counterAttack':
       return true;
+    case 'tempHp':
+      return isIntBetween(reaction.tempHp, 1, 999);
+    case 'critProtection': {
+      if (!reaction.critReduceEnabled && !reaction.critResistEnabled) return false;
+      if (reaction.critReduceEnabled) {
+        if (reaction.critReduceMode === 'formula') {
+          const raw = reaction.critReduceValue.trim();
+          if (!raw) return false;
+          if (!/^[+-]?\d+$/.test(raw)) {
+            try {
+              parseDiceExpression(raw);
+            } catch {
+              return false;
+            }
+          }
+        } else if (reaction.critReduceMode !== 'half' && reaction.critReduceMode !== 'zero') {
+          return false;
+        }
+      }
+      if (reaction.critResistEnabled) {
+        if (reaction.critResistMode !== 'resistance' && reaction.critResistMode !== 'immunity') return false;
+        if (reaction.critResistDamageType && !ARTIFACT_DAMAGE_TYPES.includes(reaction.critResistDamageType)) {
+          return false;
+        }
+      }
+      return true;
+    }
     case 'attackResponse': {
       if (!reaction.hasDamage && reaction.conditions.length === 0 && reaction.modifiers.length === 0) {
         return false;

@@ -242,7 +242,7 @@ export default function ArtifactReactionEditor({ reaction, index, chargesMax, on
             ))}
           </select>
         </Field>
-        {reaction.hook === 'allyHitByAttack' && (
+        {(reaction.hook === 'allyHitByAttack' || reaction.hook === 'allyDamaged') && (
           <Field label={t('ui.artifact.reactionRadius')}>
             <input
               type="number"
@@ -359,6 +359,7 @@ export default function ArtifactReactionEditor({ reaction, index, chargesMax, on
             >
               <option value="formula">{t('ui.artifact.reactionReduceFormula')}</option>
               <option value="half">{t('ui.artifact.reactionReduceHalf')}</option>
+              <option value="zero">{t('ui.artifact.reactionReduceZero')}</option>
             </select>
           </Field>
           {reaction.reduceMode === 'formula' && (
@@ -372,7 +373,157 @@ export default function ArtifactReactionEditor({ reaction, index, chargesMax, on
               />
             </Field>
           )}
+          <Field label={t('ui.artifact.reactionReduceDamageType')}>
+            <select
+              data-testid="artifact-reaction-reduce-damage-type"
+              aria-label={t('ui.artifact.reactionReduceDamageType')}
+              value={reaction.reduceDamageType}
+              onChange={(e) => onChange({ reduceDamageType: e.target.value })}
+            >
+              <option value="">{t('ui.artifact.reactionAllDamage')}</option>
+              {ARTIFACT_DAMAGE_TYPES.map((type) => (
+                <option key={type} value={type}>
+                  {damageLabel(type)}
+                </option>
+              ))}
+            </select>
+          </Field>
         </div>
+      )}
+
+      {reaction.effectKind === 'resistDamage' && (
+        <>
+          <div className="field-row">
+            <Field label={t('ui.artifact.reactionResistMode')}>
+              <select
+                data-testid="artifact-reaction-resist-mode"
+                aria-label={t('ui.artifact.reactionResistMode')}
+                value={reaction.resistMode}
+                onChange={(e) => onChange({ resistMode: e.target.value as ArtifactReactionDraft['resistMode'] })}
+              >
+                <option value="resistance">{t('ui.artifact.reactionResist.resistance')}</option>
+                <option value="immunity">{t('ui.artifact.reactionResist.immunity')}</option>
+              </select>
+            </Field>
+            <Field label={t('ui.artifact.reactionResistDamageType')}>
+              <select
+                data-testid="artifact-reaction-resist-damage-type"
+                aria-label={t('ui.artifact.reactionResistDamageType')}
+                value={reaction.resistDamageType}
+                onChange={(e) => onChange({ resistDamageType: e.target.value })}
+              >
+                <option value="">{t('ui.artifact.reactionAllDamage')}</option>
+                {ARTIFACT_DAMAGE_TYPES.map((type) => (
+                  <option key={type} value={type}>
+                    {damageLabel(type)}
+                  </option>
+                ))}
+              </select>
+            </Field>
+          </div>
+          {durationEditor}
+        </>
+      )}
+
+      {reaction.effectKind === 'tempHp' && (
+        <div className="field-row">
+          <Field label={t('ui.artifact.reactionTempHp')}>
+            <input
+              type="number"
+              min={1}
+              max={999}
+              value={reaction.tempHp}
+              data-testid="artifact-reaction-temp-hp"
+              aria-label={t('ui.artifact.reactionTempHp')}
+              onChange={(e) => onChange({ tempHp: clampInt(e.target.value, 1, 999, 1) })}
+            />
+          </Field>
+        </div>
+      )}
+
+      {reaction.effectKind === 'critProtection' && (
+        <>
+          <div className="field-row">
+            <CheckboxRow
+              className="inline"
+              checked={reaction.critReduceEnabled}
+              onChange={(critReduceEnabled) => onChange({ critReduceEnabled })}
+            >
+              {t('ui.artifact.reactionCritReduce')}
+            </CheckboxRow>
+            <CheckboxRow
+              className="inline"
+              checked={reaction.critResistEnabled}
+              onChange={(critResistEnabled) => onChange({ critResistEnabled })}
+            >
+              {t('ui.artifact.reactionCritResist')}
+            </CheckboxRow>
+          </div>
+          {reaction.critReduceEnabled && (
+            <div className="field-row">
+              <Field label={t('ui.artifact.reactionReduceMode')}>
+                <select
+                  data-testid="artifact-reaction-crit-reduce-mode"
+                  aria-label={t('ui.artifact.reactionReduceMode')}
+                  value={reaction.critReduceMode}
+                  onChange={(e) =>
+                    onChange({ critReduceMode: e.target.value as ArtifactReactionDraft['critReduceMode'] })
+                  }
+                >
+                  <option value="formula">{t('ui.artifact.reactionReduceFormula')}</option>
+                  <option value="half">{t('ui.artifact.reactionReduceHalf')}</option>
+                  <option value="zero">{t('ui.artifact.reactionReduceZero')}</option>
+                </select>
+              </Field>
+              {reaction.critReduceMode === 'formula' && (
+                <Field label={t('ui.artifact.reactionReduceValue')}>
+                  <input
+                    value={reaction.critReduceValue}
+                    placeholder="1d10+2"
+                    data-testid="artifact-reaction-crit-reduce-value"
+                    aria-label={t('ui.artifact.reactionReduceValue')}
+                    onChange={(e) => onChange({ critReduceValue: e.target.value })}
+                  />
+                </Field>
+              )}
+            </div>
+          )}
+          {reaction.critResistEnabled && (
+            <>
+              <div className="field-row">
+                <Field label={t('ui.artifact.reactionResistMode')}>
+                  <select
+                    data-testid="artifact-reaction-crit-resist-mode"
+                    aria-label={t('ui.artifact.reactionResistMode')}
+                    value={reaction.critResistMode}
+                    onChange={(e) =>
+                      onChange({ critResistMode: e.target.value as ArtifactReactionDraft['critResistMode'] })
+                    }
+                  >
+                    <option value="resistance">{t('ui.artifact.reactionResist.resistance')}</option>
+                    <option value="immunity">{t('ui.artifact.reactionResist.immunity')}</option>
+                  </select>
+                </Field>
+                <Field label={t('ui.artifact.reactionResistDamageType')}>
+                  <select
+                    data-testid="artifact-reaction-crit-resist-damage-type"
+                    aria-label={t('ui.artifact.reactionResistDamageType')}
+                    value={reaction.critResistDamageType}
+                    onChange={(e) => onChange({ critResistDamageType: e.target.value })}
+                  >
+                    <option value="">{t('ui.artifact.reactionAllDamage')}</option>
+                    {ARTIFACT_DAMAGE_TYPES.map((type) => (
+                      <option key={type} value={type}>
+                        {damageLabel(type)}
+                      </option>
+                    ))}
+                  </select>
+                </Field>
+              </div>
+              {durationEditor}
+            </>
+          )}
+        </>
       )}
 
       {reaction.effectKind === 'attackResponse' && (

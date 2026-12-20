@@ -438,6 +438,104 @@ describe('конструктор кастомных предметов', () => {
     expect(draftToItem(back)).toEqual(item);
   });
 
+  it('реакции: хуки урона и крита, защита/сопротивление/временные HP, roundtrip', () => {
+    const draft = blankArtifactDraft();
+    draft.name = 'Щит стихий';
+    draft.slot = 'shield';
+    draft.reactions = [
+      {
+        ...blankArtifactReaction('reaction-1'),
+        name: 'Пламя',
+        hook: 'damaged',
+        effectKind: 'reduceDamage',
+        reduceMode: 'zero',
+        reduceDamageType: 'fire',
+      },
+      {
+        ...blankArtifactReaction('reaction-2'),
+        name: 'Мороз',
+        hook: 'damaged',
+        effectKind: 'resistDamage',
+        resistMode: 'immunity',
+        resistDamageType: 'cold',
+        durationKey: 'minute',
+      },
+      {
+        ...blankArtifactReaction('reaction-3'),
+        name: 'Щит',
+        hook: 'allyDamaged',
+        radiusFeet: 10,
+        effectKind: 'takeDamage',
+      },
+      {
+        ...blankArtifactReaction('reaction-4'),
+        name: 'Оберег',
+        hook: 'allyDamaged',
+        radiusFeet: 10,
+        effectKind: 'tempHp',
+        tempHp: 7,
+      },
+      {
+        ...blankArtifactReaction('reaction-5'),
+        name: 'Стойкость',
+        hook: 'critReceived',
+        effectKind: 'negateCrit',
+      },
+      {
+        ...blankArtifactReaction('reaction-6'),
+        name: 'Панцирь',
+        hook: 'critReceived',
+        effectKind: 'critProtection',
+        critReduceEnabled: true,
+        critReduceMode: 'half',
+        critResistEnabled: true,
+        critResistMode: 'resistance',
+        critResistDamageType: 'slashing',
+        durationKey: 'turnTarget',
+      },
+    ];
+    expect(validateArtifactDraft(draft)).toBeNull();
+    const item = draftToItem(draft);
+    expect(item.mechanics.reactions).toEqual([
+      { id: 'reaction-1', name: 'Пламя', hook: { kind: 'damaged' }, effect: { kind: 'reduceDamage', zero: true, damageType: 'fire' } },
+      {
+        id: 'reaction-2',
+        name: 'Мороз',
+        hook: { kind: 'damaged' },
+        effect: { kind: 'resistDamage', mode: 'immunity', damageType: 'cold', duration: { type: 'rounds', rounds: 10 } },
+      },
+      { id: 'reaction-3', name: 'Щит', hook: { kind: 'allyDamaged', radiusFeet: 10 }, effect: { kind: 'takeDamage' } },
+      { id: 'reaction-4', name: 'Оберег', hook: { kind: 'allyDamaged', radiusFeet: 10 }, effect: { kind: 'tempHp', amount: 7 } },
+      { id: 'reaction-5', name: 'Стойкость', hook: { kind: 'critReceived' }, effect: { kind: 'negateCrit' } },
+      {
+        id: 'reaction-6',
+        name: 'Панцирь',
+        hook: { kind: 'critReceived' },
+        effect: {
+          kind: 'critProtection',
+          reduce: { halve: true },
+          resist: { mode: 'resistance', damageType: 'slashing', duration: { type: 'endOfTurn', of: 'target' } },
+        },
+      },
+    ]);
+    const back = itemToDraft(item);
+    expect(back.reactions[0]).toMatchObject({ hook: 'damaged', effectKind: 'reduceDamage', reduceMode: 'zero', reduceDamageType: 'fire' });
+    expect(back.reactions[1]).toMatchObject({ hook: 'damaged', effectKind: 'resistDamage', resistMode: 'immunity', durationKey: 'minute' });
+    expect(back.reactions[2]).toMatchObject({ hook: 'allyDamaged', radiusFeet: 10, effectKind: 'takeDamage' });
+    expect(back.reactions[3]).toMatchObject({ hook: 'allyDamaged', radiusFeet: 10, effectKind: 'tempHp', tempHp: 7 });
+    expect(back.reactions[4]).toMatchObject({ hook: 'critReceived', effectKind: 'negateCrit' });
+    expect(back.reactions[5]).toMatchObject({
+      hook: 'critReceived',
+      effectKind: 'critProtection',
+      critReduceMode: 'half',
+      critResistEnabled: true,
+      critResistMode: 'resistance',
+      critResistDamageType: 'slashing',
+      durationKey: 'turnTarget',
+    });
+    expect(draftToItem(back)).toEqual(item);
+  });
+
   it('валидация реакций: хук/эффект, радиус, стоимость, значения', () => {
     const base = () => {
       const draft = blankArtifactDraft();
@@ -492,6 +590,32 @@ describe('конструктор кастомных предметов', () => {
     const duplicate = base();
     duplicate.actions = [{ ...blankArtifactAction('reaction-1'), name: 'Действие' }];
     expect(validateArtifactDraft(duplicate)).toBe('reaction');
+
+    const badAllyDamage = base();
+    badAllyDamage.reactions[0] = {
+      ...badAllyDamage.reactions[0]!,
+      hook: 'allyDamaged',
+      radiusFeet: 1,
+      effectKind: 'takeDamage',
+    };
+    expect(validateArtifactDraft(badAllyDamage)).toBe('reaction');
+    badAllyDamage.reactions[0] = { ...badAllyDamage.reactions[0]!, radiusFeet: 5, effectKind: 'tempHp', tempHp: 0 };
+    expect(validateArtifactDraft(badAllyDamage)).toBe('reaction');
+    badAllyDamage.reactions[0] = { ...badAllyDamage.reactions[0]!, effectKind: 'resistDamage', resistMode: 'immunity' };
+    expect(validateArtifactDraft(badAllyDamage)).toBeNull();
+    badAllyDamage.reactions[0] = {
+      ...badAllyDamage.reactions[0]!,
+      effectKind: 'reduceDamage',
+      reduceMode: 'formula',
+      reduceValue: 'abc',
+    };
+    expect(validateArtifactDraft(badAllyDamage)).toBe('reaction');
+
+    const badCrit = base();
+    badCrit.reactions[0] = { ...badCrit.reactions[0]!, hook: 'critReceived', effectKind: 'critProtection', critReduceEnabled: false, critResistEnabled: false };
+    expect(validateArtifactDraft(badCrit)).toBe('reaction');
+    badCrit.reactions[0] = { ...badCrit.reactions[0]!, hook: 'hitByAttack', effectKind: 'negateCrit' };
+    expect(validateArtifactDraft(badCrit)).toBe('reaction');
   });
 
   it('редактирование: itemToDraft сохраняет ключ и восстанавливает фильтры', () => {

@@ -66,6 +66,10 @@ export interface WeaponDamageMods {
   takeHit?: { tokenId: string; mapId: string };
   /** Не пересчитывать попадание по КЗ новой цели (принять удар на себя). */
   skipHitRecheck?: boolean;
+  /** Реакция «погасить критический удар»: крит считается обычным попаданием. */
+  negateCrit?: boolean;
+  /** Реакция «снизить урон до нуля». */
+  zeroDamage?: boolean;
   /** Выбранные реакции на попадание (choiceOnHit). */
   riders?: string[];
   /** Кости смайта (Searing/Ensnaring): добавляются к урону. */
@@ -113,5 +117,7 @@ export function mergeDamageMods(a: WeaponDamageMods, b: WeaponDamageMods): Weapo
     ...((b.redirect ?? a.redirect) ? { redirect: b.redirect ?? a.redirect } : {}),
     ...((a.takeHit ?? b.takeHit) ? { takeHit: a.takeHit ?? b.takeHit } : {}),
     ...(b.skipHitRecheck ?? a.skipHitRecheck ? { skipHitRecheck: true } : {}),
+    ...(a.negateCrit || b.negateCrit ? { negateCrit: true } : {}),
+    ...(a.zeroDamage || b.zeroDamage ? { zeroDamage: true } : {}),
   };
 }

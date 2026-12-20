@@ -298,6 +298,8 @@ export function applyResult(
     silent?: boolean;
     /** Модификаторы реакций (половина/снижение/добавка к урону) из окна попадания. */
     mods?: WeaponDamageMods;
+    /** Итог применения (в т.ч. после отложенного окна реакций на урон). */
+    onResolved?: (result: ReturnType<typeof applyDamage>) => void;
   } = {}
 ): ReturnType<typeof applyDamage> {
   const mods = run.healing ? undefined : opts.mods;
@@ -312,11 +314,38 @@ export function applyResult(
     const main = parts.find((part) => (part.damageType ?? run.damageType) === run.damageType) ?? parts[0]!;
     main.amount += bonus;
   }
+  let settled: ReturnType<typeof applyDamage> | null = null;
+  const settle = (result: ReturnType<typeof applyDamage>): void => {
+    settled = result;
+    // Negative Energy Flood: убитый этим уроном сразу поднимается зомби.
+    if (!run.healing && aliveBefore && (target.hpCurrent ?? 0) <= 0 && run.def.key === 'XGE:Negative Energy Flood') {
+      spawnZombie(run, target);
+    }
+    // Heal и подобные: состояния снимаются независимо от броска лечения.
+    if (run.def.endConditions?.length) {
+      removeConditionInstances(run.ctx, run.room, run.mapId, target, run.def.endConditions);
+    }
+    healAfter(run, target);
+    // Vampiric Touch: лечение кастера на половину фактически нанесённого урона.
+    if (run.def.lifesteal && !run.healing && result.applied && result.amount > 0) {
+      const heal = Math.floor(result.amount / 2);
+      if (heal > 0) {
+        applyDamage(run.ctx, { target: run.caster, mapId: run.mapId, amount: heal, kind: 'heal' });
+        run.ctx.systemMessage(run.room, {
+          code: 'automation.lifesteal',
+          params: { name: run.caster.name, feature: run.def.name, target: target.name, amount: heal },
+        });
+      }
+    }
+    opts.onResolved?.(result);
+  };
   const result = applyDamage(run.ctx, {
     target,
     mapId: run.mapId,
     // Beacon of Hope: лечение цели берёт максимум костей.
-    amount: Math.max(0, healValue(run, run.healing && maximizeHealing(target.effects) ? maximizedRollTotal(roll) : roll.total) + bonus),
+    amount: mods?.zeroDamage
+      ? 0
+      : Math.max(0, healValue(run, run.healing && maximizeHealing(target.effects) ? maximizedRollTotal(roll) : roll.total) + bonus),
     damageType: run.damageType,
     ...(run.healing ? {} : { parts }),
     ...(opts.silent ? {} : { roll, author: run.author, params: { subject: opts.subject ?? run.subject, damageType: run.damageType } }),
@@ -336,28 +365,9 @@ export function applyResult(
           },
         }
       : {}),
+    onResolved: settle,
   });
-  // Negative Energy Flood: убитый этим уроном сразу поднимается зомби.
-  if (!run.healing && aliveBefore && (target.hpCurrent ?? 0) <= 0 && run.def.key === 'XGE:Negative Energy Flood') {
-    spawnZombie(run, target);
-  }
-  // Heal и подобные: состояния снимаются независимо от броска лечения.
-  if (run.def.endConditions?.length) {
-    removeConditionInstances(run.ctx, run.room, run.mapId, target, run.def.endConditions);
-  }
-  healAfter(run, target);
-  // Vampiric Touch: лечение кастера на половину фактически нанесённого урона.
-  if (run.def.lifesteal && !run.healing && result.applied && result.amount > 0) {
-    const heal = Math.floor(result.amount / 2);
-    if (heal > 0) {
-      applyDamage(run.ctx, { target: run.caster, mapId: run.mapId, amount: heal, kind: 'heal' });
-      run.ctx.systemMessage(run.room, {
-        code: 'automation.lifesteal',
-        params: { name: run.caster.name, feature: run.def.name, target: target.name, amount: heal },
-      });
-    }
-  }
-  return result;
+  return result.pending ? result : (settled ?? result);
 }
 
 /** Эффекты способности/заклинания цели: при попадании или провале спасброска. */

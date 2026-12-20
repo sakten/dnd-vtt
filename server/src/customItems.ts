@@ -91,6 +91,9 @@ const AREA_SHAPES = new Set(['sphere', 'cone', 'line']);
 const REACTION_EFFECTS_BY_HOOK: Record<ItemReactionHook['kind'], string[]> = {
   hitByAttack: ['acBonus', 'reduceDamage', 'attackResponse', 'applyEffect', 'counterAttack'],
   allyHitByAttack: ['acBonus', 'reduceDamage', 'takeHit', 'attackResponse', 'applyEffect', 'counterAttack'],
+  damaged: ['reduceDamage', 'resistDamage', 'attackResponse', 'applyEffect', 'counterAttack'],
+  allyDamaged: ['reduceDamage', 'resistDamage', 'takeDamage', 'attackResponse', 'applyEffect', 'counterAttack', 'tempHp'],
+  critReceived: ['negateCrit', 'critProtection', 'attackResponse', 'applyEffect', 'counterAttack'],
 };
 
 function bad(what: string): never {
@@ -499,10 +502,99 @@ function reactionEffect(raw: unknown, hookKind: ItemReactionHook['kind'], what: 
       }
     }
     const halve = r.halve === true;
-    if (value === undefined && !halve) bad(`${what}: нужен value или halve`);
-    return { kind: 'reduceDamage', ...(value !== undefined ? { value } : {}), ...(halve ? { halve: true } : {}) };
+    const zero = r.zero === true;
+    let damageType: string | undefined;
+    if (r.damageType !== undefined && r.damageType !== '') {
+      const typeText = text(r.damageType, `${what}.damageType`, 30);
+      if (!DAMAGE_SET.has(typeText)) bad(`${what}.damageType: ${typeText}`);
+      damageType = typeText;
+    }
+    if (value === undefined && !halve && !zero) bad(`${what}: нужен value, halve или zero`);
+    return {
+      kind: 'reduceDamage',
+      ...(value !== undefined ? { value } : {}),
+      ...(halve ? { halve: true } : {}),
+      ...(zero ? { zero: true } : {}),
+      ...(damageType ? { damageType } : {}),
+    };
+  }
+  if (kind === 'resistDamage') {
+    const modeText = text(r.mode, `${what}.mode`, 20);
+    if (modeText !== 'resistance' && modeText !== 'immunity') bad(`${what}.mode: ${modeText}`);
+    let damageType: string | undefined;
+    if (r.damageType !== undefined && r.damageType !== '') {
+      const typeText = text(r.damageType, `${what}.damageType`, 30);
+      if (!DAMAGE_SET.has(typeText)) bad(`${what}.damageType: ${typeText}`);
+      damageType = typeText;
+    }
+    const duration = reactionDuration(r.duration, `${what}.duration`);
+    return {
+      kind: 'resistDamage',
+      mode: modeText,
+      ...(damageType ? { damageType } : {}),
+      ...(duration ? { duration } : {}),
+    };
   }
   if (kind === 'takeHit') return { kind: 'takeHit' };
+  if (kind === 'takeDamage') return { kind: 'takeDamage' };
+  if (kind === 'tempHp') return { kind: 'tempHp', amount: intIn(r.amount, `${what}.amount`, 1, 999) };
+  if (kind === 'negateCrit') return { kind: 'negateCrit' };
+  if (kind === 'critProtection') {
+    let reduce: { value?: number | string; halve?: boolean; zero?: boolean } | undefined;
+    if (r.reduce !== undefined) {
+      const red = rec(r.reduce, `${what}.reduce`);
+      let value: number | string | undefined;
+      if (red.value !== undefined) {
+        if (typeof red.value === 'number' && Number.isFinite(red.value)) {
+          const rounded = Math.round(red.value);
+          if (rounded < 0 || rounded > 999) bad(`${what}.reduce.value`);
+          value = rounded;
+        } else if (typeof red.value === 'string' && red.value.trim()) {
+          const rawValue = red.value.trim().slice(0, 40);
+          try {
+            parseDiceExpression(rawValue);
+          } catch {
+            bad(`${what}.reduce.value — некорректная формула`);
+          }
+          value = rawValue;
+        } else {
+          bad(`${what}.reduce.value`);
+        }
+      }
+      const halve = red.halve === true;
+      const zero = red.zero === true;
+      if (value === undefined && !halve && !zero) bad(`${what}.reduce: нужен value, halve или zero`);
+      reduce = {
+        ...(value !== undefined ? { value } : {}),
+        ...(halve ? { halve: true } : {}),
+        ...(zero ? { zero: true } : {}),
+      };
+    }
+    let resist: { mode: 'resistance' | 'immunity'; damageType?: string; duration?: EffectDuration } | undefined;
+    if (r.resist !== undefined) {
+      const res = rec(r.resist, `${what}.resist`);
+      const modeText = text(res.mode, `${what}.resist.mode`, 20);
+      if (modeText !== 'resistance' && modeText !== 'immunity') bad(`${what}.resist.mode: ${modeText}`);
+      let damageType: string | undefined;
+      if (res.damageType !== undefined && res.damageType !== '') {
+        const typeText = text(res.damageType, `${what}.resist.damageType`, 30);
+        if (!DAMAGE_SET.has(typeText)) bad(`${what}.resist.damageType: ${typeText}`);
+        damageType = typeText;
+      }
+      const duration = reactionDuration(res.duration, `${what}.resist.duration`);
+      resist = {
+        mode: modeText,
+        ...(damageType ? { damageType } : {}),
+        ...(duration ? { duration } : {}),
+      };
+    }
+    if (!reduce && !resist) bad(`${what}: нужен reduce или resist`);
+    return {
+      kind: 'critProtection',
+      ...(reduce ? { reduce } : {}),
+      ...(resist ? { resist } : {}),
+    };
+  }
   if (kind === 'counterAttack') return { kind: 'counterAttack' };
   if (kind === 'attackResponse') {
     let damage: { dice: string; damageType: string } | undefined;
@@ -575,6 +667,15 @@ function artifactReactions(
         kind: 'allyHitByAttack',
         radiusFeet: intIn(hookRaw.radiusFeet, `${what}.hook.radiusFeet`, 5, 300),
       };
+    } else if (hookRaw.kind === 'damaged') {
+      hook = { kind: 'damaged' };
+    } else if (hookRaw.kind === 'allyDamaged') {
+      hook = {
+        kind: 'allyDamaged',
+        radiusFeet: intIn(hookRaw.radiusFeet, `${what}.hook.radiusFeet`, 5, 300),
+      };
+    } else if (hookRaw.kind === 'critReceived') {
+      hook = { kind: 'critReceived' };
     } else {
       bad(`${what}.hook.kind: ${String(hookRaw.kind)}`);
     }

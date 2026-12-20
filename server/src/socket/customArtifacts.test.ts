@@ -303,6 +303,78 @@ describe('кастомные предметы (артефакты): импорт
     expect(room.customItems).toHaveLength(0);
   });
 
+  it('DM импортирует реакции урона и крита (damaged / allyDamaged / critReceived)', () => {
+    const data = {
+      key: 'CUSTOM:Амулет стихий',
+      name: 'Амулет стихий',
+      source: 'CUSTOM',
+      rarity: 'legendary',
+      slot: 'neck',
+      description: '',
+      mechanics: {
+        reactions: [
+          {
+            id: 'fire',
+            name: 'Пламя',
+            hook: { kind: 'damaged' },
+            effect: { kind: 'reduceDamage', zero: true, damageType: 'fire' },
+          },
+          {
+            id: 'frost',
+            name: 'Мороз',
+            hook: { kind: 'damaged' },
+            effect: { kind: 'resistDamage', mode: 'immunity', damageType: 'cold', duration: { type: 'rounds', rounds: 10 } },
+          },
+          { id: 'take', name: 'Щит', hook: { kind: 'allyDamaged', radiusFeet: 10 }, effect: { kind: 'takeDamage' } },
+          { id: 'aid', name: 'Оберег', hook: { kind: 'allyDamaged', radiusFeet: 10 }, effect: { kind: 'tempHp', amount: 7 } },
+          { id: 'negate', name: 'Стойкость', hook: { kind: 'critReceived' }, effect: { kind: 'negateCrit' } },
+          {
+            id: 'shell',
+            name: 'Панцирь',
+            hook: { kind: 'critReceived' },
+            effect: {
+              kind: 'critProtection',
+              reduce: { halve: true },
+              resist: { mode: 'resistance', damageType: 'slashing', duration: { type: 'endOfTurn', of: 'target' } },
+            },
+          },
+        ],
+      },
+    };
+    const { room, f } = dmSetup();
+    f.invoke('customItem:import', { json: JSON.stringify(data) });
+    expect(room.customItems[0]?.mechanics.reactions).toEqual(data.mechanics.reactions);
+    expect(hydrateRoom(toPersistedRoom(room)).customItems).toEqual(room.customItems);
+
+    const bad = (patch: (d: { mechanics: { reactions: Record<string, unknown>[] } }) => void) => {
+      const clone = structuredClone(data) as unknown as { mechanics: { reactions: Record<string, unknown>[] } };
+      patch(clone);
+      f.invoke('customItem:import', { json: JSON.stringify(clone) });
+      expect(lastError(f)).toBe('customInvalid');
+    };
+    bad((d) => (d.mechanics.reactions[0]!.effect = { kind: 'acBonus', amount: 2 }));
+    bad((d) => {
+      d.mechanics.reactions[0]!.effect = { kind: 'reduceDamage' };
+    });
+    bad((d) => {
+      d.mechanics.reactions[1]!.effect = { kind: 'resistDamage', mode: 'unknown', damageType: 'cold' };
+    });
+    bad((d) => {
+      d.mechanics.reactions[2]!.hook = { kind: 'allyDamaged', radiusFeet: 1 };
+    });
+    bad((d) => {
+      d.mechanics.reactions[3]!.effect = { kind: 'tempHp', amount: 0 };
+    });
+    bad((d) => {
+      d.mechanics.reactions[4]!.effect = { kind: 'critProtection' };
+    });
+    bad((d) => {
+      d.mechanics.reactions[5]!.hook = { kind: 'damaged' };
+      d.mechanics.reactions[5]!.effect = { kind: 'critProtection', reduce: { halve: true } };
+    });
+    expect(room.customItems).toHaveLength(1);
+  });
+
   it('битые активные действия, заряды и использования отклоняются', () => {
     const { room, f } = dmSetup();
     const bad = (patch: Record<string, unknown>) => {

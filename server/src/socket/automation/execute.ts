@@ -472,6 +472,7 @@ function runWeaponAttacks(run: AutomationRun, stats: SpellStats): boolean {
       const taken = mods.takeHit ? ctx.manager.findToken(room, mods.takeHit.mapId, mods.takeHit.tokenId) : undefined;
       const hitTarget = taken ?? target;
       const hitMapId = taken && mods.takeHit ? mods.takeHit.mapId : mapId;
+      const effectiveCrit = hit.crit && !mods.negateCrit;
       // Mirror Image: попадание может принять образ вместо цели.
       if (misdirectCheck(ctx, room, hitMapId, hitTarget, caster)) return done();
       // Событие hitByAttack: ответные эффекты цели (Магия проклятия) — до урона.
@@ -489,7 +490,7 @@ function runWeaponAttacks(run: AutomationRun, stats: SpellStats): boolean {
         : undefined;
       const finishHit = (finalRoll: DiceRollResult | undefined) => {
         const applied = finalRoll
-          ? applyResult(run, hitTarget, finalRoll, { subject: label, crit: hit.crit, mods })
+          ? applyResult(run, hitTarget, finalRoll, { subject: label, crit: effectiveCrit, mods })
           : undefined;
         // Отражение атак: удар полностью погашен — окно перенаправления.
         if (finalRoll && mods.redirect && finalRoll.total <= (mods.flatReduction ?? 0)) {
@@ -530,7 +531,7 @@ function runWeaponAttacks(run: AutomationRun, stats: SpellStats): boolean {
         done(finalRoll?.total);
       };
       const rollAndContinue = (expr: string | null) => {
-        const damageRoll = expr ? attackDamageRoll(expr, damageParts, hit.crit) : undefined;
+        const damageRoll = expr ? attackDamageRoll(expr, damageParts, effectiveCrit) : undefined;
         // Empowered Spell: переброс кубов заклинания до применения урона и проверки отскока.
         if (expr && withEmpoweredDamage(run, damageRoll, expr, finishHit)) return;
         finishHit(damageRoll);
@@ -849,11 +850,16 @@ function runSave(run: AutomationRun, stats: SpellStats): void {
         continue;
       }
       if (save.success && !half) continue;
-      const result = applyResult(run, save.target, damageRoll!, { halve: save.success, silent: true });
-      // Harm: провал спасброска снижает максимум HP на фактически полученный урон.
-      if (def.maxHpFromDamage && !save.success && result.applied && result.amount > 0) {
-        applyMaxHpFromDamage(run, save.target, result.amount);
-      }
+      applyResult(run, save.target, damageRoll!, {
+        halve: save.success,
+        silent: true,
+        onResolved: (result) => {
+          // Harm: провал спасброска снижает максимум HP на фактически полученный урон.
+          if (def.maxHpFromDamage && !save.success && result.applied && result.amount > 0) {
+            applyMaxHpFromDamage(run, save.target, result.amount);
+          }
+        },
+      });
     }
     // Вспышка вокруг каждой цели (ветка спасброска): независимо от исхода её сейва.
     if (run.def.burst) {

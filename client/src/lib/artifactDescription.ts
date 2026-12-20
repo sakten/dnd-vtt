@@ -304,18 +304,66 @@ function reactionStatusParts(status: {
   return parts;
 }
 
+function resistText(mode: 'resistance' | 'immunity', damageType?: string): string {
+  const all = !damageType || damageType === '*';
+  if (mode === 'resistance') {
+    return t('ui.potion.desc.resist', {
+      damage: all ? t('ui.potion.desc.allDamage') : t(`ui.potion.desc.resist.${damageType}` as MessageKey),
+    });
+  }
+  if (all) return t('ui.potion.desc.immunityAll');
+  return t('ui.potion.desc.immunity', {
+    damage: t(`ui.potion.desc.resist.${damageType}` as MessageKey),
+  });
+}
+
+function reduceDamageText(effect: { value?: number | string; halve?: boolean; zero?: boolean; damageType?: string }): string {
+  const typeSuffix = effect.damageType
+    ? t('ui.artifact.desc.damageTypeSuffix', { type: damageLabel(effect.damageType).toLowerCase() })
+    : '';
+  if (effect.zero) return `${t('ui.artifact.desc.reactionEffect.reduceZero')}${typeSuffix}`;
+  if (effect.halve) return `${t('ui.artifact.desc.reactionEffect.reduceHalf')}${typeSuffix}`;
+  return `${t('ui.artifact.desc.reactionEffect.reduceFormula', { value: rawValueText(effect.value) })}${typeSuffix}`;
+}
+
 function reactionEffectText(reaction: ItemHookReactionDef): string {
   const effect = reaction.effect;
   switch (effect.kind) {
     case 'acBonus':
       return t('ui.artifact.desc.reactionEffect.acBonus', { amount: effect.amount });
     case 'reduceDamage':
-      if (effect.halve) return t('ui.artifact.desc.reactionEffect.reduceHalf');
-      return t('ui.artifact.desc.reactionEffect.reduceFormula', {
-        value: rawValueText(effect.value),
-      });
+      return reduceDamageText(effect);
+    case 'resistDamage': {
+      const duration = effect.duration
+        ? `, ${t('ui.artifact.desc.reactionDuration', {
+            duration: effectDurationText(effect.duration).replace(/\.$/, ''),
+          })}`
+        : '';
+      return `${resistText(effect.mode, effect.damageType)}${duration}`;
+    }
     case 'takeHit':
       return t('ui.artifact.desc.reactionEffect.takeHit');
+    case 'takeDamage':
+      return t('ui.artifact.desc.reactionEffect.takeDamage');
+    case 'tempHp':
+      return t('ui.artifact.desc.reactionEffect.tempHp', { amount: effect.amount });
+    case 'negateCrit':
+      return t('ui.artifact.desc.reactionEffect.negateCrit');
+    case 'critProtection': {
+      const parts: string[] = [];
+      if (effect.reduce) parts.push(reduceDamageText(effect.reduce));
+      if (effect.resist) {
+        parts.push(resistText(effect.resist.mode, effect.resist.damageType));
+        if (effect.resist.duration) {
+          parts.push(
+            t('ui.artifact.desc.reactionDuration', {
+              duration: effectDurationText(effect.resist.duration).replace(/\.$/, ''),
+            })
+          );
+        }
+      }
+      return t('ui.artifact.desc.reactionEffect.critProtection', { parts: parts.join(', ') });
+    }
     case 'counterAttack':
       return t('ui.artifact.desc.reactionEffect.counterAttack');
     case 'attackResponse': {
@@ -342,10 +390,9 @@ function reactionEffectText(reaction: ItemHookReactionDef): string {
     }
     case 'applyEffect': {
       const parts = reactionStatusParts(effect);
+      const allyTarget = reaction.hook.kind === 'allyHitByAttack' || reaction.hook.kind === 'allyDamaged';
       return t(
-        reaction.hook.kind === 'hitByAttack'
-          ? 'ui.artifact.desc.reactionEffect.applySelf'
-          : 'ui.artifact.desc.reactionEffect.applyAlly',
+        allyTarget ? 'ui.artifact.desc.reactionEffect.applyAlly' : 'ui.artifact.desc.reactionEffect.applySelf',
         { parts: parts.join(', ') }
       );
     }
@@ -365,10 +412,17 @@ function reactionCostText(reaction: ItemHookReactionDef, source: ArtifactDescrip
 }
 
 function reactionLine(reaction: ItemHookReactionDef, source: ArtifactDescriptionSource): string {
+  const hook = reaction.hook;
   const trigger =
-    reaction.hook.kind === 'allyHitByAttack'
-      ? t('ui.artifact.desc.reactionHook.allyHitByAttack', { radius: Math.round(reaction.hook.radiusFeet) })
-      : t('ui.artifact.desc.reactionHook.hitByAttack');
+    hook.kind === 'allyHitByAttack'
+      ? t('ui.artifact.desc.reactionHook.allyHitByAttack', { radius: Math.round(hook.radiusFeet) })
+      : hook.kind === 'allyDamaged'
+        ? t('ui.artifact.desc.reactionHook.allyDamaged', { radius: Math.round(hook.radiusFeet) })
+        : hook.kind === 'damaged'
+          ? t('ui.artifact.desc.reactionHook.damaged')
+          : hook.kind === 'critReceived'
+            ? t('ui.artifact.desc.reactionHook.critReceived')
+            : t('ui.artifact.desc.reactionHook.hitByAttack');
   const effect = reactionEffectText(reaction);
   const costText = reactionCostText(reaction, source);
   const cost = costText ? t('ui.artifact.desc.reactionCost', { cost: costText }) : '';

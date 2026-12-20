@@ -213,6 +213,36 @@ describe('ItemConstructorModal: предметы', () => {
     expect(onClose).toHaveBeenCalled();
   });
 
+  it('создаёт реакцию на критический удар (защита: снижение + иммунитет к типу)', () => {
+    render(<ItemConstructorModal initial={null} onClose={vi.fn()} />);
+    fireEvent.change(screen.getByTestId('item-name'), { target: { value: 'Амулет' } });
+    fireEvent.click(screen.getByTestId('artifact-add-reaction'));
+    fireEvent.change(screen.getAllByTestId('artifact-reaction-name')[0]!, { target: { value: 'Панцирь' } });
+    fireEvent.change(screen.getAllByTestId('artifact-reaction-hook')[0]!, { target: { value: 'critReceived' } });
+    fireEvent.change(screen.getAllByTestId('artifact-reaction-effect')[0]!, { target: { value: 'critProtection' } });
+    fireEvent.change(screen.getAllByTestId('artifact-reaction-crit-reduce-mode')[0]!, { target: { value: 'half' } });
+    fireEvent.click(screen.getByLabelText('Сопротивление/иммунитет к типу'));
+    fireEvent.change(screen.getAllByTestId('artifact-reaction-crit-resist-mode')[0]!, { target: { value: 'immunity' } });
+    fireEvent.change(screen.getAllByTestId('artifact-reaction-crit-resist-damage-type')[0]!, {
+      target: { value: 'fire' },
+    });
+    fireEvent.click(screen.getByTestId('item-save'));
+
+    const item = importedItem();
+    expect(item.mechanics.reactions).toEqual([
+      {
+        id: 'reaction-1',
+        name: 'Панцирь',
+        hook: { kind: 'critReceived' },
+        effect: {
+          kind: 'critProtection',
+          reduce: { halve: true },
+          resist: { mode: 'immunity', damageType: 'fire', duration: { type: 'rounds', rounds: 1 } },
+        },
+      },
+    ]);
+  });
+
   it('показывает ошибки валидации и не отправляет пустой предмет', () => {
     const onClose = vi.fn();
     render(<ItemConstructorModal initial={null} onClose={onClose} />);

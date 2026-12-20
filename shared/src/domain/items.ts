@@ -107,7 +107,13 @@ export type ItemReactionHook =
   /** Попала атака по носителю предмета (после броска попадания, до урона). */
   | { kind: 'hitByAttack' }
   /** Попала атака по союзнику в радиусе `radiusFeet` от носителя. */
-  | { kind: 'allyHitByAttack'; radiusFeet: number };
+  | { kind: 'allyHitByAttack'; radiusFeet: number }
+  /** Носитель получает урон (сумма/тип определены, до применения HP). */
+  | { kind: 'damaged' }
+  /** Союзник в радиусе `radiusFeet` получает урон (до применения HP). */
+  | { kind: 'allyDamaged'; radiusFeet: number }
+  /** Носитель получает критическое попадание (до броска/применения урона). */
+  | { kind: 'critReceived' };
 
 /** Эффект реакции над существом/целью: состояния и/или модификаторы на длительность. */
 export interface ItemReactionStatusDef {
@@ -126,15 +132,29 @@ export interface ItemReactionAttackResponseDef extends ItemReactionStatusDef {
 export type ItemReactionEffect =
   /** +N к КЗ цели атаки против этой атаки (может превратить попадание в промах). */
   | { kind: 'acBonus'; amount: number }
-  /** Снижение урона атаки на число/формулу или вдвое. */
-  | { kind: 'reduceDamage'; value?: number | string; halve?: boolean }
-  /** Принять попадание/урон на себя вместо союзника (хук allyHitByAttack). */
+  /** Снижение урона на число/формулу, вдвое или до нуля (опц. фильтр типа урона). */
+  | { kind: 'reduceDamage'; value?: number | string; halve?: boolean; zero?: boolean; damageType?: string }
+  /** Сопротивление/иммунитет к типу урона (пусто — ко всему урону) на длительность. */
+  | { kind: 'resistDamage'; mode: 'resistance' | 'immunity'; damageType?: string; duration?: EffectDuration }
+  /** Принять попадание на себя вместо союзника (хук allyHitByAttack). */
   | { kind: 'takeHit' }
-  /** Ответ атакующему: урон и/или состояние/эффект, опционально спасбросок. */
+  /** Принять урон на себя вместо союзника (хук allyDamaged). */
+  | { kind: 'takeDamage' }
+  /** Временные HP союзнику (хук allyDamaged). */
+  | { kind: 'tempHp'; amount: number }
+  /** Погасить критический удар: считать обычным попаданием (хук critReceived). */
+  | { kind: 'negateCrit' }
+  /** Защита от урона критического удара: снижение и/или сопротивление/иммунитет с длительностью. */
+  | {
+      kind: 'critProtection';
+      reduce?: { value?: number | string; halve?: boolean; zero?: boolean };
+      resist?: { mode: 'resistance' | 'immunity'; damageType?: string; duration?: EffectDuration };
+    }
+  /** Ответ атакующему/источнику: урон и/или состояние/эффект, опционально спасбросок. */
   | ({ kind: 'attackResponse' } & ItemReactionAttackResponseDef)
-  /** Наложить состояние/модификатор на себя (хук hitByAttack) или союзника (allyHitByAttack). */
+  /** Наложить состояние/модификатор на себя или союзника (по хуку). */
   | ({ kind: 'applyEffect' } & ItemReactionStatusDef)
-  /** Контратака по атакующему (атака/способность носителя). */
+  /** Контратака по атакующему/источнику (атака/способность носителя). */
   | { kind: 'counterAttack' };
 
 /** Новая декларативная реакция предмета: хук + эффект + стоимость. */

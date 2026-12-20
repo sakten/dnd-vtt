@@ -603,7 +603,8 @@ export function applyWeaponAttackDamage(
         : { expr: '', notes: [] };
     for (const note of ride.notes) ctx.systemMessage(room, { code: 'attack.riderNote', params: { note } });
     const fullDamageExpr = [mods.replaceExpr ?? damageExpr, ride.expr, mods.smiteDice].filter(Boolean).join(' + ');
-    const damageRoll = savageAttackerRoll(ctx, room, plan, fullDamageExpr, crit);
+    const effectiveCrit = crit && !mods.negateCrit;
+    const damageRoll = savageAttackerRoll(ctx, room, plan, fullDamageExpr, effectiveCrit);
     // Составной урон: части броска по типам; реакции (+/-) идут в основной тип.
     const parts = damageRoll.damageParts.map((part) => ({ ...part }));
     const bonus = (mods.extraDamage ?? 0) - (mods.flatReduction ?? 0);
@@ -615,25 +616,31 @@ export function applyWeaponAttackDamage(
       ? parts.map((part) => (part.damageType ? { ...part, damageType: magicalDamageType(part.damageType)! } : part))
       : parts;
     const mainType = mods.replaceDamageType ?? attack.damageType;
-    const damage = applyDamage(ctx, {
+    const outcome = { roll: damageRoll, applied: 0 };
+    applyDamage(ctx, {
       target,
       mapId: targetMapId,
-      amount: Math.max(0, damageRoll.total + (mods.extraDamage ?? 0) - (mods.flatReduction ?? 0)),
+      amount: mods.zeroDamage
+        ? 0
+        : Math.max(0, damageRoll.total + (mods.extraDamage ?? 0) - (mods.flatReduction ?? 0)),
       damageType: damageTypeOf(mainType),
       ...(typedParts.length ? { parts: typedParts } : {}),
       halve: mods.halveDamage,
       roll: damageRoll,
       author: plan.author,
       params: mods.replaceDamageType ? { ...baseParams, damageType: mods.replaceDamageType } : baseParams,
-      crit,
+      crit: effectiveCrit,
       ...(plan.attacker ? { attacker: plan.attacker, melee: attack.rangeType === 'melee' } : {}),
       attack: damageAttack,
+      onResolved: (result) => {
+        outcome.applied = result.applied ? result.amount : 0;
+        // Vex/Slow: срабатывают при нанесённом попаданием уроне.
+        if (result.applied && hit && plan.attacker && plan.attackerMapId && target && targetMapId) {
+          applyDamageMastery(ctx, room, targetMapId, plan.attacker, target, attack);
+        }
+      },
     });
-    // Vex/Slow: срабатывают при нанесённом попаданием уроне.
-    if (damage.applied && hit && plan.attacker && plan.attackerMapId && target && targetMapId) {
-      applyDamageMastery(ctx, room, targetMapId, plan.attacker, target, attack);
-    }
-    return { roll: damageRoll, applied: damage.applied ? damage.amount : 0 };
+    return outcome;
   } catch (e) {
     if (!(e instanceof DiceParseError)) throw e;
     fail(ctx, 'badRoll');

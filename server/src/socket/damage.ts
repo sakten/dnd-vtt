@@ -15,12 +15,21 @@ import { afterDamage, beforeDamage, type DamageEvent } from './triggers';
 import { markUsedThisTurn, usedThisTurn } from './turnMarks';
 import { pushRollMessage } from './messages';
 import { checkSummonDeath } from './summons';
+import { openReactionWindow } from './reactions/queue';
+import {
+  applyDamageHookReaction,
+  collectDamageHookReactions,
+  hookReactionOption,
+  type DamageReactionState,
+} from './itemHookReactions';
 
 export interface DamageApplication {
   /** Итог после защит и половины. */
   amount: number;
   /** Ушло ли в HP (false — у цели нет учёта HP или урона не осталось). */
   applied: boolean;
+  /** Урон ждёт выбора реакции предмета (результат придёт в `onResolved`). */
+  pending?: boolean;
 }
 
 /** Единственный тип урона из списка; undefined — типов нет или больше одного. */
@@ -54,6 +63,10 @@ export interface ApplyDamageInput {
   unreducible?: boolean;
   /** Типы урона, чьё сопротивление игнорируется (Searing Spellfire). */
   ignoreResistances?: string[];
+  /** Внутреннее: не предлагать реакции на этот урон (перенаправленный урон и т.п.). */
+  skipItemReactions?: boolean;
+  /** Итог применения, в т.ч. после отложенного окна реакций на урон. */
+  onResolved?: (result: DamageApplication) => void;
 }
 
 /** Есть ли у токена учёт HP: свои max HP или ресурсы персонажа-контролёра. */
@@ -137,36 +150,110 @@ export function applyDamage(ctx: ConnCtx, input: ApplyDamageInput): DamageApplic
       }
     : null;
 
-  if (kind !== 'heal' && event) {
-    beforeDamage(ctx, room, event);
-  } else if (input.roll && input.author && input.params) {
-    pushRollMessage(ctx, room, {
-      author: input.author,
-      roll: input.roll,
-      kind,
-      params: { ...input.params, damageNote: adjusted.note },
+  const finish = (result: DamageApplication): DamageApplication => {
+    input.onResolved?.(result);
+    return result;
+  };
+
+  const finalize = (
+    currentEvent: DamageEvent | null,
+    currentKind: 'damage' | 'heal',
+    currentTarget: Token | null,
+    currentMapId: string | null
+  ): DamageApplication => {
+    if (currentKind !== 'heal' && currentEvent) {
+      beforeDamage(ctx, room, currentEvent);
+    } else if (input.roll && input.author && input.params) {
+      pushRollMessage(ctx, room, {
+        author: input.author,
+        roll: input.roll,
+        kind: currentKind,
+        params: { ...input.params, damageNote: adjusted.note },
+        crit: input.crit,
+      });
+    }
+    const currentAmount = currentEvent ? currentEvent.amount : Math.max(0, baseAmount);
+    // Chill Touch: носитель не восстанавливает HP, пока эффект жив.
+    if (currentKind === 'heal' && currentTarget && healBlocked(currentTarget.effects)) {
+      ctx.systemMessage(room, { code: 'automation.healBlocked', params: { name: currentTarget.name } });
+      return finish({ amount: 0, applied: false });
+    }
+    if (!currentTarget || !currentMapId || currentAmount <= 0 || !hasHpTracking(room, currentTarget)) {
+      return finish({ amount: currentAmount, applied: false });
+    }
+    // Применение HP: hp-level триггеры (wake/Death Ward/repeatSave) зажигаются событием урона.
+    ctx.applyHp(room, currentMapId, currentTarget, currentKind === 'heal' ? currentAmount : -currentAmount, {
       crit: input.crit,
+      damageEvent: currentKind !== 'heal',
     });
-  }
-  const amount = event ? event.amount : Math.max(0, baseAmount);
+    checkSummonDeath(ctx, room, currentMapId, currentTarget);
+    if (currentKind !== 'heal' && currentEvent) {
+      afterDamage(ctx, room, currentEvent, (next) => applyDamage(ctx, next));
+    }
+    return finish({ amount: currentAmount, applied: true });
+  };
 
-  // Chill Touch: носитель не восстанавливает HP, пока эффект жив.
-  if (kind === 'heal' && target && healBlocked(target.effects)) {
-    ctx.systemMessage(room, { code: 'automation.healBlocked', params: { name: target.name } });
-    return { amount: 0, applied: false };
+  // Реакции предметов на урон (хуки damaged / allyDamaged) до применения HP.
+  if (
+    kind === 'damage' &&
+    event &&
+    target &&
+    mapId &&
+    event.amount > 0 &&
+    !input.skipItemReactions &&
+    !input.unreducible
+  ) {
+    const attacker = input.attacker ?? null;
+    const sources = collectDamageHookReactions(ctx, room, mapId, target, attacker, event.groupTypes);
+    if (sources.length) {
+      const state: DamageReactionState = { amount: event.amount };
+      const context = {
+        target,
+        mapId,
+        attacker,
+        damageTypes: [...event.groupTypes],
+        existingDefenses: event.defenses.map((d) => ({ type: d.type, damageType: d.damageType })),
+      };
+      const opened = openReactionWindow(ctx, room, {
+        mapId,
+        trigger: 'damage',
+        sourceName: attacker?.name,
+        offers: sources.map((source) => ({
+          token: source.token,
+          audience: source.audience,
+          options: source.matches.map(hookReactionOption),
+          apply: (choice) => {
+            const currentRoom = ctx.getRoom();
+            if (currentRoom && choice.optionId) {
+              applyDamageHookReaction(ctx, currentRoom, choice, state, context);
+            }
+            return true;
+          },
+        })),
+        done: () => {
+          if (!ctx.getRoom()) {
+            finish({ amount: 0, applied: false });
+            return;
+          }
+          if (state.takeDamage) {
+            const bearer = ctx.manager.findToken(room, state.takeDamage.mapId, state.takeDamage.tokenId);
+            if (bearer) {
+              applyDamage(ctx, {
+                ...input,
+                target: bearer,
+                mapId: state.takeDamage.mapId,
+                skipItemReactions: true,
+              });
+              return;
+            }
+          }
+          event.amount = state.amount;
+          finalize(event, kind, target, mapId);
+        },
+      });
+      if (opened) return { amount: 0, applied: false, pending: true };
+    }
   }
 
-  if (!target || !mapId || amount <= 0 || !hasHpTracking(room, target)) {
-    return { amount, applied: false };
-  }
-  // Применение HP: hp-level триггеры (wake/Death Ward/repeatSave) зажигаются событием урона.
-  ctx.applyHp(room, mapId, target, kind === 'heal' ? amount : -amount, {
-    crit: input.crit,
-    damageEvent: kind !== 'heal',
-  });
-  checkSummonDeath(ctx, room, mapId, target);
-  if (kind !== 'heal' && event) {
-    afterDamage(ctx, room, event, (input) => applyDamage(ctx, input));
-  }
-  return { amount, applied: true };
+  return finalize(event, kind, target, mapId);
 }

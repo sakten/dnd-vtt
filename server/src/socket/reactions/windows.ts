@@ -270,6 +270,9 @@ export interface AttackHitWindowInput {
   ac: number;
   total: number;
   melee: boolean;
+  crit?: boolean;
+  /** Только реакции предметов на крит (легаси-черты/заклинания не предлагать). */
+  itemOnly?: boolean;
 }
 
 /** Окно попадания: Shield/Absorb/Отражение/Режущие слова у цели и защитников-союзников. */
@@ -283,7 +286,8 @@ export function openAttackHitWindows(
   const { target, targetMapId } = plan;
   if (!target || !targetMapId) return false;
   const { ac, total, melee } = input;
-  const features = availableFeatureReactions(room, target, 'attackHit').filter((def) => {
+  const itemOnly = input.itemOnly === true;
+  const features = !itemOnly ? availableFeatureReactions(room, target, 'attackHit').filter((def) => {
     const query: HitWindowQuery = {
       ctx,
       room,
@@ -299,24 +303,26 @@ export function openAttackHitWindows(
       attacker: plan.attacker,
     };
     return featureKind(def)?.hitWindow?.(query) ?? false;
-  });
-  const spellOpts = reactionSpellOptions(room, target, 'attackHit').filter((o) => {
-    const absorb = absorbTypesOf(o.spellKey ?? '');
-    if (absorb.length) return !!plan.damageType && absorb.includes(plan.damageType);
-    return total < ac + acBonusOf(room, o);
-  });
+  }) : [];
+  const spellOpts = !itemOnly
+    ? reactionSpellOptions(room, target, 'attackHit').filter((o) => {
+        const absorb = absorbTypesOf(o.spellKey ?? '');
+        if (absorb.length) return !!plan.damageType && absorb.includes(plan.damageType);
+        return total < ac + acBonusOf(room, o);
+      })
+    : [];
   const options: ReactionOption[] = [
-    ...spellOpts,
-    ...features.map((def) => featureOption(def, room, target)),
-    ...bonusDieOptions(target, 'ac'),
+    ...(itemOnly ? [] : spellOpts),
+    ...(itemOnly ? [] : features.map((def) => featureOption(def, room, target))),
+    ...(itemOnly ? [] : bonusDieOptions(target, 'ac')),
   ];
   // Реакции предметов: попадание по себе (hitByAttack) и по союзнику в радиусе (allyHitByAttack).
-  const hookSources = collectHitHookReactions(ctx, room, targetMapId, target, plan.attacker);
+  const hookSources = collectHitHookReactions(ctx, room, targetMapId, target, plan.attacker, input.crit === true);
   const targetHook = hookSources.find((source) => source.token.id === target.id);
   if (targetHook) options.push(...targetHook.matches.map(hookReactionOption));
   // Опции защитников-союзников: Щит духов (снижение урона) и Защитный манёвр (+AC).
   const helperOffers: ReactionOfferInput[] = [];
-  for (const helper of ctx.manager.findMap(room, targetMapId)?.tokens ?? []) {
+  for (const helper of itemOnly ? [] : ctx.manager.findMap(room, targetMapId)?.tokens ?? []) {
     if (helper.id === target.id || helper.id === plan.attacker?.id) continue;
     if (isIncapacitated(helper.conditions)) continue;
     if (!reactionSlotFree(ctx.manager, room, targetMapId, helper)) continue;
@@ -357,7 +363,7 @@ export function openAttackHitWindows(
   }
   // Боевое вдохновение (Доблесть): кость атакующего в урон — без реакции.
   const attackerOffers: ReactionOfferInput[] = [];
-  if (plan.attacker && plan.attackerMapId) {
+  if (!itemOnly && plan.attacker && plan.attackerMapId) {
     const dice = bonusDieOptions(plan.attacker, 'damage');
     if (dice.length) {
       attackerOffers.push({
@@ -378,6 +384,8 @@ export function openAttackHitWindows(
         protectedToken: target,
         targetMapId,
         attacker: plan.attacker,
+        crit: input.crit === true,
+        ...(plan.damageType ? { damageType: plan.damageType } : {}),
       });
       return true;
     }
@@ -455,6 +463,8 @@ export interface AttackWindowChainOptions {
   recheckAc?: (mods: WeaponDamageMods) => number;
   /** Открывать ли окно попадания (нет карты, крит и т.п.). */
   canOpenHitWindows?: () => boolean;
+  /** В окне попадания предлагать только реакции предметов (крит оружием). */
+  onlyItemHooks?: () => boolean;
   /** Доп. офферы окна промаха (смайты на промах, Lightning Arrow и подобные). */
   missOffers?: () => ReactionOfferInput[];
   /** Бонус окна промаха принят (Направленный удар): обновить штраф/флаги атаки. */
@@ -523,7 +533,13 @@ export function createAttackWindowChain(opts: AttackWindowChainOptions): {
       ctx,
       room,
       plan,
-      { ac: opts.ac(), total, melee: plan.rangeType !== 'ranged' },
+      {
+        ac: opts.ac(),
+        total,
+        melee: plan.rangeType !== 'ranged',
+        crit: opts.crit(),
+        itemOnly: opts.onlyItemHooks?.() === true,
+      },
       (mods) => {
         if (!ctx.getRoom()) return;
         const all = mergeDamageMods(carry, mods);

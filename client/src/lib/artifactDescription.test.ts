@@ -307,6 +307,71 @@ describe('авто-описание кастомного предмета', () =
     ]);
   });
 
+  it('реакции урона и крита в описании (RU/EN)', () => {
+    setLocale('ru');
+    const item = sample({
+      mechanics: {
+        reactions: [
+          {
+            id: 'flame',
+            name: 'Пламя',
+            hook: { kind: 'damaged' },
+            effect: { kind: 'reduceDamage', zero: true, damageType: 'fire' },
+          },
+          {
+            id: 'frost',
+            name: 'Мороз',
+            hook: { kind: 'damaged' },
+            effect: { kind: 'resistDamage', mode: 'immunity', damageType: 'cold', duration: { type: 'rounds', rounds: 10 } },
+          },
+          {
+            id: 'guard',
+            name: 'Щит',
+            hook: { kind: 'allyDamaged', radiusFeet: 5 },
+            effect: { kind: 'takeDamage' },
+          },
+          {
+            id: 'aid',
+            name: 'Оберег',
+            hook: { kind: 'allyDamaged', radiusFeet: 5 },
+            effect: { kind: 'tempHp', amount: 7 },
+          },
+          {
+            id: 'steadfast',
+            name: 'Стойкость',
+            hook: { kind: 'critReceived' },
+            effect: { kind: 'negateCrit' },
+          },
+          {
+            id: 'shell',
+            name: 'Панцирь',
+            hook: { kind: 'critReceived' },
+            effect: {
+              kind: 'critProtection',
+              reduce: { halve: true },
+              resist: { mode: 'resistance', damageType: 'slashing', duration: { type: 'endOfTurn', of: 'target' } },
+            },
+          },
+        ],
+      },
+    });
+    expect(artifactGeneratedDescription(item).split('\n').slice(4)).toEqual([
+      'Реакция «Пламя» — ты получил урон: урон сведён к нулю (огонь).',
+      'Реакция «Мороз» — ты получил урон: Иммунитет к урону холодом, длительность: 10 раунд.',
+      'Реакция «Щит» — союзник в радиусе 5 фт получил урон: принять урон на себя.',
+      'Реакция «Оберег» — союзник в радиусе 5 фт получил урон: временные HP союзнику: 7.',
+      'Реакция «Стойкость» — получен критический удар: погасить критический удар (считать обычным попаданием).',
+      'Реакция «Панцирь» — получен критический удар: защита от урона крита: урон вдвое меньше, Сопротивление режущему урону, длительность: до конца хода цели.',
+    ]);
+    setLocale('en');
+    expect(artifactGeneratedDescription(item).split('\n').slice(4, 8)).toEqual([
+      'Reaction “Пламя” — you take damage: reduce damage to zero (fire).',
+      'Reaction “Мороз” — you take damage: Immunity to cold damage, duration: 10 rounds.',
+      'Reaction “Щит” — an ally within 5 ft takes damage: take the damage instead.',
+      'Reaction “Оберег” — an ally within 5 ft takes damage: temporary HP to ally: 7.',
+    ]);
+  });
+
   it('режимы multiply/set и все варианты атак/проверок', () => {
     setLocale('ru');
     const item = sample();

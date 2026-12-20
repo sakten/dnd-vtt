@@ -79,7 +79,11 @@ function continueAfterRoll(
     const taken = mods.takeHit ? ctx.manager.findToken(room, mods.takeHit.mapId, mods.takeHit.tokenId) : undefined;
     const hitTarget = taken ?? plan.target;
     const hitMapId = taken && mods.takeHit ? mods.takeHit.mapId : plan.targetMapId;
-    const effectivePlan = taken && hitTarget ? { ...plan, target: hitTarget, targetMapId: hitMapId } : plan;
+    const effectivePlanBase = taken && hitTarget ? { ...plan, target: hitTarget, targetMapId: hitMapId } : plan;
+    const effectivePlan =
+      mods.negateCrit && effectivePlanBase.crit
+        ? { ...effectivePlanBase, crit: false }
+        : effectivePlanBase;
     const effectiveMods = taken ? { ...withReplace, skipHitRecheck: true } : withReplace;
     const damage = applyWeaponAttackDamage(ctx, effectivePlan, effectiveMods);
     if (!damage) return;
@@ -204,7 +208,8 @@ function continueAfterRoll(
     fumble: () => (result.hitRoll ? isCriticalFail(result.hitRoll) : false),
     ac: targetAc,
     recheckAc: (mods) => acAfterMods(targetAc(), mods),
-    canOpenHitWindows: () => result.hitSuccess === true && !result.crit,
+    canOpenHitWindows: () => result.hitSuccess === true,
+    onlyItemHooks: () => result.crit === true,
     missOffers,
     onMissBonus: (bonus) => {
       plan.penalty += bonus;
