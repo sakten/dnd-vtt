@@ -372,6 +372,119 @@ describe('авто-описание кастомного предмета', () =
     ]);
   });
 
+  it('реакции атак и крита в описании (RU/EN)', () => {
+    setLocale('ru');
+    const item = sample({
+      uses: [{ id: 'blast', name: 'Залп', max: 1, reset: 'long' }],
+      mechanics: {
+        reactions: [
+          {
+            id: 'burn',
+            name: 'Ожог',
+            hook: { kind: 'hitWithAttack' },
+            effect: {
+              kind: 'targetEffect',
+              damage: { dice: '1d6', damageType: 'fire' },
+              conditions: ['poisoned'],
+              duration: { type: 'rounds', rounds: 1 },
+              pullFeet: 10,
+              save: { ability: 'dex', dc: 13, halfDamage: true },
+            },
+          },
+          {
+            id: 'push',
+            name: 'Толчок',
+            hook: { kind: 'hitWithAttack' },
+            effect: { kind: 'moveTarget', move: 'push', feet: 10, save: { ability: 'str', dc: 14 } },
+          },
+          {
+            id: 'reroll',
+            name: 'Второй шанс',
+            hook: { kind: 'missWithAttack' },
+            effect: { kind: 'rerollAttack', bonus: 2, advantage: true },
+          },
+          {
+            id: 'bonus',
+            name: 'Прицел',
+            hook: { kind: 'missWithAttack' },
+            effect: { kind: 'addAttackBonus', value: '1d6' },
+          },
+          {
+            id: 'miss',
+            name: 'Промах не мимо',
+            hook: { kind: 'missWithAttack' },
+            effect: { kind: 'targetEffect', damage: { dice: '1d6', damageType: 'fire' } },
+          },
+          {
+            id: 'redirect',
+            name: 'Рикошет',
+            hook: { kind: 'missWithAttack' },
+            effect: { kind: 'redirectAttack', radiusFeet: 10 },
+          },
+          {
+            id: 'reply',
+            name: 'Ответ',
+            hook: { kind: 'missedByAttack' },
+            effect: { kind: 'attackResponse', damage: { dice: '1d6', damageType: 'fire' } },
+          },
+          {
+            id: 'curse',
+            name: 'Кара',
+            hook: { kind: 'critDealt' },
+            effect: { kind: 'targetEffect', damage: { dice: '1d6', damageType: 'fire' } },
+          },
+          {
+            id: 'pull',
+            name: 'Рывок',
+            hook: { kind: 'critDealt' },
+            effect: { kind: 'moveTarget', move: 'pull', feet: 10 },
+          },
+          { id: 'heal', name: 'Исцеление', hook: { kind: 'critDealt' }, effect: { kind: 'heal', amount: '2d8' } },
+          { id: 'temp', name: 'Щит', hook: { kind: 'critDealt' }, effect: { kind: 'tempHp', amount: 5 } },
+          {
+            id: 'restore',
+            name: 'Заряд',
+            hook: { kind: 'critDealt' },
+            effect: { kind: 'restoreResource', resource: 'charges' },
+          },
+          {
+            id: 'restoreUse',
+            name: 'Использование',
+            hook: { kind: 'critDealt' },
+            effect: { kind: 'restoreResource', resource: 'use', use: 'blast' },
+          },
+        ],
+      },
+    });
+    expect(artifactGeneratedDescription(item).split('\n').slice(4)).toEqual([
+      'Реакция «Ожог» — ты попал атакой: воздействие на цель: урон 1к6 (огонь), состояние: Отравлен, длительность: 1 раунд, притянуть на 10 фт, спасбросок Ловкости СЛ 13 (половина урона при успехе).',
+      'Реакция «Толчок» — ты попал атакой: перемещение цели: отбросить на 10 фт, спасбросок Силы СЛ 14.',
+      'Реакция «Второй шанс» — ты промахнулся атакой: перебросить атаку (бонус +2 к броску, с преимуществом).',
+      'Реакция «Прицел» — ты промахнулся атакой: добавить +1к6 к броску атаки.',
+      'Реакция «Промах не мимо» — ты промахнулся атакой: промах не мимо: урон 1к6 (огонь).',
+      'Реакция «Рикошет» — ты промахнулся атакой: перенаправить на другую цель в радиусе 10 фт.',
+      'Реакция «Ответ» — по тебе промахнулись атакой: ответ атакующему: урон 1к6 (огонь).',
+      'Реакция «Кара» — ты нанёс критический удар: воздействие на цель: урон 1к6 (огонь).',
+      'Реакция «Рывок» — ты нанёс критический удар: перемещение цели: притянуть на 10 фт.',
+      'Реакция «Исцеление» — ты нанёс критический удар: лечение себе: 2к8.',
+      'Реакция «Щит» — ты нанёс критический удар: временные HP себе: 5.',
+      'Реакция «Заряд» — ты нанёс критический удар: восстановить 1 заряд.',
+      'Реакция «Использование» — ты нанёс критический удар: восстановить 1 использование «Залп».',
+    ]);
+    setLocale('en');
+    expect(artifactGeneratedDescription(item).split('\n').slice(4, 13)).toEqual([
+      'Reaction “Ожог” — you hit with an attack: effect on target: damage 1d6 (fire), condition: Poisoned, duration: 1 rounds, pull 10 ft, Dexterity save DC 13 (half damage on success).',
+      'Reaction “Толчок” — you hit with an attack: move target: push 10 ft, Strength save DC 14.',
+      'Reaction “Второй шанс” — you miss with an attack: reroll the attack (attack bonus +2, with advantage).',
+      'Reaction “Прицел” — you miss with an attack: add +1d6 to the attack roll.',
+      'Reaction “Промах не мимо” — you miss with an attack: miss is not a miss: damage 1d6 (fire).',
+      'Reaction “Рикошет” — you miss with an attack: redirect to another target within 10 ft.',
+      'Reaction “Ответ” — an attack misses you: respond to the attacker: damage 1d6 (fire).',
+      'Reaction “Кара” — you score a critical hit: effect on target: damage 1d6 (fire).',
+      'Reaction “Рывок” — you score a critical hit: move target: pull 10 ft.',
+    ]);
+  });
+
   it('режимы multiply/set и все варианты атак/проверок', () => {
     setLocale('ru');
     const item = sample();

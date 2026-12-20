@@ -94,6 +94,10 @@ const REACTION_EFFECTS_BY_HOOK: Record<ItemReactionHook['kind'], string[]> = {
   damaged: ['reduceDamage', 'resistDamage', 'attackResponse', 'applyEffect', 'counterAttack'],
   allyDamaged: ['reduceDamage', 'resistDamage', 'takeDamage', 'attackResponse', 'applyEffect', 'counterAttack', 'tempHp'],
   critReceived: ['negateCrit', 'critProtection', 'attackResponse', 'applyEffect', 'counterAttack'],
+  hitWithAttack: ['targetEffect', 'moveTarget'],
+  missWithAttack: ['rerollAttack', 'addAttackBonus', 'targetEffect', 'redirectAttack'],
+  missedByAttack: ['counterAttack', 'attackResponse'],
+  critDealt: ['targetEffect', 'moveTarget', 'heal', 'tempHp', 'restoreResource'],
 };
 
 function bad(what: string): never {
@@ -475,7 +479,37 @@ function reactionStatus(raw: Record<string, unknown>, what: string, requireConte
   return out;
 }
 
-function reactionEffect(raw: unknown, hookKind: ItemReactionHook['kind'], what: string): ItemReactionEffect {
+function positiveValue(raw: unknown, what: string): number | string {
+  if (typeof raw === 'number' && Number.isFinite(raw)) {
+    const rounded = Math.round(raw);
+    if (rounded < 1 || rounded > 999) bad(`${what} — целое 1..999`);
+    return rounded;
+  }
+  if (typeof raw === 'string' && raw.trim()) {
+    const trimmed = raw.trim().replace(/^\+/, '').slice(0, 40);
+    if (/^\d+$/.test(trimmed)) {
+      const n = Number(trimmed);
+      if (n < 1 || n > 999) bad(`${what} — целое 1..999`);
+      return n;
+    }
+    try {
+      parseDiceExpression(trimmed);
+    } catch {
+      bad(`${what} — некорректная формула`);
+    }
+    if (trimmed.startsWith('-')) bad(`${what} — положительное значение`);
+    return trimmed;
+  }
+  bad(`${what}`);
+}
+
+function reactionEffect(
+  raw: unknown,
+  hookKind: ItemReactionHook['kind'],
+  what: string,
+  charges: number | undefined,
+  uses: ItemUseSlotDef[] | undefined
+): ItemReactionEffect {
   const r = rec(raw, what);
   const kind = text(r.kind, `${what}.kind`, 30);
   if (!REACTION_EFFECTS_BY_HOOK[hookKind].includes(kind)) bad(`${what}.kind: ${kind}`);
@@ -630,6 +664,106 @@ function reactionEffect(raw: unknown, hookKind: ItemReactionHook['kind'], what: 
       ...(status.duration ? { duration: status.duration } : {}),
     };
   }
+  if (kind === 'targetEffect') {
+    let damage: { dice: string; damageType: string } | undefined;
+    if (r.damage !== undefined) {
+      const d = rec(r.damage, `${what}.damage`);
+      const diceText = dice(d.dice, `${what}.damage.dice`);
+      const rawTypes = d.types;
+      const rawType =
+        d.damageType ?? (Array.isArray(rawTypes) && rawTypes.length === 1 ? rawTypes[0] : undefined);
+      const damageType = text(rawType, `${what}.damage.damageType`, 30);
+      if (!DAMAGE_SET.has(damageType)) bad(`${what}.damage.damageType: ${damageType}`);
+      damage = { dice: diceText, damageType };
+    }
+    let save: { ability: AbilityKey; dc: number; halfDamage?: boolean } | undefined;
+    if (r.save !== undefined) {
+      const s = rec(r.save, `${what}.save`);
+      save = {
+        ability: ability(s.ability, `${what}.save.ability`),
+        dc: intIn(s.dc, `${what}.save.dc`, 1, 30),
+        ...(s.halfDamage === true ? { halfDamage: true } : {}),
+      };
+    }
+    let pullFeet: number | undefined;
+    if (r.pullFeet !== undefined) {
+      if (hookKind !== 'hitWithAttack') bad(`${what}.pullFeet — только для hitWithAttack`);
+      pullFeet = intIn(r.pullFeet, `${what}.pullFeet`, 5, 300);
+    }
+    const status = reactionStatus(r, what, false);
+    if (!damage && !status.conditions?.length && !status.modifiers?.length && !pullFeet) {
+      bad(`${what}: нужен урон, состояние, модификатор или pullFeet`);
+    }
+    return {
+      kind: 'targetEffect',
+      ...(damage ? { damage } : {}),
+      ...(save ? { save } : {}),
+      ...(status.conditions ? { conditions: status.conditions } : {}),
+      ...(status.modifiers ? { modifiers: status.modifiers } : {}),
+      ...(status.duration ? { duration: status.duration } : {}),
+      ...(pullFeet ? { pullFeet } : {}),
+    };
+  }
+  if (kind === 'moveTarget') {
+    const moveText = text(r.move, `${what}.move`, 10);
+    if (moveText !== 'push' && moveText !== 'pull' && moveText !== 'prone') bad(`${what}.move: ${moveText}`);
+    if (hookKind === 'hitWithAttack' && moveText === 'pull') bad(`${what}.move: pull недоступен для hitWithAttack`);
+    let feet: number | undefined;
+    if (moveText !== 'prone') {
+      feet = intIn(r.feet, `${what}.feet`, 5, 300);
+    } else if (r.feet !== undefined) {
+      bad(`${what}.feet — только для push/pull`);
+    }
+    let save: { ability: AbilityKey; dc: number } | undefined;
+    if (r.save !== undefined) {
+      const s = rec(r.save, `${what}.save`);
+      save = {
+        ability: ability(s.ability, `${what}.save.ability`),
+        dc: intIn(s.dc, `${what}.save.dc`, 1, 30),
+      };
+    }
+    return {
+      kind: 'moveTarget',
+      move: moveText,
+      ...(feet !== undefined ? { feet } : {}),
+      ...(save ? { save } : {}),
+    };
+  }
+  if (kind === 'rerollAttack') {
+    let bonus: number | undefined;
+    if (r.bonus !== undefined) {
+      const b = intIn(r.bonus, `${what}.bonus`, 0, 30);
+      if (b > 0) bonus = b;
+    }
+    if (r.advantage !== undefined && typeof r.advantage !== 'boolean') bad(`${what}.advantage — boolean`);
+    return {
+      kind: 'rerollAttack',
+      ...(bonus ? { bonus } : {}),
+      ...(r.advantage === true ? { advantage: true } : {}),
+    };
+  }
+  if (kind === 'addAttackBonus') {
+    return { kind: 'addAttackBonus', value: positiveValue(r.value, `${what}.value`) };
+  }
+  if (kind === 'redirectAttack') {
+    return { kind: 'redirectAttack', radiusFeet: intIn(r.radiusFeet, `${what}.radiusFeet`, 5, 300) };
+  }
+  if (kind === 'heal') {
+    return { kind: 'heal', amount: positiveValue(r.amount, `${what}.amount`) };
+  }
+  if (kind === 'restoreResource') {
+    const resource = text(r.resource, `${what}.resource`, 10);
+    if (resource === 'charges') {
+      if (!charges) bad(`${what}: у предмета нет зарядов`);
+      return { kind: 'restoreResource', resource: 'charges' };
+    }
+    if (resource === 'use') {
+      const useId = text(r.use, `${what}.use`, 30);
+      if (!uses?.some((use) => use.id === useId)) bad(`${what}.use: ${useId}`);
+      return { kind: 'restoreResource', resource: 'use', use: useId };
+    }
+    bad(`${what}.resource: ${resource}`);
+  }
   // applyEffect
   const status = reactionStatus(r, what, true);
   return {
@@ -676,10 +810,18 @@ function artifactReactions(
       };
     } else if (hookRaw.kind === 'critReceived') {
       hook = { kind: 'critReceived' };
+    } else if (hookRaw.kind === 'hitWithAttack') {
+      hook = { kind: 'hitWithAttack' };
+    } else if (hookRaw.kind === 'missWithAttack') {
+      hook = { kind: 'missWithAttack' };
+    } else if (hookRaw.kind === 'missedByAttack') {
+      hook = { kind: 'missedByAttack' };
+    } else if (hookRaw.kind === 'critDealt') {
+      hook = { kind: 'critDealt' };
     } else {
       bad(`${what}.hook.kind: ${String(hookRaw.kind)}`);
     }
-    const effect = reactionEffect(r.effect, hook.kind, `${what}.effect`);
+    const effect = reactionEffect(r.effect, hook.kind, `${what}.effect`, charges, uses);
     const out: ItemHookReactionDef = { id, name, hook, effect };
     if (r.chargeCost !== undefined) {
       const cost = intIn(r.chargeCost, `${what}.chargeCost`, 0, 20);

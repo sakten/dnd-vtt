@@ -135,6 +135,10 @@ export const ARTIFACT_REACTION_HOOKS = [
   'damaged',
   'allyDamaged',
   'critReceived',
+  'hitWithAttack',
+  'missWithAttack',
+  'missedByAttack',
+  'critDealt',
 ] as const;
 export const ARTIFACT_REACTION_EFFECTS = [
   'acBonus',
@@ -148,6 +152,13 @@ export const ARTIFACT_REACTION_EFFECTS = [
   'attackResponse',
   'applyEffect',
   'counterAttack',
+  'targetEffect',
+  'moveTarget',
+  'rerollAttack',
+  'addAttackBonus',
+  'redirectAttack',
+  'heal',
+  'restoreResource',
 ] as const;
 export const ARTIFACT_REACTION_EFFECTS_BY_HOOK: Record<
   ArtifactReactionHookKind,
@@ -158,7 +169,13 @@ export const ARTIFACT_REACTION_EFFECTS_BY_HOOK: Record<
   damaged: ['reduceDamage', 'resistDamage', 'attackResponse', 'applyEffect', 'counterAttack'],
   allyDamaged: ['reduceDamage', 'resistDamage', 'takeDamage', 'attackResponse', 'applyEffect', 'counterAttack', 'tempHp'],
   critReceived: ['negateCrit', 'critProtection', 'attackResponse', 'applyEffect', 'counterAttack'],
+  hitWithAttack: ['targetEffect', 'moveTarget'],
+  missWithAttack: ['rerollAttack', 'addAttackBonus', 'targetEffect', 'redirectAttack'],
+  missedByAttack: ['counterAttack', 'attackResponse'],
+  critDealt: ['targetEffect', 'moveTarget', 'heal', 'tempHp', 'restoreResource'],
 };
+export const ARTIFACT_REACTION_MOVE_KINDS = ['push', 'pull', 'prone'] as const;
+export const ARTIFACT_RESTORE_RESOURCES = ['charges', 'use'] as const;
 export const ARTIFACT_REACTION_MODIFIER_TARGETS: ModifierTarget[] = [
   'attack',
   'ac',
@@ -186,6 +203,8 @@ export type ArtifactAreaShape = (typeof ARTIFACT_AREA_SHAPES)[number];
 export type ArtifactTargetMode = (typeof ARTIFACT_TARGET_MODES)[number];
 export type ArtifactReactionHookKind = (typeof ARTIFACT_REACTION_HOOKS)[number];
 export type ArtifactReactionEffectKind = (typeof ARTIFACT_REACTION_EFFECTS)[number];
+export type ArtifactReactionMoveKind = (typeof ARTIFACT_REACTION_MOVE_KINDS)[number];
+export type ArtifactRestoreResource = (typeof ARTIFACT_RESTORE_RESOURCES)[number];
 
 export interface ArtifactReactionModifierDraft {
   target: ModifierTarget;
@@ -227,6 +246,17 @@ export interface ArtifactReactionDraft {
   conditions: ConditionKey[];
   modifiers: ArtifactReactionModifierDraft[];
   durationKey: string;
+  pullEnabled: boolean;
+  pullFeet: number;
+  moveKind: ArtifactReactionMoveKind;
+  moveFeet: number;
+  rerollBonus: number;
+  rerollAdvantage: boolean;
+  attackBonus: string;
+  redirectRadius: number;
+  healAmount: string;
+  restoreResource: ArtifactRestoreResource;
+  restoreUse: string;
 }
 
 export interface ArtifactActionDraft {
@@ -347,6 +377,17 @@ export function blankArtifactReaction(id: string): ArtifactReactionDraft {
     conditions: [],
     modifiers: [],
     durationKey: 'round1',
+    pullEnabled: false,
+    pullFeet: 10,
+    moveKind: 'push',
+    moveFeet: 10,
+    rerollBonus: 0,
+    rerollAdvantage: false,
+    attackBonus: '2',
+    redirectRadius: 10,
+    healAmount: '10',
+    restoreResource: 'charges',
+    restoreUse: '',
   };
 }
 
@@ -604,6 +645,50 @@ function reactionEffectFromDraft(reaction: ArtifactReactionDraft): ItemReactionE
         duration: effectDurationByKey(reaction.durationKey),
       };
     }
+    case 'targetEffect': {
+      const status = reactionStatusFromDraft(reaction);
+      const dc = reaction.saveDc.trim() ? Math.round(Number(reaction.saveDc.trim())) : 10;
+      return {
+        kind: 'targetEffect',
+        ...(reaction.hasDamage
+          ? { damage: { dice: reaction.damageDice.trim(), damageType: reaction.damageType } }
+          : {}),
+        ...(reaction.saveEnabled
+          ? { save: { ability: reaction.saveAbility, dc, ...(reaction.saveHalf ? { halfDamage: true } : {}) } }
+          : {}),
+        ...status,
+        ...(reaction.hook === 'hitWithAttack' && reaction.pullEnabled
+          ? { pullFeet: Math.max(1, Math.round(reaction.pullFeet)) }
+          : {}),
+      };
+    }
+    case 'moveTarget': {
+      const dc = reaction.saveDc.trim() ? Math.round(Number(reaction.saveDc.trim())) : 10;
+      return {
+        kind: 'moveTarget',
+        move: reaction.moveKind,
+        ...(reaction.moveKind === 'prone' ? {} : { feet: Math.max(1, Math.round(reaction.moveFeet)) }),
+        ...(reaction.saveEnabled ? { save: { ability: reaction.saveAbility, dc } } : {}),
+      };
+    }
+    case 'rerollAttack':
+      return {
+        kind: 'rerollAttack',
+        ...(reaction.rerollBonus > 0 ? { bonus: Math.round(reaction.rerollBonus) } : {}),
+        ...(reaction.rerollAdvantage ? { advantage: true } : {}),
+      };
+    case 'addAttackBonus':
+      return { kind: 'addAttackBonus', value: parseValue(reaction.attackBonus.trim()) };
+    case 'redirectAttack':
+      return { kind: 'redirectAttack', radiusFeet: Math.max(1, Math.round(reaction.redirectRadius)) };
+    case 'heal':
+      return { kind: 'heal', amount: parseValue(reaction.healAmount.trim()) };
+    case 'restoreResource':
+      return {
+        kind: 'restoreResource',
+        resource: reaction.restoreResource,
+        ...(reaction.restoreResource === 'use' ? { use: reaction.restoreUse.trim() } : {}),
+      };
   }
 }
 
@@ -613,6 +698,10 @@ function reactionHookFromDraft(reaction: ArtifactReactionDraft): ItemReactionHoo
   }
   if (reaction.hook === 'damaged') return { kind: 'damaged' };
   if (reaction.hook === 'critReceived') return { kind: 'critReceived' };
+  if (reaction.hook === 'hitWithAttack') return { kind: 'hitWithAttack' };
+  if (reaction.hook === 'missWithAttack') return { kind: 'missWithAttack' };
+  if (reaction.hook === 'missedByAttack') return { kind: 'missedByAttack' };
+  if (reaction.hook === 'critDealt') return { kind: 'critDealt' };
   return { kind: 'hitByAttack' };
 }
 
@@ -754,11 +843,11 @@ function reactionToDraft(
       out.critResistDamageType = effect.resist.damageType ?? '';
       out.durationKey = effectDurationKey(effect.resist.duration);
     }
-  } else if (effect.kind === 'attackResponse' || effect.kind === 'applyEffect') {
+  } else if (effect.kind === 'attackResponse' || effect.kind === 'applyEffect' || effect.kind === 'targetEffect') {
     out.conditions = [...(effect.conditions ?? [])];
     out.modifiers = (effect.modifiers ?? []).map(reactionModifierToDraft);
     out.durationKey = effectDurationKey(effect.duration);
-    if (effect.kind === 'attackResponse') {
+    if (effect.kind === 'attackResponse' || effect.kind === 'targetEffect') {
       out.hasDamage = !!effect.damage;
       if (effect.damage) {
         out.damageDice = effect.damage.dice;
@@ -770,7 +859,32 @@ function reactionToDraft(
         out.saveDc = String(effect.save.dc);
         out.saveHalf = effect.save.halfDamage === true;
       }
+      if (effect.kind === 'targetEffect' && effect.pullFeet) {
+        out.pullEnabled = true;
+        out.pullFeet = effect.pullFeet;
+      }
     }
+  } else if (effect.kind === 'moveTarget') {
+    out.moveKind = effect.move;
+    out.moveFeet = effect.feet ?? 10;
+    out.saveEnabled = !!effect.save;
+    if (effect.save) {
+      out.saveAbility = effect.save.ability;
+      out.saveDc = String(effect.save.dc);
+      out.saveHalf = false;
+    }
+  } else if (effect.kind === 'rerollAttack') {
+    out.rerollBonus = effect.bonus ?? 0;
+    out.rerollAdvantage = effect.advantage === true;
+  } else if (effect.kind === 'addAttackBonus') {
+    out.attackBonus = String(effect.value);
+  } else if (effect.kind === 'redirectAttack') {
+    out.redirectRadius = effect.radiusFeet;
+  } else if (effect.kind === 'heal') {
+    out.healAmount = String(effect.amount);
+  } else if (effect.kind === 'restoreResource') {
+    out.restoreResource = effect.resource;
+    out.restoreUse = effect.use ?? '';
   }
   return out;
 }
@@ -871,6 +985,28 @@ function validateReactionStatusDraft(reaction: ArtifactReactionDraft): boolean {
   return EFFECT_DURATION_KEYS.includes(reaction.durationKey);
 }
 
+function isValidPositiveFormula(raw: string): boolean {
+  const text = raw.trim().replace(/^\+/, '');
+  if (!text) return false;
+  if (/^\d+$/.test(text)) {
+    const value = Number(text);
+    return Number.isInteger(value) && value >= 1 && value <= 999;
+  }
+  try {
+    parseDiceExpression(text);
+    return true;
+  } catch {
+    return false;
+  }
+}
+
+function draftUseIds(draft: ArtifactDraft): Set<string> {
+  const ids = new Set<string>();
+  for (const action of draft.actions) if (action.usage === 'use') ids.add(action.id);
+  for (const reaction of draft.reactions) if (reaction.usage === 'use') ids.add(reaction.id);
+  return ids;
+}
+
 function validateReactionDraft(draft: ArtifactDraft, reaction: ArtifactReactionDraft): boolean {
   if (!/^[a-z0-9_-]{1,30}$/i.test(reaction.id)) return false;
   if (!reaction.name.trim() || reaction.name.trim().length > 40) return false;
@@ -965,6 +1101,51 @@ function validateReactionDraft(draft: ArtifactDraft, reaction: ArtifactReactionD
     }
     case 'applyEffect':
       return reaction.conditions.length > 0 || reaction.modifiers.length > 0;
+    case 'targetEffect': {
+      if (reaction.pullEnabled && reaction.hook !== 'hitWithAttack') return false;
+      if (reaction.pullEnabled && !isIntBetween(reaction.pullFeet, 5, 300)) return false;
+      if (!reaction.hasDamage && reaction.conditions.length === 0 && reaction.modifiers.length === 0 && !reaction.pullEnabled) {
+        return false;
+      }
+      if (reaction.hasDamage) {
+        const formula = reaction.damageDice.trim();
+        if (!formula) return false;
+        try {
+          parseDiceExpression(formula);
+        } catch {
+          return false;
+        }
+        if (!ARTIFACT_DAMAGE_TYPES.includes(reaction.damageType)) return false;
+      }
+      if (reaction.saveEnabled) {
+        if (!ARTIFACT_ABILITIES.includes(reaction.saveAbility)) return false;
+        if (!isIntInRange(reaction.saveDc, 1, 30)) return false;
+      }
+      return true;
+    }
+    case 'moveTarget': {
+      if (!ARTIFACT_REACTION_MOVE_KINDS.includes(reaction.moveKind)) return false;
+      if (reaction.hook === 'hitWithAttack' && reaction.moveKind === 'pull') return false;
+      if (reaction.moveKind !== 'prone' && !isIntBetween(reaction.moveFeet, 5, 300)) return false;
+      if (reaction.saveEnabled) {
+        if (!ARTIFACT_ABILITIES.includes(reaction.saveAbility)) return false;
+        if (!isIntInRange(reaction.saveDc, 1, 30)) return false;
+      }
+      return true;
+    }
+    case 'rerollAttack':
+      return isIntBetween(reaction.rerollBonus, 0, 30);
+    case 'addAttackBonus':
+      return isValidPositiveFormula(reaction.attackBonus);
+    case 'redirectAttack':
+      return isIntBetween(reaction.redirectRadius, 5, 300);
+    case 'heal':
+      return isValidPositiveFormula(reaction.healAmount);
+    case 'restoreResource': {
+      if (!ARTIFACT_RESTORE_RESOURCES.includes(reaction.restoreResource)) return false;
+      if (reaction.restoreResource === 'charges') return isIntBetween(draft.charges, 1, 20);
+      return draftUseIds(draft).has(reaction.restoreUse.trim());
+    }
   }
 }
 

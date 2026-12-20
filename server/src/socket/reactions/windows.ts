@@ -35,9 +35,16 @@ import { openReactionWindow, type ReactionOfferInput } from './queue';
 import { acBonusOf, applyFountReaction, applyReactionChoice, applyWardReaction, reactionSpellOptions } from './spellReactions';
 import {
   applyHitHookReaction,
+  applyMissWithAttackHookReaction,
+  applyMissedByAttackHookReaction,
+  applyOffensiveHitHookReaction,
   collectHitHookReactions,
+  collectMissWithAttackHookReactions,
+  collectMissedByAttackHookReactions,
+  collectOffensiveHitHookReactions,
   hookReactionOption,
 } from '../itemHookReactions';
+import { offerLeap } from '../leaps';
 
 /**
  * Окна реакций на бросок атаки (R2/R8.8): общий слой для оружия и заклинательных
@@ -187,14 +194,37 @@ export function offerDamageReactions(
   });
 }
 
-/** Окно после промаха: Ответный удар цели, Направленный удар (+10) и кости вдохновения (не на нат. 1). */
+export interface AttackMissRerollResult {
+  total: number;
+  crit: boolean;
+  fumble: boolean;
+  hit: boolean;
+}
+
+export interface AttackMissWindowOutcome {
+  bonus: number;
+  inspiration: number;
+  reroll?: AttackMissRerollResult;
+  redirectedTo?: { target: Token; mapId: string };
+}
+
+export interface AttackMissWindowOptions {
+  fumble?: boolean;
+  reroll?: (spec: { bonus?: number; advantage?: boolean }, target: Token) => AttackMissRerollResult | null;
+}
+
+/**
+ * Окно после промаха: реакции предметов на свой промах (missWithAttack) и на
+ * чужой промах (missedByAttack), Ответный удар цели, Направленный удар (+10) и
+ * кости вдохновения (не на нат. 1).
+ */
 export function openAttackMissWindows(
   ctx: ConnCtx,
   room: Room,
   plan: Pick<AttackWindowPlan, 'attacker' | 'attackerMapId' | 'target' | 'targetMapId' | 'rangeType'>,
-  onResolved: (outcome: { bonus: number; inspiration: number }) => void,
+  onResolved: (outcome: AttackMissWindowOutcome) => void,
   extraOffers: ReactionOfferInput[] = [],
-  opts: { fumble?: boolean } = {}
+  opts: AttackMissWindowOptions = {}
 ): boolean {
   const { target, targetMapId } = plan;
   if (!target || !targetMapId) return false;
@@ -205,22 +235,70 @@ export function openAttackMissWindows(
   const offers: ReactionOfferInput[] = [];
   let bonus = 0;
   let inspiration = 0;
-  if (features.length && reactionSlotFree(ctx.manager, room, targetMapId, target)) {
+  let rerollOutcome: AttackMissRerollResult | undefined;
+  let redirectedTo: { target: Token; mapId: string } | undefined;
+  let redirectPending = false;
+  let finished = false;
+  const finish = (): void => {
+    if (finished) return;
+    finished = true;
+    onResolved({
+      bonus,
+      inspiration,
+      ...(rerollOutcome ? { reroll: rerollOutcome } : {}),
+      ...(redirectedTo ? { redirectedTo } : {}),
+    });
+  };
+
+  const targetOptions: ReactionOption[] = [];
+  if (reactionSlotFree(ctx.manager, room, targetMapId, target)) {
+    targetOptions.push(...features.map((def) => featureOption(def, room, target)));
+    targetOptions.push(
+      ...collectMissedByAttackHookReactions(ctx, room, targetMapId, target, plan.attacker).map(hookReactionOption)
+    );
+  }
+  if (targetOptions.length) {
     offers.push({
       token: target,
       audience: audienceOf(ctx.manager, room, targetMapId, target),
-      options: features.map((def) => featureOption(def, room, target)),
+      options: targetOptions,
       apply: (choice: ReactionChoice): boolean => {
         const currentRoom = ctx.getRoom();
-        if (currentRoom && choice.optionId) applyCounterAttack(ctx, currentRoom, choice, plan.attacker);
+        if (!currentRoom || !choice.optionId) return true;
+        if (choice.optionId.startsWith('item:reaction:')) {
+          applyMissedByAttackHookReaction(ctx, currentRoom, choice, { target, attacker: plan.attacker });
+        } else {
+          applyCounterAttack(ctx, currentRoom, choice, plan.attacker);
+        }
         return true;
       },
     });
   }
+
+  // Реакции атакующего на свой промах (хук missWithAttack).
+  const attackerOptions: ReactionOption[] = [];
+  const attacker = plan.attacker;
+  const attackerMapId = plan.attackerMapId;
+  if (attacker && attackerMapId) {
+    const hookMatches = collectMissWithAttackHookReactions(
+      ctx,
+      room,
+      targetMapId,
+      attacker,
+      target,
+      opts.fumble === true
+    );
+    attackerOptions.push(...hookMatches.map(hookReactionOption));
+  }
+
   // Натуральная 1 — автопромах: бонусы к броску (+10, кости вдохновения) не могут
   // превратить её в попадание, поэтому не предлагаем их тратить.
   if (!opts.fumble) {
     for (const offer of rollBonusOffers(ctx, room, plan)) {
+      if (attacker && offer.token.id === attacker.id) {
+        attackerOptions.push(...offer.options);
+        continue;
+      }
       offers.push({
         ...offer,
         apply: (choice: ReactionChoice): boolean => {
@@ -231,22 +309,86 @@ export function openAttackMissWindows(
       });
     }
     // Бардовское вдохновение: кости на самом атакующем (без реакции).
-    if (plan.attacker && plan.attackerMapId) {
-      const dice = bonusDieOptions(plan.attacker);
-      if (dice.length) {
-        offers.push({
-          token: plan.attacker,
-          audience: audienceOf(ctx.manager, room, plan.attackerMapId, plan.attacker),
-          options: dice,
-          apply: (choice: ReactionChoice): boolean => {
-            const currentRoom = ctx.getRoom();
-            if (currentRoom) inspiration += applyBonusDieChoices(ctx, currentRoom, plan, [choice]);
-            return true;
-          },
-        });
-      }
+    if (attacker) {
+      attackerOptions.push(...bonusDieOptions(attacker));
     }
   }
+
+  if (attacker && attackerMapId && attackerOptions.length) {
+    const applyAttacker = (choice: ReactionChoice): boolean => {
+      const currentRoom = ctx.getRoom();
+      if (!currentRoom || !choice.optionId) return true;
+      if (choice.optionId.startsWith('item:reaction:')) {
+        const outcome = applyMissWithAttackHookReaction(ctx, currentRoom, choice, {
+          attacker,
+          target,
+          mapId: targetMapId,
+        });
+        if (!outcome) return true;
+        if (outcome.kind === 'bonus') {
+          bonus += outcome.amount;
+          return true;
+        }
+        if (outcome.kind === 'reroll') {
+          const result = opts.reroll?.(
+            {
+              ...(outcome.bonus ? { bonus: outcome.bonus } : {}),
+              ...(outcome.advantage ? { advantage: true } : {}),
+            },
+            target
+          );
+          if (result) {
+            rerollOutcome = result;
+            if (result.hit) return false;
+          }
+          return true;
+        }
+        if (outcome.kind === 'redirect') {
+          const opened = offerLeap(ctx, {
+            room: currentRoom,
+            mapId: targetMapId,
+            caster: attacker,
+            from: target,
+            spellKey: 'item:reaction',
+            spellName: outcome.reactionName,
+            leapsLeft: 1,
+            feet: outcome.radiusFeet,
+            hitIds: new Set(),
+            reason: 'redirect',
+            hostileOnly: true,
+            resume: (nextTarget) => {
+              if (!ctx.getRoom()) return;
+              if (nextTarget) redirectedTo = { target: nextTarget, mapId: targetMapId };
+              redirectPending = false;
+              finish();
+            },
+          });
+          if (opened) {
+            redirectPending = true;
+            return false;
+          }
+          return true;
+        }
+        return true;
+      }
+      if (choice.optionId.startsWith('bonusdie:')) {
+        inspiration += applyBonusDieChoices(ctx, currentRoom, plan, [choice]);
+        return true;
+      }
+      if (choice.optionId.startsWith('feature:')) {
+        bonus += applyRollBonusChoices(ctx, currentRoom, [choice]);
+        return true;
+      }
+      return true;
+    };
+    offers.push({
+      token: attacker,
+      audience: audienceOf(ctx.manager, room, attackerMapId, attacker),
+      options: attackerOptions,
+      apply: applyAttacker,
+    });
+  }
+
   if (!offers.length && !extraOffers.length) return false;
   return openReactionWindow(ctx, room, {
     mapId: targetMapId,
@@ -256,11 +398,15 @@ export function openAttackMissWindows(
     done: () => {
       const currentRoom = ctx.getRoom();
       if (!currentRoom) {
-        onResolved({ bonus: 0, inspiration: 0 });
+        if (!finished) {
+          finished = true;
+          onResolved({ bonus: 0, inspiration: 0 });
+        }
         return;
       }
       ctx.syncCombat(currentRoom, targetMapId);
-      onResolved({ bonus, inspiration });
+      if (redirectPending) return;
+      finish();
     },
   });
 }
@@ -457,10 +603,10 @@ export interface AttackWindowChainOptions {
   crit: () => boolean;
   /** Натуральная 1: автопромах, бонусы окна промаха его не превращают в попадание. */
   fumble?: () => boolean;
-  /** AC цели для окна попадания (пересчитывается между вложенными окнами). */
-  ac: () => number;
+  /** AC указанной цели для окна попадания (пересчитывается между вложенными окнами). */
+  ac: (target: Token) => number;
   /** AC после модификаторов окна; по умолчанию — свежий AC + `mods.extraAc`. */
-  recheckAc?: (mods: WeaponDamageMods) => number;
+  recheckAc?: (mods: WeaponDamageMods, target: Token) => number;
   /** Открывать ли окно попадания (нет карты, крит и т.п.). */
   canOpenHitWindows?: () => boolean;
   /** В окне попадания предлагать только реакции предметов (крит оружием). */
@@ -469,16 +615,23 @@ export interface AttackWindowChainOptions {
   missOffers?: () => ReactionOfferInput[];
   /** Бонус окна промаха принят (Направленный удар): обновить штраф/флаги атаки. */
   onMissBonus?: (bonus: number) => void;
+  /** Попадание окончательно подтверждено (для флагов `hitSuccess` резолвера). */
+  onHitConfirmed?: () => void;
+  /** Переброс промахнувшейся атаки (хук missWithAttack). */
+  reroll?: (
+    spec: { bonus?: number; advantage?: boolean },
+    target: Token
+  ) => AttackMissRerollResult | null;
   /** Попадание подтверждено после всех окон. */
-  onHit: (mods: WeaponDamageMods) => void;
+  onHit: (mods: WeaponDamageMods, target: Token | null, mapId: string | null, total: number) => void;
   /** Атака промахнулась после всех окон. */
-  onMiss: (miss: AttackWindowMiss) => void;
+  onMiss: (miss: AttackWindowMiss, target: Token | null, mapId: string | null) => void;
 }
 
 /**
  * Общая оркестрация окон атаки (P5): попадание → окно попадания → пересчёт AC
- * с накопленными `carry` → промах → окно промаха → бонус +10/вдохновения → снова
- * попадание. Специфика (смайты, Seeking/Empowered, лучи, отскок) остаётся в колбэках.
+ * с накопленными `carry` → реакции атакующего на попадание/крит → промах → окно
+ * промаха (включая реакции на промах и перенаправление) → снова попадание.
  */
 export function createAttackWindowChain(opts: AttackWindowChainOptions): {
   /** Исходный бросок — попадание. */
@@ -487,54 +640,153 @@ export function createAttackWindowChain(opts: AttackWindowChainOptions): {
   miss: (total: number, ac: number, carry?: WeaponDamageMods) => void;
 } {
   const { ctx, room, plan } = opts;
-  const recheckAc = opts.recheckAc ?? ((mods: WeaponDamageMods) => acAfterMods(opts.ac(), mods));
+  const recheckAc =
+    opts.recheckAc ??
+    ((mods: WeaponDamageMods, target: Token) => acAfterMods(opts.ac(target), mods));
+  let currentTarget = plan.target;
+  let currentMapId = plan.targetMapId;
+
+  const planFor = (target: Token, mapId: string): AttackWindowRef => ({
+    ...plan,
+    target,
+    targetMapId: mapId,
+  });
 
   const openMiss = (baseTotal: number, acAfter: number, carry: WeaponDamageMods, negated: boolean): void => {
+    if (!currentTarget || !currentMapId) return;
+    const targetNow = currentTarget;
+    const mapNow = currentMapId;
     const finish = (windowOpened: boolean, bonus: number): void =>
-      opts.onMiss({ mods: carry, bonus, windowOpened, negatedByHitWindow: negated });
-    if (!plan.target || !plan.targetMapId) {
-      finish(false, 0);
-      return;
-    }
+      opts.onMiss({ mods: carry, bonus, windowOpened, negatedByHitWindow: negated }, targetNow, mapNow);
     const opened = openAttackMissWindows(
       ctx,
       room,
-      plan,
-      ({ bonus, inspiration }) => {
+      planFor(targetNow, mapNow),
+      (outcome) => {
         if (!ctx.getRoom()) return;
+        const added = outcome.bonus + outcome.inspiration;
+        const critNow = opts.crit();
+        const fumbleNow = opts.fumble?.() ?? false;
+        if (outcome.redirectedTo) {
+          const next = outcome.redirectedTo;
+          const total = baseTotal + added;
+          const acNext = opts.ac(next.target);
+          currentTarget = next.target;
+          currentMapId = next.mapId;
+          if (resolveAttack(total, critNow, fumbleNow, acNext)) {
+            if (added > 0) opts.onMissBonus?.(added);
+            opts.onHitConfirmed?.();
+            openHit(total, carry);
+            return;
+          }
+          openMiss(total, acNext, carry, negated);
+          return;
+        }
+        if (outcome.reroll) {
+          const total = outcome.reroll.total + added;
+          if (resolveAttack(total, critNow, fumbleNow, acAfter)) {
+            if (added > 0) opts.onMissBonus?.(added);
+            opts.onHitConfirmed?.();
+            openHit(total, carry);
+            return;
+          }
+          finish(true, added);
+          return;
+        }
         // Бросок мог остаться промахом (+10 не хватило) — попадания нет.
         const total = totalAfterMissWindow(
           baseTotal,
-          bonus,
-          inspiration,
-          opts.crit(),
-          opts.fumble?.() ?? false,
+          outcome.bonus,
+          outcome.inspiration,
+          critNow,
+          fumbleNow,
           acAfter
         );
         if (total === null) {
-          finish(true, bonus + inspiration);
+          finish(true, added);
           return;
         }
-        opts.onMissBonus?.(bonus + inspiration);
+        opts.onMissBonus?.(added);
+        opts.onHitConfirmed?.();
         openHit(total, carry);
       },
       opts.missOffers?.() ?? [],
-      { fumble: opts.fumble?.() ?? false }
+      {
+        fumble: opts.fumble?.() ?? false,
+        ...(opts.reroll ? { reroll: opts.reroll } : {}),
+      }
     );
     if (!opened) finish(false, 0);
   };
 
-  const openHit = (total: number, carry: WeaponDamageMods): void => {
-    if (!plan.target || !plan.targetMapId || !(opts.canOpenHitWindows?.() ?? true)) {
-      opts.onHit(carry);
+  const proceedAfterHit = (
+    all: WeaponDamageMods,
+    targetNow: Token | null,
+    mapNow: string | null,
+    total: number
+  ): void => {
+    const attacker = plan.attacker;
+    if (!attacker || !targetNow || !mapNow) {
+      opts.onHit(all, targetNow, mapNow, total);
       return;
     }
+    const hookTaken = all.takeHit
+      ? ctx.manager.findToken(room, all.takeHit.mapId, all.takeHit.tokenId)
+      : undefined;
+    const hookTarget = hookTaken ?? targetNow;
+    const hookMapId = hookTaken && all.takeHit ? all.takeHit.mapId : mapNow;
+    const critNow = opts.crit() && !all.negateCrit;
+    const matches = collectOffensiveHitHookReactions(ctx, room, hookMapId, attacker, critNow);
+    if (!matches.length) {
+      opts.onHit(all, targetNow, mapNow, total);
+      return;
+    }
+    const opened = openReactionWindow(ctx, room, {
+      mapId: hookMapId,
+      trigger: 'attackHit',
+      sourceName: hookTarget.name,
+      offers: [
+        {
+          token: attacker,
+          audience: audienceOf(ctx.manager, room, hookMapId, attacker),
+          options: matches.map(hookReactionOption),
+          apply: (choice: ReactionChoice): boolean => {
+            const currentRoom = ctx.getRoom();
+            if (currentRoom && choice.optionId) {
+              applyOffensiveHitHookReaction(ctx, currentRoom, choice, {
+                attacker,
+                target: hookTarget,
+                mapId: hookMapId,
+                crit: critNow,
+              });
+            }
+            return true;
+          },
+        },
+      ],
+      done: () => {
+        const currentRoom = ctx.getRoom();
+        if (!currentRoom) return;
+        ctx.syncCombat(currentRoom, hookMapId);
+        opts.onHit(all, targetNow, mapNow, total);
+      },
+    });
+    if (!opened) opts.onHit(all, targetNow, mapNow, total);
+  };
+
+  const openHit = (total: number, carry: WeaponDamageMods): void => {
+    if (!currentTarget || !currentMapId || !(opts.canOpenHitWindows?.() ?? true)) {
+      opts.onHit(carry, currentTarget, currentMapId, total);
+      return;
+    }
+    const targetNow = currentTarget;
+    const mapNow = currentMapId;
     const opened = openAttackHitWindows(
       ctx,
       room,
-      plan,
+      planFor(targetNow, mapNow),
       {
-        ac: opts.ac(),
+        ac: opts.ac(targetNow),
         total,
         melee: plan.rangeType !== 'ranged',
         crit: opts.crit(),
@@ -544,16 +796,16 @@ export function createAttackWindowChain(opts: AttackWindowChainOptions): {
         if (!ctx.getRoom()) return;
         const all = mergeDamageMods(carry, mods);
         // Shield/Парирование: AC мог вырасти после реакций — пересчитываем попадание.
-        const acNow = recheckAc(all);
+        const acNow = recheckAc(all, targetNow);
         if (acNow <= 0 || resolveAttack(total, opts.crit(), false, acNow)) {
-          opts.onHit(all);
+          proceedAfterHit(all, targetNow, mapNow, total);
           return;
         }
         // Щит/Режущие слова превратили попадание в промах: снова окно промаха.
         openMiss(total, acNow, all, true);
       }
     );
-    if (!opened) opts.onHit(carry);
+    if (!opened) proceedAfterHit(carry, targetNow, mapNow, total);
   };
 
   return {

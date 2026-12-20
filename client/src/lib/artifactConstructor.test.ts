@@ -618,6 +618,337 @@ describe('конструктор кастомных предметов', () => {
     expect(validateArtifactDraft(badCrit)).toBe('reaction');
   });
 
+  it('реакции атак и крита: воздействие, перемещение, переброс, бонус, roundtrip', () => {
+    const draft = blankArtifactDraft();
+    draft.name = 'Клинок охотника';
+    draft.slot = 'ring';
+    draft.reactions = [
+      {
+        ...blankArtifactReaction('reaction-1'),
+        name: 'Ожог',
+        hook: 'hitWithAttack',
+        effectKind: 'targetEffect',
+        hasDamage: true,
+        damageDice: '1d6',
+        damageType: 'fire',
+        conditions: ['poisoned'],
+        durationKey: 'round1',
+        pullEnabled: true,
+        pullFeet: 10,
+      },
+      {
+        ...blankArtifactReaction('reaction-2'),
+        name: 'Толчок',
+        hook: 'hitWithAttack',
+        effectKind: 'moveTarget',
+        moveKind: 'push',
+        moveFeet: 10,
+        saveEnabled: true,
+        saveAbility: 'str',
+        saveDc: '14',
+      },
+      {
+        ...blankArtifactReaction('reaction-3'),
+        name: 'Второй шанс',
+        hook: 'missWithAttack',
+        effectKind: 'rerollAttack',
+        rerollBonus: 2,
+        rerollAdvantage: true,
+      },
+      {
+        ...blankArtifactReaction('reaction-4'),
+        name: 'Прицел',
+        hook: 'missWithAttack',
+        effectKind: 'addAttackBonus',
+        attackBonus: '1d6',
+      },
+      {
+        ...blankArtifactReaction('reaction-5'),
+        name: 'Ответ',
+        hook: 'missedByAttack',
+        effectKind: 'attackResponse',
+        hasDamage: true,
+        damageDice: '1d6',
+        damageType: 'fire',
+      },
+      {
+        ...blankArtifactReaction('reaction-6'),
+        name: 'Кара',
+        hook: 'critDealt',
+        effectKind: 'targetEffect',
+        hasDamage: true,
+        damageDice: '1d6',
+        damageType: 'fire',
+        saveEnabled: true,
+        saveAbility: 'con',
+        saveDc: '14',
+        saveHalf: true,
+      },
+    ];
+    expect(validateArtifactDraft(draft)).toBeNull();
+    const item = draftToItem(draft);
+    expect(item.mechanics.reactions).toEqual([
+      {
+        id: 'reaction-1',
+        name: 'Ожог',
+        hook: { kind: 'hitWithAttack' },
+        effect: {
+          kind: 'targetEffect',
+          damage: { dice: '1d6', damageType: 'fire' },
+          conditions: ['poisoned'],
+          duration: { type: 'rounds', rounds: 1 },
+          pullFeet: 10,
+        },
+      },
+      {
+        id: 'reaction-2',
+        name: 'Толчок',
+        hook: { kind: 'hitWithAttack' },
+        effect: { kind: 'moveTarget', move: 'push', feet: 10, save: { ability: 'str', dc: 14 } },
+      },
+      {
+        id: 'reaction-3',
+        name: 'Второй шанс',
+        hook: { kind: 'missWithAttack' },
+        effect: { kind: 'rerollAttack', bonus: 2, advantage: true },
+      },
+      {
+        id: 'reaction-4',
+        name: 'Прицел',
+        hook: { kind: 'missWithAttack' },
+        effect: { kind: 'addAttackBonus', value: '1d6' },
+      },
+      {
+        id: 'reaction-5',
+        name: 'Ответ',
+        hook: { kind: 'missedByAttack' },
+        effect: { kind: 'attackResponse', damage: { dice: '1d6', damageType: 'fire' } },
+      },
+      {
+        id: 'reaction-6',
+        name: 'Кара',
+        hook: { kind: 'critDealt' },
+        effect: {
+          kind: 'targetEffect',
+          damage: { dice: '1d6', damageType: 'fire' },
+          save: { ability: 'con', dc: 14, halfDamage: true },
+        },
+      },
+    ]);
+    const back = itemToDraft(item);
+    expect(back.reactions[0]).toMatchObject({
+      hook: 'hitWithAttack',
+      effectKind: 'targetEffect',
+      pullEnabled: true,
+      pullFeet: 10,
+    });
+    expect(back.reactions[1]).toMatchObject({
+      hook: 'hitWithAttack',
+      effectKind: 'moveTarget',
+      moveKind: 'push',
+      moveFeet: 10,
+      saveEnabled: true,
+      saveDc: '14',
+    });
+    expect(back.reactions[2]).toMatchObject({
+      hook: 'missWithAttack',
+      effectKind: 'rerollAttack',
+      rerollBonus: 2,
+      rerollAdvantage: true,
+    });
+    expect(back.reactions[3]).toMatchObject({
+      hook: 'missWithAttack',
+      effectKind: 'addAttackBonus',
+      attackBonus: '1d6',
+    });
+    expect(back.reactions[4]).toMatchObject({
+      hook: 'missedByAttack',
+      effectKind: 'attackResponse',
+    });
+    expect(back.reactions[5]).toMatchObject({
+      hook: 'critDealt',
+      effectKind: 'targetEffect',
+      saveHalf: true,
+    });
+    expect(draftToItem(back)).toEqual(item);
+  });
+
+  it('реакции промаха и крита: перенаправление, перемещение, лечение, восстановление, roundtrip', () => {
+    const draft = blankArtifactDraft();
+    draft.name = 'Амулет крита';
+    draft.slot = 'neck';
+    draft.charges = 2;
+    draft.actions = [
+      {
+        ...blankArtifactAction('action-1'),
+        name: 'Залп',
+        kind: 'spell',
+        usage: 'use',
+        useMax: 1,
+        useReset: 'long',
+        spellKey: 'XPHB:Fireball',
+      },
+    ];
+    draft.reactions = [
+      {
+        ...blankArtifactReaction('reaction-1'),
+        name: 'Рикошет',
+        hook: 'missWithAttack',
+        effectKind: 'redirectAttack',
+        redirectRadius: 15,
+      },
+      {
+        ...blankArtifactReaction('reaction-2'),
+        name: 'Рывок',
+        hook: 'critDealt',
+        effectKind: 'moveTarget',
+        moveKind: 'pull',
+        moveFeet: 15,
+        saveEnabled: true,
+        saveAbility: 'dex',
+        saveDc: '13',
+      },
+      {
+        ...blankArtifactReaction('reaction-3'),
+        name: 'Исцеление',
+        hook: 'critDealt',
+        effectKind: 'heal',
+        healAmount: '2d8',
+      },
+      {
+        ...blankArtifactReaction('reaction-4'),
+        name: 'Щит',
+        hook: 'critDealt',
+        effectKind: 'tempHp',
+        tempHp: 7,
+      },
+      {
+        ...blankArtifactReaction('reaction-5'),
+        name: 'Заряд',
+        hook: 'critDealt',
+        effectKind: 'restoreResource',
+        restoreResource: 'charges',
+      },
+      {
+        ...blankArtifactReaction('reaction-6'),
+        name: 'Использование',
+        hook: 'critDealt',
+        effectKind: 'restoreResource',
+        restoreResource: 'use',
+        restoreUse: 'action-1',
+      },
+    ];
+    expect(validateArtifactDraft(draft)).toBeNull();
+    const item = draftToItem(draft);
+    expect(item.mechanics.reactions).toEqual([
+      {
+        id: 'reaction-1',
+        name: 'Рикошет',
+        hook: { kind: 'missWithAttack' },
+        effect: { kind: 'redirectAttack', radiusFeet: 15 },
+      },
+      {
+        id: 'reaction-2',
+        name: 'Рывок',
+        hook: { kind: 'critDealt' },
+        effect: { kind: 'moveTarget', move: 'pull', feet: 15, save: { ability: 'dex', dc: 13 } },
+      },
+      {
+        id: 'reaction-3',
+        name: 'Исцеление',
+        hook: { kind: 'critDealt' },
+        effect: { kind: 'heal', amount: '2d8' },
+      },
+      { id: 'reaction-4', name: 'Щит', hook: { kind: 'critDealt' }, effect: { kind: 'tempHp', amount: 7 } },
+      {
+        id: 'reaction-5',
+        name: 'Заряд',
+        hook: { kind: 'critDealt' },
+        effect: { kind: 'restoreResource', resource: 'charges' },
+      },
+      {
+        id: 'reaction-6',
+        name: 'Использование',
+        hook: { kind: 'critDealt' },
+        effect: { kind: 'restoreResource', resource: 'use', use: 'action-1' },
+      },
+    ]);
+    const back = itemToDraft(item);
+    expect(back.reactions[0]).toMatchObject({ effectKind: 'redirectAttack', redirectRadius: 15 });
+    expect(back.reactions[1]).toMatchObject({ effectKind: 'moveTarget', moveKind: 'pull', moveFeet: 15 });
+    expect(back.reactions[2]).toMatchObject({ effectKind: 'heal', healAmount: '2d8' });
+    expect(back.reactions[4]).toMatchObject({ effectKind: 'restoreResource', restoreResource: 'charges' });
+    expect(back.reactions[5]).toMatchObject({
+      effectKind: 'restoreResource',
+      restoreResource: 'use',
+      restoreUse: 'action-1',
+    });
+    expect(draftToItem(back)).toEqual(item);
+  });
+
+  it('валидация реакций атак и крита: значения и ограничения эффектов', () => {
+    const base = (
+      hook: ReturnType<typeof blankArtifactReaction>['hook'],
+      patch: Partial<ReturnType<typeof blankArtifactReaction>>
+    ) => {
+      const draft = blankArtifactDraft();
+      draft.name = 'Тест';
+      draft.reactions = [
+        {
+          ...blankArtifactReaction('reaction-1'),
+          name: 'Реакция',
+          hook,
+          ...patch,
+        },
+      ];
+      return draft;
+    };
+    expect(
+      validateArtifactDraft(base('hitWithAttack', { effectKind: 'targetEffect', hasDamage: true, damageDice: '1d6', damageType: 'fire' }))
+    ).toBeNull();
+    expect(validateArtifactDraft(base('hitWithAttack', { effectKind: 'targetEffect' }))).toBe('reaction');
+    expect(
+      validateArtifactDraft(
+        base('hitWithAttack', {
+          effectKind: 'targetEffect',
+          hasDamage: true,
+          damageDice: '1d6',
+          damageType: 'fire',
+          pullEnabled: true,
+          pullFeet: 1,
+        })
+      )
+    ).toBe('reaction');
+    expect(
+      validateArtifactDraft(
+        base('critDealt', {
+          effectKind: 'targetEffect',
+          hasDamage: true,
+          damageDice: '1d6',
+          damageType: 'fire',
+          pullEnabled: true,
+        })
+      )
+    ).toBe('reaction');
+    expect(validateArtifactDraft(base('hitWithAttack', { effectKind: 'moveTarget', moveKind: 'pull' }))).toBe('reaction');
+    expect(validateArtifactDraft(base('hitWithAttack', { effectKind: 'moveTarget', moveKind: 'push', moveFeet: 4 }))).toBe('reaction');
+    expect(validateArtifactDraft(base('missWithAttack', { effectKind: 'rerollAttack', rerollBonus: 31 }))).toBe('reaction');
+    expect(validateArtifactDraft(base('missWithAttack', { effectKind: 'rerollAttack', rerollBonus: 0 }))).toBeNull();
+    expect(validateArtifactDraft(base('missWithAttack', { effectKind: 'addAttackBonus', attackBonus: 'abc' }))).toBe('reaction');
+    expect(validateArtifactDraft(base('missWithAttack', { effectKind: 'addAttackBonus', attackBonus: '0' }))).toBe('reaction');
+    expect(validateArtifactDraft(base('missWithAttack', { effectKind: 'addAttackBonus', attackBonus: '5' }))).toBeNull();
+    expect(validateArtifactDraft(base('missWithAttack', { effectKind: 'redirectAttack', redirectRadius: 1 }))).toBe('reaction');
+    expect(validateArtifactDraft(base('critDealt', { effectKind: 'heal', healAmount: 'abc' }))).toBe('reaction');
+    expect(validateArtifactDraft(base('critDealt', { effectKind: 'heal', healAmount: '1d8' }))).toBeNull();
+    expect(validateArtifactDraft(base('critDealt', { effectKind: 'restoreResource', restoreResource: 'charges' }))).toBe('reaction');
+    const withCharges = base('critDealt', { effectKind: 'restoreResource', restoreResource: 'charges' });
+    withCharges.charges = 2;
+    expect(validateArtifactDraft(withCharges)).toBeNull();
+    expect(
+      validateArtifactDraft(base('critDealt', { effectKind: 'restoreResource', restoreResource: 'use', restoreUse: '' }))
+    ).toBe('reaction');
+  });
+
   it('редактирование: itemToDraft сохраняет ключ и восстанавливает фильтры', () => {
     const item: ItemDef = {
       key: 'CUSTOM:Старый',

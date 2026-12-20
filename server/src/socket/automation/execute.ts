@@ -451,26 +451,30 @@ function runWeaponAttacks(run: AutomationRun, stats: SpellStats): boolean {
     const windowPlan = { attacker: caster, attackerMapId: mapId, target, targetMapId: mapId, damageType, rangeType };
     const nextRay = () => resolveRay(i + 1);
     /** После броска луча: взрыв осколка (Ice Knife) — и следующий луч. */
-    const afterRay = (hit: boolean, primaryDamage?: number) => {
+    const afterRay = (hit: boolean, primaryDamage?: number, rayTarget: Token = target) => {
       if (def.burst && (!def.burst.onHitOnly || hit)) {
-        runBurst(ctx, room, mapId, caster, target, def, def.burst, stats, author, primaryDamage);
+        runBurst(ctx, room, mapId, caster, rayTarget, def, def.burst, stats, author, primaryDamage);
       }
       nextRay();
     };
-    const afterHit = (primaryDamage?: number) => afterRay(true, primaryDamage);
+    const afterHitFor = (rayTarget: Token) => (primaryDamage?: number) => afterRay(true, primaryDamage, rayTarget);
     /** Промах: Melf's Acid Arrow брызжет половиной первичного урона. */
-    const afterMiss = () => {
+    const afterMissFor = (rayTarget: Token = target) => () => {
       if (def.halfOnMiss && expression) {
-        applyResult(run, target, rollDice(expression), { halve: true, subject: label });
+        applyResult(run, rayTarget, rollDice(expression), { halve: true, subject: label });
       }
-      afterRay(false);
+      afterRay(false, undefined, rayTarget);
     };
 
     /** Урон и эффекты луча; выполняется после окон и возможного Empowered Spell. */
-    const applyRayHit = (mods: WeaponDamageMods, done: (primaryDamage?: number) => void) => {
+    const applyRayHit = (
+      mods: WeaponDamageMods,
+      done: (primaryDamage?: number) => void,
+      rayTarget: Token = target
+    ) => {
       // Реакция предмета «принять удар на себя»: урон/эффекты идут носителю-защитнику.
       const taken = mods.takeHit ? ctx.manager.findToken(room, mods.takeHit.mapId, mods.takeHit.tokenId) : undefined;
-      const hitTarget = taken ?? target;
+      const hitTarget = taken ?? rayTarget;
       const hitMapId = taken && mods.takeHit ? mods.takeHit.mapId : mapId;
       const effectiveCrit = hit.crit && !mods.negateCrit;
       // Mirror Image: попадание может принять образ вместо цели.
@@ -526,7 +530,7 @@ function runWeaponAttacks(run: AutomationRun, stats: SpellStats): boolean {
 
         // Chromatic Orb: совпадение граней d8 на всех кубах заклинания (включая апкаст).
         if (finalRoll && leap && leap.used < leap.budget && duplicateSpellDice(finalRoll, expression, leap.diceSides)) {
-          leapFrom = target;
+          leapFrom = hitTarget;
         }
         done(finalRoll?.total);
       };
@@ -552,8 +556,8 @@ function runWeaponAttacks(run: AutomationRun, stats: SpellStats): boolean {
      * Конец промаха: рикошет (Brittle Bone) — выбор другого враждебного существа
      * в 15 фт от исходной цели и новая атака; иначе прежнее поведение.
      */
-    const finishMiss = (naturalMiss: boolean) => {
-      const fallback = () => (naturalMiss ? afterMiss() : afterRay(false));
+    const finishMiss = (naturalMiss: boolean, missTarget: Token = target) => {
+      const fallback = () => (naturalMiss ? afterMissFor(missTarget)() : afterRay(false, undefined, missTarget));
       const attack = def.attack;
       const redirect = attack?.redirectOnMiss;
       if (!attack || !redirect || run.redirectOffered || rays !== 1) {
@@ -565,7 +569,7 @@ function runWeaponAttacks(run: AutomationRun, stats: SpellStats): boolean {
         room,
         mapId,
         caster,
-        from: target,
+        from: missTarget,
         spellKey: def.key,
         spellName: def.name,
         leapsLeft: 1,
@@ -612,17 +616,50 @@ function runWeaponAttacks(run: AutomationRun, stats: SpellStats): boolean {
       plan: windowPlan,
       crit: () => hit.crit,
       fumble: () => isCriticalFail(hit.hitRoll),
-      ac: () => ac,
-      recheckAc: (mods) => acAfterMods(ctx.manager.acForToken(room, target, attackCtx), mods),
+      ac: (targetNow) => ctx.manager.acForToken(room, targetNow, attackCtx),
+      recheckAc: (mods, targetNow) => acAfterMods(ctx.manager.acForToken(room, targetNow, attackCtx), mods),
       canOpenHitWindows: () => !!castMap,
       onMissBonus: () => {
         bonusGranted = true;
       },
-      onHit: (mods) => applyRayHit(mods, afterHit),
-      onMiss: (miss) => {
+      reroll: (spec, rerollTarget) => {
+        const bonus = Math.max(0, Math.round(spec.bonus ?? 0));
+        const next = attackHitRoll({
+          attackExpr: withRollParts(d20Expr(stats.attack), { flat: effectParts.flat, dice: effectParts.dice }),
+          advCount: advantage + (spec.advantage ? 1 : 0),
+          disCount: disadvantage,
+          penalty: penalty + bonus,
+          critMin: 20,
+          targetAc: ctx.manager.acForToken(room, rerollTarget, attackCtx),
+          autoCrit: autoCrit(rerollTarget.conditions, distance, rangeType),
+        });
+        hit = next;
+        pushRollMessage(ctx, room, {
+          author,
+          roll: next.hitRoll,
+          kind: 'attack',
+          params: {
+            subject: `${label} · переброс`,
+            hit: next.hitSuccess ? 'hit' : 'miss',
+            penalty: penalty + bonus || undefined,
+            sources: sources.length ? sources : undefined,
+          },
+        });
+        if (rays === 1 || i === 0) maybeRollAnim(ctx, next.hitRoll);
+        return {
+          total: next.hitRoll.total + penalty + bonus,
+          crit: next.crit,
+          fumble: isCriticalFail(next.hitRoll),
+          hit: next.hitSuccess === true,
+        };
+      },
+      onHit: (mods, hitTarget) => {
+        if (hitTarget) applyRayHit(mods, afterHitFor(hitTarget), hitTarget);
+      },
+      onMiss: (miss, missTarget) => {
         // Melf's Acid Arrow: половина урона при промахе; Щит, погасивший исходное
         // попадание без окна промаха, урона не даёт (прежнее поведение).
-        finishMiss(miss.windowOpened || !miss.negatedByHitWindow || bonusGranted);
+        finishMiss(miss.windowOpened || !miss.negatedByHitWindow || bonusGranted, missTarget ?? target);
       },
     });
 

@@ -375,6 +375,152 @@ describe('кастомные предметы (артефакты): импорт
     expect(room.customItems).toHaveLength(1);
   });
 
+  it('DM импортирует реакции атак и крита (hitWithAttack / missWithAttack / missedByAttack / critDealt)', () => {
+    const hunter = {
+      key: 'CUSTOM:Клинок охотника',
+      name: 'Клинок охотника',
+      source: 'CUSTOM',
+      rarity: 'rare',
+      slot: 'ring',
+      description: '',
+      mechanics: {
+        reactions: [
+          {
+            id: 'burn',
+            name: 'Ожог',
+            hook: { kind: 'hitWithAttack' },
+            effect: {
+              kind: 'targetEffect',
+              damage: { dice: '1d6', damageType: 'fire' },
+              conditions: ['poisoned'],
+              duration: { type: 'rounds', rounds: 1 },
+              pullFeet: 10,
+            },
+          },
+          {
+            id: 'push',
+            name: 'Толчок',
+            hook: { kind: 'hitWithAttack' },
+            effect: { kind: 'moveTarget', move: 'push', feet: 10, save: { ability: 'str', dc: 14 } },
+          },
+          {
+            id: 'reroll',
+            name: 'Второй шанс',
+            hook: { kind: 'missWithAttack' },
+            effect: { kind: 'rerollAttack', bonus: 2, advantage: true },
+          },
+          {
+            id: 'bonus',
+            name: 'Прицел',
+            hook: { kind: 'missWithAttack' },
+            effect: { kind: 'addAttackBonus', value: '1d6' },
+          },
+          {
+            id: 'redirect',
+            name: 'Рикошет',
+            hook: { kind: 'missWithAttack' },
+            effect: { kind: 'redirectAttack', radiusFeet: 10 },
+          },
+          {
+            id: 'reply',
+            name: 'Ответ',
+            hook: { kind: 'missedByAttack' },
+            effect: { kind: 'attackResponse', damage: { dice: '1d6', damageType: 'fire' } },
+          },
+        ],
+      },
+    };
+    const amulet = {
+      key: 'CUSTOM:Амулет крита',
+      name: 'Амулет крита',
+      source: 'CUSTOM',
+      rarity: 'rare',
+      slot: 'neck',
+      description: '',
+      charges: 2,
+      chargesReset: 'long',
+      uses: [{ id: 'blast', name: 'Залп', max: 1, reset: 'long' }],
+      mechanics: {
+        reactions: [
+          {
+            id: 'curse',
+            name: 'Кара',
+            hook: { kind: 'critDealt' },
+            effect: {
+              kind: 'targetEffect',
+              damage: { dice: '1d6', damageType: 'fire' },
+              save: { ability: 'con', dc: 14, halfDamage: true },
+            },
+          },
+          {
+            id: 'prone',
+            name: 'Сбить',
+            hook: { kind: 'critDealt' },
+            effect: { kind: 'moveTarget', move: 'prone', save: { ability: 'str', dc: 14 } },
+          },
+          { id: 'heal', name: 'Исцеление', hook: { kind: 'critDealt' }, effect: { kind: 'heal', amount: '2d8' } },
+          { id: 'temp', name: 'Щит', hook: { kind: 'critDealt' }, effect: { kind: 'tempHp', amount: 5 } },
+          {
+            id: 'restore',
+            name: 'Заряд',
+            hook: { kind: 'critDealt' },
+            effect: { kind: 'restoreResource', resource: 'charges' },
+          },
+          {
+            id: 'restoreUse',
+            name: 'Использование',
+            hook: { kind: 'critDealt' },
+            effect: { kind: 'restoreResource', resource: 'use', use: 'blast' },
+          },
+        ],
+      },
+    };
+    const { room, f } = dmSetup();
+    f.invoke('customItem:import', { json: JSON.stringify(hunter) });
+    f.invoke('customItem:import', { json: JSON.stringify(amulet) });
+    expect(room.customItems).toHaveLength(2);
+    expect(room.customItems[0]?.mechanics.reactions).toEqual(hunter.mechanics.reactions);
+    expect(room.customItems[1]?.mechanics.reactions).toEqual(amulet.mechanics.reactions);
+    expect(room.customItems[1]?.uses).toEqual(amulet.uses);
+    expect(hydrateRoom(toPersistedRoom(room)).customItems).toEqual(room.customItems);
+
+    const bad = (base: Record<string, unknown>, patch: (d: { mechanics: { reactions: Record<string, unknown>[] } }) => void) => {
+      const clone = structuredClone(base) as unknown as { mechanics: { reactions: Record<string, unknown>[] } };
+      patch(clone);
+      f.invoke('customItem:import', { json: JSON.stringify(clone) });
+      expect(lastError(f)).toBe('customInvalid');
+    };
+    bad(hunter, (d) => {
+      d.mechanics.reactions[1]!.effect = { kind: 'moveTarget', move: 'pull', feet: 10 };
+    });
+    bad(hunter, (d) => {
+      d.mechanics.reactions[2]!.effect = { kind: 'rerollAttack', bonus: -1 };
+    });
+    bad(hunter, (d) => {
+      d.mechanics.reactions[3]!.effect = { kind: 'addAttackBonus', value: 'abc' };
+    });
+    bad(hunter, (d) => {
+      d.mechanics.reactions[4]!.effect = { kind: 'redirectAttack', radiusFeet: 1 };
+    });
+    bad(amulet, (d) => {
+      d.mechanics.reactions[0]!.effect = {
+        kind: 'targetEffect',
+        damage: { dice: '1d6', damageType: 'fire' },
+        pullFeet: 10,
+      };
+    });
+    bad(amulet, (d) => {
+      d.mechanics.reactions[2]!.effect = { kind: 'heal', amount: 0 };
+    });
+    bad(amulet, (d) => {
+      d.mechanics.reactions[3]!.effect = { kind: 'tempHp', amount: 0 };
+    });
+    bad(amulet, (d) => {
+      d.mechanics.reactions[5]!.effect = { kind: 'restoreResource', resource: 'use', use: 'missing' };
+    });
+    expect(room.customItems).toHaveLength(2);
+  });
+
   it('битые активные действия, заряды и использования отклоняются', () => {
     const { room, f } = dmSetup();
     const bad = (patch: Record<string, unknown>) => {

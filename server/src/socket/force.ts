@@ -38,7 +38,7 @@ export function applyForcedMovement(
   if (!force.maxSize || sizeAtMost(target.cells, force.maxSize)) {
     const size = gridSizeOfMap(map);
     const walls = wallsWithZones(map.walls, map.zones, gridOfMap(map, room.scene.grid));
-    const steps = Math.max(1, Math.round(force.feet / 5));
+    const steps = force.feet > 0 ? Math.max(1, Math.round(force.feet / 5)) : 0;
     const dx = target.x - source.x;
     const dy = target.y - source.y;
     const len = Math.hypot(dx, dy);

@@ -81,8 +81,8 @@ export function offerLeap(
     leapsLeft: number;
     feet: number;
     hitIds: Set<string>;
-    /** Причина выбора цели: отскок Chromatic Orb или рикошет при промахе. */
-    reason?: 'leap' | 'miss';
+    /** Причина выбора цели: отскок Chromatic Orb, рикошет или перенаправление промаха. */
+    reason?: 'leap' | 'miss' | 'redirect';
     /** Только враждебные кастеру существа (рикошет Brittle Bone). */
     hostileOnly?: boolean;
     resume: (target: Token | null) => void;
@@ -109,7 +109,7 @@ export function offerLeap(
     spellName: args.spellName,
     sourceTokenId: args.from.id,
     leapsLeft: args.leapsLeft,
-    ...(args.reason === 'miss' ? { reason: 'miss' as const } : {}),
+    ...(args.reason ? { reason: args.reason } : {}),
     candidates: candidates.map((token) => ({ id: token.id, name: token.name })),
   };
   const ids = new Set(candidates.map((token) => token.id));

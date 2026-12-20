@@ -113,7 +113,15 @@ export type ItemReactionHook =
   /** Союзник в радиусе `radiusFeet` получает урон (до применения HP). */
   | { kind: 'allyDamaged'; radiusFeet: number }
   /** Носитель получает критическое попадание (до броска/применения урона). */
-  | { kind: 'critReceived' };
+  | { kind: 'critReceived' }
+  /** Носитель попал атакой (после подтверждения попадания, до урона). */
+  | { kind: 'hitWithAttack' }
+  /** Носитель промахнулся атакой (окно промаха). */
+  | { kind: 'missWithAttack' }
+  /** По носителю промахнулись атакой (окно промаха). */
+  | { kind: 'missedByAttack' }
+  /** Носитель нанёс критический удар (после подтверждения попадания, до урона). */
+  | { kind: 'critDealt' };
 
 /** Эффект реакции над существом/целью: состояния и/или модификаторы на длительность. */
 export interface ItemReactionStatusDef {
@@ -127,6 +135,13 @@ export interface ItemReactionAttackResponseDef extends ItemReactionStatusDef {
   damage?: { dice: string; damageType: string };
   save?: { ability: AbilityKey; dc: number; halfDamage?: boolean };
 }
+
+/** Воздействие на цель атаки; для хука hitWithAttack доступно притягивание цели. */
+export interface ItemReactionTargetEffectDef extends ItemReactionAttackResponseDef {
+  pullFeet?: number;
+}
+
+export type ItemReactionMoveKind = 'push' | 'pull' | 'prone';
 
 /** Что делает реакция после срабатывания хука. */
 export type ItemReactionEffect =
@@ -155,7 +170,26 @@ export type ItemReactionEffect =
   /** Наложить состояние/модификатор на себя или союзника (по хуку). */
   | ({ kind: 'applyEffect' } & ItemReactionStatusDef)
   /** Контратака по атакующему/источнику (атака/способность носителя). */
-  | { kind: 'counterAttack' };
+  | { kind: 'counterAttack' }
+  /** Воздействие на цель атаки (доп. урон/состояние/эффект/притянуть, опц. спасбросок). */
+  | ({ kind: 'targetEffect' } & ItemReactionTargetEffectDef)
+  /** Перемещение цели: отбросить/притянуть/сбить с ног, опциональный спасбросок. */
+  | {
+      kind: 'moveTarget';
+      move: ItemReactionMoveKind;
+      feet?: number;
+      save?: { ability: AbilityKey; dc: number };
+    }
+  /** Переброс промахнувшейся атаки (опционально бонус/преимущество). */
+  | { kind: 'rerollAttack'; bonus?: number; advantage?: boolean }
+  /** Добавить +N/кость к броску промахнувшейся атаки. */
+  | { kind: 'addAttackBonus'; value: number | string }
+  /** Перенаправить промахнувшуюся атаку на другую цель в радиусе `radiusFeet`. */
+  | { kind: 'redirectAttack'; radiusFeet: number }
+  /** Лечение носителя. */
+  | { kind: 'heal'; amount: number | string }
+  /** Восстановить 1 заряд пула или 1 именованное использование предмета. */
+  | { kind: 'restoreResource'; resource: 'charges' | 'use'; use?: string };
 
 /** Новая декларативная реакция предмета: хук + эффект + стоимость. */
 export interface ItemHookReactionDef {

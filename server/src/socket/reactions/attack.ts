@@ -1,4 +1,4 @@
-import { type ReactionOption } from 'shared/domain';
+import { type ReactionOption, type Token } from 'shared/domain';
 import { isCriticalFail } from 'shared';
 import type { Room } from '../../roomTypes';
 import type { ConnCtx } from '../context';
@@ -11,8 +11,10 @@ import {
   type AttackResolveInput,
   type AttackResolveResult,
   type WeaponAttackPlan,
+  type WeaponAttackPrep,
 } from '../attackResolve';
-import { acAfterMods, type WeaponDamageMods } from '../../room/attackMath';
+import { acAfterMods, attackHitRoll, type WeaponDamageMods } from '../../room/attackMath';
+import { autoCrit } from 'shared/rules';
 import { applySmiteChoice, availableSmites, type SmiteOption } from '../smites';
 import { gateAttackOnTarget } from '../triggers';
 import { openReactionWindow, type ReactionOfferInput } from './queue';
@@ -20,6 +22,7 @@ import { audienceOf, type ReactionChoice } from '../../room/reactionRules';
 import { applyAttackRollChoices, openRedirectWindow, preRollOffers } from './features';
 import { createAttackWindowChain, offerDamageReactions } from './windows';
 import { openRangedAttackIntercept } from '../itemReactions';
+import { pushRollMessage } from '../messages';
 
 /** Опции смайтов для окон реакций (общие для попадания и промаха). */
 function smiteReactionOptions(smites: SmiteOption[]): ReactionOption[] {
@@ -39,6 +42,8 @@ function continueAfterRoll(
   input: AttackResolveInput,
   result: AttackResolveResult,
   plan: WeaponAttackPlan,
+  prep: WeaponAttackPrep,
+  extraDisadvantage: boolean,
   beforeDamage?: (resume: (extraDice?: string) => void) => boolean
 ): AttackResolveResult {
   const target = plan.target;
@@ -56,7 +61,7 @@ function continueAfterRoll(
   const smiteAfterDamage: (() => void)[] = [];
   // Lightning Arrow: урон оружия заменяется костями (промах — половина).
   let hitReplacement: { expr: string; damageType: string; half: boolean } | undefined;
-  const applyDamage = (mods: WeaponDamageMods = {}, extraDice?: string) => {
+  const applyDamage = (mods: WeaponDamageMods = {}, extraDice?: string, planNow: WeaponAttackPlan = plan) => {
     // Наездник заклинания (Green-Flame Blade) суммируется со смайтом из окна и
     // костями хитов Fueled Spellfire.
     const combined: WeaponDamageMods =
@@ -77,9 +82,10 @@ function continueAfterRoll(
     // Реакция предмета «принять удар на себя»: урон получает носитель-защитник,
     // попадание уже состоялось — КЗ новой цели не пересчитываем.
     const taken = mods.takeHit ? ctx.manager.findToken(room, mods.takeHit.mapId, mods.takeHit.tokenId) : undefined;
-    const hitTarget = taken ?? plan.target;
-    const hitMapId = taken && mods.takeHit ? mods.takeHit.mapId : plan.targetMapId;
-    const effectivePlanBase = taken && hitTarget ? { ...plan, target: hitTarget, targetMapId: hitMapId } : plan;
+    const hitTarget = taken ?? planNow.target;
+    const hitMapId = taken && mods.takeHit ? mods.takeHit.mapId : planNow.targetMapId;
+    const effectivePlanBase =
+      taken && hitTarget ? { ...planNow, target: hitTarget, targetMapId: hitMapId } : planNow;
     const effectivePlan =
       mods.negateCrit && effectivePlanBase.crit
         ? { ...effectivePlanBase, crit: false }
@@ -91,53 +97,58 @@ function continueAfterRoll(
     input.afterHit?.(damage);
     for (const hook of smiteAfterDamage) hook();
     // Отражение атак: полностью погашен удар — окно «перенаправить» (1 фокус).
-    if (mods.redirect && damage.roll.total <= (mods.flatReduction ?? 0) && plan.attacker && hitMapId) {
+    if (mods.redirect && damage.roll.total <= (mods.flatReduction ?? 0) && planNow.attacker && hitMapId) {
       openRedirectWindow(ctx, room, hitMapId, effectivePlan, mods.redirect);
       return;
     }
-    if (damage.applied > 0 && hitTarget && hitMapId && plan.attacker) {
-      offerDamageReactions(ctx, room, hitMapId, hitTarget, plan.attacker, {
+    if (damage.applied > 0 && hitTarget && hitMapId && planNow.attacker) {
+      offerDamageReactions(ctx, room, hitMapId, hitTarget, planNow.attacker, {
         amount: damage.applied,
-        damageType: hitReplacement?.damageType ?? plan.attack.damageType,
+        damageType: hitReplacement?.damageType ?? planNow.attack.damageType,
       });
     }
   };
 
   // Необязательные наездники и смайты атакующего (Ошеломляющий удар, Searing/Ensnaring): окно после попадания.
-  const applyDamageWithRiders = (mods: WeaponDamageMods = {}) => {
+  const applyDamageWithRiders = (mods: WeaponDamageMods = {}, planNow: WeaponAttackPlan = plan) => {
     const currentRoom = ctx.getRoom();
-    const riders = currentRoom && plan.attacker ? availableChoiceRiders(ctx, currentRoom, plan.attacker, plan.attack) : [];
+    const targetNow = planNow.target;
+    const targetMapNow = planNow.targetMapId;
+    const riders =
+      currentRoom && planNow.attacker
+        ? availableChoiceRiders(ctx, currentRoom, planNow.attacker, planNow.attack)
+        : [];
     const smites =
-      currentRoom && plan.attacker
+      currentRoom && planNow.attacker
         ? availableSmites(
             ctx,
             currentRoom,
-            plan.attackerMapId ?? targetMapId ?? '',
-            plan.attacker,
-            plan.attack,
-            plan.attack.rangeType !== 'ranged'
+            planNow.attackerMapId ?? targetMapNow ?? '',
+            planNow.attacker,
+            planNow.attack,
+            planNow.attack.rangeType !== 'ranged'
           )
         : [];
     const applyWithSpellfire = (nextMods: WeaponDamageMods) => {
-      const resume = (extraDice?: string) => applyDamage(nextMods, extraDice);
+      const resume = (extraDice?: string) => applyDamage(nextMods, extraDice, planNow);
       if (beforeDamage?.(resume)) return;
       resume();
     };
-    if ((!riders.length && !smites.length) || !plan.attacker || !plan.attackerMapId || !currentRoom) {
+    if ((!riders.length && !smites.length) || !planNow.attacker || !planNow.attackerMapId || !currentRoom) {
       applyWithSpellfire(mods);
       return;
     }
-    const windowMapId = targetMapId ?? plan.attackerMapId;
+    const windowMapId = targetMapNow ?? planNow.attackerMapId;
     const activated: string[] = [];
     let smiteDice = '';
     openReactionWindow(ctx, currentRoom, {
       mapId: windowMapId,
       trigger: 'attackHit',
-      sourceName: target?.name,
+      sourceName: targetNow?.name,
       offers: [
         {
-          token: plan.attacker,
-          audience: audienceOf(ctx.manager, currentRoom, plan.attackerMapId, plan.attacker),
+          token: planNow.attacker,
+          audience: audienceOf(ctx.manager, currentRoom, planNow.attackerMapId, planNow.attacker),
           options: [
             ...riders.map((rider) => ({
               id: `rider:${rider.id}`,
@@ -156,8 +167,8 @@ function continueAfterRoll(
               activated.push(choice.optionId.slice('rider:'.length));
               return true;
             }
-            if (choice.optionId.startsWith('smite:') && plan.attacker && target && targetMapId) {
-              const applied = applySmiteChoice(ctx, roomAfter, targetMapId, plan.attacker, target, choice.optionId);
+            if (choice.optionId.startsWith('smite:') && planNow.attacker && targetNow && targetMapNow) {
+              const applied = applySmiteChoice(ctx, roomAfter, targetMapNow, planNow.attacker, targetNow, choice.optionId);
               if (applied?.dice) smiteDice = smiteDice ? `${smiteDice} + ${applied.dice}` : applied.dice;
               if (applied?.replaceDamage) hitReplacement = applied.replaceDamage;
               if (applied?.afterDamage) smiteAfterDamage.push(applied.afterDamage);
@@ -198,8 +209,8 @@ function continueAfterRoll(
     ];
   };
 
-  const targetAc = (): number =>
-    target ? ctx.manager.acForToken(room, target, weaponAttackContext(plan.attack)) : 0;
+  const targetAc = (targetNow: Token | null = plan.target): number =>
+    targetNow ? ctx.manager.acForToken(room, targetNow, weaponAttackContext(plan.attack)) : 0;
   const chain = createAttackWindowChain({
     ctx,
     room,
@@ -207,7 +218,7 @@ function continueAfterRoll(
     crit: () => result.crit === true,
     fumble: () => (result.hitRoll ? isCriticalFail(result.hitRoll) : false),
     ac: targetAc,
-    recheckAc: (mods) => acAfterMods(targetAc(), mods),
+    recheckAc: (mods, targetNow) => acAfterMods(targetAc(targetNow), mods),
     canOpenHitWindows: () => result.hitSuccess === true,
     onlyItemHooks: () => result.crit === true,
     missOffers,
@@ -216,27 +227,99 @@ function continueAfterRoll(
       plan.hitSuccess = true;
       result.hitSuccess = true;
     },
-    onHit: (mods) => applyDamageWithRiders(mods),
-    onMiss: (miss) => {
-      // +10 не хватило — попадания нет, Graze как за промах (смайт на промах не применяется).
-      if (miss.windowOpened && miss.bonus > 0) {
+    onHitConfirmed: () => {
+      plan.hitSuccess = true;
+      result.hitSuccess = true;
+    },
+    reroll: (spec, rerollTarget) => {
+      if (!prep.hasHit) return null;
+      const bonus = Math.max(0, Math.round(spec.bonus ?? 0));
+      const next = attackHitRoll({
+        attackExpr: prep.attackExpr,
+        advCount: prep.advCount + (spec.advantage ? 1 : 0),
+        disCount: prep.disCount + (extraDisadvantage ? 1 : 0),
+        penalty: plan.penalty + bonus,
+        critMin: prep.critMin,
+        targetAc: targetAc(rerollTarget),
+        autoCrit:
+          prep.hasTarget &&
+          !!rerollTarget &&
+          autoCrit(rerollTarget.conditions, prep.distanceFeet, plan.attack.rangeType),
+      });
+      plan.penalty += bonus;
+      plan.hitRoll = next.hitRoll;
+      plan.hitSuccess = next.hitSuccess;
+      plan.crit = next.crit;
+      result.hitRoll = next.hitRoll;
+      result.hitSuccess = next.hitSuccess;
+      result.crit = next.crit;
+      pushRollMessage(ctx, room, {
+        author: plan.author,
+        roll: next.hitRoll,
+        kind: 'attack',
+        params: {
+          ...plan.baseParams,
+          subject: `${plan.baseParams.subject ?? plan.attack.name} · переброс`,
+          hit: next.hitSuccess === undefined ? undefined : next.hitSuccess ? 'hit' : 'miss',
+          penalty: plan.penalty || undefined,
+        },
+      });
+      return {
+        total: next.hitRoll.total + plan.penalty,
+        crit: next.crit,
+        fumble: isCriticalFail(next.hitRoll),
+        hit: next.hitSuccess === true,
+      };
+    },
+    onHit: (mods, hitTarget, hitMapId, total) => {
+      if (!hitTarget || !hitMapId) {
+        applyDamageWithRiders(mods, plan);
+        return;
+      }
+      const hitRoll = result.hitRoll ?? plan.hitRoll;
+      const planNow: WeaponAttackPlan = {
+        ...plan,
+        target: hitTarget,
+        targetMapId: hitMapId,
+        hitRoll,
+        hitSuccess: true,
+        crit: result.crit === true,
+        penalty: hitRoll ? total - hitRoll.total : plan.penalty,
+      };
+      applyDamageWithRiders(mods, planNow);
+    },
+    onMiss: (miss, missTarget, missMapId) => {
+      if (!missTarget || !missMapId) {
         applyWeaponAttackDamage(ctx, plan, miss.mods);
         return;
       }
-      if (miss.windowOpened && missSmiteChoice && plan.attacker && target && targetMapId) {
+      const planNow: WeaponAttackPlan = {
+        ...plan,
+        target: missTarget,
+        targetMapId: missMapId,
+        hitRoll: result.hitRoll ?? plan.hitRoll,
+        hitSuccess: false,
+        crit: result.crit === true,
+      };
+      // +10 не хватило — попадания нет, Graze как за промах (смайт на промах не применяется).
+      if (miss.windowOpened && miss.bonus > 0) {
+        applyWeaponAttackDamage(ctx, planNow, miss.mods);
+        return;
+      }
+      if (miss.windowOpened && missSmiteChoice && planNow.attacker && missTarget && missMapId) {
         const currentRoom = ctx.getRoom();
         if (currentRoom) {
-          const applied = applySmiteChoice(ctx, currentRoom, targetMapId, plan.attacker, target, missSmiteChoice, {
+          const applied = applySmiteChoice(ctx, currentRoom, missMapId, planNow.attacker, missTarget, missSmiteChoice, {
             onMiss: true,
           });
           if (applied?.replaceDamage) hitReplacement = applied.replaceDamage;
           if (applied?.afterDamage) smiteAfterDamage.push(applied.afterDamage);
         }
-        applyDamage(miss.mods);
+        applyDamage(miss.mods, undefined, planNow);
         return;
       }
       // Graze: промах оружием с мастерством — урон по модификатору характеристики.
-      applyWeaponAttackDamage(ctx, plan, miss.mods);
+      applyWeaponAttackDamage(ctx, planNow, miss.mods);
     },
   });
 
@@ -309,7 +392,7 @@ function resolveWeaponAttackFlow(
     opts.afterCommit?.();
     const rolled = rollPreparedAttack(ctx, prep, { extraDisadvantage });
     if (!rolled.plan) return rolled.result;
-    return continueAfterRoll(ctx, room, input, rolled.result, rolled.plan, opts.beforeDamage);
+    return continueAfterRoll(ctx, room, input, rolled.result, rolled.plan, prep, extraDisadvantage, opts.beforeDamage);
   };
 
   // Окно до броска (attackRoll): Warding Flare и подобные.

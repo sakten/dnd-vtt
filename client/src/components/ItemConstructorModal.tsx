@@ -208,6 +208,21 @@ export default function ItemConstructorModal({ initial, onClose }: Props) {
     if (next === 'potion' && rarity === 'artifact') setRarity('uncommon');
   };
 
+  const artifactAvailableUses = [
+    ...artifactActions
+      .filter((action) => action.usage === 'use')
+      .map((action) => ({
+        id: action.id,
+        name: action.name.trim() || t('ui.artifact.actionDefaultName'),
+      })),
+    ...artifactReactions
+      .filter((reaction) => reaction.usage === 'use')
+      .map((reaction) => ({
+        id: reaction.id,
+        name: reaction.name.trim() || t('ui.artifact.reactionDefaultName'),
+      })),
+  ];
+
   const artifactDraft = (): ArtifactDraft => ({
     key: initial?.key,
     name,
@@ -983,6 +998,7 @@ export default function ItemConstructorModal({ initial, onClose }: Props) {
                   reaction={reaction}
                   index={index}
                   chargesMax={artifactCharges}
+                  availableUses={artifactAvailableUses}
                   onChange={(next) => patchReaction(index, next)}
                   onRemove={() => removeReaction(index)}
                 />

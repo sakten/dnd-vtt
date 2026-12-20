@@ -243,6 +243,65 @@ describe('ItemConstructorModal: предметы', () => {
     ]);
   });
 
+  it('создаёт реакции атак и крита: воздействие с притягиванием, переброс и восстановление использования', () => {
+    render(<ItemConstructorModal initial={null} onClose={vi.fn()} />);
+    fireEvent.change(screen.getByTestId('item-name'), { target: { value: 'Клинок охотника' } });
+
+    fireEvent.click(screen.getByTestId('artifact-add-action'));
+    fireEvent.change(screen.getAllByTestId('artifact-action-name')[0]!, { target: { value: 'Залп' } });
+    fireEvent.change(screen.getAllByTestId('artifact-action-kind')[0]!, { target: { value: 'spell' } });
+    fireEvent.change(screen.getAllByTestId('artifact-action-spell')[0]!, { target: { value: 'XPHB:Fireball' } });
+    fireEvent.change(screen.getAllByTestId('artifact-action-usage')[0]!, { target: { value: 'use' } });
+
+    fireEvent.click(screen.getByTestId('artifact-add-reaction'));
+    fireEvent.change(screen.getAllByTestId('artifact-reaction-name')[0]!, { target: { value: 'Ожог' } });
+    fireEvent.change(screen.getAllByTestId('artifact-reaction-hook')[0]!, { target: { value: 'hitWithAttack' } });
+    fireEvent.click(screen.getByLabelText('Наносит урон'));
+    fireEvent.change(screen.getAllByTestId('artifact-reaction-damage-dice')[0]!, { target: { value: '1d6' } });
+    fireEvent.click(screen.getByLabelText('Притянуть цель'));
+    fireEvent.change(screen.getAllByTestId('artifact-reaction-pull-feet')[0]!, { target: { value: '15' } });
+
+    fireEvent.click(screen.getByTestId('artifact-add-reaction'));
+    fireEvent.change(screen.getAllByTestId('artifact-reaction-name')[1]!, { target: { value: 'Второй шанс' } });
+    fireEvent.change(screen.getAllByTestId('artifact-reaction-hook')[1]!, { target: { value: 'missWithAttack' } });
+    fireEvent.change(screen.getAllByTestId('artifact-reaction-reroll-bonus')[0]!, { target: { value: '2' } });
+    fireEvent.click(screen.getByLabelText('С преимуществом'));
+
+    fireEvent.click(screen.getByTestId('artifact-add-reaction'));
+    fireEvent.change(screen.getAllByTestId('artifact-reaction-name')[2]!, { target: { value: 'Восстановление' } });
+    fireEvent.change(screen.getAllByTestId('artifact-reaction-hook')[2]!, { target: { value: 'critDealt' } });
+    fireEvent.change(screen.getAllByTestId('artifact-reaction-effect')[2]!, { target: { value: 'restoreResource' } });
+    fireEvent.change(screen.getAllByTestId('artifact-reaction-restore-resource')[0]!, { target: { value: 'use' } });
+    fireEvent.change(screen.getAllByTestId('artifact-reaction-restore-use')[0]!, { target: { value: 'action-1' } });
+    fireEvent.click(screen.getByTestId('item-save'));
+
+    const item = importedItem();
+    expect(item.mechanics.reactions).toEqual([
+      {
+        id: 'reaction-1',
+        name: 'Ожог',
+        hook: { kind: 'hitWithAttack' },
+        effect: {
+          kind: 'targetEffect',
+          damage: { dice: '1d6', damageType: 'fire' },
+          pullFeet: 15,
+        },
+      },
+      {
+        id: 'reaction-2',
+        name: 'Второй шанс',
+        hook: { kind: 'missWithAttack' },
+        effect: { kind: 'rerollAttack', bonus: 2, advantage: true },
+      },
+      {
+        id: 'reaction-3',
+        name: 'Восстановление',
+        hook: { kind: 'critDealt' },
+        effect: { kind: 'restoreResource', resource: 'use', use: 'action-1' },
+      },
+    ]);
+  });
+
   it('показывает ошибки валидации и не отправляет пустой предмет', () => {
     const onClose = vi.fn();
     render(<ItemConstructorModal initial={null} onClose={onClose} />);
