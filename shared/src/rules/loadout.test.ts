@@ -242,6 +242,8 @@ describe('оружие монаха (Martial Arts)', () => {
     rangeNormal: 5,
     rangeLong: 0,
     weaponKey: 'XPHB:Dagger',
+    manualHit: false,
+    manualDamage: false,
   };
 
   it('5 уровень: кость боевых искусств d8 и лучшая из Сила/Ловкость', () => {
@@ -264,9 +266,9 @@ describe('оружие монаха (Martial Arts)', () => {
     expect(loadout.attacks[0]).toMatchObject({ hit: 'd20+5', damage: '1d6+3' });
   });
 
-  it('ручные формулы старой записи не перетираются (нет канона — считаем ручной)', () => {
+  it('ручные формулы (manualHit/manualDamage) не перетираются', () => {
     const loadout = loadoutOf({
-      attacks: [{ ...dagger, hit: 'd20+9', damage: '1d4+5' }],
+      attacks: [{ ...dagger, manualHit: true, manualDamage: true, hit: 'd20+9', damage: '1d4+5' }],
       hands: { right: 'dg' },
       abilities: { str: 10, dex: 16 },
       classes: [{ className: 'monk', level: 5 }],
@@ -275,8 +277,24 @@ describe('оружие монаха (Martial Arts)', () => {
   });
 
   it('не-монах, дальнее и тяжёлое воинское оружие — без подмены', () => {
-    const bow: AttackEntry = { ...dagger, id: 'bw', weaponKey: 'XPHB:Shortbow', rangeType: 'ranged', rangeNormal: 80, rangeLong: 320 };
-    const greatsword: AttackEntry = { ...dagger, id: 'gs', weaponKey: 'XPHB:Greatsword', damage: '2d6+str' };
+    const bow: AttackEntry = {
+      ...dagger,
+      id: 'bw',
+      weaponKey: 'XPHB:Shortbow',
+      rangeType: 'ranged',
+      rangeNormal: 80,
+      rangeLong: 320,
+      manualHit: true,
+      manualDamage: true,
+    };
+    const greatsword: AttackEntry = {
+      ...dagger,
+      id: 'gs',
+      weaponKey: 'XPHB:Greatsword',
+      damage: '2d6+str',
+      manualHit: true,
+      manualDamage: true,
+    };
     const loadout = loadoutOf({
       attacks: [bow, greatsword],
       abilities: { str: 16, dex: 10 },

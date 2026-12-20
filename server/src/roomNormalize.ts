@@ -1,4 +1,4 @@
-import type { CharacterSheet, EffectInstance, Scene } from 'shared/domain';
+import type { CharacterSheet, EffectInstance, PlayerResources, Scene } from 'shared/domain';
 import { isRecord, normalizeLibraryItem, normalizeScene, normalizeSheet } from 'shared';
 import { syncChoiceDamage } from 'shared/automation';
 import { normalizeChestContents } from 'shared/rules';
@@ -46,6 +46,20 @@ function dropOrphanZoneEffects(scene: Scene): void {
       token.conditions = token.conditions.filter((c) => !c.effectId || alive.has(c.effectId));
     }
   }
+}
+
+function normalizeResourceMap(raw: unknown): Room['resources'] {
+  const out: Room['resources'] = {};
+  if (!isRecord(raw)) return out;
+  for (const [pid, value] of Object.entries(raw)) {
+    if (!isRecord(value)) continue;
+    const rev = Number(value.rev);
+    out[pid] = {
+      ...(value as unknown as PlayerResources),
+      rev: Number.isFinite(rev) ? Math.max(0, Math.round(rev)) : 0,
+    };
+  }
+  return out;
 }
 
 /**
@@ -126,7 +140,7 @@ export function hydrateRoom(p: PersistedRoom): Room {
         })
       : [],
     nextZ: p.nextZ ?? 0,
-    resources: isRecord(p.resources) ? p.resources : {},
+    resources: normalizeResourceMap(p.resources),
     chestItems,
     controllers,
     customSpecs: Array.isArray(p.customSpecs) ? p.customSpecs.filter(isCustomSpellDef).map(syncChoiceDamage) : [],

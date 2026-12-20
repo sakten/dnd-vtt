@@ -150,7 +150,7 @@ export function syncResources(
   }));
 
   return {
-    rev: prev.rev ?? 0,
+    rev: prev.rev,
     hp: prev.hp,
     hitDice,
     spellSlots,
@@ -352,7 +352,7 @@ export function mergeResourcesDraft(
     mergeValue(base.pact?.current, draft.pact?.current, current.pact.current) ?? current.pact.current;
   const notes = mergeValue(base.notes, draft.notes, current.notes) ?? current.notes;
   return {
-    rev: current.rev ?? 0,
+    rev: current.rev,
     hp,
     hitDice,
     spellSlots,
@@ -382,7 +382,7 @@ export function applyRest(res: PlayerResources, type: 'short' | 'long'): PlayerR
   };
   const { stable: _stable, ...hpRest } = res.hp;
   return {
-    rev: res.rev ?? 0,
+    rev: res.rev,
     hp:
       type === 'long'
         ? { ...hpRest, current: res.hp.max, temp: 0, deathSuccesses: 0, deathFailures: 0 }

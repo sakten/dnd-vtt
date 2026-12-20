@@ -54,6 +54,7 @@ function makeSpell(partial: Partial<Spell>): Spell {
 
 function resources(partial: Partial<PlayerResources>): PlayerResources {
   return {
+    rev: 0,
     hp: { current: 10, max: 10, temp: 0, deathSuccesses: 0, deathFailures: 0 },
     hitDice: [],
     spellSlots: [

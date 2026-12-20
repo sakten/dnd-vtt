@@ -17,6 +17,7 @@ function sheet(overrides: Partial<CharacterSheet> = {}): CharacterSheet {
     spells: [],
     hpMax: '',
     ac: '16',
+    acManual: true,
     speed: 25,
     senses: [{ type: 'darkvision', range: 60 }],
     damageDefenses: [{ id: 'd1', type: 'resistance', damageType: 'fire' }],

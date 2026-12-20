@@ -15,6 +15,7 @@ function sheet(): CharacterSheet {
     spells: [],
     hpMax: '',
     ac: '16',
+    acManual: true,
     speed: 25,
     senses: [],
     damageDefenses: [],

@@ -47,7 +47,7 @@ export const createSheetSlice: Slice<Pick<GameState, 'onSheetUpdate' | 'onResour
         () => set({ resources: prev }),
         t('ui.store.resourcesRevert')
       );
-      emit(get, 'resources:patch', { base: prev, resources, baseRev: prev.rev ?? 0 });
+      emit(get, 'resources:patch', { base: prev, resources, baseRev: prev.rev });
     },
 
     rest: (type) => {

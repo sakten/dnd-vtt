@@ -214,69 +214,6 @@ describe('библиотека и статблок', () => {
     expect(item.isPlayerToken).toBe(false);
   });
 
-  it('старый предмет без автора игрок может пометить, если тот свободен', () => {
-    const room = makeRoom([], {});
-    const dm = makeCtx(room, { dm: true });
-    const player = makeCtx(room, { playerId: 'p1' });
-    registerLibraryHandlers(dm.ctx);
-    registerLibraryHandlers(player.ctx);
-    dm.invoke('library:add', {
-      name: 'Старый герой',
-      description: '',
-      imageUrl: '/uploads/hero.png',
-      cells: 1,
-      round: false,
-      initiativeBonus: '',
-      isPlayerToken: false,
-      owner: '',
-      attacks: [],
-      ac: '',
-      hpMax: '',
-      showStats: false,
-      canInteract: false,
-      damageDefenses: [],
-    });
-    const item = room.library[0]!;
-    delete item.createdBy;
-
-    player.invoke('library:patch', { id: item.id, patch: { isPlayerToken: true } });
-
-    expect(item.isPlayerToken).toBe(true);
-    expect(item.createdBy).toBe('p1');
-  });
-
-  it('старый предмет без автора, уже выставленный на карту, игрок не помечает', () => {
-    const room = makeRoom([], {});
-    const dm = makeCtx(room, { dm: true });
-    const player = makeCtx(room, { playerId: 'p1' });
-    registerLibraryHandlers(dm.ctx);
-    registerLibraryHandlers(player.ctx);
-    registerTokenHandlers(dm.ctx);
-    dm.invoke('library:add', {
-      name: 'Старый монстр',
-      description: '',
-      imageUrl: '',
-      cells: 1,
-      round: false,
-      initiativeBonus: '',
-      isPlayerToken: false,
-      owner: '',
-      attacks: [],
-      ac: '',
-      hpMax: '',
-      showStats: false,
-      canInteract: false,
-      damageDefenses: [],
-    });
-    const item = room.library[0]!;
-    delete item.createdBy;
-    dm.invoke('token:create', { mapId: 'm1', libraryItemId: item.id, x: 100, y: 100 });
-
-    player.invoke('library:patch', { id: item.id, patch: { isPlayerToken: true } });
-
-    expect(item.isPlayerToken).toBe(false);
-  });
-
   it('токен персонажа получает HP из ресурсов игрока', () => {
     const room = makeRoom([], {});
     const f = makeCtx(room, { dm: true });

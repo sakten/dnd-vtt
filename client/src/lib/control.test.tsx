@@ -61,15 +61,15 @@ describe('useIsRealDm', () => {
 });
 
 describe('useCanMarkPlayerToken', () => {
-  it('автор предмета — да, чужой игрок — нет, старый свободный — да, чужой токен — нет, DM — да', () => {
+  it('автор предмета — да, чужой игрок и предмет без автора — нет, DM — да', () => {
     const own = { createdBy: 'p1', isPlayerToken: false };
     const other = { createdBy: 'p2', isPlayerToken: false };
-    const legacy = { createdBy: '', isPlayerToken: false };
-    const legacyToken = { createdBy: '', isPlayerToken: true };
+    const noAuthor = { createdBy: '', isPlayerToken: false };
+    const noAuthorToken = { createdBy: '', isPlayerToken: true };
     expect(renderHook(() => useCanMarkPlayerToken(own)).result.current).toBe(true);
     expect(renderHook(() => useCanMarkPlayerToken(other)).result.current).toBe(false);
-    expect(renderHook(() => useCanMarkPlayerToken(legacy)).result.current).toBe(true);
-    expect(renderHook(() => useCanMarkPlayerToken(legacyToken)).result.current).toBe(false);
+    expect(renderHook(() => useCanMarkPlayerToken(noAuthor)).result.current).toBe(false);
+    expect(renderHook(() => useCanMarkPlayerToken(noAuthorToken)).result.current).toBe(false);
 
     useGameStore.setState({ role: 'dm' });
     expect(renderHook(() => useCanMarkPlayerToken(other)).result.current).toBe(true);

@@ -26,7 +26,7 @@ export interface ResourceItem {
 
 export interface PlayerResources {
   /** Ревизия серверного состояния: растёт на каждом authoritative-изменении. */
-  rev?: number;
+  rev: number;
   hp: {
     current: number;
     max: number;
@@ -77,7 +77,7 @@ export interface CharacterSheet {
   ac: string;
   /**
    * Ручной AC: `true` — использовать `ac` игрока; `false` — считать по правилам
-   * (броня + щит + Ловкость). Отсутствие поля (старые листы) — ручной AC.
+   * (броня + щит + Ловкость). Отсутствие поля — авто (как `false`).
    */
   acManual?: boolean;
   /** Базовая скорость, футы. */

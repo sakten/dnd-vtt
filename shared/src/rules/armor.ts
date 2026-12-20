@@ -3,9 +3,9 @@ import type { CharacterSheet } from '../domain/sheet';
 import type { ItemArmorDef } from '../domain/items';
 import { effectiveAbilities, itemByKey } from './items';
 
-/** Ручной AC: поле `acManual` не `false` (старые листы без поля — по-прежнему ручной AC). */
+/** Ручной AC: только при явном `acManual: true`; иначе — расчёт по правилам. */
 export function isManualAc(sheet: Pick<CharacterSheet, 'acManual'> | null | undefined): boolean {
-  return sheet?.acManual !== false;
+  return sheet?.acManual === true;
 }
 
 type AcSheet = Pick<CharacterSheet, 'abilities' | 'inventory'> & Partial<Pick<CharacterSheet, 'ac' | 'acManual'>>;
@@ -33,7 +33,7 @@ export function equippedArmor(sheet: Pick<CharacterSheet, 'inventory'>): {
 
 /**
  * Базовый AC листа без модификаторов эффектов:
- * - ручной режим (`acManual !== false`) — значение поля `ac` (как раньше);
+ * - ручной режим (`acManual === true`) — значение поля `ac`;
  * - авто — доспех (лёгкий +Лов, средний +Лов не выше 2, тяжёлый без Лов) + щит,
  *   без доспеха 10 + Ловкость.
  */
@@ -41,7 +41,7 @@ export function sheetBaseAc(
   sheet: AcSheet & { ac: string },
   abilities?: Partial<Record<AbilityKey, number>>
 ): number {
-  if (sheet.acManual !== false) return statNumber(sheet.ac);
+  if (sheet.acManual === true) return statNumber(sheet.ac);
   const abil = abilities ?? effectiveAbilities(sheet as Pick<CharacterSheet, 'abilities' | 'inventory'>);
   const dexMod = abilityMod(abil.dex ?? 10);
   const { armor, shield } = equippedArmor(sheet);

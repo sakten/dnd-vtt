@@ -38,6 +38,7 @@ export function casterSheet(): CharacterSheet {
     spells: [{ key: 'XPHB:Fireball', className: 'wizard' }],
     hpMax: '30',
     ac: '12',
+    acManual: true,
     speed: 30,
     damageDefenses: [],
   };

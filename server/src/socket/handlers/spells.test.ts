@@ -715,6 +715,7 @@ describe('spell:cast', () => {
       spells: [{ key: 'XPHB:Scorching Ray', className: 'wizard' }],
     };
     room.resources.p1 = {
+      rev: 0,
       hp: { current: 20, max: 20, temp: 0, deathSuccesses: 0, deathFailures: 0 },
       hitDice: [],
       spellSlots: [{ level: 2, current: 1, max: 1 }],

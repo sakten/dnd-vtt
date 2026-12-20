@@ -104,6 +104,7 @@ describe('Wild Shape: пригодность формы', () => {
 describe('Wild Shape: уровни и подкласс', () => {
   it('короткий отдых: +1 использование, длинный — все', () => {
     const base = {
+      rev: 0,
       hp: { current: 10, max: 20, temp: 0, deathSuccesses: 0, deathFailures: 0 },
       hitDice: [],
       spellSlots: [],

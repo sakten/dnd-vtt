@@ -26,8 +26,8 @@
 
 `shared/src/data/weapons.json` (`npm run weapons`: кость/тип/дистанция, свойства и мастерства; мастерства реализованы — `server/src/socket/masteries.ts`, Cleave/Graze/Nick/Push/Sap/Slow/Topple/Vex, хуки в `server/src/socket/attackResolve.ts`), `rules/weapons.ts` (`weaponAttackEntry` — автоподстановка формул, `findUnarmedAttack`), формулы атак
 понимают характеристики (`rules/combat.ts` — `resolveAbilityMods`, `d20+str`), клиент `AttacksForm.tsx` (список + своя атака), переопределение безоружного удара — `socket/actions.ts` (`unarmedStrikeEntry`); оружие монаха
-(2024) — `isMonkWeapon`: кость боевых искусств вместо кости оружия и max(Сила/Ловкость) на попадание/урон (в `weaponAttackEntry` и `loadoutOf`/`applyMonkWeapon`; ручные формулы — `manualHit`/`manualDamage` и старые
-записи, не совпадающие с авторасчётом, не перетираются)
+(2024) — `isMonkWeapon`: кость боевых искусств вместо кости оружия и max(Сила/Ловкость) на попадание/урон (в `weaponAttackEntry` и `loadoutOf`/`applyMonkWeapon`; авторасчёт обновляется только при
+`manualHit`/`manualDamage === false`, ручные формулы не перетираются)
 
 ## Бестиарий (SRD 5.2)
 

@@ -386,6 +386,7 @@ describe('hydrateRoom', () => {
       players: [{ id: 'p1', name: 'Игрок', role: 'player' }],
       resources: {
         p1: {
+          rev: 0,
           hp: { current: 5, max: 10, temp: 0, deathSuccesses: 0, deathFailures: 0 },
           hitDice: [],
           spellSlots: [],

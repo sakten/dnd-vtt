@@ -82,6 +82,7 @@ export function makeScene(maps: MapInfo[] = [makeMap('m1'), makeMap('m2')], acti
 /** Ресурсы игрока с дефолтами. */
 export function makeResources(overrides: Partial<PlayerResources> = {}): PlayerResources {
   return {
+    rev: 0,
     hp: { current: 0, max: 0, temp: 0, deathSuccesses: 0, deathFailures: 0 },
     hitDice: [],
     spellSlots: [],

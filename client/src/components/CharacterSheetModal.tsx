@@ -140,7 +140,7 @@ export default function CharacterSheetModal({
 
   if (!open || !draft) return null;
 
-  const manualAc = draft.acManual !== false;
+  const manualAc = draft.acManual === true;
   const acAbilities = effectiveAbilities(draft, characterToken?.effects);
   // Пассивные эффекты предметов считаем из черновика инвентаря (чтобы AC менялся сразу при надевании),
   // а сохранённые item-эффекты из token.effects исключаем, чтобы не удвоить их; прочие эффекты токена оставляем.

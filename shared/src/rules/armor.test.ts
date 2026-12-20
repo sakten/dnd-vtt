@@ -23,18 +23,26 @@ const equipped = (id: string, key: string, extra: Partial<InventoryItem> = {}): 
 });
 
 describe('AC по правилам: ручной режим и броня/щит', () => {
-  it('старый лист без acManual — ручной AC; acManual=false считает 10 + Ловкость', () => {
-    const old = normalizeSheet({ ac: '15', abilities: { str: 10, dex: 14, con: 10, int: 10, wis: 10, cha: 10 } });
-    expect(isManualAc(old)).toBe(true);
-    expect(sheetBaseAc(old)).toBe(15);
+  it('acManual=true — ручной AC; без поля и acManual=false считают 10 + Ловкость', () => {
+    const manual = normalizeSheet({
+      ac: '15',
+      acManual: true,
+      abilities: { str: 10, dex: 14, con: 10, int: 10, wis: 10, cha: 10 },
+    });
+    expect(isManualAc(manual)).toBe(true);
+    expect(sheetBaseAc(manual)).toBe(15);
 
-    const auto = normalizeSheet({
+    const auto = normalizeSheet({ ac: '15', abilities: { str: 10, dex: 14, con: 10, int: 10, wis: 10, cha: 10 } });
+    expect(isManualAc(auto)).toBe(false);
+    expect(sheetBaseAc(auto)).toBe(12);
+
+    const explicitAuto = normalizeSheet({
       ac: '15',
       acManual: false,
       abilities: { str: 10, dex: 14, con: 10, int: 10, wis: 10, cha: 10 },
     });
-    expect(isManualAc(auto)).toBe(false);
-    expect(sheetBaseAc(auto)).toBe(12);
+    expect(isManualAc(explicitAuto)).toBe(false);
+    expect(sheetBaseAc(explicitAuto)).toBe(12);
   });
 
   it('лёгкая броня: базовый AC + полная Ловкость; щит в левой руке добавляет +2', () => {

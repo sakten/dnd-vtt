@@ -537,6 +537,7 @@ describe('RoomManager HP', () => {
           spells: [],
           hpMax: '',
           ac: '16',
+          acManual: true,
           speed: 35,
           damageDefenses: [],
         },

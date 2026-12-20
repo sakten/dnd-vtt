@@ -55,7 +55,7 @@ describe('kensei: monk weapon основной руки', () => {
 
   it('Dex и кость боевых искусств вместо Силы и кости оружия', () => {
     const loadout = loadoutOf({
-      attacks: [longsword()],
+      attacks: [longsword({ manualHit: false, manualDamage: false })],
       hands: hands('a1'),
       abilities,
       classes: kensei(3),
@@ -67,7 +67,12 @@ describe('kensei: monk weapon основной руки', () => {
   });
 
   it('кость растёт по уровню монаха (11 ур. — d10)', () => {
-    const loadout = loadoutOf({ attacks: [longsword({ hit: 'd20+4' })], hands: hands('a1'), abilities, classes: kensei(11) });
+    const loadout = loadoutOf({
+      attacks: [longsword({ manualHit: false, manualDamage: false, hit: 'd20+4' })],
+      hands: hands('a1'),
+      abilities,
+      classes: kensei(11),
+    });
     expect(loadout.attacks[0]!.damage).toBe('1d10+3');
     expect(loadout.attacks[0]!.hit).toBe('d20+7');
   });
@@ -96,21 +101,19 @@ describe('kensei: monk weapon основной руки', () => {
     ).toMatchObject({ hit: 'd20+9', damage: '1d8+5' });
 
     // Правили только попадание — урон остаётся костью боевых искусств.
-    const hitOnly = [longsword({ manualHit: true, hit: 'd20+9' })];
+    const hitOnly = [longsword({ manualHit: true, manualDamage: false, hit: 'd20+9' })];
     expect(
       loadoutOf({ attacks: hitOnly, hands: hands('a1'), abilities, classes: kensei(3) }).attacks[0]
     ).toMatchObject({ hit: 'd20+9', damage: '1d6+3' });
   });
 
-  it('старые записи без пометки: ручное «+1» не перетирается, авторасчёт обновляется', () => {
-    // Ручная запись (формулы не совпадают с авторасчётом) — сохраняем как есть.
-    const legacyManual = [longsword({ hit: 'd20+9', damage: '1d8+5' })];
+  it('запись без явного авторасчёта не перетирается', () => {
+    const unmarked = [longsword({ manualHit: undefined, manualDamage: undefined, hit: 'd20+9', damage: '1d8+5' })];
     expect(
-      loadoutOf({ attacks: legacyManual, hands: hands('a1'), abilities, classes: kensei(3) }).attacks[0]
+      loadoutOf({ attacks: unmarked, hands: hands('a1'), abilities, classes: kensei(3) }).attacks[0]
     ).toMatchObject({ hit: 'd20+9', damage: '1d8+5' });
 
-    // Авторасчётная запись (канон для текущих уровня/характеристик) — обновляем.
-    const canonical = [longsword()];
+    const canonical = [longsword({ manualHit: false, manualDamage: false })];
     expect(
       loadoutOf({ attacks: canonical, hands: hands('a1'), abilities, classes: kensei(3) }).attacks[0]
     ).toMatchObject({ hit: 'd20+5', damage: '1d6+3' });
