@@ -21,7 +21,6 @@ import { openReactionWindow, type ReactionOfferInput } from './queue';
 import { audienceOf, type ReactionChoice } from '../../room/reactionRules';
 import { applyAttackRollChoices, openRedirectWindow, preRollOffers } from './features';
 import { createAttackWindowChain, offerDamageReactions } from './windows';
-import { openRangedAttackIntercept } from '../itemReactions';
 import { pushRollMessage } from '../messages';
 
 /** Опции смайтов для окон реакций (общие для попадания и промаха). */
@@ -350,24 +349,6 @@ export function resolveWeaponAttackWithReactions(
   const holder: AttackResolveResult = {};
   const proceed = (): void => {
     if (!ctx.getRoom()) return;
-    // Arrow-Catching Shield: реакция «принять дальнюю атаку на себя» до броска и AC цели.
-    if (input.attack.rangeType === 'ranged' && input.target && input.targetMapId) {
-      const opened = openRangedAttackIntercept(
-        ctx,
-        room,
-        input.targetMapId,
-        input.target,
-        input.attacker,
-        input.attacker?.name ?? input.prefix ?? '',
-        (newTarget) => {
-          if (!ctx.getRoom()) return;
-          const nextInput =
-            newTarget && newTarget.id !== input.target!.id ? { ...input, target: newTarget } : input;
-          Object.assign(holder, resolveWeaponAttackFlow(ctx, nextInput, opts));
-        }
-      );
-      if (opened) return;
-    }
     Object.assign(holder, resolveWeaponAttackFlow(ctx, input, opts));
   };
   // Sanctuary: защищённая цель заставляет атакующего пройти спас или потерять атаку.

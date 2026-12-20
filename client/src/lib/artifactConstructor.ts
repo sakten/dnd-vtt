@@ -18,7 +18,6 @@ import type {
   ModifierMode,
   ModifierTarget,
 } from 'shared/domain';
-import { isHookItemReaction } from 'shared/domain';
 import { ABILITIES, DAMAGE_TYPES, SKILLS, parseDiceExpression } from 'shared';
 import { CONDITION_KEYS, customItemKey } from 'shared/rules';
 import { EFFECT_DURATION_KEYS, effectDurationByKey, effectDurationKey } from './effectDurations';
@@ -956,9 +955,7 @@ export function itemToDraft(item: ItemDef): ArtifactDraft {
     chargesReset: item.chargesReset ?? 'long',
     modifiers,
     actions: (item.activeActions ?? []).map((action) => actionToDraft(action, uses)),
-    reactions: (item.mechanics.reactions ?? [])
-      .filter(isHookItemReaction)
-      .map((reaction) => reactionToDraft(reaction, uses)),
+    reactions: (item.mechanics.reactions ?? []).map((reaction) => reactionToDraft(reaction, uses)),
   };
 }
 

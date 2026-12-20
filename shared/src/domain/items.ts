@@ -219,28 +219,13 @@ export interface ItemHookReactionDef {
   use?: string;
 }
 
-/** Легаси-реакции до перехода на хуки (Кольцо уклонения, старые сохранения). */
-export type LegacyItemReactionDef =
-  /** Провал спасброска характеристики → преуспеть вместо этого (Кольцо уклонения). */
-  | { kind: 'saveSuccess'; ability: AbilityKey; chargeCost?: number }
-  /** Дальняя атака по существу в `feet` от носителя → стать целью вместо него. */
-  | { kind: 'redirectRangedAttack'; feet: number; chargeCost?: number };
-
-/** Декларативная реакция предмета (пока надет). */
-export type ItemReactionDef = ItemHookReactionDef | LegacyItemReactionDef;
-
-/** Новая реакция с хуком (а не легаси-запись). */
-export function isHookItemReaction(reaction: ItemReactionDef): reaction is ItemHookReactionDef {
-  return 'hook' in reaction;
-}
-
 export interface ItemMechanicsDef {
   /** Пассивные эффекты предмета, пока он надет (скрытые `item:<id>#<n>`). */
   effects?: ItemEffectDef[];
   /** Прибавка к характеристике с потолком (Иунские камни: +2, максимум 20). */
   abilityBonus?: Partial<Record<AbilityKey, ItemAbilityBonusDef>>;
-  /** Реакции предмета (Кольцо уклонения). */
-  reactions?: ItemReactionDef[];
+  /** Реакции предмета (хук → эффект, пока надет). */
+  reactions?: ItemHookReactionDef[];
 }
 
 /** Призыв-превращение предмета (Staff of the Python): бросить посох → существо из бестиария. */

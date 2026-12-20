@@ -184,7 +184,6 @@ export const ru = {
   'system.automation.hitByAttack': '{name}: {feature} — {amount} ({type}) → {target}',
   'system.automation.chargesSpent': '{name}: заряды закончились',
   'system.automation.damageReduce': '{name}: урон снижен на {amount} ({type})',
-  'system.automation.evasionRing': '{name}: Кольцо уклонения — спасбросок успешен вместо провала',
   'system.automation.healBlocked': '{name}: не может восстанавливать хиты',
   'system.automation.maxHpReduced': '{name}: максимум хитов снижен на {amount}',
   'system.automation.sanctuary': '{name}: {attacker} не прошёл спас — атака/заклинание потеряны',

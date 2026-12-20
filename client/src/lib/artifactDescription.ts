@@ -7,7 +7,6 @@ import type {
   ItemModifierDef,
   ItemSlot,
 } from 'shared/domain';
-import { isHookItemReaction } from 'shared/domain';
 import { getLocale, t, type MessageKey } from '../i18n';
 import { abilityName, conditionLabel, damageLabel, effectDurationText, skillName } from '../i18n/domain';
 import { spellDisplayName } from '../i18n/names';
@@ -574,7 +573,7 @@ export function artifactGeneratedParts(
   }
   for (const action of item.activeActions ?? []) body.push(...activeActionLines(action, item));
   for (const reaction of item.mechanics?.reactions ?? []) {
-    if (isHookItemReaction(reaction)) body.push(reactionLine(reaction, item));
+    body.push(reactionLine(reaction, item));
   }
   return { header, body };
 }

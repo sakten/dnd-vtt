@@ -187,7 +187,6 @@ export const en: Partial<Record<MessageKey, string>> = {
   'system.automation.hitByAttack': '{name}: {feature} — {amount} ({type}) → {target}',
   'system.automation.chargesSpent': '{name}: charges spent',
   'system.automation.damageReduce': '{name}: damage reduced by {amount} ({type})',
-  'system.automation.evasionRing': '{name}: Ring of Evasion — succeeds on the save instead',
   'system.automation.healBlocked': '{name}: can\'t regain Hit Points',
   'system.automation.maxHpReduced': '{name}: Hit Point maximum reduced by {amount}',
   'system.automation.sanctuary': '{name}: {attacker} failed the save — attack/spell lost',

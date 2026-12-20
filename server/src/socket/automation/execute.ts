@@ -50,7 +50,6 @@ import { attackUnseen } from '../../room/vision';
 import { fail } from '../errors';
 import { removeConditionInstances } from '../effectsApply';
 import { applyForcedMovement } from '../force';
-import { openRangedAttackIntercept } from '../itemReactions';
 import { removeTokenCompletely } from '../tokenRemove';
 import { executeTeleport } from '../teleport';
 import { emitSpellFx, emitWeaponAttackFx, isStrikeAutomation } from '../fx';
@@ -312,26 +311,10 @@ function runWeaponAttacks(run: AutomationRun, stats: SpellStats): boolean {
    * Окна реакций приостанавливают резолв, поэтому лучи — рекурсивная
    * последовательность: следующий запускается из resume окна.
    */
-  const resolveRay = (i: number, forcedTarget?: Token, skipIntercept = false): void => {
+  const resolveRay = (i: number, forcedTarget?: Token): void => {
     if (i >= rays) return finishSequence();
     const target = forcedTarget ?? targets[i] ?? targets[targets.length - 1] ?? targets[0];
     if (!target) return resolveRay(i + 1);
-    // Arrow-Catching Shield: реакция «принять дальнюю атаку на себя» до броска и AC цели.
-    if (!skipIntercept && rangeType === 'ranged' && castMap) {
-      const opened = openRangedAttackIntercept(
-        ctx,
-        room,
-        mapId,
-        target,
-        caster,
-        `${caster.name}: ${def.name}`,
-        (newTarget) => {
-          if (!ctx.getRoom()) return;
-          resolveRay(i, newTarget && newTarget.id !== target.id ? newTarget : target, true);
-        }
-      );
-      if (opened) return;
-    }
     // Цель считается выбранной этой раздачей даже при промахе: повторный отскок на неё нельзя.
     if (leap) leap.hitIds.add(target.id);
     const label = rays > 1 ? `${subject} (${i + 1}/${rays})` : subject;

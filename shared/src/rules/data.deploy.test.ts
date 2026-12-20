@@ -343,18 +343,14 @@ describe('снимок данных', () => {
             ignoresDifficultTerrain?: boolean;
           }[];
           abilityBonus?: Record<string, { value: number; max?: number }>;
-          reactions?: (
-            | { kind: 'saveSuccess'; ability?: string; chargeCost?: number }
-            | { kind: 'redirectRangedAttack'; feet?: number; chargeCost?: number }
-            | {
-                id: string;
-                name: string;
-                hook: { kind: string; radiusFeet?: number; ability?: string };
-                effect: { kind: string; value?: number | string };
-                chargeCost?: number;
-                use?: string;
-              }
-          )[];
+          reactions?: {
+            id: string;
+            name: string;
+            hook: { kind: string; radiusFeet?: number; ability?: string };
+            effect: { kind: string; value?: number | string };
+            chargeCost?: number;
+            use?: string;
+          }[];
         };
         charges?: number;
         byDesign?: boolean;
@@ -649,66 +645,53 @@ describe('снимок данных', () => {
         }
       }
       for (const reaction of item.mechanics.reactions ?? []) {
-        if ('hook' in reaction) {
-          if (!reaction.id || !reaction.name) bad.push(`${item.key}: реакция без id/имени`);
-          const simpleHooks = [
-            'hitByAttack',
-            'damaged',
-            'critReceived',
-            'hitWithAttack',
-            'missWithAttack',
-            'missedByAttack',
-            'critDealt',
-            'saveFailed',
-          ];
-          const radiusHooks = ['allyHitByAttack', 'allyDamaged', 'allySaveFailed', 'enemySavePassed'];
-          if (radiusHooks.includes(reaction.hook.kind)) {
-            if (!(Number(reaction.hook.radiusFeet ?? 0) > 0)) bad.push(`${item.key}: радиус реакции`);
-          } else if (!simpleHooks.includes(reaction.hook.kind)) {
-            bad.push(`${item.key}: хук реакции ${reaction.hook.kind}`);
-          }
-          if (
-            reaction.hook.ability !== undefined &&
-            !ABILITIES.has(reaction.hook.ability)
-          ) {
-            bad.push(`${item.key}: характеристика хука ${reaction.hook.ability}`);
-          }
-          const effects = [
-            'acBonus',
-            'reduceDamage',
-            'resistDamage',
-            'takeHit',
-            'takeDamage',
-            'tempHp',
-            'negateCrit',
-            'critProtection',
-            'attackResponse',
-            'applyEffect',
-            'counterAttack',
-            'targetEffect',
-            'moveTarget',
-            'rerollAttack',
-            'addAttackBonus',
-            'redirectAttack',
-            'heal',
-            'restoreResource',
-            'rerollSave',
-            'saveBonus',
-            'savePenalty',
-            'saveSuccess',
-            'saveFailure',
-          ];
-          if (!effects.includes(reaction.effect.kind)) {
-            bad.push(`${item.key}: эффект реакции ${reaction.effect.kind}`);
-          }
-        } else if (reaction.kind === 'saveSuccess') {
-          if (!reaction.ability || !ABILITIES.has(reaction.ability)) {
-            bad.push(`${item.key}: реакция спасброска ${reaction.ability}`);
-          }
-        } else if (reaction.kind === 'redirectRangedAttack') {
-          if (!(Number(reaction.feet ?? 0) > 0)) bad.push(`${item.key}: радиус перехвата реакции`);
-        } else {
-          bad.push(`${item.key}: вид реакции ${(reaction as { kind?: string }).kind}`);
+        if (!reaction.id || !reaction.name) bad.push(`${item.key}: реакция без id/имени`);
+        const simpleHooks = [
+          'hitByAttack',
+          'damaged',
+          'critReceived',
+          'hitWithAttack',
+          'missWithAttack',
+          'missedByAttack',
+          'critDealt',
+          'saveFailed',
+        ];
+        const radiusHooks = ['allyHitByAttack', 'allyDamaged', 'allySaveFailed', 'enemySavePassed'];
+        if (radiusHooks.includes(reaction.hook.kind)) {
+          if (!(Number(reaction.hook.radiusFeet ?? 0) > 0)) bad.push(`${item.key}: радиус реакции`);
+        } else if (!simpleHooks.includes(reaction.hook.kind)) {
+          bad.push(`${item.key}: хук реакции ${reaction.hook.kind}`);
+        }
+        if (reaction.hook.ability !== undefined && !ABILITIES.has(reaction.hook.ability)) {
+          bad.push(`${item.key}: характеристика хука ${reaction.hook.ability}`);
+        }
+        const effects = [
+          'acBonus',
+          'reduceDamage',
+          'resistDamage',
+          'takeHit',
+          'takeDamage',
+          'tempHp',
+          'negateCrit',
+          'critProtection',
+          'attackResponse',
+          'applyEffect',
+          'counterAttack',
+          'targetEffect',
+          'moveTarget',
+          'rerollAttack',
+          'addAttackBonus',
+          'redirectAttack',
+          'heal',
+          'restoreResource',
+          'rerollSave',
+          'saveBonus',
+          'savePenalty',
+          'saveSuccess',
+          'saveFailure',
+        ];
+        if (!effects.includes(reaction.effect.kind)) {
+          bad.push(`${item.key}: эффект реакции ${reaction.effect.kind}`);
         }
         if (reaction.chargeCost !== undefined && !(Number.isInteger(reaction.chargeCost) && reaction.chargeCost >= 0)) {
           bad.push(`${item.key}: стоимость реакции`);

@@ -8,7 +8,6 @@ import type {
   ReactionOption,
   Token,
 } from 'shared/domain';
-import { isHookItemReaction } from 'shared/domain';
 import {
   findItemDef,
   isIncapacitated,
@@ -98,7 +97,6 @@ export function hookReactionMatchesFor(
     const def = findItemDef(item.key, room.customItems);
     if (!def) continue;
     for (const reaction of def.mechanics.reactions ?? []) {
-      if (!isHookItemReaction(reaction)) continue;
       const hook = reaction.hook;
       if (hook.kind !== hookKind) continue;
       if (
@@ -343,9 +341,9 @@ export function applyHitHookReaction(
   const item = sheet.inventory?.find((entry) => entry.id === parsed.itemId && entry.equipped);
   const def = item ? findItemDef(item.key, room.customItems) : undefined;
   const reaction = def?.mechanics.reactions?.find(
-    (entry) => isHookItemReaction(entry) && entry.id === parsed.reactionId
+    (entry) => entry.id === parsed.reactionId
   );
-  if (!item || !def || !reaction || !isHookItemReaction(reaction)) return false;
+  if (!item || !def || !reaction) return false;
 
   // Проверка хука и дистанции (вариант могли подделать/устареть).
   if (reaction.hook.kind === 'hitByAttack') {
@@ -513,9 +511,9 @@ export function applyDamageHookReaction(
   const item = sheet.inventory?.find((entry) => entry.id === parsed.itemId && entry.equipped);
   const def = item ? findItemDef(item.key, room.customItems) : undefined;
   const reaction = def?.mechanics.reactions?.find(
-    (entry) => isHookItemReaction(entry) && entry.id === parsed.reactionId
+    (entry) => entry.id === parsed.reactionId
   );
-  if (!item || !def || !reaction || !isHookItemReaction(reaction)) return false;
+  if (!item || !def || !reaction) return false;
 
   if (reaction.hook.kind === 'damaged') {
     if (reactor.id !== context.target.id) return false;
@@ -835,9 +833,9 @@ export function applyOffensiveHitHookReaction(
   const item = sheet.inventory?.find((entry) => entry.id === parsed.itemId && entry.equipped);
   const def = item ? findItemDef(item.key, room.customItems) : undefined;
   const reaction = def?.mechanics.reactions?.find(
-    (entry) => isHookItemReaction(entry) && entry.id === parsed.reactionId
+    (entry) => entry.id === parsed.reactionId
   );
-  if (!item || !def || !reaction || !isHookItemReaction(reaction)) return false;
+  if (!item || !def || !reaction) return false;
   const hookKind = reaction.hook.kind;
   if (hookKind === 'critDealt') {
     if (!context.crit) return false;
@@ -920,9 +918,9 @@ export function applyMissedByAttackHookReaction(
   const item = sheet.inventory?.find((entry) => entry.id === parsed.itemId && entry.equipped);
   const def = item ? findItemDef(item.key, room.customItems) : undefined;
   const reaction = def?.mechanics.reactions?.find(
-    (entry) => isHookItemReaction(entry) && entry.id === parsed.reactionId
+    (entry) => entry.id === parsed.reactionId
   );
-  if (!item || !def || !reaction || !isHookItemReaction(reaction)) return false;
+  if (!item || !def || !reaction) return false;
   if (reaction.hook.kind !== 'missedByAttack') return false;
   if (reaction.effect.kind !== 'counterAttack' && reaction.effect.kind !== 'attackResponse') return false;
   if (!reactionSlotFree(ctx.manager, room, choice.mapId, reactor)) return false;
@@ -1007,9 +1005,9 @@ export function applyMissWithAttackHookReaction(
   const item = sheet.inventory?.find((entry) => entry.id === parsed.itemId && entry.equipped);
   const def = item ? findItemDef(item.key, room.customItems) : undefined;
   const reaction = def?.mechanics.reactions?.find(
-    (entry) => isHookItemReaction(entry) && entry.id === parsed.reactionId
+    (entry) => entry.id === parsed.reactionId
   );
-  if (!item || !def || !reaction || !isHookItemReaction(reaction)) return null;
+  if (!item || !def || !reaction) return null;
   if (reaction.hook.kind !== 'missWithAttack') return null;
   const effect = reaction.effect;
   if (!['rerollAttack', 'addAttackBonus', 'targetEffect', 'redirectAttack'].includes(effect.kind)) return null;

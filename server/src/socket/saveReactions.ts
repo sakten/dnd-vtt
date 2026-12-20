@@ -5,7 +5,6 @@ import {
   type ReactionOption,
   type ReactionTriggerKind,
   type Token,
-  isHookItemReaction,
 } from 'shared/domain';
 import { findItemDef, hostileTokens, isIncapacitated, sideMatches } from 'shared/rules';
 import { rollDice, type DiceRollResult } from 'shared';
@@ -17,7 +16,6 @@ import { openReactionWindow, type ReactionOfferInput } from './reactions/queue';
 import { bonusDieOptions, spendBonusDie } from './bonusDice';
 import { hookReactionMatchesFor, hookReactionOption, parseHookReactionOptionId, reactionResourceInfo } from './itemHookReactions';
 import { prepareSaveRoll, type SaveRollOptions } from '../room/effects';
-import { itemSaveSuccessOptions, spendItemSaveSuccess } from './itemReactions';
 import { pushRollMessage, pushSaveMessage } from './messages';
 
 export type SaveHookKind = 'saveFailed' | 'allySaveFailed' | 'enemySavePassed';
@@ -119,10 +117,8 @@ function applySaveHookReaction(
   if (!cid || !sheet) return false;
   const item = sheet.inventory?.find((entry) => entry.id === parsed.itemId && entry.equipped);
   const def = item ? findItemDef(item.key, room.customItems) : undefined;
-  const reaction = def?.mechanics.reactions?.find(
-    (entry) => isHookItemReaction(entry) && entry.id === parsed.reactionId
-  );
-  if (!item || !def || !reaction || !isHookItemReaction(reaction)) return false;
+  const reaction = def?.mechanics.reactions?.find((entry) => entry.id === parsed.reactionId);
+  if (!item || !def || !reaction) return false;
   const hook = reaction.hook;
   if (hook.kind !== expectedHook) return false;
   if (hook.kind === 'saveFailed') {
@@ -277,19 +273,7 @@ export function openSaveReactionWindow(
             }
           });
         }
-        // Легаси-реакция saveSuccess (старые Кольца уклонения).
         if (reactionSlotFree(ctx.manager, currentRoom, mapId, state.target)) {
-          for (const opt of itemSaveSuccessOptions(ctx.manager, currentRoom, mapId, state.target, state.ability)) {
-            const baseId = opt.id;
-            addOption(state.target, { ...opt, id: suffix(baseId) }, (current, choice) => {
-              if (state.success) return;
-              const itemId = baseId.slice('item:saveSuccess:'.length);
-              if (spendItemSaveSuccess(ctx, current, choice.mapId, state.target, itemId)) {
-                state.forced = 'success';
-                recomputeSaveSuccess(state);
-              }
-            });
-          }
           // Хук 10: ты провалил сейв.
           for (const match of hookReactionMatchesFor(
             currentRoom,
