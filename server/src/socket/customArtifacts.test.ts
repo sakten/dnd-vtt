@@ -606,6 +606,192 @@ describe('кастомные предметы (артефакты): импорт
     expect(room.customItems).toHaveLength(1);
   });
 
+  it('DM импортирует реакции хуков 13–14 (каст, выход из зоны контроля)', () => {
+    const data = {
+      key: 'CUSTOM:Кольцо хуков 13-14',
+      name: 'Кольцо хуков 13-14',
+      source: 'CUSTOM',
+      rarity: 'rare',
+      slot: 'ring',
+      description: '',
+      charges: 2,
+      chargesReset: 'long',
+      mechanics: {
+        reactions: [
+          {
+            id: 'interrupt',
+            name: 'Разрыв',
+            hook: { kind: 'enemySpellCast', radiusFeet: 60 },
+            effect: { kind: 'interruptSpell', dc: 15 },
+          },
+          {
+            id: 'absorb',
+            name: 'Поглощение',
+            hook: { kind: 'enemySpellCast', radiusFeet: 30 },
+            effect: { kind: 'absorbSpell', restore: 'charges' },
+            chargeCost: 1,
+          },
+          {
+            id: 'root',
+            name: 'Корни',
+            hook: { kind: 'enemyLeavesReach' },
+            effect: { kind: 'stopMovement', save: { ability: 'str', dc: 14 } },
+          },
+          {
+            id: 'yank',
+            name: 'Рывок',
+            hook: { kind: 'enemyLeavesReach' },
+            effect: { kind: 'moveTarget', move: 'pull' },
+          },
+          {
+            id: 'blast',
+            name: 'Взрыв',
+            hook: { kind: 'enemyDied', radiusFeet: 30 },
+            effect: {
+              kind: 'burst',
+              radiusFeet: 15,
+              damage: { dice: '2d6', damageType: 'fire' },
+              save: { ability: 'dex', dc: 15, halfDamage: true },
+              conditions: ['prone'],
+              duration: { type: 'rounds', rounds: 1 },
+            },
+          },
+          {
+            id: 'last',
+            name: 'Последний шанс',
+            hook: { kind: 'allyDowned', radiusFeet: 30 },
+            effect: { kind: 'stayAtOneHp' },
+          },
+        ],
+      },
+    };
+    const { room, f } = dmSetup();
+    f.invoke('customItem:import', { json: JSON.stringify(data) });
+    expect(room.customItems).toHaveLength(1);
+    expect(room.customItems[0]?.mechanics.reactions).toEqual(data.mechanics.reactions);
+    expect(hydrateRoom(toPersistedRoom(room)).customItems).toEqual(room.customItems);
+
+    const bad = (patch: (d: { mechanics: { reactions: Record<string, unknown>[] } }) => void) => {
+      const clone = structuredClone(data) as unknown as { mechanics: { reactions: Record<string, unknown>[] } };
+      patch(clone);
+      f.invoke('customItem:import', { json: JSON.stringify(clone) });
+      expect(lastError(f)).toBe('customInvalid');
+    };
+    bad((d) => {
+      d.mechanics.reactions[0]!.hook = { kind: 'enemySpellCast' };
+    });
+    bad((d) => {
+      d.mechanics.reactions[1]!.effect = { kind: 'absorbSpell', restore: 'charges', tempHp: 5 };
+    });
+    bad((d) => {
+      d.mechanics.reactions[1]!.effect = { kind: 'absorbSpell' };
+    });
+    bad((d) => {
+      d.mechanics.reactions[2]!.effect = { kind: 'stopMovement', save: { ability: 'luck', dc: 14 } };
+    });
+    bad((d) => {
+      d.mechanics.reactions[3]!.effect = { kind: 'moveTarget', move: 'pull', save: { ability: 'str', dc: 10 } };
+    });
+    bad((d) => {
+      d.mechanics.reactions[4]!.effect = {
+        kind: 'burst',
+        radiusFeet: 1,
+        damage: { dice: '2d6', damageType: 'fire' },
+      };
+    });
+    bad((d) => {
+      d.mechanics.reactions[5]!.effect = { kind: 'heal', amount: 5 };
+    });
+  });
+
+  it('DM импортирует реакции хуков 15–16 (смерть врага, падение союзника)', () => {
+    const data = {
+      key: 'CUSTOM:Кольцо хуков 15-16',
+      name: 'Кольцо хуков 15-16',
+      source: 'CUSTOM',
+      rarity: 'rare',
+      slot: 'ring',
+      description: '',
+      mechanics: {
+        reactions: [
+          {
+            id: 'absorb-hp',
+            name: 'Поглощение',
+            hook: { kind: 'enemySpellCast', radiusFeet: 30 },
+            effect: { kind: 'absorbSpell', tempHp: 10 },
+          },
+          {
+            id: 'edge',
+            name: 'Грань',
+            hook: { kind: 'enemyDied', radiusFeet: 20 },
+            effect: {
+              kind: 'empowerNextAttack',
+              damage: { dice: '1d6', damageType: 'fire' },
+              attackBonus: '1d4',
+              advantage: true,
+            },
+          },
+          {
+            id: 'summon',
+            name: 'Поднять',
+            hook: { kind: 'enemyDied', radiusFeet: 20 },
+            effect: { kind: 'summon', libraryItemId: 'lib-wolf' },
+          },
+          {
+            id: 'bless',
+            name: 'Благословение',
+            hook: { kind: 'enemyDied', radiusFeet: 20 },
+            effect: {
+              kind: 'applyEffect',
+              conditions: ['invisible'],
+              modifiers: [{ target: 'ac', mode: 'add', value: 2 }],
+              duration: { type: 'rounds', rounds: 1 },
+            },
+          },
+          {
+            id: 'heal',
+            name: 'Спасение',
+            hook: { kind: 'allyDowned', radiusFeet: 30 },
+            effect: { kind: 'heal', amount: '2d4' },
+          },
+          {
+            id: 'pull',
+            name: 'Рывок',
+            hook: { kind: 'allyDowned', radiusFeet: 30 },
+            effect: { kind: 'moveAlly' },
+          },
+        ],
+      },
+    };
+    const { room, f } = dmSetup();
+    f.invoke('customItem:import', { json: JSON.stringify(data) });
+    expect(room.customItems).toHaveLength(1);
+    expect(room.customItems[0]?.mechanics.reactions).toEqual(data.mechanics.reactions);
+    expect(hydrateRoom(toPersistedRoom(room)).customItems).toEqual(room.customItems);
+
+    const bad = (patch: (d: { mechanics: { reactions: Record<string, unknown>[] } }) => void) => {
+      const clone = structuredClone(data) as unknown as { mechanics: { reactions: Record<string, unknown>[] } };
+      patch(clone);
+      f.invoke('customItem:import', { json: JSON.stringify(clone) });
+      expect(lastError(f)).toBe('customInvalid');
+    };
+    bad((d) => {
+      d.mechanics.reactions[1]!.effect = { kind: 'empowerNextAttack' };
+    });
+    bad((d) => {
+      d.mechanics.reactions[2]!.effect = { kind: 'summon', libraryItemId: '' };
+    });
+    bad((d) => {
+      d.mechanics.reactions[3]!.effect = { kind: 'applyEffect', conditions: [] };
+    });
+    bad((d) => {
+      d.mechanics.reactions[4]!.hook = { kind: 'allyDowned' };
+    });
+    bad((d) => {
+      d.mechanics.reactions[5]!.effect = { kind: 'moveTarget', move: 'pull' };
+    });
+  });
+
   it('битые активные действия, заряды и использования отклоняются', () => {
     const { room, f } = dmSetup();
     const bad = (patch: Record<string, unknown>) => {

@@ -44,7 +44,7 @@ import type { Room } from '../../roomTypes';
 import { gridSizeOfMap, sheetOfToken } from '../../rooms';
 import { creatureTypeOf } from '../../room/actor';
 import { applyDamage, singleDamageType } from '../damage';
-import { consumeIncomingAttackEffects } from '../masteries';
+import { consumeAttackRollEffects, consumeIncomingAttackEffects } from '../masteries';
 import { attackDamageRoll, attackHitRoll, type WeaponDamageMods } from '../../room/attackMath';
 import { attackUnseen } from '../../room/vision';
 import { fail } from '../errors';
@@ -431,6 +431,10 @@ function runWeaponAttacks(run: AutomationRun, stats: SpellStats): boolean {
     if (rays === 1 || i === 0) maybeRollAnim(ctx, hit.hitRoll);
     // Отвлекающий удар: следующая чужая атака по цели потратила преимущество.
     consumeIncomingAttackEffects(ctx, room, mapId, target, caster);
+    // Одноразовые эффекты «следующая атака» (Sap/Vex/Zephyr/хук 15) сгорают и на заклинательной атаке.
+    const consumed = consumeAttackRollEffects(ctx, room, mapId, caster, target);
+    const consumedEffects = consumed.effects;
+    const consumedRider = consumed.rider;
 
     const windowPlan = { attacker: caster, attackerMapId: mapId, target, targetMapId: mapId, damageType, rangeType };
     const nextRay = () => resolveRay(i + 1);
@@ -468,12 +472,16 @@ function runWeaponAttacks(run: AutomationRun, stats: SpellStats): boolean {
       const damageParts = expression
         ? combineRollParts([
             damageRollParts(
-              caster.effects,
+              // Потраченные на этот бросок одноразовые эффекты ещё участвуют в уроне этой атаки.
+              [...caster.effects, ...consumedEffects],
               { rangeType, attackType: rangeType, damageType, targetId: hitTarget.id, weapon: false },
               abilities
             ),
             // Доп. урон по цели от атак кастера (Spirit Shroud: цель под аурой).
             takenDamageParts(hitTarget.effects, caster.id),
+            ...(consumedRider
+              ? [{ flat: 0, dice: [`${consumedRider.dice}${consumedRider.damageType}`] }]
+              : []),
           ])
         : undefined;
       const finishHit = (finalRoll: DiceRollResult | undefined) => {

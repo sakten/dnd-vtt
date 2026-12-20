@@ -98,7 +98,8 @@ export type ReactionTriggerKind =
   | 'leaveReach'
   | 'spellCast'
   | 'saveFail'
-  | 'save';
+  | 'save'
+  | 'enemyDied';
 
 /** Вариант реакции, предложенный сервером в окне. */
 export interface ReactionOption {

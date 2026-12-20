@@ -204,7 +204,9 @@ export function applyDamage(ctx: ConnCtx, input: ApplyDamageInput): DamageApplic
     !input.unreducible
   ) {
     const attacker = input.attacker ?? null;
-    const sources = collectDamageHookReactions(ctx, room, mapId, target, attacker, event.groupTypes);
+    const hpNow = actorStats(room, target).hp;
+    const wouldDropToZero = hpNow.current > 0 && event.amount > hpNow.temp + hpNow.current;
+    const sources = collectDamageHookReactions(ctx, room, mapId, target, attacker, event.groupTypes, wouldDropToZero);
     if (sources.length) {
       const state: DamageReactionState = { amount: event.amount };
       const context = {
@@ -246,6 +248,10 @@ export function applyDamage(ctx: ConnCtx, input: ApplyDamageInput): DamageApplic
               });
               return;
             }
+          }
+          if (state.stayAtOne) {
+            const hp = actorStats(room, target).hp;
+            if (hp.current > 0) state.amount = Math.min(state.amount, Math.max(0, hp.temp + hp.current - 1));
           }
           event.amount = state.amount;
           finalize(event, kind, target, mapId);

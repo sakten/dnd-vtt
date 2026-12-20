@@ -127,7 +127,15 @@ export type ItemReactionHook =
   /** Союзник в радиусе `radiusFeet` провалил спасбросок. */
   | { kind: 'allySaveFailed'; radiusFeet: number; ability?: AbilityKey }
   /** Противник в радиусе `radiusFeet` прошёл спасбросок. */
-  | { kind: 'enemySavePassed'; radiusFeet: number; ability?: AbilityKey };
+  | { kind: 'enemySavePassed'; radiusFeet: number; ability?: AbilityKey }
+  /** Противник в радиусе `radiusFeet` (видимый) накладывает заклинание. */
+  | { kind: 'enemySpellCast'; radiusFeet: number }
+  /** Противник выходит из зоны контроля носителя (досягаемость ближних атак). */
+  | { kind: 'enemyLeavesReach' }
+  /** Противник умирает в радиусе `radiusFeet` от носителя. */
+  | { kind: 'enemyDied'; radiusFeet: number }
+  /** Союзник в радиусе `radiusFeet` падает до 0 HP (урон перехватывается). */
+  | { kind: 'allyDowned'; radiusFeet: number };
 
 /** Эффект реакции над существом/целью: состояния и/или модификаторы на длительность. */
 export interface ItemReactionStatusDef {
@@ -205,7 +213,35 @@ export type ItemReactionEffect =
   /** Успех вместо провала спасброска. */
   | { kind: 'saveSuccess' }
   /** Провал вместо успеха спасброска. */
-  | { kind: 'saveFailure' };
+  | { kind: 'saveFailure' }
+  /** Прервать заклинание: кастер проверяет свою характеристику против СЛ; провал отменяет каст. */
+  | { kind: 'interruptSpell'; dc: number }
+  /** Поглотить заклинание (отменяет его): восстановить заряд/использование или получить временные HP. */
+  | { kind: 'absorbSpell'; restore?: 'charges' | 'use'; use?: string; tempHp?: number }
+  /** Остановить перемещение цели: при провале спаса (если задан) — у границы зоны и скорость 0. */
+  | { kind: 'stopMovement'; save?: { ability: AbilityKey; dc: number } }
+  /** Волна урона по другим противникам вокруг павшего врага; состояния — при провале спаса. */
+  | {
+      kind: 'burst';
+      radiusFeet: number;
+      damage: { dice: string; damageType: string };
+      save?: { ability: AbilityKey; dc: number; halfDamage?: boolean };
+      conditions?: ConditionKey[];
+      duration?: EffectDuration;
+    }
+  /** Призвать существо из библиотеки комнаты рядом с телом павшего врага. */
+  | { kind: 'summon'; libraryItemId: string }
+  /** Усилить следующую атаку носителя: доп. урон, бонус к броску и/или преимущество; сгорает при атаке. */
+  | {
+      kind: 'empowerNextAttack';
+      damage?: { dice: string; damageType: string };
+      attackBonus?: number | string;
+      advantage?: boolean;
+    }
+  /** Остаться на 1 HP (в сознании) вместо падения до 0 HP. */
+  | { kind: 'stayAtOneHp' }
+  /** Притянуть союзника к носителю (без спасброска). */
+  | { kind: 'moveAlly' };
 
 /** Новая декларативная реакция предмета: хук + эффект + стоимость. */
 export interface ItemHookReactionDef {

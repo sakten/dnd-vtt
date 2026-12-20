@@ -30,6 +30,11 @@ import { resolveWeaponAttackWithReactions } from './attack';
 import { isReactionPending, openReactionWindow, type ReactionOfferInput } from './queue';
 import { audienceOf, hasPayableSpecial, reactionSlotFree, type ReactionChoice } from '../../room/reactionRules';
 import { applyReactionChoice, reactionSpellOptions } from './spellReactions';
+import {
+  applyLeaveReachHookReaction,
+  hookReactionMatchesFor,
+  hookReactionOption,
+} from '../itemHookReactions';
 
 /** Источник атаки по возможности: оружие/атаки текущего облика или melee-способность статблока. */
 export interface OpportunitySource {
@@ -244,9 +249,16 @@ export function triggerOpportunityAttacks(
       continue;
     }
     const sources = opportunitySources(ctx, room, reactor);
-    if (!sources.length) continue;
+    const itemMatches = hookReactionMatchesFor(room, reactor, 'enemyLeavesReach', mover).filter(
+      (match) => match.reaction.effect.kind !== 'counterAttack' || sources.length > 0
+    );
+    if (!sources.length && !itemMatches.length) continue;
     // Авто-OA без окна: единственный вариант и нет оплачиваемых спец-реакций.
-    if (sources.length === 1 && !hasPayableSpecial(ctx.manager, room, mapId, reactor)) {
+    if (
+      sources.length === 1 &&
+      !itemMatches.length &&
+      !hasPayableSpecial(ctx.manager, room, mapId, reactor)
+    ) {
       executeOpportunityAttack(ctx, room, mapId, reactor, mover, 0);
       continue;
     }
@@ -257,6 +269,7 @@ export function triggerOpportunityAttacks(
         kind: 'opportunity' as const,
       })),
       ...reactionSpellOptions(room, reactor, 'leaveReach'),
+      ...itemMatches.map(hookReactionOption),
     ];
     offers.push({ token: reactor, audience: audienceOf(ctx.manager, room, mapId, reactor), options });
   }
@@ -283,7 +296,9 @@ export function triggerOpportunityAttacks(
             : choice.optionId.startsWith('opportunity:')
               ? Number(choice.optionId.slice('opportunity:'.length))
               : null;
-        if (opportunityIndex !== null && Number.isInteger(opportunityIndex)) {
+        if (choice.optionId.startsWith('item:reaction:')) {
+          applyLeaveReachHookReaction(ctx, currentRoom, choice, { mapId, mover: target, path });
+        } else if (opportunityIndex !== null && Number.isInteger(opportunityIndex)) {
           executeOpportunityAttack(ctx, currentRoom, mapId, reactor, target, opportunityIndex);
         } else {
           applyReactionChoice(ctx, currentRoom, choice, []);

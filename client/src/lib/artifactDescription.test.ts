@@ -548,6 +548,123 @@ describe('авто-описание кастомного предмета', () =
     ]);
   });
 
+  it('реакции хуков 13–16 в описании (RU/EN)', () => {
+    setLocale('ru');
+    const item = sample({
+      uses: [{ id: 'reaction-2', name: 'Залп', max: 1, reset: 'long' }],
+      mechanics: {
+        reactions: [
+          {
+            id: 'interrupt',
+            name: 'Разрыв',
+            hook: { kind: 'enemySpellCast', radiusFeet: 60 },
+            effect: { kind: 'interruptSpell', dc: 15 },
+          },
+          {
+            id: 'absorb',
+            name: 'Поглощение',
+            hook: { kind: 'enemySpellCast', radiusFeet: 30 },
+            effect: { kind: 'absorbSpell', restore: 'use', use: 'reaction-2' },
+          },
+          {
+            id: 'root',
+            name: 'Корни',
+            hook: { kind: 'enemyLeavesReach' },
+            effect: { kind: 'stopMovement', save: { ability: 'str', dc: 14 } },
+          },
+          {
+            id: 'yank',
+            name: 'Рывок',
+            hook: { kind: 'enemyLeavesReach' },
+            effect: { kind: 'moveTarget', move: 'pull' },
+          },
+          {
+            id: 'blast',
+            name: 'Взрыв',
+            hook: { kind: 'enemyDied', radiusFeet: 30 },
+            effect: {
+              kind: 'burst',
+              radiusFeet: 15,
+              damage: { dice: '2d6', damageType: 'fire' },
+              save: { ability: 'dex', dc: 15, halfDamage: true },
+              conditions: ['prone'],
+              duration: { type: 'rounds', rounds: 1 },
+            },
+          },
+          {
+            id: 'edge',
+            name: 'Грань',
+            hook: { kind: 'enemyDied', radiusFeet: 20 },
+            effect: {
+              kind: 'empowerNextAttack',
+              damage: { dice: '1d6', damageType: 'fire' },
+              attackBonus: 2,
+              advantage: true,
+            },
+          },
+          {
+            id: 'raise',
+            name: 'Поднять',
+            hook: { kind: 'enemyDied', radiusFeet: 20 },
+            effect: { kind: 'summon', libraryItemId: 'lib-wolf' },
+          },
+          {
+            id: 'last',
+            name: 'Последний шанс',
+            hook: { kind: 'allyDowned', radiusFeet: 30 },
+            effect: { kind: 'stayAtOneHp' },
+          },
+          {
+            id: 'heal',
+            name: 'Спасение',
+            hook: { kind: 'allyDowned', radiusFeet: 30 },
+            effect: { kind: 'heal', amount: '2d4' },
+          },
+          {
+            id: 'move',
+            name: 'Рывок',
+            hook: { kind: 'allyDowned', radiusFeet: 30 },
+            effect: { kind: 'moveAlly' },
+          },
+        ],
+      },
+    });
+    const ruText = artifactGeneratedDescription(item);
+    expect(ruText).toContain(
+      'Реакция «Разрыв» — противник в радиусе 60 фт накладывает заклинание: прервать заклинание (проверка кастера против СЛ 15).'
+    );
+    expect(ruText).toContain(
+      'Реакция «Поглощение» — противник в радиусе 30 фт накладывает заклинание: поглотить заклинание и восстановить 1 использование «Залп».'
+    );
+    expect(ruText).toContain(
+      'Реакция «Корни» — противник выходит из зоны контроля: остановить перемещение (спасбросок Силы СЛ 14; при провале скорость 0).'
+    );
+    expect(ruText).toContain(
+      'Реакция «Рывок» — противник выходит из зоны контроля: перемещение цели: притянуть к носителю.'
+    );
+    expect(ruText).toContain('волна по противникам в радиусе 15 фт: урон 2к6 (огонь)');
+    expect(ruText).toContain('состояние: Сбит с ног');
+    expect(ruText).toContain('усилить следующую атаку: урон 1к6 (огонь), +2 к броску атаки, с преимуществом');
+    expect(ruText).toContain(
+      'Реакция «Поднять» — противник умирает в радиусе 20 фт: призвать существо из библиотеки рядом с телом.'
+    );
+    expect(ruText).toContain(
+      'Реакция «Последний шанс» — союзник в радиусе 30 фт падает до 0 HP: остаться на 1 HP (в сознании).'
+    );
+    expect(ruText).toContain('лечение союзника: 2к4');
+    expect(ruText).toContain('притянуть союзника к носителю');
+
+    setLocale('en');
+    const enText = artifactGeneratedDescription(item);
+    expect(enText).toContain(
+      'Reaction “Корни” — an enemy leaves your control zone: stop movement (Strength save DC 14; on failure speed 0).'
+    );
+    expect(enText).toContain('burst against enemies within 15 ft: damage 2d6 (fire)');
+    expect(enText).toContain(
+      'Reaction “Грань” — an enemy dies within 20 ft: empower the next attack: damage 1d6 (fire), +2 to the attack roll, with advantage.'
+    );
+  });
+
   it('режимы multiply/set и все варианты атак/проверок', () => {
     setLocale('ru');
     const item = sample();

@@ -141,6 +141,10 @@ export const ARTIFACT_REACTION_HOOKS = [
   'saveFailed',
   'allySaveFailed',
   'enemySavePassed',
+  'enemySpellCast',
+  'enemyLeavesReach',
+  'enemyDied',
+  'allyDowned',
 ] as const;
 export const ARTIFACT_REACTION_EFFECTS = [
   'acBonus',
@@ -166,6 +170,14 @@ export const ARTIFACT_REACTION_EFFECTS = [
   'savePenalty',
   'saveSuccess',
   'saveFailure',
+  'interruptSpell',
+  'absorbSpell',
+  'stopMovement',
+  'burst',
+  'summon',
+  'empowerNextAttack',
+  'stayAtOneHp',
+  'moveAlly',
 ] as const;
 export const ARTIFACT_REACTION_EFFECTS_BY_HOOK: Record<
   ArtifactReactionHookKind,
@@ -183,9 +195,14 @@ export const ARTIFACT_REACTION_EFFECTS_BY_HOOK: Record<
   saveFailed: ['rerollSave', 'saveBonus', 'saveSuccess'],
   allySaveFailed: ['rerollSave', 'saveBonus', 'saveSuccess', 'takeDamage'],
   enemySavePassed: ['rerollSave', 'savePenalty', 'saveFailure'],
+  enemySpellCast: ['interruptSpell', 'absorbSpell', 'attackResponse'],
+  enemyLeavesReach: ['counterAttack', 'stopMovement', 'moveTarget'],
+  enemyDied: ['heal', 'tempHp', 'burst', 'applyEffect', 'summon', 'empowerNextAttack'],
+  allyDowned: ['heal', 'stayAtOneHp', 'moveAlly'],
 };
 export const ARTIFACT_REACTION_MOVE_KINDS = ['push', 'pull', 'prone'] as const;
 export const ARTIFACT_RESTORE_RESOURCES = ['charges', 'use'] as const;
+export const ARTIFACT_ABSORB_MODES = ['restore', 'tempHp'] as const;
 export const ARTIFACT_REACTION_MODIFIER_TARGETS: ModifierTarget[] = [
   'attack',
   'ac',
@@ -215,6 +232,7 @@ export type ArtifactReactionHookKind = (typeof ARTIFACT_REACTION_HOOKS)[number];
 export type ArtifactReactionEffectKind = (typeof ARTIFACT_REACTION_EFFECTS)[number];
 export type ArtifactReactionMoveKind = (typeof ARTIFACT_REACTION_MOVE_KINDS)[number];
 export type ArtifactRestoreResource = (typeof ARTIFACT_RESTORE_RESOURCES)[number];
+export type ArtifactAbsorbMode = (typeof ARTIFACT_ABSORB_MODES)[number];
 
 export interface ArtifactReactionModifierDraft {
   target: ModifierTarget;
@@ -271,6 +289,15 @@ export interface ArtifactReactionDraft {
   healAmount: string;
   restoreResource: ArtifactRestoreResource;
   restoreUse: string;
+  /** Поглощение заклинания: восстановление ресурса или временные HP (в конструкторе один вариант). */
+  absorbMode: ArtifactAbsorbMode;
+  /** Радиус волны при смерти противника, футы. */
+  burstRadius: number;
+  /** Токен-существо из библиотеки комнаты для призыва. */
+  summonLibraryItemId: string;
+  /** Усиление следующей атаки: бонус к попаданию и преимущество. */
+  powerAttackBonus: string;
+  powerAdvantage: boolean;
 }
 
 export interface ArtifactActionDraft {
@@ -404,6 +431,11 @@ export function blankArtifactReaction(id: string): ArtifactReactionDraft {
     healAmount: '10',
     restoreResource: 'charges',
     restoreUse: '',
+    absorbMode: 'restore',
+    burstRadius: 10,
+    summonLibraryItemId: '',
+    powerAttackBonus: '',
+    powerAdvantage: false,
   };
 }
 
@@ -680,11 +712,16 @@ function reactionEffectFromDraft(reaction: ArtifactReactionDraft): ItemReactionE
     }
     case 'moveTarget': {
       const dc = reaction.saveDc.trim() ? Math.round(Number(reaction.saveDc.trim())) : 10;
+      const pullToBearer = reaction.hook === 'enemyLeavesReach' && reaction.moveKind === 'pull';
       return {
         kind: 'moveTarget',
         move: reaction.moveKind,
-        ...(reaction.moveKind === 'prone' ? {} : { feet: Math.max(1, Math.round(reaction.moveFeet)) }),
-        ...(reaction.saveEnabled ? { save: { ability: reaction.saveAbility, dc } } : {}),
+        ...(reaction.moveKind === 'prone' || pullToBearer
+          ? {}
+          : { feet: Math.max(1, Math.round(reaction.moveFeet)) }),
+        ...(!pullToBearer && reaction.saveEnabled
+          ? { save: { ability: reaction.saveAbility, dc } }
+          : {}),
       };
     }
     case 'rerollAttack':
@@ -715,11 +752,70 @@ function reactionEffectFromDraft(reaction: ArtifactReactionDraft): ItemReactionE
       return { kind: 'saveSuccess' };
     case 'saveFailure':
       return { kind: 'saveFailure' };
+    case 'interruptSpell': {
+      const dc = reaction.saveDc.trim() ? Math.round(Number(reaction.saveDc.trim())) : 10;
+      return { kind: 'interruptSpell', dc };
+    }
+    case 'absorbSpell': {
+      if (reaction.absorbMode === 'tempHp') {
+        return { kind: 'absorbSpell', tempHp: Math.max(1, Math.round(reaction.tempHp)) };
+      }
+      return {
+        kind: 'absorbSpell',
+        restore: reaction.restoreResource,
+        ...(reaction.restoreResource === 'use' ? { use: reaction.restoreUse.trim() } : {}),
+      };
+    }
+    case 'stopMovement': {
+      const dc = reaction.saveDc.trim() ? Math.round(Number(reaction.saveDc.trim())) : 10;
+      return {
+        kind: 'stopMovement',
+        ...(reaction.saveEnabled ? { save: { ability: reaction.saveAbility, dc } } : {}),
+      };
+    }
+    case 'burst': {
+      const dc = reaction.saveDc.trim() ? Math.round(Number(reaction.saveDc.trim())) : 10;
+      const conditions = reaction.conditions.length ? [...reaction.conditions] : undefined;
+      return {
+        kind: 'burst',
+        radiusFeet: Math.max(1, Math.round(reaction.burstRadius)),
+        damage: { dice: reaction.damageDice.trim(), damageType: reaction.damageType },
+        ...(reaction.saveEnabled
+          ? { save: { ability: reaction.saveAbility, dc, ...(reaction.saveHalf ? { halfDamage: true } : {}) } }
+          : {}),
+        ...(conditions
+          ? { conditions, duration: effectDurationByKey(reaction.durationKey) }
+          : {}),
+      };
+    }
+    case 'summon':
+      return { kind: 'summon', libraryItemId: reaction.summonLibraryItemId.trim() };
+    case 'empowerNextAttack':
+      return {
+        kind: 'empowerNextAttack',
+        ...(reaction.hasDamage
+          ? { damage: { dice: reaction.damageDice.trim(), damageType: reaction.damageType } }
+          : {}),
+        ...(reaction.powerAttackBonus.trim()
+          ? { attackBonus: parseValue(reaction.powerAttackBonus.trim()) }
+          : {}),
+        ...(reaction.powerAdvantage ? { advantage: true } : {}),
+      };
+    case 'stayAtOneHp':
+      return { kind: 'stayAtOneHp' };
+    case 'moveAlly':
+      return { kind: 'moveAlly' };
   }
 }
 
 function reactionHookFromDraft(reaction: ArtifactReactionDraft): ItemReactionHook {
-  if (reaction.hook === 'allyHitByAttack' || reaction.hook === 'allyDamaged') {
+  if (
+    reaction.hook === 'allyHitByAttack' ||
+    reaction.hook === 'allyDamaged' ||
+    reaction.hook === 'enemySpellCast' ||
+    reaction.hook === 'enemyDied' ||
+    reaction.hook === 'allyDowned'
+  ) {
     return { kind: reaction.hook, radiusFeet: Math.max(1, Math.round(reaction.radiusFeet)) };
   }
   if (reaction.hook === 'damaged') return { kind: 'damaged' };
@@ -728,6 +824,7 @@ function reactionHookFromDraft(reaction: ArtifactReactionDraft): ItemReactionHoo
   if (reaction.hook === 'missWithAttack') return { kind: 'missWithAttack' };
   if (reaction.hook === 'missedByAttack') return { kind: 'missedByAttack' };
   if (reaction.hook === 'critDealt') return { kind: 'critDealt' };
+  if (reaction.hook === 'enemyLeavesReach') return { kind: 'enemyLeavesReach' };
   if (reaction.hook === 'saveFailed' || reaction.hook === 'allySaveFailed' || reaction.hook === 'enemySavePassed') {
     const ability = reaction.hookAbility || undefined;
     if (reaction.hook === 'saveFailed') {
@@ -844,7 +941,10 @@ function reactionToDraft(
       reaction.hook.kind === 'allyHitByAttack' ||
       reaction.hook.kind === 'allyDamaged' ||
       reaction.hook.kind === 'allySaveFailed' ||
-      reaction.hook.kind === 'enemySavePassed'
+      reaction.hook.kind === 'enemySavePassed' ||
+      reaction.hook.kind === 'enemySpellCast' ||
+      reaction.hook.kind === 'enemyDied' ||
+      reaction.hook.kind === 'allyDowned'
         ? reaction.hook.radiusFeet
         : base.radiusFeet,
     hookAbility:
@@ -934,6 +1034,46 @@ function reactionToDraft(
     out.restoreUse = effect.use ?? '';
   } else if (effect.kind === 'saveBonus' || effect.kind === 'savePenalty') {
     out.saveModifier = String(effect.value);
+  } else if (effect.kind === 'interruptSpell') {
+    out.saveDc = String(effect.dc);
+  } else if (effect.kind === 'absorbSpell') {
+    if (effect.tempHp !== undefined) {
+      out.absorbMode = 'tempHp';
+      out.tempHp = effect.tempHp;
+    } else {
+      out.absorbMode = 'restore';
+      out.restoreResource = effect.restore === 'use' ? 'use' : 'charges';
+      out.restoreUse = effect.use ?? '';
+    }
+  } else if (effect.kind === 'stopMovement') {
+    out.saveEnabled = !!effect.save;
+    if (effect.save) {
+      out.saveAbility = effect.save.ability;
+      out.saveDc = String(effect.save.dc);
+    }
+    out.saveHalf = false;
+  } else if (effect.kind === 'burst') {
+    out.burstRadius = effect.radiusFeet;
+    out.damageDice = effect.damage.dice;
+    out.damageType = effect.damage.damageType;
+    out.saveEnabled = !!effect.save;
+    if (effect.save) {
+      out.saveAbility = effect.save.ability;
+      out.saveDc = String(effect.save.dc);
+      out.saveHalf = effect.save.halfDamage === true;
+    }
+    out.conditions = [...(effect.conditions ?? [])];
+    out.durationKey = effectDurationKey(effect.duration);
+  } else if (effect.kind === 'summon') {
+    out.summonLibraryItemId = effect.libraryItemId;
+  } else if (effect.kind === 'empowerNextAttack') {
+    out.hasDamage = !!effect.damage;
+    if (effect.damage) {
+      out.damageDice = effect.damage.dice;
+      out.damageType = effect.damage.damageType;
+    }
+    out.powerAttackBonus = effect.attackBonus === undefined ? '' : String(effect.attackBonus);
+    out.powerAdvantage = effect.advantage === true;
   }
   return out;
 }
@@ -1062,7 +1202,10 @@ function validateReactionDraft(draft: ArtifactDraft, reaction: ArtifactReactionD
     (reaction.hook === 'allyHitByAttack' ||
       reaction.hook === 'allyDamaged' ||
       reaction.hook === 'allySaveFailed' ||
-      reaction.hook === 'enemySavePassed') &&
+      reaction.hook === 'enemySavePassed' ||
+      reaction.hook === 'enemySpellCast' ||
+      reaction.hook === 'enemyDied' ||
+      reaction.hook === 'allyDowned') &&
     !isIntBetween(reaction.radiusFeet, 5, 300)
   ) {
     return false;
@@ -1185,8 +1328,11 @@ function validateReactionDraft(draft: ArtifactDraft, reaction: ArtifactReactionD
     case 'moveTarget': {
       if (!ARTIFACT_REACTION_MOVE_KINDS.includes(reaction.moveKind)) return false;
       if (reaction.hook === 'hitWithAttack' && reaction.moveKind === 'pull') return false;
-      if (reaction.moveKind !== 'prone' && !isIntBetween(reaction.moveFeet, 5, 300)) return false;
-      if (reaction.saveEnabled) {
+      const pullToBearer = reaction.hook === 'enemyLeavesReach' && reaction.moveKind === 'pull';
+      if (reaction.moveKind !== 'prone' && !pullToBearer && !isIntBetween(reaction.moveFeet, 5, 300)) {
+        return false;
+      }
+      if (!pullToBearer && reaction.saveEnabled) {
         if (!ARTIFACT_ABILITIES.includes(reaction.saveAbility)) return false;
         if (!isIntInRange(reaction.saveDc, 1, 30)) return false;
       }
@@ -1212,6 +1358,70 @@ function validateReactionDraft(draft: ArtifactDraft, reaction: ArtifactReactionD
     case 'saveBonus':
     case 'savePenalty':
       return isValidPositiveFormula(reaction.saveModifier);
+    case 'interruptSpell':
+      return isIntInRange(reaction.saveDc, 1, 30);
+    case 'absorbSpell': {
+      if (!ARTIFACT_ABSORB_MODES.includes(reaction.absorbMode)) return false;
+      if (reaction.absorbMode === 'tempHp') return isIntBetween(reaction.tempHp, 1, 999);
+      if (!ARTIFACT_RESTORE_RESOURCES.includes(reaction.restoreResource)) return false;
+      if (reaction.restoreResource === 'charges') return isIntBetween(draft.charges, 1, 20);
+      return draftUseIds(draft).has(reaction.restoreUse.trim());
+    }
+    case 'stopMovement': {
+      if (!reaction.saveEnabled) return true;
+      return (
+        ARTIFACT_ABILITIES.includes(reaction.saveAbility) && isIntInRange(reaction.saveDc, 1, 30)
+      );
+    }
+    case 'burst': {
+      if (!isIntBetween(reaction.burstRadius, 5, 300)) return false;
+      const formula = reaction.damageDice.trim();
+      if (!formula) return false;
+      try {
+        parseDiceExpression(formula);
+      } catch {
+        return false;
+      }
+      if (!ARTIFACT_DAMAGE_TYPES.includes(reaction.damageType)) return false;
+      if (
+        reaction.conditions.some((condition) => !ARTIFACT_CONDITIONS.includes(condition)) ||
+        !EFFECT_DURATION_KEYS.includes(reaction.durationKey)
+      ) {
+        return false;
+      }
+      if (reaction.saveEnabled) {
+        if (!ARTIFACT_ABILITIES.includes(reaction.saveAbility)) return false;
+        if (!isIntInRange(reaction.saveDc, 1, 30)) return false;
+      }
+      return true;
+    }
+    case 'summon':
+      return (
+        reaction.summonLibraryItemId.trim().length > 0 &&
+        reaction.summonLibraryItemId.trim().length <= 100
+      );
+    case 'empowerNextAttack': {
+      if (!reaction.hasDamage && !reaction.powerAttackBonus.trim() && !reaction.powerAdvantage) {
+        return false;
+      }
+      if (reaction.hasDamage) {
+        const formula = reaction.damageDice.trim();
+        if (!formula) return false;
+        try {
+          parseDiceExpression(formula);
+        } catch {
+          return false;
+        }
+        if (!ARTIFACT_DAMAGE_TYPES.includes(reaction.damageType)) return false;
+      }
+      if (reaction.powerAttackBonus.trim() && !isValidPositiveFormula(reaction.powerAttackBonus)) {
+        return false;
+      }
+      return true;
+    }
+    case 'stayAtOneHp':
+    case 'moveAlly':
+      return true;
   }
 }
 

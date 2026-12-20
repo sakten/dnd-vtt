@@ -12,6 +12,7 @@ import {
   damageReduceTriggers,
   elementalBaneTriggers,
   gridDistanceFeet,
+  hasCondition,
   linksDamage,
   retaliationTriggers,
   triggerOn,
@@ -26,6 +27,7 @@ import { pushRollMessage, pushSaveMessage } from './messages';
 import { applyTriggerDamage, type ApplyDamageFn } from './triggerDamage';
 import { markUsedThisTurn, usedThisTurn } from './turnMarks';
 import { openSaveReactionWindow, rollSaveState } from './saveReactions';
+import { triggerEnemyDiedHookReactions } from './itemHookReactions';
 
 /**
  * Диспетчеры триггеров (R14, `AUTOMATION.md` §3.2): единые точки событий
@@ -215,6 +217,13 @@ function abilityDeathStep(ctx: ConnCtx, room: Room, e: DamageEvent): void {
   if (e.hpBefore > 0 && (e.target.hpCurrent ?? 0) <= 0) runAbilityTriggers(ctx, room, e.mapId, e.target, 'death');
 }
 
+/** Хук 15: противник умер в радиусе — реакции предметов носителей. */
+function itemEnemyDiedStep(ctx: ConnCtx, room: Room, e: DamageEvent): void {
+  if (e.hpBefore > 0 && hasCondition(e.target.conditions, 'dead')) {
+    triggerEnemyDiedHookReactions(ctx, room, e.mapId, e.target);
+  }
+}
+
 /** Носитель с триггером `ownDamageDealt`/`endEffect` нанёс урон — эффект обрывается (Invisibility). */
 function breakOwnDamageDealtStep(ctx: ConnCtx, room: Room, e: DamageEvent): void {
   if (!e.attacker || e.attacker.id === e.target.id) return;
@@ -248,6 +257,7 @@ const DAMAGE_STEPS: DamageStep[] = [
   { phase: 'after', run: linkStep },
   { phase: 'after', run: abilityTakeDamageStep },
   { phase: 'after', run: abilityDeathStep },
+  { phase: 'after', run: itemEnemyDiedStep },
   { phase: 'after', run: breakOwnDamageDealtStep },
   { phase: 'after', run: retaliateStep },
 ];

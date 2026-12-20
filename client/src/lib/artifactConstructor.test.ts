@@ -1004,6 +1004,245 @@ describe('конструктор кастомных предметов', () => {
     expect(draftToItem(back)).toEqual(item);
   });
 
+  it('реакции хуков 13–16: каст, зона контроля, смерть врага, падение союзника', () => {
+    const draft = blankArtifactDraft();
+    draft.name = 'Кольцо хуков 13-16';
+    draft.charges = 2;
+    draft.reactions = [
+      {
+        ...blankArtifactReaction('reaction-1'),
+        name: 'Разрыв',
+        hook: 'enemySpellCast',
+        radiusFeet: 60,
+        effectKind: 'interruptSpell',
+        saveDc: '15',
+      },
+      {
+        ...blankArtifactReaction('reaction-2'),
+        name: 'Поглощение',
+        hook: 'enemySpellCast',
+        radiusFeet: 30,
+        effectKind: 'absorbSpell',
+        absorbMode: 'restore',
+        restoreResource: 'charges',
+        usage: 'charges',
+        chargeCost: 1,
+      },
+      {
+        ...blankArtifactReaction('reaction-3'),
+        name: 'Корни',
+        hook: 'enemyLeavesReach',
+        effectKind: 'stopMovement',
+        saveEnabled: true,
+        saveAbility: 'str',
+        saveDc: '14',
+      },
+      {
+        ...blankArtifactReaction('reaction-4'),
+        name: 'Рывок',
+        hook: 'enemyLeavesReach',
+        effectKind: 'moveTarget',
+        moveKind: 'pull',
+      },
+      {
+        ...blankArtifactReaction('reaction-5'),
+        name: 'Взрыв',
+        hook: 'enemyDied',
+        radiusFeet: 30,
+        effectKind: 'burst',
+        burstRadius: 15,
+        damageDice: '2d6',
+        damageType: 'fire',
+        saveEnabled: true,
+        saveAbility: 'dex',
+        saveDc: '15',
+        saveHalf: true,
+        conditions: ['prone'],
+        durationKey: 'round1',
+      },
+      {
+        ...blankArtifactReaction('reaction-6'),
+        name: 'Последний шанс',
+        hook: 'allyDowned',
+        radiusFeet: 30,
+        effectKind: 'stayAtOneHp',
+      },
+    ];
+    expect(validateArtifactDraft(draft)).toBeNull();
+    const item = draftToItem(draft);
+    expect(item.mechanics.reactions).toEqual([
+      {
+        id: 'reaction-1',
+        name: 'Разрыв',
+        hook: { kind: 'enemySpellCast', radiusFeet: 60 },
+        effect: { kind: 'interruptSpell', dc: 15 },
+      },
+      {
+        id: 'reaction-2',
+        name: 'Поглощение',
+        hook: { kind: 'enemySpellCast', radiusFeet: 30 },
+        effect: { kind: 'absorbSpell', restore: 'charges' },
+        chargeCost: 1,
+      },
+      {
+        id: 'reaction-3',
+        name: 'Корни',
+        hook: { kind: 'enemyLeavesReach' },
+        effect: { kind: 'stopMovement', save: { ability: 'str', dc: 14 } },
+      },
+      {
+        id: 'reaction-4',
+        name: 'Рывок',
+        hook: { kind: 'enemyLeavesReach' },
+        effect: { kind: 'moveTarget', move: 'pull' },
+      },
+      {
+        id: 'reaction-5',
+        name: 'Взрыв',
+        hook: { kind: 'enemyDied', radiusFeet: 30 },
+        effect: {
+          kind: 'burst',
+          radiusFeet: 15,
+          damage: { dice: '2d6', damageType: 'fire' },
+          save: { ability: 'dex', dc: 15, halfDamage: true },
+          conditions: ['prone'],
+          duration: { type: 'rounds', rounds: 1 },
+        },
+      },
+      {
+        id: 'reaction-6',
+        name: 'Последний шанс',
+        hook: { kind: 'allyDowned', radiusFeet: 30 },
+        effect: { kind: 'stayAtOneHp' },
+      },
+    ]);
+    const back = itemToDraft(item);
+    expect(back.reactions[0]).toMatchObject({
+      hook: 'enemySpellCast',
+      radiusFeet: 60,
+      effectKind: 'interruptSpell',
+      saveDc: '15',
+    });
+    expect(back.reactions[1]).toMatchObject({
+      effectKind: 'absorbSpell',
+      absorbMode: 'restore',
+      restoreResource: 'charges',
+      usage: 'charges',
+      chargeCost: 1,
+    });
+    expect(back.reactions[3]).toMatchObject({
+      hook: 'enemyLeavesReach',
+      effectKind: 'moveTarget',
+      moveKind: 'pull',
+    });
+    expect(back.reactions[4]).toMatchObject({
+      hook: 'enemyDied',
+      effectKind: 'burst',
+      burstRadius: 15,
+      damageDice: '2d6',
+      conditions: ['prone'],
+      saveHalf: true,
+    });
+    expect(draftToItem(back)).toEqual(item);
+
+    const second = blankArtifactDraft();
+    second.name = 'Кольцо хуков 15-16';
+    second.reactions = [
+      {
+        ...blankArtifactReaction('reaction-1'),
+        name: 'Поглощение',
+        hook: 'enemySpellCast',
+        radiusFeet: 30,
+        effectKind: 'absorbSpell',
+        absorbMode: 'tempHp',
+        tempHp: 10,
+      },
+      {
+        ...blankArtifactReaction('reaction-2'),
+        name: 'Грань',
+        hook: 'enemyDied',
+        radiusFeet: 20,
+        effectKind: 'empowerNextAttack',
+        hasDamage: true,
+        damageDice: '1d6',
+        damageType: 'fire',
+        powerAttackBonus: '1d4',
+        powerAdvantage: true,
+      },
+      {
+        ...blankArtifactReaction('reaction-3'),
+        name: 'Поднять',
+        hook: 'enemyDied',
+        radiusFeet: 20,
+        effectKind: 'summon',
+        summonLibraryItemId: 'lib-wolf',
+      },
+      {
+        ...blankArtifactReaction('reaction-4'),
+        name: 'Спасение',
+        hook: 'allyDowned',
+        radiusFeet: 30,
+        effectKind: 'heal',
+        healAmount: '2d4',
+      },
+      {
+        ...blankArtifactReaction('reaction-5'),
+        name: 'Рывок',
+        hook: 'allyDowned',
+        radiusFeet: 30,
+        effectKind: 'moveAlly',
+      },
+    ];
+    expect(validateArtifactDraft(second)).toBeNull();
+    const secondItem = draftToItem(second);
+    expect(secondItem.mechanics.reactions?.[1]?.effect).toEqual({
+      kind: 'empowerNextAttack',
+      damage: { dice: '1d6', damageType: 'fire' },
+      attackBonus: '1d4',
+      advantage: true,
+    });
+    expect(draftToItem(itemToDraft(secondItem))).toEqual(secondItem);
+  });
+
+  it('валидация новых реакций: ДС, поглощение, волна, призыв, усиление', () => {
+    const base = (
+      hook: ReturnType<typeof blankArtifactReaction>['hook'],
+      patch: Partial<ReturnType<typeof blankArtifactReaction>>
+    ) => {
+      const draft = blankArtifactDraft();
+      draft.name = 'Тест';
+      draft.reactions = [{ ...blankArtifactReaction('reaction-1'), name: 'Реакция', hook, ...patch }];
+      return draft;
+    };
+    expect(validateArtifactDraft(base('enemySpellCast', { radiusFeet: 1, effectKind: 'interruptSpell' }))).toBe('reaction');
+    expect(validateArtifactDraft(base('enemySpellCast', { effectKind: 'interruptSpell', saveDc: '31' }))).toBe('reaction');
+    expect(
+      validateArtifactDraft(base('enemySpellCast', { effectKind: 'absorbSpell', absorbMode: 'tempHp', tempHp: 0 }))
+    ).toBe('reaction');
+    expect(
+      validateArtifactDraft(base('enemyLeavesReach', { effectKind: 'stopMovement', saveEnabled: true, saveDc: '99' }))
+    ).toBe('reaction');
+    expect(
+      validateArtifactDraft(base('enemyLeavesReach', { effectKind: 'moveTarget', moveKind: 'push', moveFeet: 4 }))
+    ).toBe('reaction');
+    expect(validateArtifactDraft(base('enemyLeavesReach', { effectKind: 'moveTarget', moveKind: 'pull' }))).toBeNull();
+    expect(
+      validateArtifactDraft(base('enemyDied', { effectKind: 'burst', burstRadius: 10, damageDice: 'abc' }))
+    ).toBe('reaction');
+    expect(
+      validateArtifactDraft(base('enemyDied', { effectKind: 'summon', summonLibraryItemId: '' }))
+    ).toBe('reaction');
+    expect(validateArtifactDraft(base('enemyDied', { effectKind: 'summon', summonLibraryItemId: 'lib-wolf' }))).toBeNull();
+    expect(validateArtifactDraft(base('enemyDied', { effectKind: 'empowerNextAttack' }))).toBe('reaction');
+    expect(
+      validateArtifactDraft(
+        base('enemyDied', { effectKind: 'empowerNextAttack', hasDamage: true, damageDice: '1d6', damageType: 'fire' })
+      )
+    ).toBeNull();
+    expect(validateArtifactDraft(base('allyDowned', { effectKind: 'stayAtOneHp', radiusFeet: 1 }))).toBe('reaction');
+    expect(validateArtifactDraft(base('allyDowned', { effectKind: 'moveAlly' }))).toBeNull();
+  });
+
   it('валидация реакций атак и крита: значения и ограничения эффектов', () => {
     const base = (
       hook: ReturnType<typeof blankArtifactReaction>['hook'],

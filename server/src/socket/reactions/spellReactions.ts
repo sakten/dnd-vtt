@@ -32,7 +32,12 @@ import { resolveSaveWithReactions } from '../saveReactions';
 import { casterStatsFor } from '../spellStats';
 import { resolveCatSpring } from '../catSpring';
 import { resolveSpellCast, validateSpellCast, type SpellCastInput } from '../spellResolve';
-import { openReactionWindow, type ReactionOfferInput } from './queue';
+import { openReactionWindow, runAfterPendingReactions, type ReactionOfferInput } from './queue';
+import {
+  applySpellCastHookReaction,
+  collectEnemySpellCastHookReactions,
+  hookReactionOption,
+} from '../itemHookReactions';
 import {
   audienceOf,
   choiceToken,
@@ -338,18 +343,20 @@ function applyCounterspell(ctx: ConnCtx, room: Room, choice: ReactionChoice, inp
   return success;
 }
 
-/** Каст с окном Counterspell (до резолва); экономика и проверки — на вызывающем. */
+/** Каст с окном Counterspell и реакций предметов на каст (до резолва); экономика и проверки — на вызывающем. */
 export function resolveSpellCastWithReactions(ctx: ConnCtx, input: SpellCastInput): { error?: ErrorPayload } {
   const room = ctx.getRoom();
   const resolve = () =>
     input.spell.key === CAT_SPRING_KEY ? resolveCatSpring(ctx, input) : resolveSpellCast(ctx, input);
   if (!room) return resolve();
   let countered = false;
-  const offers = counterspellOffers(ctx, room, input).map((offer) => ({
+  const pendingResponses: (() => void)[] = [];
+  const counterspellList = counterspellOffers(ctx, room, input).map((offer) => ({
     ...offer,
     apply: (choice: ReactionChoice): boolean => {
       const currentRoom = ctx.getRoom();
       if (!choice.optionId || !currentRoom) return true;
+      if (choice.optionId !== `spell:${COUNTERSPELL_KEY}`) return true;
       if (!applyCounterspell(ctx, currentRoom, choice, input)) return true;
       countered = true;
       ctx.systemMessage(currentRoom, {
@@ -360,6 +367,34 @@ export function resolveSpellCastWithReactions(ctx: ConnCtx, input: SpellCastInpu
       return false;
     },
   }));
+  const itemList: ReactionOfferInput[] = collectEnemySpellCastHookReactions(
+    ctx,
+    room,
+    input.mapId,
+    input.caster
+  ).map((source) => ({
+    token: source.token,
+    audience: source.audience,
+    options: source.matches.map(hookReactionOption),
+    apply: (choice: ReactionChoice): boolean => {
+      const currentRoom = ctx.getRoom();
+      if (!choice.optionId || !currentRoom) return true;
+      const outcome = applySpellCastHookReaction(ctx, currentRoom, choice, {
+        mapId: input.mapId,
+        caster: input.caster,
+        spellKey: input.spell.key,
+        spellName: input.spell.name,
+      });
+      if (!outcome) return true;
+      if (outcome.kind === 'cancelled') {
+        countered = true;
+        return false;
+      }
+      if (outcome.kind === 'after') pendingResponses.push(outcome.run);
+      return true;
+    },
+  }));
+  const offers = [...counterspellList, ...itemList];
   if (!offers.length) return resolve();
   const opened = openReactionWindow(ctx, room, {
     mapId: input.mapId,
@@ -368,7 +403,17 @@ export function resolveSpellCastWithReactions(ctx: ConnCtx, input: SpellCastInpu
     offers,
     done: () => {
       if (countered) return;
-      if (ctx.getRoom()) resolve();
+      if (!ctx.getRoom()) return;
+      resolve();
+      if (pendingResponses.length) {
+        const callbacks = pendingResponses.splice(0);
+        runAfterPendingReactions(room.code, () => {
+          const currentRoom = ctx.getRoom();
+          if (!currentRoom) return;
+          for (const run of callbacks) run();
+          ctx.syncCombat(currentRoom, input.mapId);
+        });
+      }
     },
   });
   return opened ? {} : resolve();

@@ -101,6 +101,10 @@ const REACTION_EFFECTS_BY_HOOK: Record<ItemReactionHook['kind'], string[]> = {
   saveFailed: ['rerollSave', 'saveBonus', 'saveSuccess'],
   allySaveFailed: ['rerollSave', 'saveBonus', 'saveSuccess', 'takeDamage'],
   enemySavePassed: ['rerollSave', 'savePenalty', 'saveFailure'],
+  enemySpellCast: ['interruptSpell', 'absorbSpell', 'attackResponse'],
+  enemyLeavesReach: ['counterAttack', 'stopMovement', 'moveTarget'],
+  enemyDied: ['heal', 'tempHp', 'burst', 'applyEffect', 'summon', 'empowerNextAttack'],
+  allyDowned: ['heal', 'stayAtOneHp', 'moveAlly'],
 };
 
 function bad(what: string): never {
@@ -712,13 +716,17 @@ function reactionEffect(
     if (moveText !== 'push' && moveText !== 'pull' && moveText !== 'prone') bad(`${what}.move: ${moveText}`);
     if (hookKind === 'hitWithAttack' && moveText === 'pull') bad(`${what}.move: pull недоступен для hitWithAttack`);
     let feet: number | undefined;
-    if (moveText !== 'prone') {
+    const pullToBearer = hookKind === 'enemyLeavesReach' && moveText === 'pull';
+    if (moveText !== 'prone' && r.feet !== undefined) {
       feet = intIn(r.feet, `${what}.feet`, 5, 300);
-    } else if (r.feet !== undefined) {
+    } else if (moveText !== 'prone' && !pullToBearer) {
+      bad(`${what}.feet — обязательное расстояние`);
+    } else if (moveText === 'prone' && r.feet !== undefined) {
       bad(`${what}.feet — только для push/pull`);
     }
     let save: { ability: AbilityKey; dc: number } | undefined;
     if (r.save !== undefined) {
+      if (pullToBearer) bad(`${what}.save — не нужен для притягивания к носителю`);
       const s = rec(r.save, `${what}.save`);
       save = {
         ability: ability(s.ability, `${what}.save.ability`),
@@ -772,6 +780,98 @@ function reactionEffect(
   if (kind === 'saveFailure') return { kind: 'saveFailure' };
   if (kind === 'saveBonus') return { kind: 'saveBonus', value: positiveValue(r.value, `${what}.value`) };
   if (kind === 'savePenalty') return { kind: 'savePenalty', value: positiveValue(r.value, `${what}.value`) };
+  if (kind === 'interruptSpell') {
+    return { kind: 'interruptSpell', dc: intIn(r.dc, `${what}.dc`, 1, 30) };
+  }
+  if (kind === 'absorbSpell') {
+    const hasRestore = r.restore !== undefined;
+    const hasTempHp = r.tempHp !== undefined;
+    if (hasRestore === hasTempHp) bad(`${what}: выберите восстановление ресурса или временные HP`);
+    if (hasTempHp) {
+      return { kind: 'absorbSpell', tempHp: intIn(r.tempHp, `${what}.tempHp`, 1, 999) };
+    }
+    const resource = text(r.restore, `${what}.restore`, 10);
+    if (resource === 'charges') {
+      if (!charges) bad(`${what}: у предмета нет зарядов`);
+      return { kind: 'absorbSpell', restore: 'charges' };
+    }
+    if (resource === 'use') {
+      const useId = text(r.use, `${what}.use`, 30);
+      if (!uses?.some((use) => use.id === useId)) bad(`${what}.use: ${useId}`);
+      return { kind: 'absorbSpell', restore: 'use', use: useId };
+    }
+    bad(`${what}.restore: ${resource}`);
+  }
+  if (kind === 'stopMovement') {
+    let save: { ability: AbilityKey; dc: number } | undefined;
+    if (r.save !== undefined) {
+      const s = rec(r.save, `${what}.save`);
+      save = {
+        ability: ability(s.ability, `${what}.save.ability`),
+        dc: intIn(s.dc, `${what}.save.dc`, 1, 30),
+      };
+    }
+    return { kind: 'stopMovement', ...(save ? { save } : {}) };
+  }
+  if (kind === 'burst') {
+    const radiusFeet = intIn(r.radiusFeet, `${what}.radiusFeet`, 5, 300);
+    const d = rec(r.damage, `${what}.damage`);
+    const diceText = dice(d.dice, `${what}.damage.dice`);
+    const rawTypes = d.types;
+    const rawType =
+      d.damageType ?? (Array.isArray(rawTypes) && rawTypes.length === 1 ? rawTypes[0] : undefined);
+    const damageType = text(rawType, `${what}.damage.damageType`, 30);
+    if (!DAMAGE_SET.has(damageType)) bad(`${what}.damage.damageType: ${damageType}`);
+    let save: { ability: AbilityKey; dc: number; halfDamage?: boolean } | undefined;
+    if (r.save !== undefined) {
+      const s = rec(r.save, `${what}.save`);
+      save = {
+        ability: ability(s.ability, `${what}.save.ability`),
+        dc: intIn(s.dc, `${what}.save.dc`, 1, 30),
+        ...(s.halfDamage === true ? { halfDamage: true } : {}),
+      };
+    }
+    const conditions = conditionList(r.conditions, `${what}.conditions`);
+    const duration = reactionDuration(r.duration, `${what}.duration`);
+    return {
+      kind: 'burst',
+      radiusFeet,
+      damage: { dice: diceText, damageType },
+      ...(save ? { save } : {}),
+      ...(conditions ? { conditions } : {}),
+      ...(duration && conditions ? { duration } : {}),
+    };
+  }
+  if (kind === 'summon') {
+    return { kind: 'summon', libraryItemId: text(r.libraryItemId, `${what}.libraryItemId`, 100) };
+  }
+  if (kind === 'empowerNextAttack') {
+    let damage: { dice: string; damageType: string } | undefined;
+    if (r.damage !== undefined) {
+      const d = rec(r.damage, `${what}.damage`);
+      const diceText = dice(d.dice, `${what}.damage.dice`);
+      const rawTypes = d.types;
+      const rawType =
+        d.damageType ?? (Array.isArray(rawTypes) && rawTypes.length === 1 ? rawTypes[0] : undefined);
+      const damageType = text(rawType, `${what}.damage.damageType`, 30);
+      if (!DAMAGE_SET.has(damageType)) bad(`${what}.damage.damageType: ${damageType}`);
+      damage = { dice: diceText, damageType };
+    }
+    const attackBonus =
+      r.attackBonus !== undefined ? positiveValue(r.attackBonus, `${what}.attackBonus`) : undefined;
+    const advantage = r.advantage === true;
+    if (!damage && attackBonus === undefined && !advantage) {
+      bad(`${what}: нужен урон, бонус к атаке или преимущество`);
+    }
+    return {
+      kind: 'empowerNextAttack',
+      ...(damage ? { damage } : {}),
+      ...(attackBonus !== undefined ? { attackBonus } : {}),
+      ...(advantage ? { advantage: true } : {}),
+    };
+  }
+  if (kind === 'stayAtOneHp') return { kind: 'stayAtOneHp' };
+  if (kind === 'moveAlly') return { kind: 'moveAlly' };
   // applyEffect
   const status = reactionStatus(r, what, true);
   return {
@@ -851,6 +951,23 @@ function artifactReactions(
         kind: 'enemySavePassed',
         radiusFeet: intIn(hookRaw.radiusFeet, `${what}.hook.radiusFeet`, 5, 300),
         ...(abilityKey ? { ability: abilityKey } : {}),
+      };
+    } else if (hookRaw.kind === 'enemySpellCast') {
+      hook = {
+        kind: 'enemySpellCast',
+        radiusFeet: intIn(hookRaw.radiusFeet, `${what}.hook.radiusFeet`, 5, 300),
+      };
+    } else if (hookRaw.kind === 'enemyLeavesReach') {
+      hook = { kind: 'enemyLeavesReach' };
+    } else if (hookRaw.kind === 'enemyDied') {
+      hook = {
+        kind: 'enemyDied',
+        radiusFeet: intIn(hookRaw.radiusFeet, `${what}.hook.radiusFeet`, 5, 300),
+      };
+    } else if (hookRaw.kind === 'allyDowned') {
+      hook = {
+        kind: 'allyDowned',
+        radiusFeet: intIn(hookRaw.radiusFeet, `${what}.hook.radiusFeet`, 5, 300),
       };
     } else {
       bad(`${what}.hook.kind: ${String(hookRaw.kind)}`);

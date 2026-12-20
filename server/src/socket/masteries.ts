@@ -206,11 +206,12 @@ export function consumeAttackRollEffects(
   mapId: string,
   attacker: Token,
   target: Token | null
-): { rider?: { dice: string; damageType: string } } {
+): { rider?: { dice: string; damageType: string }; effects: EffectInstance[] } {
   const oneShot = attacker.effects.filter((effect) => effect.consumeOnAttackRoll);
-  if (!oneShot.length) return {};
+  if (!oneShot.length) return { effects: [] };
   let changed = false;
   let rider: { dice: string; damageType: string } | undefined;
+  const consumed: EffectInstance[] = [];
   for (const effect of oneShot) {
     const marked = effect.modifiers.find((m) => m.filter?.targetId)?.filter?.targetId;
     if (marked && marked !== target?.id) continue;
@@ -226,10 +227,13 @@ export function consumeAttackRollEffects(
         modifiers: [{ id: `${speedId}:m0`, target: 'speed', mode: 'add', value: effect.zephyrStrike.speedFeet }],
       });
     }
-    if (ctx.manager.removeEffect(room, attacker, effect.id)) changed = true;
+    if (ctx.manager.removeEffect(room, attacker, effect.id)) {
+      changed = true;
+      consumed.push(effect);
+    }
   }
   if (changed) ctx.emitToken(room, 'token:update', mapId, attacker);
-  return rider ? { rider } : {};
+  return { ...(rider ? { rider } : {}), effects: consumed };
 }
 
 /**

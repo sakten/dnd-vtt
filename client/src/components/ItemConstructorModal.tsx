@@ -124,6 +124,7 @@ function hasValue(mode: ArtifactModifierDraft['mode']): boolean {
 /** Конструктор кастомных предметов и зелий комнаты (только DM). */
 export default function ItemConstructorModal({ initial, onClose }: Props) {
   const importCustomItem = useGameStore((s) => s.importCustomItem);
+  const library = useGameStore((s) => s.library);
   const spells = useSpells();
   const initialKind: ItemKind = initial?.consumable === 'potion' ? 'potion' : 'artifact';
   const initialArtifact = initial && initialKind === 'artifact' ? artifactItemToDraft(initial) : blankArtifactDraft();
@@ -999,6 +1000,7 @@ export default function ItemConstructorModal({ initial, onClose }: Props) {
                   index={index}
                   chargesMax={artifactCharges}
                   availableUses={artifactAvailableUses}
+                  library={library}
                   onChange={(next) => patchReaction(index, next)}
                   onRemove={() => removeReaction(index)}
                 />

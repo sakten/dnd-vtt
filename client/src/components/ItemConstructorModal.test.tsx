@@ -353,6 +353,57 @@ describe('ItemConstructorModal: предметы', () => {
     ]);
   });
 
+  it('создаёт реакции хуков 13–16: каст, зона контроля и призыв из библиотеки', () => {
+    useGameStore.setState({
+      library: [{ id: 'lib-wolf', name: 'Волк', role: 'enemy' } as never],
+    });
+    render(<ItemConstructorModal initial={null} onClose={vi.fn()} />);
+    fireEvent.change(screen.getByTestId('item-name'), { target: { value: 'Кольцо 13-16' } });
+
+    fireEvent.click(screen.getByTestId('artifact-add-reaction'));
+    fireEvent.change(screen.getAllByTestId('artifact-reaction-name')[0]!, { target: { value: 'Разрыв' } });
+    fireEvent.change(screen.getAllByTestId('artifact-reaction-hook')[0]!, { target: { value: 'enemySpellCast' } });
+    fireEvent.change(screen.getAllByTestId('artifact-reaction-radius')[0]!, { target: { value: '60' } });
+    fireEvent.change(screen.getAllByTestId('artifact-reaction-effect')[0]!, { target: { value: 'interruptSpell' } });
+    fireEvent.change(screen.getAllByTestId('artifact-reaction-interrupt-dc')[0]!, { target: { value: '15' } });
+
+    fireEvent.click(screen.getByTestId('artifact-add-reaction'));
+    fireEvent.change(screen.getAllByTestId('artifact-reaction-name')[1]!, { target: { value: 'Рывок' } });
+    fireEvent.change(screen.getAllByTestId('artifact-reaction-hook')[1]!, { target: { value: 'enemyLeavesReach' } });
+    fireEvent.change(screen.getAllByTestId('artifact-reaction-effect')[1]!, { target: { value: 'moveTarget' } });
+    fireEvent.change(screen.getAllByTestId('artifact-reaction-move-kind')[0]!, { target: { value: 'pull' } });
+
+    fireEvent.click(screen.getByTestId('artifact-add-reaction'));
+    fireEvent.change(screen.getAllByTestId('artifact-reaction-name')[2]!, { target: { value: 'Поднять' } });
+    fireEvent.change(screen.getAllByTestId('artifact-reaction-hook')[2]!, { target: { value: 'enemyDied' } });
+    fireEvent.change(screen.getAllByTestId('artifact-reaction-radius')[1]!, { target: { value: '30' } });
+    fireEvent.change(screen.getAllByTestId('artifact-reaction-effect')[2]!, { target: { value: 'summon' } });
+    fireEvent.change(screen.getAllByTestId('artifact-reaction-summon-creature')[0]!, { target: { value: 'lib-wolf' } });
+    fireEvent.click(screen.getByTestId('item-save'));
+
+    const item = importedItem();
+    expect(item.mechanics.reactions).toEqual([
+      {
+        id: 'reaction-1',
+        name: 'Разрыв',
+        hook: { kind: 'enemySpellCast', radiusFeet: 60 },
+        effect: { kind: 'interruptSpell', dc: 15 },
+      },
+      {
+        id: 'reaction-2',
+        name: 'Рывок',
+        hook: { kind: 'enemyLeavesReach' },
+        effect: { kind: 'moveTarget', move: 'pull' },
+      },
+      {
+        id: 'reaction-3',
+        name: 'Поднять',
+        hook: { kind: 'enemyDied', radiusFeet: 30 },
+        effect: { kind: 'summon', libraryItemId: 'lib-wolf' },
+      },
+    ]);
+  });
+
   it('показывает ошибки валидации и не отправляет пустой предмет', () => {
     const onClose = vi.fn();
     render(<ItemConstructorModal initial={null} onClose={onClose} />);

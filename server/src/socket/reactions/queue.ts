@@ -81,7 +81,17 @@ function mergeOffers(offers: ReactionOfferInput[]): ReactionOfferInput[] {
       existing.options.push(option);
       seen.add(option.id);
     }
-    existing.apply = existing.apply ?? input.apply;
+    if (input.apply) {
+      if (!existing.apply) existing.apply = input.apply;
+      else {
+        const prev = existing.apply;
+        const next = input.apply;
+        existing.apply = (choice) => {
+          if (!prev(choice)) return false;
+          return next(choice);
+        };
+      }
+    }
   }
   return merged;
 }
@@ -124,8 +134,19 @@ class ReactionQueue {
   private ctx: ConnCtx | null = null;
   /** Окно, чей `apply`/`done` сейчас исполняется: новые окна — его дети. */
   private resolving: Pending | null = null;
+  /** Колбэки «после всех окон»: ответ на заклинание откладывается до его разрешения. */
+  private readonly afterIdle: (() => void)[] = [];
 
   constructor(readonly roomCode: string) {}
+
+  /** Выполнить `fn`, когда стек окон опустеет (сразу, если окон нет). */
+  whenIdle(fn: () => void): void {
+    if (!this.isPending) {
+      fn();
+      return;
+    }
+    this.afterIdle.push(fn);
+  }
 
   get isPending(): boolean {
     return this.stack.length > 0 || this.waiting.length > 0;
@@ -225,6 +246,17 @@ class ReactionQueue {
       }
       if (!window) {
         if (this.startNext()) continue;
+        if (this.afterIdle.length) {
+          const callbacks = this.afterIdle.splice(0);
+          for (const callback of callbacks) {
+            try {
+              callback();
+            } catch (err) {
+              console.error(`reaction idle callback error (${this.roomCode}):`, err);
+            }
+          }
+          if (this.stack.length || this.waiting.length || this.afterIdle.length) continue;
+        }
         if (!this.isPending) {
           queues.delete(this.roomCode);
           this.gone.clear();
@@ -466,6 +498,16 @@ export function pendingOffers(roomCode: string): ReactionOffer[] {
  */
 export function openReactionWindow(ctx: ConnCtx, room: Room, args: OpenWindowArgs): boolean {
   return queueFor(room.code).open(ctx, room, args);
+}
+
+/** Откладывает действие до завершения всех окон реакций (включая дочерние). */
+export function runAfterPendingReactions(roomCode: string, fn: () => void): void {
+  const queue = queues.get(roomCode);
+  if (!queue) {
+    fn();
+    return;
+  }
+  queue.whenIdle(fn);
 }
 
 /** Ответ принят: точное совпадение id или круг смайта из предложенных (`levels`). */

@@ -19,6 +19,7 @@ const TRIGGER_RU: Partial<Record<string, MessageKey>> = {
   damage: 'ui.reaction.trigger.damage',
   leaveReach: 'ui.reaction.trigger.leaveReach',
   spellCast: 'ui.reaction.trigger.spellCast',
+  enemyDied: 'ui.reaction.trigger.enemyDied',
 };
 
 /**

@@ -655,8 +655,17 @@ describe('снимок данных', () => {
           'missedByAttack',
           'critDealt',
           'saveFailed',
+          'enemyLeavesReach',
         ];
-        const radiusHooks = ['allyHitByAttack', 'allyDamaged', 'allySaveFailed', 'enemySavePassed'];
+        const radiusHooks = [
+          'allyHitByAttack',
+          'allyDamaged',
+          'allySaveFailed',
+          'enemySavePassed',
+          'enemySpellCast',
+          'enemyDied',
+          'allyDowned',
+        ];
         if (radiusHooks.includes(reaction.hook.kind)) {
           if (!(Number(reaction.hook.radiusFeet ?? 0) > 0)) bad.push(`${item.key}: радиус реакции`);
         } else if (!simpleHooks.includes(reaction.hook.kind)) {
@@ -689,6 +698,14 @@ describe('снимок данных', () => {
           'savePenalty',
           'saveSuccess',
           'saveFailure',
+          'interruptSpell',
+          'absorbSpell',
+          'stopMovement',
+          'burst',
+          'summon',
+          'empowerNextAttack',
+          'stayAtOneHp',
+          'moveAlly',
         ];
         if (!effects.includes(reaction.effect.kind)) {
           bad.push(`${item.key}: эффект реакции ${reaction.effect.kind}`);
