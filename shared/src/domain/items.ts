@@ -102,12 +102,67 @@ export interface ItemOnHitDef {
   bonusAction?: boolean;
 }
 
-/** Декларативная реакция предмета (пока надет). */
-export type ItemReactionDef =
+/** Хук реакции предмета: событие, на которое срабатывает реакция. */
+export type ItemReactionHook =
+  /** Попала атака по носителю предмета (после броска попадания, до урона). */
+  | { kind: 'hitByAttack' }
+  /** Попала атака по союзнику в радиусе `radiusFeet` от носителя. */
+  | { kind: 'allyHitByAttack'; radiusFeet: number };
+
+/** Эффект реакции над существом/целью: состояния и/или модификаторы на длительность. */
+export interface ItemReactionStatusDef {
+  conditions?: ConditionKey[];
+  modifiers?: ItemModifierDef[];
+  duration?: EffectDuration;
+}
+
+/** Ответ атакующему/источнику: урон и/или состояние/эффект, опциональный спасбросок. */
+export interface ItemReactionAttackResponseDef extends ItemReactionStatusDef {
+  damage?: { dice: string; damageType: string };
+  save?: { ability: AbilityKey; dc: number; halfDamage?: boolean };
+}
+
+/** Что делает реакция после срабатывания хука. */
+export type ItemReactionEffect =
+  /** +N к КЗ цели атаки против этой атаки (может превратить попадание в промах). */
+  | { kind: 'acBonus'; amount: number }
+  /** Снижение урона атаки на число/формулу или вдвое. */
+  | { kind: 'reduceDamage'; value?: number | string; halve?: boolean }
+  /** Принять попадание/урон на себя вместо союзника (хук allyHitByAttack). */
+  | { kind: 'takeHit' }
+  /** Ответ атакующему: урон и/или состояние/эффект, опционально спасбросок. */
+  | ({ kind: 'attackResponse' } & ItemReactionAttackResponseDef)
+  /** Наложить состояние/модификатор на себя (хук hitByAttack) или союзника (allyHitByAttack). */
+  | ({ kind: 'applyEffect' } & ItemReactionStatusDef)
+  /** Контратака по атакующему (атака/способность носителя). */
+  | { kind: 'counterAttack' };
+
+/** Новая декларативная реакция предмета: хук + эффект + стоимость. */
+export interface ItemHookReactionDef {
+  id: string;
+  name: string;
+  hook: ItemReactionHook;
+  effect: ItemReactionEffect;
+  /** Стоимость в зарядах пула предмета (0/пусто — бесплатно). */
+  chargeCost?: number;
+  /** Ссылка на именованное использование из `ItemDef.uses` вместо зарядов. */
+  use?: string;
+}
+
+/** Легаси-реакции до перехода на хуки (Кольцо уклонения, старые сохранения). */
+export type LegacyItemReactionDef =
   /** Провал спасброска характеристики → преуспеть вместо этого (Кольцо уклонения). */
   | { kind: 'saveSuccess'; ability: AbilityKey; chargeCost?: number }
-  /** Дальняя атака по существу в `feet` от носителя → стать целью вместо него (Arrow-Catching Shield). */
+  /** Дальняя атака по существу в `feet` от носителя → стать целью вместо него. */
   | { kind: 'redirectRangedAttack'; feet: number; chargeCost?: number };
+
+/** Декларативная реакция предмета (пока надет). */
+export type ItemReactionDef = ItemHookReactionDef | LegacyItemReactionDef;
+
+/** Новая реакция с хуком (а не легаси-запись). */
+export function isHookItemReaction(reaction: ItemReactionDef): reaction is ItemHookReactionDef {
+  return 'hook' in reaction;
+}
 
 export interface ItemMechanicsDef {
   /** Пассивные эффекты предмета, пока он надет (скрытые `item:<id>#<n>`). */

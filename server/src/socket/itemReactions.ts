@@ -1,4 +1,11 @@
-import type { AbilityKey, ItemReactionDef, ItemDef, ReactionOption, Token } from 'shared/domain';
+import type {
+  AbilityKey,
+  ItemDef,
+  LegacyItemReactionDef,
+  ReactionOption,
+  Token,
+} from 'shared/domain';
+import { isHookItemReaction } from 'shared/domain';
 import { findItemDef, gridDistanceFeet, isBanished, itemChargeKey } from 'shared/rules';
 import { gridSizeOfMap, hasResourceFor, sheetOfToken } from '../rooms';
 import type { RoomManager } from '../rooms';
@@ -11,18 +18,18 @@ import { openReactionWindow, type ReactionOfferInput } from './reactions/queue';
 export const ITEM_REACTION_PREFIX = 'item:';
 
 /** id варианта реакции предмета (вид + экземпляр). */
-export function itemReactionOptionId(reaction: Pick<ItemReactionDef, 'kind'>, itemId: string): string {
+export function itemReactionOptionId(reaction: Pick<LegacyItemReactionDef, 'kind'>, itemId: string): string {
   return `${ITEM_REACTION_PREFIX}${reaction.kind}:${itemId}`;
 }
 
 /** id варианта реакции → id экземпляра предмета (`null` — не опция этого вида). */
-export function parseItemReactionId(optionId: string, kind: ItemReactionDef['kind']): string | null {
+export function parseItemReactionId(optionId: string, kind: LegacyItemReactionDef['kind']): string | null {
   const prefix = itemReactionOptionId({ kind }, '');
   return optionId.startsWith(prefix) ? optionId.slice(prefix.length) : null;
 }
 
 /** Сколько зарядов стоит реакция: явное `chargeCost`, иначе 1 при зарядах у предмета. */
-function reactionChargeCost(def: ItemDef, reaction: ItemReactionDef): number {
+function reactionChargeCost(def: ItemDef, reaction: LegacyItemReactionDef): number {
   if (reaction.chargeCost !== undefined) return Math.max(0, Math.round(reaction.chargeCost));
   return (def.charges ?? 0) > 0 ? 1 : 0;
 }
@@ -39,7 +46,7 @@ function reactionAffordable(
   controllerId: string,
   itemId: string,
   def: ItemDef,
-  reaction: ItemReactionDef
+  reaction: LegacyItemReactionDef
 ): { cost: number; resource: { key: string; current: number } | null } | null {
   const cost = reactionChargeCost(def, reaction);
   if (cost <= 0) return { cost: 0, resource: null };
@@ -51,7 +58,7 @@ function reactionAffordable(
 function itemReactionOption(
   itemId: string,
   def: ItemDef,
-  reaction: ItemReactionDef,
+  reaction: LegacyItemReactionDef,
   resource: { key: string; current: number } | null,
   cost: number
 ): ReactionOption {
@@ -84,8 +91,8 @@ export function itemSaveSuccessOptions(
     if (!item.equipped) continue;
     const def = findItemDef(item.key, room.customItems);
     const reaction = def?.mechanics.reactions?.find(
-      (entry): entry is Extract<ItemReactionDef, { kind: 'saveSuccess' }> =>
-        entry.kind === 'saveSuccess' && entry.ability === ability
+      (entry): entry is Extract<LegacyItemReactionDef, { kind: 'saveSuccess' }> =>
+        !isHookItemReaction(entry) && entry.kind === 'saveSuccess' && entry.ability === ability
     );
     if (!def || !reaction) continue;
     const affordable = reactionAffordable(room, cid, item.id, def, reaction);
@@ -102,14 +109,16 @@ function spendItemReaction(
   mapId: string,
   token: Token,
   itemId: string,
-  kind: ItemReactionDef['kind']
+  kind: LegacyItemReactionDef['kind']
 ): boolean {
   const { controllerId: cid, sheet } = sheetOfToken(room, token);
   if (!cid || !sheet) return false;
   const item = sheet.inventory?.find((entry) => entry.id === itemId && entry.equipped);
   const def = item ? findItemDef(item.key, room.customItems) : undefined;
-  const reaction = def?.mechanics.reactions?.find((entry) => entry.kind === kind);
-  if (!item || !def || !reaction) return false;
+  const reaction = def?.mechanics.reactions?.find(
+    (entry): entry is LegacyItemReactionDef => !isHookItemReaction(entry) && entry.kind === kind
+  );
+  if (!item || !def || !reaction || isHookItemReaction(reaction)) return false;
   const affordable = reactionAffordable(room, cid, item.id, def, reaction);
   if (!affordable) return false;
   if (!ctx.manager.spendSlot(room, mapId, token, 'reaction')) return false;
@@ -144,7 +153,7 @@ interface RedirectCandidate {
   token: Token;
   itemId: string;
   def: ItemDef;
-  reaction: Extract<ItemReactionDef, { kind: 'redirectRangedAttack' }>;
+  reaction: Extract<LegacyItemReactionDef, { kind: 'redirectRangedAttack' }>;
   resource: { key: string; current: number } | null;
   cost: number;
 }
@@ -170,8 +179,8 @@ function itemRedirectAttackCandidates(
       if (!item.equipped) continue;
       const def = findItemDef(item.key, room.customItems);
       const reaction = def?.mechanics.reactions?.find(
-        (entry): entry is Extract<ItemReactionDef, { kind: 'redirectRangedAttack' }> =>
-          entry.kind === 'redirectRangedAttack'
+        (entry): entry is Extract<LegacyItemReactionDef, { kind: 'redirectRangedAttack' }> =>
+          !isHookItemReaction(entry) && entry.kind === 'redirectRangedAttack'
       );
       if (!def || !reaction) continue;
       if (gridDistanceFeet(bearer, target, gridSize) > reaction.feet) continue;

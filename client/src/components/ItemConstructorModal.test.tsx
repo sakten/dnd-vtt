@@ -146,6 +146,73 @@ describe('ItemConstructorModal: предметы', () => {
     expect(onClose).toHaveBeenCalled();
   });
 
+  it('создаёт предмет с реакциями: КЗ за заряд, принять удар за использование, ответ атакующему', () => {
+    const onClose = vi.fn();
+    render(<ItemConstructorModal initial={null} onClose={onClose} />);
+    fireEvent.change(screen.getByTestId('item-name'), { target: { value: 'Щит стража' } });
+    fireEvent.change(screen.getByTestId('artifact-charges'), { target: { value: '2' } });
+
+    fireEvent.click(screen.getByTestId('artifact-add-reaction'));
+    fireEvent.change(screen.getAllByTestId('artifact-reaction-name')[0]!, { target: { value: 'Щит' } });
+    fireEvent.change(screen.getAllByTestId('artifact-reaction-ac')[0]!, { target: { value: '5' } });
+    fireEvent.change(screen.getAllByTestId('artifact-reaction-usage')[0]!, { target: { value: 'charges' } });
+    fireEvent.change(screen.getAllByTestId('artifact-reaction-charges')[0]!, { target: { value: '1' } });
+
+    fireEvent.click(screen.getByTestId('artifact-add-reaction'));
+    fireEvent.change(screen.getAllByTestId('artifact-reaction-name')[1]!, { target: { value: 'Принять удар' } });
+    fireEvent.change(screen.getAllByTestId('artifact-reaction-hook')[1]!, { target: { value: 'allyHitByAttack' } });
+    fireEvent.change(screen.getAllByTestId('artifact-reaction-radius')[0]!, { target: { value: '10' } });
+    fireEvent.change(screen.getAllByTestId('artifact-reaction-effect')[1]!, { target: { value: 'takeHit' } });
+    fireEvent.change(screen.getAllByTestId('artifact-reaction-usage')[1]!, { target: { value: 'use' } });
+    fireEvent.change(screen.getAllByTestId('artifact-reaction-use-max')[0]!, { target: { value: '2' } });
+    fireEvent.change(screen.getAllByTestId('artifact-reaction-use-reset')[0]!, { target: { value: 'short' } });
+
+    fireEvent.click(screen.getByTestId('artifact-add-reaction'));
+    fireEvent.change(screen.getAllByTestId('artifact-reaction-name')[2]!, { target: { value: 'Кара' } });
+    fireEvent.change(screen.getAllByTestId('artifact-reaction-effect')[2]!, { target: { value: 'attackResponse' } });
+    fireEvent.click(screen.getByLabelText('Наносит урон'));
+    fireEvent.change(screen.getAllByTestId('artifact-reaction-damage-dice')[0]!, { target: { value: '1d6' } });
+    fireEvent.change(screen.getAllByTestId('artifact-reaction-damage-type')[0]!, { target: { value: 'fire' } });
+    fireEvent.click(screen.getByLabelText('Спасбросок'));
+    fireEvent.change(screen.getAllByTestId('artifact-reaction-save-ability')[0]!, { target: { value: 'dex' } });
+    fireEvent.change(screen.getAllByTestId('artifact-reaction-save-dc')[0]!, { target: { value: '13' } });
+    fireEvent.change(screen.getAllByTestId('artifact-reaction-condition-add')[0]!, { target: { value: 'poisoned' } });
+    fireEvent.click(screen.getByTestId('item-save'));
+
+    const item = importedItem();
+    expect(item).toMatchObject({ key: 'CUSTOM:Щит стража', charges: 2, mechanics: { reactions: expect.any(Array) } });
+    expect(item.mechanics.reactions).toEqual([
+      {
+        id: 'reaction-1',
+        name: 'Щит',
+        hook: { kind: 'hitByAttack' },
+        effect: { kind: 'acBonus', amount: 5 },
+        chargeCost: 1,
+      },
+      {
+        id: 'reaction-2',
+        name: 'Принять удар',
+        hook: { kind: 'allyHitByAttack', radiusFeet: 10 },
+        effect: { kind: 'takeHit' },
+        use: 'reaction-2',
+      },
+      {
+        id: 'reaction-3',
+        name: 'Кара',
+        hook: { kind: 'hitByAttack' },
+        effect: {
+          kind: 'attackResponse',
+          damage: { dice: '1d6', damageType: 'fire' },
+          save: { ability: 'dex', dc: 13, halfDamage: true },
+          conditions: ['poisoned'],
+          duration: { type: 'rounds', rounds: 1 },
+        },
+      },
+    ]);
+    expect(item.uses).toEqual([{ id: 'reaction-2', name: 'Принять удар', max: 2, reset: 'short' }]);
+    expect(onClose).toHaveBeenCalled();
+  });
+
   it('показывает ошибки валидации и не отправляет пустой предмет', () => {
     const onClose = vi.fn();
     render(<ItemConstructorModal initial={null} onClose={onClose} />);

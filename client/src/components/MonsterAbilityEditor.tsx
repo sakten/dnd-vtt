@@ -6,7 +6,6 @@ import {
   type ActionDef,
   type AreaSpec,
   type ConditionKey,
-  type EffectDuration,
   type MonsterAbilityAttack,
   type MonsterAbilityDef,
   type MonsterAbilityEffect,
@@ -18,6 +17,11 @@ import { abilityName, conditionLabel, damageLabel } from '../i18n/domain';
 import { spellDisplayName } from '../i18n/names';
 import { spellLevelLabel } from '../lib/spellText';
 import { newId } from '../lib/id';
+import {
+  EFFECT_DURATION_OPTIONS as DURATIONS,
+  effectDurationByKey,
+  effectDurationKey as durationKey,
+} from '../lib/effectDurations';
 import { useSpells } from '../lib/useSpells';
 import { useGameStore } from '../store/useGameStore';
 import { Field } from './Field';
@@ -43,19 +47,6 @@ const SHAPES: { key: AreaSpec['shape']; label: MessageKey }[] = [
   { key: 'line', label: 'ui.aim.shape.line' },
   { key: 'cylinder', label: 'ui.aim.shape.cylinder' },
 ];
-
-const DURATIONS: { key: string; label: MessageKey; duration: EffectDuration }[] = [
-  { key: 'turnSource', label: 'ui.ability.duration.turnSource', duration: { type: 'endOfTurn', of: 'source' } },
-  { key: 'turnTarget', label: 'ui.ability.duration.turnTarget', duration: { type: 'endOfTurn', of: 'target' } },
-  { key: 'untilSaveEnd', label: 'ui.ability.duration.untilSaveEnd', duration: { type: 'untilSave', ability: 'con', dc: 0, timing: 'end' } },
-  { key: 'untilSaveStart', label: 'ui.ability.duration.untilSaveStart', duration: { type: 'untilSave', ability: 'con', dc: 0, timing: 'start' } },
-  { key: 'round1', label: 'ui.ability.duration.round1', duration: { type: 'rounds', rounds: 1 } },
-  { key: 'minute', label: 'ui.ability.duration.minute', duration: { type: 'rounds', rounds: 10 } },
-  { key: 'permanent', label: 'ui.ability.duration.permanent', duration: { type: 'permanent' } },
-];
-
-const durationKey = (duration: EffectDuration): string =>
-  DURATIONS.find((d) => JSON.stringify(d.duration) === JSON.stringify(duration))?.key ?? 'turnTarget';
 
 /** Триггеры автосрабатывания способности (пусто — обычная, кнопкой). */
 const TRIGGERS: { key: '' | 'takeDamage' | 'death'; label: MessageKey }[] = [
@@ -675,7 +666,7 @@ export default function MonsterAbilityEditor({ actions, onChange, readOnly }: Pr
                           onChange={(e) =>
                             patchEffects(
                               (ability.effects ?? []).map((x, j) =>
-                                j === i ? { ...x, duration: DURATIONS.find((d) => d.key === e.target.value)!.duration } : x
+                                j === i ? { ...x, duration: effectDurationByKey(e.target.value) } : x
                               )
                             )
                           }

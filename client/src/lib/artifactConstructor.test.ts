@@ -6,10 +6,12 @@ import {
   blankArtifactAction,
   blankArtifactDraft,
   blankArtifactModifier,
+  blankArtifactReaction,
   draftToItem,
   draftToModifier,
   itemToDraft,
   nextArtifactActionId,
+  nextArtifactReactionId,
   validateArtifactDraft,
 } from './artifactConstructor';
 
@@ -311,6 +313,185 @@ describe('конструктор кастомных предметов', () => {
       name: `Действие ${index + 1}`,
     }));
     expect(validateArtifactDraft(tooMany)).toBe('action');
+  });
+
+  it('реакции: хук, эффекты, стоимость зарядами и своим использованием, roundtrip', () => {
+    const draft = blankArtifactDraft();
+    draft.name = 'Щит стража';
+    draft.slot = 'shield';
+    draft.charges = 3;
+    draft.reactions = [
+      {
+        ...blankArtifactReaction('reaction-1'),
+        name: 'Щит',
+        effectKind: 'acBonus',
+        acBonus: 5,
+        usage: 'charges',
+        chargeCost: 1,
+      },
+      {
+        ...blankArtifactReaction('reaction-2'),
+        name: 'Принять удар',
+        hook: 'allyHitByAttack',
+        radiusFeet: 5,
+        effectKind: 'takeHit',
+        usage: 'use',
+        useMax: 2,
+        useReset: 'short',
+      },
+      {
+        ...blankArtifactReaction('reaction-3'),
+        name: 'Кара',
+        effectKind: 'attackResponse',
+        hasDamage: true,
+        damageDice: '1d6',
+        damageType: 'fire',
+        saveEnabled: true,
+        saveAbility: 'dex',
+        saveDc: '13',
+        saveHalf: true,
+        conditions: ['poisoned'],
+        modifiers: [{ target: 'ac', mode: 'add', value: '-1' }],
+        durationKey: 'round1',
+      },
+      {
+        ...blankArtifactReaction('reaction-4'),
+        name: 'Невидимость',
+        effectKind: 'applyEffect',
+        conditions: ['invisible'],
+        durationKey: 'turnTarget',
+      },
+      {
+        ...blankArtifactReaction('reaction-5'),
+        name: 'Смягчение',
+        effectKind: 'reduceDamage',
+        reduceMode: 'half',
+      },
+    ];
+    expect(validateArtifactDraft(draft)).toBeNull();
+    expect(nextArtifactReactionId(draft.reactions, ['action-1'])).toBe('reaction-6');
+    const item = draftToItem(draft);
+    expect(item.mechanics).toEqual({
+      reactions: [
+        {
+          id: 'reaction-1',
+          name: 'Щит',
+          hook: { kind: 'hitByAttack' },
+          effect: { kind: 'acBonus', amount: 5 },
+          chargeCost: 1,
+        },
+        {
+          id: 'reaction-2',
+          name: 'Принять удар',
+          hook: { kind: 'allyHitByAttack', radiusFeet: 5 },
+          effect: { kind: 'takeHit' },
+          use: 'reaction-2',
+        },
+        {
+          id: 'reaction-3',
+          name: 'Кара',
+          hook: { kind: 'hitByAttack' },
+          effect: {
+            kind: 'attackResponse',
+            damage: { dice: '1d6', damageType: 'fire' },
+            save: { ability: 'dex', dc: 13, halfDamage: true },
+            conditions: ['poisoned'],
+            modifiers: [{ target: 'ac', mode: 'add', value: -1 }],
+            duration: { type: 'rounds', rounds: 1 },
+          },
+        },
+        {
+          id: 'reaction-4',
+          name: 'Невидимость',
+          hook: { kind: 'hitByAttack' },
+          effect: { kind: 'applyEffect', conditions: ['invisible'], duration: { type: 'endOfTurn', of: 'target' } },
+        },
+        {
+          id: 'reaction-5',
+          name: 'Смягчение',
+          hook: { kind: 'hitByAttack' },
+          effect: { kind: 'reduceDamage', halve: true },
+        },
+      ],
+    });
+    expect(item.uses).toEqual([{ id: 'reaction-2', name: 'Принять удар', max: 2, reset: 'short' }]);
+    const back = itemToDraft(item);
+    expect(back.reactions[0]).toMatchObject({ hook: 'hitByAttack', effectKind: 'acBonus', usage: 'charges' });
+    expect(back.reactions[1]).toMatchObject({
+      hook: 'allyHitByAttack',
+      radiusFeet: 5,
+      effectKind: 'takeHit',
+      usage: 'use',
+      useMax: 2,
+      useReset: 'short',
+    });
+    expect(back.reactions[2]).toMatchObject({
+      effectKind: 'attackResponse',
+      hasDamage: true,
+      damageDice: '1d6',
+      saveEnabled: true,
+      saveDc: '13',
+      conditions: ['poisoned'],
+      modifiers: [{ target: 'ac', mode: 'add', value: '-1' }],
+      durationKey: 'round1',
+    });
+    expect(draftToItem(back)).toEqual(item);
+  });
+
+  it('валидация реакций: хук/эффект, радиус, стоимость, значения', () => {
+    const base = () => {
+      const draft = blankArtifactDraft();
+      draft.name = 'Тест';
+      draft.reactions = [{ ...blankArtifactReaction('reaction-1'), name: 'Щит', effectKind: 'acBonus' }];
+      return draft;
+    };
+    expect(validateArtifactDraft(base())).toBeNull();
+
+    const badRadius = base();
+    badRadius.reactions[0] = { ...badRadius.reactions[0]!, hook: 'allyHitByAttack', radiusFeet: 1 };
+    expect(validateArtifactDraft(badRadius)).toBe('reaction');
+
+    const wrongEffect = base();
+    wrongEffect.reactions[0] = { ...wrongEffect.reactions[0]!, effectKind: 'takeHit' };
+    expect(validateArtifactDraft(wrongEffect)).toBe('reaction');
+
+    const noPool = base();
+    noPool.reactions[0] = { ...noPool.reactions[0]!, usage: 'charges', chargeCost: 1 };
+    expect(validateArtifactDraft(noPool)).toBe('reaction');
+    noPool.charges = 1;
+    expect(validateArtifactDraft(noPool)).toBeNull();
+    noPool.reactions[0] = { ...noPool.reactions[0]!, chargeCost: 2 };
+    expect(validateArtifactDraft(noPool)).toBe('reaction');
+
+    const emptyResponse = base();
+    emptyResponse.reactions[0] = { ...emptyResponse.reactions[0]!, effectKind: 'attackResponse' };
+    expect(validateArtifactDraft(emptyResponse)).toBe('reaction');
+    emptyResponse.reactions[0] = {
+      ...emptyResponse.reactions[0]!,
+      hasDamage: true,
+      damageDice: 'abc',
+    };
+    expect(validateArtifactDraft(emptyResponse)).toBe('reaction');
+    emptyResponse.reactions[0] = { ...emptyResponse.reactions[0]!, damageDice: '1d6', damageType: 'fire' };
+    expect(validateArtifactDraft(emptyResponse)).toBeNull();
+
+    const badApply = base();
+    badApply.reactions[0] = { ...badApply.reactions[0]!, effectKind: 'applyEffect' };
+    expect(validateArtifactDraft(badApply)).toBe('reaction');
+    badApply.reactions[0] = {
+      ...badApply.reactions[0]!,
+      modifiers: [{ target: 'ac', mode: 'add', value: 'xyz' }],
+    };
+    expect(validateArtifactDraft(badApply)).toBe('reaction');
+    badApply.reactions[0] = {
+      ...badApply.reactions[0]!,
+      modifiers: [{ target: 'ac', mode: 'add', value: '2' }],
+    };
+    expect(validateArtifactDraft(badApply)).toBeNull();
+
+    const duplicate = base();
+    duplicate.actions = [{ ...blankArtifactAction('reaction-1'), name: 'Действие' }];
+    expect(validateArtifactDraft(duplicate)).toBe('reaction');
   });
 
   it('редактирование: itemToDraft сохраняет ключ и восстанавливает фильтры', () => {

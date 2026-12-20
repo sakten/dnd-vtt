@@ -92,6 +92,45 @@ export function opportunityAttack(ctx: ConnCtx, room: Room, token: Token): Oppor
   return opportunitySources(ctx, room, token)[0] ?? null;
 }
 
+/** Контратака (реакция предмета/черты): первая подходящая атака или melee-способность по противнику. */
+export function performCounterAttack(
+  ctx: ConnCtx,
+  room: Room,
+  mapId: string,
+  reactor: Token,
+  opponent: Token
+): void {
+  if (isIncapacitated(reactor.conditions) || hasCondition(reactor.conditions, 'dead')) return;
+  if (isHigh(reactor) !== isHigh(opponent)) return;
+  const source = opportunityAttack(ctx, room, reactor);
+  if (!source) return;
+  if (source.weapon) {
+    resolveWeaponAttackWithReactions(ctx, {
+      attacker: reactor,
+      attackerMapId: mapId,
+      target: opponent,
+      targetMapId: mapId,
+      attack: source.weapon,
+      prefix: reactor.name,
+      author: reactor.name,
+      ignoreRange: true,
+    });
+  } else if (source.action) {
+    const def = monsterAbilityAutomation(source.action);
+    if (def) {
+      executeAutomation(ctx, {
+        caster: reactor,
+        mapId,
+        def,
+        targets: [opponent],
+        stats: monsterStats(shapeStatblock(reactor), source.action.ability),
+        author: reactor.name,
+      });
+    }
+  }
+  ctx.syncCombat(room, mapId);
+}
+
 /** Немедленная атака по возможности (без окна). `sourceIndex` — выбранный вариант. */
 export function executeOpportunityAttack(
   ctx: ConnCtx,

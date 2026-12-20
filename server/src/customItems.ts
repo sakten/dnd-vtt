@@ -4,11 +4,16 @@ import type {
   AreaSpec,
   AutomationDef,
   ConditionKey,
+  EffectDuration,
   GrantedAction,
   ItemActionAutomationDef,
   ItemActiveActionDef,
   ItemDef,
+  ItemHookReactionDef,
   ItemRarity,
+  ItemReactionEffect,
+  ItemReactionHook,
+  ItemReactionStatusDef,
   ItemSlot,
   ItemSpellEffectDef,
   ItemUseDef,
@@ -80,8 +85,13 @@ const SPELL_KEYS = new Set<string>(POTION_SPELL_EFFECTS.map((option) => option.k
 const CANON_SPELL_KEYS = new Set<string>(spellData.spells.map((spell) => spell.key));
 const ACTION_ID_RE = /^[a-z0-9_-]+$/i;
 const MAX_ARTIFACT_ACTIONS = 6;
+const MAX_ARTIFACT_REACTIONS = 6;
 const MAX_ARTIFACT_USES = 8;
 const AREA_SHAPES = new Set(['sphere', 'cone', 'line']);
+const REACTION_EFFECTS_BY_HOOK: Record<ItemReactionHook['kind'], string[]> = {
+  hitByAttack: ['acBonus', 'reduceDamage', 'attackResponse', 'applyEffect', 'counterAttack'],
+  allyHitByAttack: ['acBonus', 'reduceDamage', 'takeHit', 'attackResponse', 'applyEffect', 'counterAttack'],
+};
 
 function bad(what: string): never {
   throw new Error(`Кастомный предмет: ${what}`);
@@ -422,7 +432,172 @@ function artifactActiveActions(
   });
 }
 
-/** Кастомный предмет (пассивные модификаторы, действия, заряды/использования, слот экипировки). */
+function reactionDuration(value: unknown, what: string): EffectDuration | undefined {
+  if (value === undefined) return undefined;
+  const r = rec(value, what);
+  const type = text(r.type, `${what}.type`, 20);
+  if (type === 'permanent') return { type: 'permanent' };
+  if (type === 'rounds') return { type: 'rounds', rounds: intIn(r.rounds, `${what}.rounds`, 1, 9999) };
+  if (type === 'endOfTurn') {
+    const of = text(r.of, `${what}.of`, 10);
+    if (of !== 'source' && of !== 'target') bad(`${what}.of: ${of}`);
+    return { type: 'endOfTurn', of };
+  }
+  if (type === 'untilSave') {
+    const saveAbility = ability(r.ability, `${what}.ability`);
+    const timing = text(r.timing, `${what}.timing`, 10);
+    if (timing !== 'start' && timing !== 'end') bad(`${what}.timing: ${timing}`);
+    const dc = r.dc === undefined ? 0 : intIn(r.dc, `${what}.dc`, 0, 30);
+    return { type: 'untilSave', ability: saveAbility, dc, timing };
+  }
+  bad(`${what}.type: ${type}`);
+}
+
+function reactionStatus(raw: Record<string, unknown>, what: string, requireContent: boolean): ItemReactionStatusDef {
+  const out: ItemReactionStatusDef = {};
+  const conditions = conditionList(raw.conditions, `${what}.conditions`);
+  if (conditions) out.conditions = conditions;
+  const mods = modifiers(raw.modifiers);
+  if (mods) {
+    if (mods.some((mod) => !MOD_TARGETS_ARTIFACT.includes(mod.target))) {
+      bad(`${what}.modifiers: цель модификатора не поддерживается предметом`);
+    }
+    out.modifiers = mods;
+  }
+  const duration = reactionDuration(raw.duration, `${what}.duration`);
+  if (duration) out.duration = duration;
+  if (requireContent && !out.conditions?.length && !out.modifiers?.length) {
+    bad(`${what}: нужны состояния или модификаторы`);
+  }
+  return out;
+}
+
+function reactionEffect(raw: unknown, hookKind: ItemReactionHook['kind'], what: string): ItemReactionEffect {
+  const r = rec(raw, what);
+  const kind = text(r.kind, `${what}.kind`, 30);
+  if (!REACTION_EFFECTS_BY_HOOK[hookKind].includes(kind)) bad(`${what}.kind: ${kind}`);
+  if (kind === 'acBonus') {
+    return { kind: 'acBonus', amount: intIn(r.amount, `${what}.amount`, 1, 30) };
+  }
+  if (kind === 'reduceDamage') {
+    let value: number | string | undefined;
+    if (r.value !== undefined) {
+      if (typeof r.value === 'number' && Number.isFinite(r.value)) {
+        const rounded = Math.round(r.value);
+        if (rounded < 0 || rounded > 999) bad(`${what}.value`);
+        value = rounded;
+      } else if (typeof r.value === 'string' && r.value.trim()) {
+        const rawValue = r.value.trim().slice(0, 40);
+        try {
+          parseDiceExpression(rawValue);
+        } catch {
+          bad(`${what}.value — некорректная формула`);
+        }
+        value = rawValue;
+      } else {
+        bad(`${what}.value`);
+      }
+    }
+    const halve = r.halve === true;
+    if (value === undefined && !halve) bad(`${what}: нужен value или halve`);
+    return { kind: 'reduceDamage', ...(value !== undefined ? { value } : {}), ...(halve ? { halve: true } : {}) };
+  }
+  if (kind === 'takeHit') return { kind: 'takeHit' };
+  if (kind === 'counterAttack') return { kind: 'counterAttack' };
+  if (kind === 'attackResponse') {
+    let damage: { dice: string; damageType: string } | undefined;
+    if (r.damage !== undefined) {
+      const d = rec(r.damage, `${what}.damage`);
+      const diceText = dice(d.dice, `${what}.damage.dice`);
+      const rawTypes = d.types;
+      const rawType =
+        d.damageType ?? (Array.isArray(rawTypes) && rawTypes.length === 1 ? rawTypes[0] : undefined);
+      const damageType = text(rawType, `${what}.damage.damageType`, 30);
+      if (!DAMAGE_SET.has(damageType)) bad(`${what}.damage.damageType: ${damageType}`);
+      damage = { dice: diceText, damageType };
+    }
+    let save: { ability: AbilityKey; dc: number; halfDamage?: boolean } | undefined;
+    if (r.save !== undefined) {
+      const s = rec(r.save, `${what}.save`);
+      save = {
+        ability: ability(s.ability, `${what}.save.ability`),
+        dc: intIn(s.dc, `${what}.save.dc`, 1, 30),
+        ...(s.halfDamage === true ? { halfDamage: true } : {}),
+      };
+    }
+    const status = reactionStatus(r, what, false);
+    if (!damage && !status.conditions?.length && !status.modifiers?.length) {
+      bad(`${what}: нужен урон, состояние или модификатор`);
+    }
+    return {
+      kind: 'attackResponse',
+      ...(damage ? { damage } : {}),
+      ...(save ? { save } : {}),
+      ...(status.conditions ? { conditions: status.conditions } : {}),
+      ...(status.modifiers ? { modifiers: status.modifiers } : {}),
+      ...(status.duration ? { duration: status.duration } : {}),
+    };
+  }
+  // applyEffect
+  const status = reactionStatus(r, what, true);
+  return {
+    kind: 'applyEffect',
+    ...(status.conditions ? { conditions: status.conditions } : {}),
+    ...(status.modifiers ? { modifiers: status.modifiers } : {}),
+    ...(status.duration ? { duration: status.duration } : {}),
+  };
+}
+
+function artifactReactions(
+  value: unknown,
+  charges: number | undefined,
+  uses: ItemUseSlotDef[] | undefined,
+  reservedIds: Set<string>
+): ItemHookReactionDef[] | undefined {
+  if (value === undefined) return undefined;
+  if (!Array.isArray(value) || value.length === 0 || value.length > MAX_ARTIFACT_REACTIONS) {
+    bad(`mechanics.reactions — массив 1..${MAX_ARTIFACT_REACTIONS}`);
+  }
+  const seen = new Set<string>();
+  return value.map((entry, index): ItemHookReactionDef => {
+    const what = `mechanics.reactions[${index}]`;
+    const r = rec(entry, what);
+    const id = text(r.id, `${what}.id`, 30);
+    if (!ACTION_ID_RE.test(id) || seen.has(id) || reservedIds.has(id)) bad(`${what}.id: ${id}`);
+    seen.add(id);
+    const name = text(r.name, `${what}.name`, 40);
+    const hookRaw = rec(r.hook, `${what}.hook`);
+    let hook: ItemReactionHook;
+    if (hookRaw.kind === 'hitByAttack') {
+      hook = { kind: 'hitByAttack' };
+    } else if (hookRaw.kind === 'allyHitByAttack') {
+      hook = {
+        kind: 'allyHitByAttack',
+        radiusFeet: intIn(hookRaw.radiusFeet, `${what}.hook.radiusFeet`, 5, 300),
+      };
+    } else {
+      bad(`${what}.hook.kind: ${String(hookRaw.kind)}`);
+    }
+    const effect = reactionEffect(r.effect, hook.kind, `${what}.effect`);
+    const out: ItemHookReactionDef = { id, name, hook, effect };
+    if (r.chargeCost !== undefined) {
+      const cost = intIn(r.chargeCost, `${what}.chargeCost`, 0, 20);
+      if (cost > 0) {
+        if (!charges || cost > charges) bad(`${what}.chargeCost: ${cost} при запасе ${charges ?? 0}`);
+        out.chargeCost = cost;
+      }
+    }
+    if (r.use !== undefined) {
+      const useId = text(r.use, `${what}.use`, 30);
+      if (!uses?.some((use) => use.id === useId)) bad(`${what}.use: ${useId}`);
+      if (out.chargeCost) bad(`${what}: нельзя одновременно chargeCost>0 и use`);
+      out.use = useId;
+    }
+    return out;
+  });
+}
+
+/** Кастомный предмет (пассивные модификаторы, действия, реакции, заряды/использования). */
 function buildCustomArtifact(r: Record<string, unknown>): ItemDef {
   const name = text(r.name, 'name', 80);
   const rawKey = typeof r.key === 'string' && r.key.trim() ? r.key.trim() : `${CUSTOM_ITEM_PREFIX}${name}`;
@@ -466,7 +641,11 @@ function buildCustomArtifact(r: Record<string, unknown>): ItemDef {
   }
   const uses = artifactUses(r.uses);
   const activeActions = artifactActiveActions(r.activeActions, charges, uses);
-  if (!effects.length && !activeActions?.length) bad('нужен хотя бы один модификатор или активное действие');
+  const actionIds = new Set((activeActions ?? []).map((action) => action.id));
+  const reactions = artifactReactions(mechanicsRaw.reactions, charges, uses, actionIds);
+  if (!effects.length && !activeActions?.length && !reactions?.length) {
+    bad('нужен хотя бы один модификатор, активное действие или реакция');
+  }
   return {
     key,
     name,
@@ -478,7 +657,10 @@ function buildCustomArtifact(r: Record<string, unknown>): ItemDef {
     ...(chargesReset !== undefined ? { chargesReset } : {}),
     ...(uses ? { uses } : {}),
     ...(activeActions ? { activeActions } : {}),
-    mechanics: effects.length ? { effects } : {},
+    mechanics: {
+      ...(effects.length ? { effects } : {}),
+      ...(reactions ? { reactions } : {}),
+    },
   };
 }
 

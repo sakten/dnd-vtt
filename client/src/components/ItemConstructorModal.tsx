@@ -13,17 +13,21 @@ import {
   ARTIFACT_SKILLS,
   ARTIFACT_SLOTS,
   MAX_ARTIFACT_ACTIONS,
+  MAX_ARTIFACT_REACTIONS,
   artifactModesFor,
   blankArtifactAction,
   blankArtifactDraft,
   blankArtifactModifier,
+  blankArtifactReaction,
   draftToItem as artifactDraftToItem,
   itemToDraft as artifactItemToDraft,
   nextArtifactActionId,
+  nextArtifactReactionId,
   validateArtifactDraft,
   type ArtifactActionDraft,
   type ArtifactDraft,
   type ArtifactModifierDraft,
+  type ArtifactReactionDraft,
   type ArtifactValidationError,
 } from '../lib/artifactConstructor';
 import {
@@ -50,6 +54,7 @@ import {
 import { useSpells } from '../lib/useSpells';
 import { useGameStore } from '../store/useGameStore';
 import ArtifactActionEditor from './ArtifactActionEditor';
+import ArtifactReactionEditor from './ArtifactReactionEditor';
 import { CheckboxRow, Field } from './Field';
 import ItemGlyph from './ItemGlyph';
 import Modal from './Modal';
@@ -135,6 +140,7 @@ export default function ItemConstructorModal({ initial, onClose }: Props) {
   const [artifactChargesReset, setArtifactChargesReset] = useState(initialArtifact.chargesReset);
   const [artifactModifiers, setArtifactModifiers] = useState<ArtifactModifierDraft[]>(initialArtifact.modifiers);
   const [artifactActions, setArtifactActions] = useState<ArtifactActionDraft[]>(initialArtifact.actions);
+  const [artifactReactions, setArtifactReactions] = useState<ArtifactReactionDraft[]>(initialArtifact.reactions);
   const [potionColor, setPotionColor] = useState(initialPotion.color);
   const [potionCost, setPotionCost] = useState(initialPotion.cost);
   const [potionDurationMin, setPotionDurationMin] = useState(initialPotion.durationMin);
@@ -167,6 +173,20 @@ export default function ItemConstructorModal({ initial, onClose }: Props) {
     ]);
   const removeAction = (index: number) =>
     setArtifactActions((current) => current.filter((_, i) => i !== index));
+  const patchReaction = (index: number, next: Partial<ArtifactReactionDraft>) =>
+    setArtifactReactions((current) =>
+      current.map((reaction, i) => (i === index ? { ...reaction, ...next } : reaction))
+    );
+  const addReaction = () =>
+    setArtifactReactions((current) => [
+      ...current,
+      {
+        ...blankArtifactReaction(nextArtifactReactionId(current, artifactActions.map((action) => action.id))),
+        name: t('ui.artifact.reactionDefaultName'),
+      },
+    ]);
+  const removeReaction = (index: number) =>
+    setArtifactReactions((current) => current.filter((_, i) => i !== index));
 
   const patchComponent = (index: number, next: Partial<PotionComponent>) =>
     setPotionComponents((current) =>
@@ -198,6 +218,7 @@ export default function ItemConstructorModal({ initial, onClose }: Props) {
     chargesReset: artifactChargesReset,
     modifiers: artifactModifiers,
     actions: artifactActions,
+    reactions: artifactReactions,
   });
   const potionDraft = (): PotionDraft => ({
     key: initial?.key,
@@ -954,6 +975,26 @@ export default function ItemConstructorModal({ initial, onClose }: Props) {
               >
                 {t('ui.artifact.addAction')}
               </button>
+
+              <div className="sheet-section-title">{t('ui.artifact.reactions')}</div>
+              {artifactReactions.map((reaction, index) => (
+                <ArtifactReactionEditor
+                  key={reaction.id}
+                  reaction={reaction}
+                  index={index}
+                  chargesMax={artifactCharges}
+                  onChange={(next) => patchReaction(index, next)}
+                  onRemove={() => removeReaction(index)}
+                />
+              ))}
+              <button
+                type="button"
+                data-testid="artifact-add-reaction"
+                disabled={artifactReactions.length >= MAX_ARTIFACT_REACTIONS}
+                onClick={addReaction}
+              >
+                {t('ui.artifact.addReaction')}
+              </button>
             </>
           )}
 
@@ -1012,6 +1053,11 @@ export default function ItemConstructorModal({ initial, onClose }: Props) {
                 <li key={action.id} data-testid="artifact-preview-action">
                   {action.name.trim() || t('ui.artifact.actionDefaultName')}:{' '}
                   {t(`ui.potion.cost.${action.cost}` as MessageKey)}
+                </li>
+              ))}
+              {artifactReactions.map((reaction) => (
+                <li key={reaction.id} data-testid="artifact-preview-reaction">
+                  {t('ui.artifact.reactions')}: {reaction.name.trim() || t('ui.artifact.reactionDefaultName')}
                 </li>
               ))}
             </ul>

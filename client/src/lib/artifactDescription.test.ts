@@ -234,6 +234,79 @@ describe('авто-описание кастомного предмета', () =
     ]);
   });
 
+  it('реакции: хук, эффекты, стоимость и длительности (RU/EN)', () => {
+    setLocale('ru');
+    const item = sample({
+      mechanics: {
+        reactions: [
+          {
+            id: 'shield',
+            name: 'Щит',
+            hook: { kind: 'hitByAttack' },
+            effect: { kind: 'acBonus', amount: 5 },
+            chargeCost: 1,
+          },
+          {
+            id: 'guard',
+            name: 'Принять удар',
+            hook: { kind: 'allyHitByAttack', radiusFeet: 5 },
+            effect: { kind: 'takeHit' },
+            use: 'guard',
+          },
+          {
+            id: 'curse',
+            name: 'Кара',
+            hook: { kind: 'hitByAttack' },
+            effect: {
+              kind: 'attackResponse',
+              damage: { dice: '1d6', damageType: 'fire' },
+              save: { ability: 'dex', dc: 13, halfDamage: true },
+              conditions: ['poisoned'],
+              modifiers: [{ target: 'ac', mode: 'add', value: -1 }],
+              duration: { type: 'rounds', rounds: 1 },
+            },
+          },
+          {
+            id: 'invis',
+            name: 'Невидимость',
+            hook: { kind: 'hitByAttack' },
+            effect: { kind: 'applyEffect', conditions: ['invisible'], duration: { type: 'endOfTurn', of: 'target' } },
+          },
+          {
+            id: 'soft',
+            name: 'Смягчение',
+            hook: { kind: 'hitByAttack' },
+            effect: { kind: 'reduceDamage', value: '1d10+2' },
+          },
+          {
+            id: 'counter',
+            name: 'Ответ',
+            hook: { kind: 'hitByAttack' },
+            effect: { kind: 'counterAttack' },
+          },
+        ],
+      },
+      uses: [{ id: 'guard', name: 'Принять удар', max: 2, reset: 'short' }],
+    });
+    expect(artifactGeneratedDescription(item).split('\n').slice(4)).toEqual([
+      'Реакция «Щит» — попадание атакой по тебе: КЗ +5 против этой атаки, расход: 1 заряд.',
+      'Реакция «Принять удар» — попадание атакой по союзнику в радиусе 5 фт: принять удар на себя, расход: 2 использования (короткий отдых).',
+      'Реакция «Кара» — попадание атакой по тебе: ответ атакующему: урон 1к6 (огонь), состояние: Отравлен, КЗ -1, длительность: 1 раунд, спасбросок Ловкости СЛ 13 (половина урона при успехе).',
+      'Реакция «Невидимость» — попадание атакой по тебе: эффект на себя: состояние: Невидим, длительность: до конца хода цели.',
+      'Реакция «Смягчение» — попадание атакой по тебе: снижение урона на 1к10+2.',
+      'Реакция «Ответ» — попадание атакой по тебе: контратака по атакующему.',
+    ]);
+
+    setLocale('en');
+    expect(artifactGeneratedDescription(item).split('\n').slice(4, 9)).toEqual([
+      'Reaction “Щит” — an attack hits you: AC +5 against this attack, cost: 1 charge.',
+      'Reaction “Принять удар” — an attack hits an ally within 5 ft: take the hit instead, cost: 2 uses (a short rest).',
+      'Reaction “Кара” — an attack hits you: respond to the attacker: damage 1d6 (fire), condition: Poisoned, AC -1, duration: 1 rounds, Dexterity save DC 13 (half damage on success).',
+      'Reaction “Невидимость” — an attack hits you: effect on self: condition: Invisible, duration: until end of target turn.',
+      'Reaction “Смягчение” — an attack hits you: reduce damage by 1d10+2.',
+    ]);
+  });
+
   it('режимы multiply/set и все варианты атак/проверок', () => {
     setLocale('ru');
     const item = sample();

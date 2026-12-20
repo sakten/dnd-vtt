@@ -98,10 +98,17 @@ describe('сложные щиты, партия 6', () => {
     expect(token.effects.some((e) => e.sourceKey === 'item:sh:animate')).toBe(false);
   });
 
-  it('Arrow-Catching Shield: +2 AC против ranged; реакция перенаправляет дальнюю атаку на носителя щита', () => {
-    const attacker = makeToken('t1', { attacks: [bow], x: 100, y: 100, hpMax: '50', hpCurrent: 50 });
-    const ally = makeToken('t2', { x: 150, y: 100, hpMax: '50', hpCurrent: 50 });
-    const bearer = makeToken('t3', { libraryItemId: 'lib3', x: 150, y: 150, hpMax: '50', hpCurrent: 50 });
+  it('Arrow-Catching Shield: +2 AC против ranged; реакция после попадания принимает удар на носителя щита', () => {
+    const attacker = makeToken('t1', { attacks: [bow], x: 100, y: 100, hpMax: '50', hpCurrent: 50, faction: 'enemy' });
+    const ally = makeToken('t2', { x: 150, y: 100, hpMax: '50', hpCurrent: 50, faction: 'ally' });
+    const bearer = makeToken('t3', {
+      libraryItemId: 'lib3',
+      x: 150,
+      y: 150,
+      hpMax: '50',
+      hpCurrent: 50,
+      faction: 'ally',
+    });
     const room = makeRoom([attacker, ally, bearer], { p2: 'lib3' });
     const map = room.scene.maps[0]!;
     map.width = 1000;
@@ -125,10 +132,12 @@ describe('сложные щиты, партия 6', () => {
     expect(dm.ctx.manager.acForToken(room, bearer, { attackType: 'melee', rangeType: 'melee' })).toBe(12);
     const rand = vi.spyOn(Math, 'random').mockReturnValue(0.75);
     dm.invoke('action:use', { mapId: 'm1', tokenId: 't1', actionId: 'attack', attackIndex: 0, targetIds: ['t2'] });
-    const offer = pendingOffers('TEST').find((o) => o.options.some((op) => op.id === 'item:redirectRangedAttack:ash'));
+    const offer = pendingOffers('TEST').find((o) =>
+      o.options.some((op) => op.id === 'item:reaction:ash:intercept')
+    );
     expect(offer).toBeDefined();
     expect(offer!.tokenId).toBe('t3');
-    const option = offer!.options.find((op) => op.id === 'item:redirectRangedAttack:ash')!;
+    const option = offer!.options.find((op) => op.id === 'item:reaction:ash:intercept')!;
     p2.invoke('reaction:respond', { id: offer!.id, optionId: option.id });
     rand.mockRestore();
 

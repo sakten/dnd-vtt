@@ -377,7 +377,14 @@ describe('каталог предметов', () => {
       armor: { category: 'shield', baseAc: 2 },
       mechanics: {
         effects: [{ modifiers: [{ target: 'ac', mode: 'add', value: 2, filter: { attackType: 'ranged' } }] }],
-        reactions: [{ kind: 'redirectRangedAttack', feet: 5 }],
+        reactions: [
+          {
+            id: 'intercept',
+            name: 'Intercept Attack',
+            hook: { kind: 'allyHitByAttack', radiusFeet: 5 },
+            effect: { kind: 'takeHit' },
+          },
+        ],
       },
     });
     expect(itemByKey('XDMG:Shield of Missile Attraction')?.mechanics).toEqual({

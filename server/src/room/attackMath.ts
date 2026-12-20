@@ -62,6 +62,10 @@ export interface WeaponDamageMods {
   extraDamage?: number;
   /** Перенаправление урона: вместо цели его получает указанный токен. */
   redirect?: { reactorId: string; mapId: string };
+  /** Реакция предмета «принять удар на себя»: урон идёт указанному токену. */
+  takeHit?: { tokenId: string; mapId: string };
+  /** Не пересчитывать попадание по КЗ новой цели (принять удар на себя). */
+  skipHitRecheck?: boolean;
   /** Выбранные реакции на попадание (choiceOnHit). */
   riders?: string[];
   /** Кости смайта (Searing/Ensnaring): добавляются к урону. */
@@ -107,5 +111,7 @@ export function mergeDamageMods(a: WeaponDamageMods, b: WeaponDamageMods): Weapo
     ...(flatReduction ? { flatReduction } : {}),
     ...(extraDamage ? { extraDamage } : {}),
     ...((b.redirect ?? a.redirect) ? { redirect: b.redirect ?? a.redirect } : {}),
+    ...((a.takeHit ?? b.takeHit) ? { takeHit: a.takeHit ?? b.takeHit } : {}),
+    ...(b.skipHitRecheck ?? a.skipHitRecheck ? { skipHitRecheck: true } : {}),
   };
 }

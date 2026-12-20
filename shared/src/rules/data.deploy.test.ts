@@ -343,7 +343,18 @@ describe('снимок данных', () => {
             ignoresDifficultTerrain?: boolean;
           }[];
           abilityBonus?: Record<string, { value: number; max?: number }>;
-          reactions?: { kind: string; ability?: string; feet?: number; chargeCost?: number }[];
+          reactions?: (
+            | { kind: 'saveSuccess'; ability?: string; chargeCost?: number }
+            | { kind: 'redirectRangedAttack'; feet?: number; chargeCost?: number }
+            | {
+                id: string;
+                name: string;
+                hook: { kind: string; radiusFeet?: number };
+                effect: { kind: string };
+                chargeCost?: number;
+                use?: string;
+              }
+          )[];
         };
         charges?: number;
         byDesign?: boolean;
@@ -638,14 +649,26 @@ describe('снимок данных', () => {
         }
       }
       for (const reaction of item.mechanics.reactions ?? []) {
-        if (reaction.kind === 'saveSuccess') {
+        if ('hook' in reaction) {
+          if (!reaction.id || !reaction.name) bad.push(`${item.key}: реакция без id/имени`);
+          if (reaction.hook.kind === 'hitByAttack') {
+            // ок
+          } else if (reaction.hook.kind === 'allyHitByAttack') {
+            if (!(Number(reaction.hook.radiusFeet ?? 0) > 0)) bad.push(`${item.key}: радиус реакции`);
+          } else {
+            bad.push(`${item.key}: хук реакции ${reaction.hook.kind}`);
+          }
+          if (!['acBonus', 'reduceDamage', 'takeHit', 'attackResponse', 'applyEffect', 'counterAttack'].includes(reaction.effect.kind)) {
+            bad.push(`${item.key}: эффект реакции ${reaction.effect.kind}`);
+          }
+        } else if (reaction.kind === 'saveSuccess') {
           if (!reaction.ability || !ABILITIES.has(reaction.ability)) {
             bad.push(`${item.key}: реакция спасброска ${reaction.ability}`);
           }
         } else if (reaction.kind === 'redirectRangedAttack') {
           if (!(Number(reaction.feet ?? 0) > 0)) bad.push(`${item.key}: радиус перехвата реакции`);
         } else {
-          bad.push(`${item.key}: вид реакции ${reaction.kind}`);
+          bad.push(`${item.key}: вид реакции ${(reaction as { kind?: string }).kind}`);
         }
         if (reaction.chargeCost !== undefined && !(Number.isInteger(reaction.chargeCost) && reaction.chargeCost >= 0)) {
           bad.push(`${item.key}: стоимость реакции`);

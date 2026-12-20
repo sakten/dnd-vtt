@@ -74,18 +74,25 @@ function continueAfterRoll(
           halveDamage: hitReplacement.half || combined.halveDamage,
         }
       : combined;
-    const damage = applyWeaponAttackDamage(ctx, plan, withReplace);
+    // Реакция предмета «принять удар на себя»: урон получает носитель-защитник,
+    // попадание уже состоялось — КЗ новой цели не пересчитываем.
+    const taken = mods.takeHit ? ctx.manager.findToken(room, mods.takeHit.mapId, mods.takeHit.tokenId) : undefined;
+    const hitTarget = taken ?? plan.target;
+    const hitMapId = taken && mods.takeHit ? mods.takeHit.mapId : plan.targetMapId;
+    const effectivePlan = taken && hitTarget ? { ...plan, target: hitTarget, targetMapId: hitMapId } : plan;
+    const effectiveMods = taken ? { ...withReplace, skipHitRecheck: true } : withReplace;
+    const damage = applyWeaponAttackDamage(ctx, effectivePlan, effectiveMods);
     if (!damage) return;
     result.damageRoll = damage.roll;
     input.afterHit?.(damage);
     for (const hook of smiteAfterDamage) hook();
     // Отражение атак: полностью погашен удар — окно «перенаправить» (1 фокус).
-    if (mods.redirect && damage.roll.total <= (mods.flatReduction ?? 0) && plan.attacker && targetMapId) {
-      openRedirectWindow(ctx, room, targetMapId, plan, mods.redirect);
+    if (mods.redirect && damage.roll.total <= (mods.flatReduction ?? 0) && plan.attacker && hitMapId) {
+      openRedirectWindow(ctx, room, hitMapId, effectivePlan, mods.redirect);
       return;
     }
-    if (damage.applied > 0 && target && targetMapId && plan.attacker) {
-      offerDamageReactions(ctx, room, targetMapId, target, plan.attacker, {
+    if (damage.applied > 0 && hitTarget && hitMapId && plan.attacker) {
+      offerDamageReactions(ctx, room, hitMapId, hitTarget, plan.attacker, {
         amount: damage.applied,
         damageType: hitReplacement?.damageType ?? plan.attack.damageType,
       });

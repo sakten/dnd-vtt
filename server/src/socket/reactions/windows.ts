@@ -33,6 +33,11 @@ import { applyDamage } from '../damage';
 import { audienceOf, reactionOfferAllowed, reactionSlotFree, type ReactionChoice } from '../../room/reactionRules';
 import { openReactionWindow, type ReactionOfferInput } from './queue';
 import { acBonusOf, applyFountReaction, applyReactionChoice, applyWardReaction, reactionSpellOptions } from './spellReactions';
+import {
+  applyHitHookReaction,
+  collectHitHookReactions,
+  hookReactionOption,
+} from '../itemHookReactions';
 
 /**
  * Окна реакций на бросок атаки (R2/R8.8): общий слой для оружия и заклинательных
@@ -305,6 +310,10 @@ export function openAttackHitWindows(
     ...features.map((def) => featureOption(def, room, target)),
     ...bonusDieOptions(target, 'ac'),
   ];
+  // Реакции предметов: попадание по себе (hitByAttack) и по союзнику в радиусе (allyHitByAttack).
+  const hookSources = collectHitHookReactions(ctx, room, targetMapId, target, plan.attacker);
+  const targetHook = hookSources.find((source) => source.token.id === target.id);
+  if (targetHook) options.push(...targetHook.matches.map(hookReactionOption));
   // Опции защитников-союзников: Щит духов (снижение урона) и Защитный манёвр (+AC).
   const helperOffers: ReactionOfferInput[] = [];
   for (const helper of ctx.manager.findMap(room, targetMapId)?.tokens ?? []) {
@@ -331,6 +340,21 @@ export function openAttackHitWindows(
     if (!defs.length) continue;
     helperOffers.push(featureOffer(ctx, room, targetMapId, helper, defs));
   }
+  // Реакции предметов у защитников-союзников (allyHitByAttack).
+  for (const source of hookSources) {
+    if (source.token.id === target.id) continue;
+    const hookOptions = source.matches.map(hookReactionOption);
+    const existing = helperOffers.find((offer) => offer.token.id === source.token.id);
+    if (existing) {
+      existing.options.push(...hookOptions);
+    } else {
+      helperOffers.push({
+        token: source.token,
+        audience: source.audience,
+        options: hookOptions,
+      });
+    }
+  }
   // Боевое вдохновение (Доблесть): кость атакующего в урон — без реакции.
   const attackerOffers: ReactionOfferInput[] = [];
   if (plan.attacker && plan.attackerMapId) {
@@ -347,6 +371,16 @@ export function openAttackHitWindows(
   const applyChoice = (choice: ReactionChoice): boolean => {
     const currentRoom = ctx.getRoom();
     if (!choice.optionId || !currentRoom) return true;
+    // «Принять удар на себя» уже выбран — остальные варианты окна не применяем.
+    if (mods.takeHit) return true;
+    if (choice.optionId.startsWith('item:reaction:')) {
+      applyHitHookReaction(ctx, currentRoom, choice, mods, {
+        protectedToken: target,
+        targetMapId,
+        attacker: plan.attacker,
+      });
+      return true;
+    }
     const combat = applyCombatInspirationChoices(ctx, currentRoom, plan, target, [choice]);
     if (combat.extraDamage) mods.extraDamage = (mods.extraDamage ?? 0) + combat.extraDamage;
     if (combat.extraAc) mods.extraAc = (mods.extraAc ?? 0) + combat.extraAc;

@@ -83,6 +83,54 @@ const ACTIVE_ARTIFACT_JSON = {
   ],
 };
 
+const REACTION_ARTIFACT_JSON = {
+  key: 'CUSTOM:Щит стража',
+  name: 'Щит стража',
+  source: 'CUSTOM',
+  rarity: 'rare',
+  slot: 'shield',
+  description: '',
+  charges: 2,
+  mechanics: {
+    reactions: [
+      {
+        id: 'reaction-1',
+        name: 'Щит',
+        hook: { kind: 'hitByAttack' },
+        effect: { kind: 'acBonus', amount: 5 },
+        chargeCost: 1,
+      },
+      {
+        id: 'reaction-2',
+        name: 'Принять удар',
+        hook: { kind: 'allyHitByAttack', radiusFeet: 10 },
+        effect: { kind: 'takeHit' },
+        use: 'reaction-2',
+      },
+      {
+        id: 'reaction-3',
+        name: 'Кара',
+        hook: { kind: 'hitByAttack' },
+        effect: {
+          kind: 'attackResponse',
+          damage: { dice: '1d6', damageType: 'fire' },
+          save: { ability: 'dex', dc: 13, halfDamage: true },
+          conditions: ['poisoned'],
+          modifiers: [{ target: 'ac', mode: 'add', value: -1 }],
+          duration: { type: 'rounds', rounds: 1 },
+        },
+      },
+      {
+        id: 'reaction-4',
+        name: 'Невидимость',
+        hook: { kind: 'hitByAttack' },
+        effect: { kind: 'applyEffect', conditions: ['invisible'], duration: { type: 'endOfTurn', of: 'target' } },
+      },
+    ],
+  },
+  uses: [{ id: 'reaction-2', name: 'Принять удар', max: 2, reset: 'short' }],
+};
+
 function dmSetup() {
   const room = makeRoom();
   const f = makeConnCtx(room, { dm: true });
@@ -187,6 +235,72 @@ describe('кастомные предметы (артефакты): импорт
     });
     expect(item.activeActions).toEqual(ACTIVE_ARTIFACT_JSON.activeActions);
     expect(hydrateRoom(toPersistedRoom(room)).customItems).toEqual(room.customItems);
+  });
+
+  it('DM импортирует предмет с реакциями: хуки, эффекты, стоимость и использования сохраняются', () => {
+    const { room, f } = dmSetup();
+    f.invoke('customItem:import', { json: JSON.stringify(REACTION_ARTIFACT_JSON) });
+    expect(room.customItems).toHaveLength(1);
+    const item = room.customItems[0]!;
+    expect(item).toMatchObject({
+      key: REACTION_ARTIFACT_JSON.key,
+      source: 'CUSTOM',
+      charges: 2,
+      uses: REACTION_ARTIFACT_JSON.uses,
+    });
+    expect(item.mechanics.reactions).toEqual(REACTION_ARTIFACT_JSON.mechanics.reactions);
+    expect(hydrateRoom(toPersistedRoom(room)).customItems).toEqual(room.customItems);
+  });
+
+  it('битые реакции предмета отклоняются', () => {
+    const { room, f } = dmSetup();
+    interface TestReaction {
+      id?: string;
+      name?: string;
+      hook?: { kind?: string; radiusFeet?: number };
+      effect?: Record<string, unknown>;
+      chargeCost?: number;
+      use?: string;
+    }
+    interface TestArtifact {
+      mechanics: { reactions: TestReaction[] };
+    }
+    const base = () => structuredClone(REACTION_ARTIFACT_JSON) as unknown as TestArtifact;
+    const bad = (patch: (data: TestArtifact) => void) => {
+      const data = base();
+      patch(data);
+      f.invoke('customItem:import', { json: JSON.stringify(data) });
+      expect(lastError(f)).toBe('customInvalid');
+    };
+    bad((d) => d.mechanics.reactions.push({ ...d.mechanics.reactions[0] }));
+    bad((d) => (d.mechanics.reactions[0]!.hook = { kind: 'unknown' }));
+    bad((d) => {
+      d.mechanics.reactions[1]!.hook!.radiusFeet = 1;
+    });
+    bad((d) => (d.mechanics.reactions[0]!.effect = { kind: 'takeHit' }));
+    bad((d) => (d.mechanics.reactions[0]!.chargeCost = 3));
+    bad((d) => (d.mechanics.reactions[0]!.use = 'missing'));
+    bad((d) => {
+      d.mechanics.reactions[0]!.use = 'reaction-2';
+      d.mechanics.reactions[0]!.chargeCost = 1;
+    });
+    bad((d) => (d.mechanics.reactions[2]!.effect = { kind: 'attackResponse' }));
+    bad((d) => {
+      const effect = d.mechanics.reactions[2]!.effect as { save: { dc: number } };
+      effect.save.dc = 0;
+    });
+    bad((d) => (d.mechanics.reactions[3]!.effect = { kind: 'applyEffect' }));
+    bad((d) => {
+      d.mechanics.reactions[2]!.effect = {
+        ...d.mechanics.reactions[2]!.effect,
+        modifiers: [{ target: 'spellAttack', mode: 'add', value: 1 }],
+      };
+    });
+    bad((d) => {
+      d.mechanics.reactions[3]!.effect = { kind: 'applyEffect', conditions: ['invisible'], duration: { type: 'rounds', rounds: 0 } };
+    });
+    bad((d) => (d.mechanics.reactions = []));
+    expect(room.customItems).toHaveLength(0);
   });
 
   it('битые активные действия, заряды и использования отклоняются', () => {

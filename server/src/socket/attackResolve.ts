@@ -560,7 +560,7 @@ export function applyWeaponAttackDamage(
   };
 
   let hitSuccess = plan.hitSuccess;
-  if (hitSuccess !== false && plan.hitRoll && target) {
+  if (hitSuccess !== false && plan.hitRoll && target && !mods.skipHitRecheck) {
     const ac = manager.acForToken(room, target, attackCtx) + (mods.extraAc ?? 0);
     if (ac > 0) hitSuccess = resolveAttack(plan.hitRoll.total + plan.penalty, crit, false, ac);
   }

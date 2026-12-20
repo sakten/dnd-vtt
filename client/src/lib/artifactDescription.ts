@@ -1,6 +1,15 @@
-import type { ItemActiveActionDef, ItemDef, ItemModifierDef, ItemSlot } from 'shared/domain';
+import type {
+  ConditionKey,
+  EffectDuration,
+  ItemActiveActionDef,
+  ItemDef,
+  ItemHookReactionDef,
+  ItemModifierDef,
+  ItemSlot,
+} from 'shared/domain';
+import { isHookItemReaction } from 'shared/domain';
 import { getLocale, t, type MessageKey } from '../i18n';
-import { abilityName, damageLabel, skillName } from '../i18n/domain';
+import { abilityName, conditionLabel, damageLabel, effectDurationText, skillName } from '../i18n/domain';
 import { spellDisplayName } from '../i18n/names';
 import { splitTypedDamageValue } from './artifactConstructor';
 
@@ -271,7 +280,102 @@ function activeActionLines(action: ItemActiveActionDef, source: ArtifactDescript
   return lines;
 }
 
-/** Части авто-блока описания кастомного предмета: шапка, модификаторы и активные действия. */
+function reactionStatusParts(status: {
+  conditions?: ConditionKey[];
+  modifiers?: ItemModifierDef[];
+  duration?: EffectDuration;
+}): string[] {
+  const parts: string[] = [];
+  for (const condition of status.conditions ?? []) {
+    parts.push(
+      t('ui.artifact.desc.reactionCondition', {
+        condition: conditionLabel(condition),
+      })
+    );
+  }
+  for (const mod of status.modifiers ?? []) parts.push(artifactModifierLine(mod));
+  if (status.duration && ((status.conditions?.length ?? 0) > 0 || (status.modifiers?.length ?? 0) > 0)) {
+    parts.push(
+      t('ui.artifact.desc.reactionDuration', {
+        duration: effectDurationText(status.duration).replace(/\.$/, ''),
+      })
+    );
+  }
+  return parts;
+}
+
+function reactionEffectText(reaction: ItemHookReactionDef): string {
+  const effect = reaction.effect;
+  switch (effect.kind) {
+    case 'acBonus':
+      return t('ui.artifact.desc.reactionEffect.acBonus', { amount: effect.amount });
+    case 'reduceDamage':
+      if (effect.halve) return t('ui.artifact.desc.reactionEffect.reduceHalf');
+      return t('ui.artifact.desc.reactionEffect.reduceFormula', {
+        value: rawValueText(effect.value),
+      });
+    case 'takeHit':
+      return t('ui.artifact.desc.reactionEffect.takeHit');
+    case 'counterAttack':
+      return t('ui.artifact.desc.reactionEffect.counterAttack');
+    case 'attackResponse': {
+      const parts: string[] = [];
+      if (effect.damage) {
+        parts.push(
+          t('ui.artifact.desc.reactionDamage', {
+            dice: localizeDice(effect.damage.dice),
+            type: damageLabel(effect.damage.damageType).toLowerCase(),
+          })
+        );
+      }
+      parts.push(...reactionStatusParts(effect));
+      if (effect.save) {
+        parts.push(
+          t('ui.artifact.desc.reactionSave', {
+            ability: t(`ui.potion.desc.ability.${effect.save.ability}` as MessageKey),
+            dc: effect.save.dc,
+            half: effect.save.halfDamage === true ? t('ui.potion.desc.halfOnSave') : '',
+          })
+        );
+      }
+      return t('ui.artifact.desc.reactionEffect.attackResponse', { parts: parts.join(', ') });
+    }
+    case 'applyEffect': {
+      const parts = reactionStatusParts(effect);
+      return t(
+        reaction.hook.kind === 'hitByAttack'
+          ? 'ui.artifact.desc.reactionEffect.applySelf'
+          : 'ui.artifact.desc.reactionEffect.applyAlly',
+        { parts: parts.join(', ') }
+      );
+    }
+  }
+}
+
+function reactionCostText(reaction: ItemHookReactionDef, source: ArtifactDescriptionSource): string | undefined {
+  if (reaction.use) {
+    const useSlot = source.uses?.find((use) => use.id === reaction.use);
+    if (!useSlot) return undefined;
+    const max = Math.max(1, Math.round(useSlot.max ?? 1));
+    return `${max} ${t(`ui.potion.desc.use.${countForm(max)}` as MessageKey)} (${restLabel(useSlot.reset)})`;
+  }
+  const charges = Math.max(0, Math.round(reaction.chargeCost ?? 0));
+  if (charges <= 0) return undefined;
+  return `${charges} ${t(`ui.artifact.desc.charge.${countForm(charges)}` as MessageKey)}`;
+}
+
+function reactionLine(reaction: ItemHookReactionDef, source: ArtifactDescriptionSource): string {
+  const trigger =
+    reaction.hook.kind === 'allyHitByAttack'
+      ? t('ui.artifact.desc.reactionHook.allyHitByAttack', { radius: Math.round(reaction.hook.radiusFeet) })
+      : t('ui.artifact.desc.reactionHook.hitByAttack');
+  const effect = reactionEffectText(reaction);
+  const costText = reactionCostText(reaction, source);
+  const cost = costText ? t('ui.artifact.desc.reactionCost', { cost: costText }) : '';
+  return t('ui.artifact.desc.reaction', { name: reaction.name, trigger, effect, cost });
+}
+
+/** Части авто-блока описания кастомного предмета: шапка, модификаторы, действия и реакции. */
 export function artifactGeneratedParts(
   item: ArtifactDescriptionSource,
   opts: { includeName?: boolean } = {}
@@ -291,6 +395,9 @@ export function artifactGeneratedParts(
     for (const mod of effect.modifiers ?? []) body.push(artifactModifierLine(mod));
   }
   for (const action of item.activeActions ?? []) body.push(...activeActionLines(action, item));
+  for (const reaction of item.mechanics?.reactions ?? []) {
+    if (isHookItemReaction(reaction)) body.push(reactionLine(reaction, item));
+  }
   return { header, body };
 }
 

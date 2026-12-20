@@ -2,10 +2,15 @@ import type {
   AbilityKey,
   ActionTargeting,
   AreaSpec,
+  ConditionKey,
   ItemActiveActionDef,
   ItemActionAutomationDef,
   ItemDef,
+  ItemHookReactionDef,
+  ItemModifierDef,
   ItemRarity,
+  ItemReactionEffect,
+  ItemReactionHook,
   ItemSlot,
   ItemUseSlotDef,
   Modifier,
@@ -13,8 +18,10 @@ import type {
   ModifierMode,
   ModifierTarget,
 } from 'shared/domain';
+import { isHookItemReaction } from 'shared/domain';
 import { ABILITIES, DAMAGE_TYPES, SKILLS, parseDiceExpression } from 'shared';
-import { customItemKey } from 'shared/rules';
+import { CONDITION_KEYS, customItemKey } from 'shared/rules';
+import { EFFECT_DURATION_KEYS, effectDurationByKey, effectDurationKey } from './effectDurations';
 
 export const ARTIFACT_SLOTS: ItemSlot[] = [
   'head',
@@ -115,6 +122,47 @@ export const ARTIFACT_RESETS = ['short', 'long'] as const;
 export const ARTIFACT_AREA_SHAPES = ['sphere', 'cone', 'line'] as const;
 export const ARTIFACT_TARGET_MODES = ['creature', 'area'] as const;
 export const MAX_ARTIFACT_ACTIONS = 6;
+export const MAX_ARTIFACT_REACTIONS = 6;
+export const MAX_ARTIFACT_USES = 8;
+
+export const ARTIFACT_CONDITIONS: ConditionKey[] = CONDITION_KEYS.filter(
+  (key) => key !== 'dead' && key !== 'custom' && key !== 'surrounded'
+);
+
+export const ARTIFACT_REACTION_HOOKS = ['hitByAttack', 'allyHitByAttack'] as const;
+export const ARTIFACT_REACTION_EFFECTS = [
+  'acBonus',
+  'reduceDamage',
+  'takeHit',
+  'attackResponse',
+  'applyEffect',
+  'counterAttack',
+] as const;
+export const ARTIFACT_REACTION_EFFECTS_BY_HOOK: Record<
+  ArtifactReactionHookKind,
+  ArtifactReactionEffectKind[]
+> = {
+  hitByAttack: ['acBonus', 'reduceDamage', 'attackResponse', 'applyEffect', 'counterAttack'],
+  allyHitByAttack: ['acBonus', 'reduceDamage', 'takeHit', 'attackResponse', 'applyEffect', 'counterAttack'],
+};
+export const ARTIFACT_REACTION_MODIFIER_TARGETS: ModifierTarget[] = [
+  'attack',
+  'ac',
+  'save',
+  'check',
+  'speed',
+  'initiative',
+  'maxHp',
+  'spellDc',
+  'extraActions',
+  'extraBonusActions',
+  'reach',
+];
+
+export function reactionModifierModes(target: ModifierTarget): ModifierMode[] {
+  if (target === 'attack' || target === 'save' || target === 'check') return ['add', 'advantage', 'disadvantage'];
+  return ['add', 'multiply', 'set'];
+}
 
 export type ArtifactActionCost = (typeof ARTIFACT_ACTION_COSTS)[number];
 export type ArtifactActionKind = (typeof ARTIFACT_ACTION_KINDS)[number];
@@ -122,6 +170,40 @@ export type ArtifactUseMode = (typeof ARTIFACT_ACTION_USAGES)[number];
 export type ArtifactReset = (typeof ARTIFACT_RESETS)[number];
 export type ArtifactAreaShape = (typeof ARTIFACT_AREA_SHAPES)[number];
 export type ArtifactTargetMode = (typeof ARTIFACT_TARGET_MODES)[number];
+export type ArtifactReactionHookKind = (typeof ARTIFACT_REACTION_HOOKS)[number];
+export type ArtifactReactionEffectKind = (typeof ARTIFACT_REACTION_EFFECTS)[number];
+
+export interface ArtifactReactionModifierDraft {
+  target: ModifierTarget;
+  mode: ModifierMode;
+  value: string;
+}
+
+export interface ArtifactReactionDraft {
+  id: string;
+  name: string;
+  hook: ArtifactReactionHookKind;
+  /** Радиус для хука allyHitByAttack, футы. */
+  radiusFeet: number;
+  effectKind: ArtifactReactionEffectKind;
+  usage: ArtifactUseMode;
+  chargeCost: number;
+  useMax: number;
+  useReset: ArtifactReset;
+  acBonus: number;
+  reduceMode: 'formula' | 'half';
+  reduceValue: string;
+  hasDamage: boolean;
+  damageDice: string;
+  damageType: string;
+  saveEnabled: boolean;
+  saveAbility: AbilityKey;
+  saveDc: string;
+  saveHalf: boolean;
+  conditions: ConditionKey[];
+  modifiers: ArtifactReactionModifierDraft[];
+  durationKey: string;
+}
 
 export interface ArtifactActionDraft {
   /** Стабильный id действия (`action-1`, …): также id использования в `ItemDef.uses`. */
@@ -157,6 +239,7 @@ export interface ArtifactDraft {
   chargesReset: ArtifactReset;
   modifiers: ArtifactModifierDraft[];
   actions: ArtifactActionDraft[];
+  reactions: ArtifactReactionDraft[];
 }
 
 export function blankArtifactModifier(): ArtifactModifierDraft {
@@ -206,6 +289,44 @@ export function nextArtifactActionId(actions: readonly Pick<ArtifactActionDraft,
   }
 }
 
+export function blankArtifactReaction(id: string): ArtifactReactionDraft {
+  return {
+    id,
+    name: '',
+    hook: 'hitByAttack',
+    radiusFeet: 5,
+    effectKind: 'acBonus',
+    usage: 'none',
+    chargeCost: 1,
+    useMax: 1,
+    useReset: 'long',
+    acBonus: 5,
+    reduceMode: 'formula',
+    reduceValue: '1d10',
+    hasDamage: false,
+    damageDice: '1d6',
+    damageType: 'fire',
+    saveEnabled: false,
+    saveAbility: 'dex',
+    saveDc: '13',
+    saveHalf: true,
+    conditions: [],
+    modifiers: [],
+    durationKey: 'round1',
+  };
+}
+
+export function nextArtifactReactionId(
+  reactions: readonly Pick<ArtifactReactionDraft, 'id'>[],
+  reserved: readonly string[] = []
+): string {
+  const ids = new Set([...reactions.map((reaction) => reaction.id), ...reserved]);
+  for (let n = 1; ; n += 1) {
+    const id = `reaction-${n}`;
+    if (!ids.has(id)) return id;
+  }
+}
+
 export function blankArtifactDraft(): ArtifactDraft {
   return {
     name: '',
@@ -216,6 +337,7 @@ export function blankArtifactDraft(): ArtifactDraft {
     chargesReset: 'long',
     modifiers: [],
     actions: [],
+    reactions: [],
   };
 }
 
@@ -334,21 +456,120 @@ function actionDraftToItem(action: ArtifactActionDraft): ItemActiveActionDef {
   return out;
 }
 
-/** Draft конструктора → канонический кастомный предмет (`CUSTOM:`, модификаторы и активные действия). */
+function reactionModifierToItem(mod: ArtifactReactionModifierDraft): ItemModifierDef {
+  const out: ItemModifierDef = { target: mod.target, mode: mod.mode };
+  if (hasValue(mod.mode)) {
+    const raw = mod.value.trim().replace(/^\+/, '');
+    if (raw) out.value = parseValue(raw);
+  }
+  return out;
+}
+
+function reactionModifierToDraft(mod: ItemModifierDef): ArtifactReactionModifierDraft {
+  const target = ARTIFACT_REACTION_MODIFIER_TARGETS.includes(mod.target) ? mod.target : 'ac';
+  return {
+    target,
+    mode: mod.mode,
+    value: mod.value === undefined ? '' : String(mod.value),
+  };
+}
+
+function reactionStatusFromDraft(reaction: ArtifactReactionDraft): {
+  conditions?: ConditionKey[];
+  modifiers?: ItemModifierDef[];
+  duration?: ReturnType<typeof effectDurationByKey>;
+} {
+  const conditions = reaction.conditions.length ? [...reaction.conditions] : undefined;
+  const modifiers = reaction.modifiers.length ? reaction.modifiers.map(reactionModifierToItem) : undefined;
+  return {
+    ...(conditions ? { conditions } : {}),
+    ...(modifiers ? { modifiers } : {}),
+    ...(conditions || modifiers ? { duration: effectDurationByKey(reaction.durationKey) } : {}),
+  };
+}
+
+function reactionEffectFromDraft(reaction: ArtifactReactionDraft): ItemReactionEffect {
+  switch (reaction.effectKind) {
+    case 'acBonus':
+      return { kind: 'acBonus', amount: Math.max(1, Math.round(reaction.acBonus)) };
+    case 'reduceDamage':
+      if (reaction.reduceMode === 'half') return { kind: 'reduceDamage', halve: true };
+      return { kind: 'reduceDamage', value: parseValue(reaction.reduceValue.trim()) };
+    case 'takeHit':
+      return { kind: 'takeHit' };
+    case 'counterAttack':
+      return { kind: 'counterAttack' };
+    case 'attackResponse': {
+      const status = reactionStatusFromDraft(reaction);
+      const dc = reaction.saveDc.trim() ? Math.round(Number(reaction.saveDc.trim())) : 10;
+      return {
+        kind: 'attackResponse',
+        ...(reaction.hasDamage
+          ? { damage: { dice: reaction.damageDice.trim(), damageType: reaction.damageType } }
+          : {}),
+        ...(reaction.saveEnabled
+          ? { save: { ability: reaction.saveAbility, dc, ...(reaction.saveHalf ? { halfDamage: true } : {}) } }
+          : {}),
+        ...status,
+      };
+    }
+    case 'applyEffect': {
+      const status = reactionStatusFromDraft(reaction);
+      return {
+        kind: 'applyEffect',
+        ...status,
+        duration: effectDurationByKey(reaction.durationKey),
+      };
+    }
+  }
+}
+
+function reactionDraftToItem(reaction: ArtifactReactionDraft): ItemHookReactionDef {
+  const hook: ItemReactionHook =
+    reaction.hook === 'allyHitByAttack'
+      ? { kind: 'allyHitByAttack', radiusFeet: Math.max(1, Math.round(reaction.radiusFeet)) }
+      : { kind: 'hitByAttack' };
+  const out: ItemHookReactionDef = {
+    id: reaction.id,
+    name: reaction.name.trim(),
+    hook,
+    effect: reactionEffectFromDraft(reaction),
+  };
+  if (reaction.usage === 'charges') out.chargeCost = Math.max(1, Math.round(reaction.chargeCost));
+  else if (reaction.usage === 'use') out.use = reaction.id;
+  return out;
+}
+
+/** Draft конструктора → канонический кастомный предмет (`CUSTOM:`): модификаторы, действия, реакции. */
 export function draftToItem(draft: ArtifactDraft): ItemDef {
   const name = draft.name.trim();
   const key = draft.key?.trim() ? draft.key.trim() : customItemKey(name);
   const modifiers = draft.modifiers.map(draftToModifier);
-  const uses: ItemUseSlotDef[] = draft.actions
-    .filter((action) => action.usage === 'use')
-    .map((action) => ({
-      id: action.id,
-      name: action.name.trim(),
-      max: Math.max(1, Math.round(action.useMax)),
-      reset: action.useReset,
-    }));
+  const uses: ItemUseSlotDef[] = [
+    ...draft.actions
+      .filter((action) => action.usage === 'use')
+      .map((action) => ({
+        id: action.id,
+        name: action.name.trim(),
+        max: Math.max(1, Math.round(action.useMax)),
+        reset: action.useReset,
+      })),
+    ...draft.reactions
+      .filter((reaction) => reaction.usage === 'use')
+      .map((reaction) => ({
+        id: reaction.id,
+        name: reaction.name.trim(),
+        max: Math.max(1, Math.round(reaction.useMax)),
+        reset: reaction.useReset,
+      })),
+  ];
   const activeActions = draft.actions.map(actionDraftToItem);
+  const reactions = draft.reactions.map(reactionDraftToItem);
   const charges = draft.charges > 0 ? Math.round(draft.charges) : undefined;
+  const mechanics: ItemDef['mechanics'] = {
+    ...(modifiers.length ? { effects: [{ modifiers }] } : {}),
+    ...(reactions.length ? { reactions } : {}),
+  };
   return {
     key,
     name,
@@ -359,7 +580,7 @@ export function draftToItem(draft: ArtifactDraft): ItemDef {
     ...(charges !== undefined ? { charges, chargesReset: draft.chargesReset } : {}),
     ...(uses.length ? { uses } : {}),
     ...(activeActions.length ? { activeActions } : {}),
-    mechanics: modifiers.length ? { effects: [{ modifiers }] } : {},
+    mechanics,
   };
 }
 
@@ -393,6 +614,52 @@ function actionToDraft(action: ItemActiveActionDef, uses: Map<string, ItemUseSlo
   };
 }
 
+function reactionToDraft(
+  reaction: ItemHookReactionDef,
+  uses: Map<string, ItemUseSlotDef>
+): ArtifactReactionDraft {
+  const base = blankArtifactReaction(reaction.id);
+  const effect = reaction.effect;
+  const use = reaction.use ? uses.get(reaction.use) : undefined;
+  const out: ArtifactReactionDraft = {
+    ...base,
+    name: reaction.name,
+    hook: reaction.hook.kind,
+    radiusFeet: reaction.hook.kind === 'allyHitByAttack' ? reaction.hook.radiusFeet : base.radiusFeet,
+    effectKind: effect.kind,
+    usage: reaction.use ? 'use' : (reaction.chargeCost ?? 0) > 0 ? 'charges' : 'none',
+    chargeCost: reaction.chargeCost && reaction.chargeCost > 0 ? reaction.chargeCost : 1,
+    useMax: use?.max ?? 1,
+    useReset: use?.reset ?? 'long',
+  };
+  if (effect.kind === 'acBonus') out.acBonus = effect.amount;
+  else if (effect.kind === 'reduceDamage') {
+    if (effect.halve) out.reduceMode = 'half';
+    else {
+      out.reduceMode = 'formula';
+      out.reduceValue = effect.value === undefined ? '' : String(effect.value);
+    }
+  } else if (effect.kind === 'attackResponse' || effect.kind === 'applyEffect') {
+    out.conditions = [...(effect.conditions ?? [])];
+    out.modifiers = (effect.modifiers ?? []).map(reactionModifierToDraft);
+    out.durationKey = effectDurationKey(effect.duration);
+    if (effect.kind === 'attackResponse') {
+      out.hasDamage = !!effect.damage;
+      if (effect.damage) {
+        out.damageDice = effect.damage.dice;
+        out.damageType = effect.damage.damageType;
+      }
+      out.saveEnabled = !!effect.save;
+      if (effect.save) {
+        out.saveAbility = effect.save.ability;
+        out.saveDc = String(effect.save.dc);
+        out.saveHalf = effect.save.halfDamage === true;
+      }
+    }
+  }
+  return out;
+}
+
 /** Канонический кастомный предмет → Draft конструктора (для редактирования). */
 export function itemToDraft(item: ItemDef): ArtifactDraft {
   const modifiers: ArtifactModifierDraft[] = [];
@@ -410,10 +677,13 @@ export function itemToDraft(item: ItemDef): ArtifactDraft {
     chargesReset: item.chargesReset ?? 'long',
     modifiers,
     actions: (item.activeActions ?? []).map((action) => actionToDraft(action, uses)),
+    reactions: (item.mechanics.reactions ?? [])
+      .filter(isHookItemReaction)
+      .map((reaction) => reactionToDraft(reaction, uses)),
   };
 }
 
-export type ArtifactValidationError = 'name' | 'empty' | 'modifier' | 'action';
+export type ArtifactValidationError = 'name' | 'empty' | 'modifier' | 'action' | 'reaction';
 
 function isIntInRange(raw: string, min: number, max: number): boolean {
   const text = raw.trim();
@@ -464,9 +734,91 @@ function validateActionDraft(draft: ArtifactDraft, action: ArtifactActionDraft):
   return ARTIFACT_DAMAGE_TYPES.includes(action.damageType);
 }
 
+function validateReactionModifierDraft(mod: ArtifactReactionModifierDraft): boolean {
+  if (!ARTIFACT_REACTION_MODIFIER_TARGETS.includes(mod.target)) return false;
+  if (!reactionModifierModes(mod.target).includes(mod.mode)) return false;
+  if (!hasValue(mod.mode)) return true;
+  const raw = mod.value.trim();
+  if (!raw) return false;
+  if (/^[+-]?\d+$/.test(raw)) return true;
+  try {
+    parseDiceExpression(raw);
+    return true;
+  } catch {
+    return false;
+  }
+}
+
+function validateReactionStatusDraft(reaction: ArtifactReactionDraft): boolean {
+  if (reaction.conditions.some((condition) => !ARTIFACT_CONDITIONS.includes(condition))) return false;
+  if (reaction.modifiers.length > 6) return false;
+  if (reaction.modifiers.some((mod) => !validateReactionModifierDraft(mod))) return false;
+  return EFFECT_DURATION_KEYS.includes(reaction.durationKey);
+}
+
+function validateReactionDraft(draft: ArtifactDraft, reaction: ArtifactReactionDraft): boolean {
+  if (!/^[a-z0-9_-]{1,30}$/i.test(reaction.id)) return false;
+  if (!reaction.name.trim() || reaction.name.trim().length > 40) return false;
+  if (!ARTIFACT_REACTION_HOOKS.includes(reaction.hook)) return false;
+  if (reaction.hook === 'allyHitByAttack' && !isIntBetween(reaction.radiusFeet, 5, 300)) return false;
+  if (!ARTIFACT_REACTION_EFFECTS_BY_HOOK[reaction.hook].includes(reaction.effectKind)) return false;
+  if (!ARTIFACT_ACTION_USAGES.includes(reaction.usage)) return false;
+  if (reaction.usage === 'charges') {
+    if (!isIntBetween(draft.charges, 1, 20)) return false;
+    if (!isIntBetween(reaction.chargeCost, 1, draft.charges)) return false;
+  }
+  if (reaction.usage === 'use') {
+    if (!isIntBetween(reaction.useMax, 1, 20)) return false;
+    if (!ARTIFACT_RESETS.includes(reaction.useReset)) return false;
+  }
+  if (!validateReactionStatusDraft(reaction)) return false;
+  switch (reaction.effectKind) {
+    case 'acBonus':
+      return isIntBetween(reaction.acBonus, 1, 30);
+    case 'reduceDamage':
+      if (reaction.reduceMode === 'half') return true;
+      if (reaction.reduceMode !== 'formula') return false;
+      if (!reaction.reduceValue.trim()) return false;
+      if (/^[+-]?\d+$/.test(reaction.reduceValue.trim())) return true;
+      try {
+        parseDiceExpression(reaction.reduceValue.trim());
+        return true;
+      } catch {
+        return false;
+      }
+    case 'takeHit':
+    case 'counterAttack':
+      return true;
+    case 'attackResponse': {
+      if (!reaction.hasDamage && reaction.conditions.length === 0 && reaction.modifiers.length === 0) {
+        return false;
+      }
+      if (reaction.hasDamage) {
+        const formula = reaction.damageDice.trim();
+        if (!formula) return false;
+        try {
+          parseDiceExpression(formula);
+        } catch {
+          return false;
+        }
+        if (!ARTIFACT_DAMAGE_TYPES.includes(reaction.damageType)) return false;
+      }
+      if (reaction.saveEnabled) {
+        if (!ARTIFACT_ABILITIES.includes(reaction.saveAbility)) return false;
+        if (!isIntInRange(reaction.saveDc, 1, 30)) return false;
+      }
+      return true;
+    }
+    case 'applyEffect':
+      return reaction.conditions.length > 0 || reaction.modifiers.length > 0;
+  }
+}
+
 export function validateArtifactDraft(draft: ArtifactDraft): ArtifactValidationError | null {
   if (!draft.name.trim()) return 'name';
-  if (draft.modifiers.length === 0 && draft.actions.length === 0) return 'empty';
+  if (draft.modifiers.length === 0 && draft.actions.length === 0 && draft.reactions.length === 0) {
+    return 'empty';
+  }
   if (draft.modifiers.length > 8) return 'modifier';
   for (const mod of draft.modifiers) {
     if (!ARTIFACT_MODIFIER_TARGETS.includes(mod.target)) return 'modifier';
@@ -504,5 +856,15 @@ export function validateArtifactDraft(draft: ArtifactDraft): ArtifactValidationE
     ids.add(action.id);
     if (!validateActionDraft(draft, action)) return 'action';
   }
+  if (draft.reactions.length > MAX_ARTIFACT_REACTIONS) return 'reaction';
+  for (const reaction of draft.reactions) {
+    if (ids.has(reaction.id)) return 'reaction';
+    ids.add(reaction.id);
+    if (!validateReactionDraft(draft, reaction)) return 'reaction';
+  }
+  const usesCount =
+    draft.actions.filter((action) => action.usage === 'use').length +
+    draft.reactions.filter((reaction) => reaction.usage === 'use').length;
+  if (usesCount > MAX_ARTIFACT_USES) return 'reaction';
   return null;
 }

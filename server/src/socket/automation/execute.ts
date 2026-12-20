@@ -468,31 +468,35 @@ function runWeaponAttacks(run: AutomationRun, stats: SpellStats): boolean {
 
     /** Урон и эффекты луча; выполняется после окон и возможного Empowered Spell. */
     const applyRayHit = (mods: WeaponDamageMods, done: (primaryDamage?: number) => void) => {
+      // Реакция предмета «принять удар на себя»: урон/эффекты идут носителю-защитнику.
+      const taken = mods.takeHit ? ctx.manager.findToken(room, mods.takeHit.mapId, mods.takeHit.tokenId) : undefined;
+      const hitTarget = taken ?? target;
+      const hitMapId = taken && mods.takeHit ? mods.takeHit.mapId : mapId;
       // Mirror Image: попадание может принять образ вместо цели.
-      if (misdirectCheck(ctx, room, mapId, target, caster)) return done();
+      if (misdirectCheck(ctx, room, hitMapId, hitTarget, caster)) return done();
       // Событие hitByAttack: ответные эффекты цели (Магия проклятия) — до урона.
-      fireHitByAttack(ctx, room, mapId, caster, target, (input) => applyDamage(ctx, input));
+      fireHitByAttack(ctx, room, hitMapId, caster, hitTarget, (input) => applyDamage(ctx, input));
       const damageParts = expression
         ? combineRollParts([
             damageRollParts(
               caster.effects,
-              { rangeType, attackType: rangeType, damageType, targetId: target.id, weapon: false },
+              { rangeType, attackType: rangeType, damageType, targetId: hitTarget.id, weapon: false },
               abilities
             ),
             // Доп. урон по цели от атак кастера (Spirit Shroud: цель под аурой).
-            takenDamageParts(target.effects, caster.id),
+            takenDamageParts(hitTarget.effects, caster.id),
           ])
         : undefined;
       const finishHit = (finalRoll: DiceRollResult | undefined) => {
         const applied = finalRoll
-          ? applyResult(run, target, finalRoll, { subject: label, crit: hit.crit, mods })
+          ? applyResult(run, hitTarget, finalRoll, { subject: label, crit: hit.crit, mods })
           : undefined;
         // Отражение атак: удар полностью погашен — окно перенаправления.
         if (finalRoll && mods.redirect && finalRoll.total <= (mods.flatReduction ?? 0)) {
           openRedirectWindow(
             ctx,
             room,
-            mapId,
+            hitMapId,
             { attacker: caster, attack: { rangeType, damageType } },
             mods.redirect,
             { onDone: done }
@@ -500,7 +504,7 @@ function runWeaponAttacks(run: AutomationRun, stats: SpellStats): boolean {
           return;
         }
         if (applied?.applied) {
-          offerDamageReactions(ctx, room, mapId, target, caster, { amount: applied.amount, damageType });
+          offerDamageReactions(ctx, room, hitMapId, hitTarget, caster, { amount: applied.amount, damageType });
         }
         if (def.save && def.effects?.length) {
           const save = rollTargetSaveFor(
@@ -508,16 +512,16 @@ function runWeaponAttacks(run: AutomationRun, stats: SpellStats): boolean {
             room,
             def,
             author,
-            target,
+            hitTarget,
             stats,
             def.save.ability,
             undefined,
-            run.heightened === true && target.id === targets[0]?.id
+            run.heightened === true && hitTarget.id === targets[0]?.id
           );
           if (save.success) return done();
         }
-        applyTargetEffects(run, target, stats);
-        if (def.force) applyForcedMovement(ctx, room, mapId, caster, target, def.force);
+        applyTargetEffects(run, hitTarget, stats);
+        if (def.force) applyForcedMovement(ctx, room, hitMapId, caster, hitTarget, def.force);
 
         // Chromatic Orb: совпадение граней d8 на всех кубах заклинания (включая апкаст).
         if (finalRoll && leap && leap.used < leap.budget && duplicateSpellDice(finalRoll, expression, leap.diceSides)) {
