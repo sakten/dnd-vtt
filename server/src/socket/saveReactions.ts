@@ -1,0 +1,412 @@
+import {
+  type AbilityKey,
+  type ItemDef,
+  type ItemHookReactionDef,
+  type ReactionOption,
+  type ReactionTriggerKind,
+  type Token,
+  isHookItemReaction,
+} from 'shared/domain';
+import { findItemDef, hostileTokens, isIncapacitated, sideMatches } from 'shared/rules';
+import { rollDice, type DiceRollResult } from 'shared';
+import type { Room } from '../roomTypes';
+import { sheetOfToken, withinFeet } from '../rooms';
+import { audienceOf, reactionSlotFree, type ReactionChoice } from '../room/reactionRules';
+import type { ConnCtx } from './context';
+import { openReactionWindow, type ReactionOfferInput } from './reactions/queue';
+import { bonusDieOptions, spendBonusDie } from './bonusDice';
+import { hookReactionMatchesFor, hookReactionOption, parseHookReactionOptionId, reactionResourceInfo } from './itemHookReactions';
+import { prepareSaveRoll, type SaveRollOptions } from '../room/effects';
+import { itemSaveSuccessOptions, spendItemSaveSuccess } from './itemReactions';
+import { pushRollMessage, pushSaveMessage } from './messages';
+
+export type SaveHookKind = 'saveFailed' | 'allySaveFailed' | 'enemySavePassed';
+
+export interface SaveRequest {
+  target: Token;
+  ability: AbilityKey;
+  dc: number;
+  opts?: SaveRollOptions;
+  /** Автор/подпись для сообщений о перебросе (если есть). */
+  author?: string;
+  subject?: string;
+  /** Будет ли провал спасброска наносить урон (для «принять урон на себя»). */
+  damageExpected?: boolean;
+}
+
+export interface SaveState {
+  target: Token;
+  ability: AbilityKey;
+  dc: number;
+  roll: DiceRollResult;
+  autoFail: boolean;
+  /** Суммарный бонус/штраф других реакций к итогу броска. */
+  delta: number;
+  forced?: 'success' | 'failure';
+  success: boolean;
+  /** Хук 11 «принять урон на себя»: кому идёт урон проваленного спаса. */
+  damageBearer?: { token: Token; mapId: string };
+  /** Формула броска для чистого переброса (с теми же модификаторами). */
+  expression: string;
+  author?: string;
+  subject?: string;
+  damageExpected?: boolean;
+}
+
+export function recomputeSaveSuccess(state: SaveState): void {
+  if (state.forced) state.success = state.forced === 'success';
+  else state.success = !state.autoFail && state.roll.total + state.delta >= state.dc;
+  if (state.success) state.damageBearer = undefined;
+}
+
+export function rollSaveState(room: Room, req: SaveRequest): SaveState {
+  const prepared = prepareSaveRoll(room, req.target, req.ability, req.opts);
+  const roll = rollDice(prepared.expression);
+  const state: SaveState = {
+    target: req.target,
+    ability: req.ability,
+    dc: req.dc,
+    roll,
+    autoFail: prepared.autoFail,
+    delta: 0,
+    success: false,
+    expression: prepared.expression,
+    ...(req.author ? { author: req.author } : {}),
+    ...(req.subject ? { subject: req.subject } : {}),
+    ...(req.damageExpected !== undefined ? { damageExpected: req.damageExpected } : {}),
+  };
+  recomputeSaveSuccess(state);
+  return state;
+}
+
+function saveOptionId(baseId: string, index: number, total: number): string {
+  return total === 1 ? baseId : `${baseId}@save:${index}`;
+}
+
+function effectValue(ctx: ConnCtx, room: Room, reactor: Token, reactionName: string, value: number | string, sign: 1 | -1): number {
+  if (typeof value === 'number') return Math.max(1, Math.round(value));
+  const roll = rollDice(value);
+  const amount = Math.max(1, roll.total);
+  pushRollMessage(ctx, room, {
+    author: reactor.name,
+    roll,
+    kind: 'plain',
+    params: { subject: `${reactionName} (${sign > 0 ? '+' : '−'}${amount} к спасброску)` },
+  });
+  return amount;
+}
+
+function logSaveReaction(ctx: ConnCtx, room: Room, reactor: Token, def: ItemDef, reaction: ItemHookReactionDef): void {
+  ctx.systemMessage(room, {
+    code: 'reactions.itemReaction',
+    params: { name: reactor.name, reaction: reaction.name, item: def.name },
+  });
+}
+
+function applySaveHookReaction(
+  ctx: ConnCtx,
+  room: Room,
+  choice: ReactionChoice,
+  state: SaveState,
+  baseOptionId: string,
+  expectedHook: SaveHookKind
+): boolean {
+  const parsed = parseHookReactionOptionId(baseOptionId);
+  if (!parsed) return false;
+  const reactor = ctx.manager.findToken(room, choice.mapId, choice.tokenId);
+  if (!reactor) return false;
+  const { controllerId: cid, sheet } = sheetOfToken(room, reactor);
+  if (!cid || !sheet) return false;
+  const item = sheet.inventory?.find((entry) => entry.id === parsed.itemId && entry.equipped);
+  const def = item ? findItemDef(item.key, room.customItems) : undefined;
+  const reaction = def?.mechanics.reactions?.find(
+    (entry) => isHookItemReaction(entry) && entry.id === parsed.reactionId
+  );
+  if (!item || !def || !reaction || !isHookItemReaction(reaction)) return false;
+  const hook = reaction.hook;
+  if (hook.kind !== expectedHook) return false;
+  if (hook.kind === 'saveFailed') {
+    if (state.success || reactor.id !== state.target.id) return false;
+  } else if (hook.kind === 'allySaveFailed') {
+    if (state.success) return false;
+    if (reactor.id === state.target.id) return false;
+    if (!sideMatches(reactor, state.target, 'ally')) return false;
+    if (!withinFeet(room, reactor, state.target, hook.radiusFeet)) return false;
+  } else if (hook.kind === 'enemySavePassed') {
+    if (!state.success) return false;
+    if (reactor.id === state.target.id) return false;
+    if (!hostileTokens(reactor, state.target)) return false;
+    if (!withinFeet(room, reactor, state.target, hook.radiusFeet)) return false;
+  }
+  if (
+    (hook.kind === 'saveFailed' || hook.kind === 'allySaveFailed' || hook.kind === 'enemySavePassed') &&
+    hook.ability &&
+    hook.ability !== state.ability
+  ) {
+    return false;
+  }
+  const effect = reaction.effect;
+  const allowed =
+    hook.kind === 'saveFailed'
+      ? ['rerollSave', 'saveBonus', 'saveSuccess']
+      : hook.kind === 'allySaveFailed'
+        ? ['rerollSave', 'saveBonus', 'saveSuccess', 'takeDamage']
+        : ['rerollSave', 'savePenalty', 'saveFailure'];
+  if (!allowed.includes(effect.kind)) return false;
+  if (effect.kind === 'takeDamage' && state.damageBearer) return false;
+  if (!reactionSlotFree(ctx.manager, room, choice.mapId, reactor)) return false;
+  const info = reactionResourceInfo(room, cid, item.id, reaction);
+  if (!info.affordable) return false;
+  if (!ctx.manager.spendSlot(room, choice.mapId, reactor, 'reaction')) return false;
+  if (info.resource) {
+    ctx.manager.spendResource(room, cid, info.resource.key, info.resource.cost);
+    ctx.emitResources(room, cid);
+  }
+  logSaveReaction(ctx, room, reactor, def, reaction);
+
+  switch (effect.kind) {
+    case 'rerollSave':
+      state.forced = undefined;
+      state.roll = rollDice(state.expression);
+      recomputeSaveSuccess(state);
+      pushSaveMessage(ctx, room, {
+        author: reactor.name,
+        subject: state.subject ? `${state.subject} · переброс` : `${reaction.name} · ${state.target.name}`,
+        roll: state.roll,
+        success: state.success,
+      });
+      break;
+    case 'saveBonus': {
+      state.forced = undefined;
+      const amount = effectValue(ctx, room, reactor, reaction.name, effect.value, 1);
+      state.delta += amount;
+      recomputeSaveSuccess(state);
+      break;
+    }
+    case 'savePenalty': {
+      state.forced = undefined;
+      const amount = effectValue(ctx, room, reactor, reaction.name, effect.value, -1);
+      state.delta -= amount;
+      recomputeSaveSuccess(state);
+      break;
+    }
+    case 'saveSuccess':
+      state.forced = 'success';
+      recomputeSaveSuccess(state);
+      break;
+    case 'saveFailure':
+      state.forced = 'failure';
+      recomputeSaveSuccess(state);
+      break;
+    case 'takeDamage':
+      state.damageBearer = { token: reactor, mapId: choice.mapId };
+      break;
+    default:
+      break;
+  }
+  ctx.syncCombat(room, choice.mapId);
+  return true;
+}
+
+interface OfferGroup {
+  token: Token;
+  options: ReactionOption[];
+  actions: Map<string, (currentRoom: Room, choice: ReactionChoice) => void>;
+}
+
+/**
+ * Единое окно реакций на спасброски: хуки 10–12, легаси-Кольцо уклонения и
+ * кости вдохновения. Мутирует `saves` (итог/перебросы/бонусы/принятие урона) и
+ * вызывает `resume`, когда новых предложений больше нет. false — окно не открывалось.
+ */
+export function openSaveReactionWindow(
+  ctx: ConnCtx,
+  room: Room,
+  mapId: string,
+  saves: SaveState[],
+  resume: () => void,
+  trigger: ReactionTriggerKind = 'save'
+): boolean {
+  if (!saves.length) return false;
+  const offered = new Set<string>();
+  const run = (): boolean => {
+    const currentRoom = ctx.getRoom();
+    if (!currentRoom) return false;
+    const groups = new Map<string, OfferGroup>();
+    const ensureGroup = (token: Token): OfferGroup => {
+      let group = groups.get(token.id);
+      if (!group) {
+        group = { token, options: [], actions: new Map() };
+        groups.set(token.id, group);
+      }
+      return group;
+    };
+    const addOption = (
+      token: Token,
+      option: ReactionOption,
+      action: (currentRoom: Room, choice: ReactionChoice) => void
+    ): void => {
+      const group = ensureGroup(token);
+      const key = `${token.id}|${option.id}`;
+      if (offered.has(key) || group.actions.has(option.id)) return;
+      offered.add(key);
+      group.options.push(option);
+      group.actions.set(option.id, action);
+    };
+
+    saves.forEach((state, index) => {
+      const suffix = (baseId: string) => saveOptionId(baseId, index, saves.length);
+      const map = ctx.manager.findMap(currentRoom, mapId);
+      if (!map) return;
+      if (!state.success) {
+        // Кости вдохновения на самой цели (без слота реакции).
+        for (const opt of bonusDieOptions(state.target)) {
+          const baseId = opt.id;
+          addOption(state.target, { ...opt, id: suffix(baseId) }, (current, choice) => {
+            if (state.success) return;
+            const effectId = baseId.slice('bonusdie:'.length);
+            const bonus = spendBonusDie(ctx, current, choice.mapId, state.target, effectId);
+            if (bonus <= 0) return;
+            state.delta += bonus;
+            recomputeSaveSuccess(state);
+            if (state.success) {
+              ctx.systemMessage(current, {
+                code: 'automation.bardicSuccess',
+                params: { name: state.target.name },
+              });
+            }
+          });
+        }
+        // Легаси-реакция saveSuccess (старые Кольца уклонения).
+        if (reactionSlotFree(ctx.manager, currentRoom, mapId, state.target)) {
+          for (const opt of itemSaveSuccessOptions(ctx.manager, currentRoom, mapId, state.target, state.ability)) {
+            const baseId = opt.id;
+            addOption(state.target, { ...opt, id: suffix(baseId) }, (current, choice) => {
+              if (state.success) return;
+              const itemId = baseId.slice('item:saveSuccess:'.length);
+              if (spendItemSaveSuccess(ctx, current, choice.mapId, state.target, itemId)) {
+                state.forced = 'success';
+                recomputeSaveSuccess(state);
+              }
+            });
+          }
+          // Хук 10: ты провалил сейв.
+          for (const match of hookReactionMatchesFor(
+            currentRoom,
+            state.target,
+            'saveFailed',
+            undefined,
+            state.ability
+          )) {
+            const base = hookReactionOption(match);
+            const baseId = base.id;
+            addOption(state.target, { ...base, id: suffix(baseId) }, (current, choice) => {
+              applySaveHookReaction(ctx, current, choice, state, baseId, 'saveFailed');
+            });
+          }
+        }
+        // Хук 11: союзник в радиусе провалил сейв.
+        for (const helper of map.tokens) {
+          if (helper.id === state.target.id) continue;
+          if (isIncapacitated(helper.conditions)) continue;
+          if (!sideMatches(helper, state.target, 'ally')) continue;
+          if (!reactionSlotFree(ctx.manager, currentRoom, mapId, helper)) continue;
+          for (const match of hookReactionMatchesFor(
+            currentRoom,
+            helper,
+            'allySaveFailed',
+            state.target,
+            state.ability
+          )) {
+            if (match.reaction.effect.kind === 'takeDamage' && state.damageExpected === false) continue;
+            const base = hookReactionOption(match);
+            const baseId = base.id;
+            addOption(helper, { ...base, id: suffix(baseId) }, (current, choice) => {
+              applySaveHookReaction(ctx, current, choice, state, baseId, 'allySaveFailed');
+            });
+          }
+        }
+      } else {
+        // Хук 12: противник в радиусе прошёл сейв.
+        for (const holder of map.tokens) {
+          if (holder.id === state.target.id) continue;
+          if (isIncapacitated(holder.conditions)) continue;
+          if (!hostileTokens(holder, state.target)) continue;
+          if (!reactionSlotFree(ctx.manager, currentRoom, mapId, holder)) continue;
+          for (const match of hookReactionMatchesFor(
+            currentRoom,
+            holder,
+            'enemySavePassed',
+            state.target,
+            state.ability
+          )) {
+            const base = hookReactionOption(match);
+            const baseId = base.id;
+            addOption(holder, { ...base, id: suffix(baseId) }, (current, choice) => {
+              applySaveHookReaction(ctx, current, choice, state, baseId, 'enemySavePassed');
+            });
+          }
+        }
+      }
+    });
+
+    const offers: ReactionOfferInput[] = [];
+    for (const group of groups.values()) {
+      if (!group.options.length) continue;
+      offers.push({
+        token: group.token,
+        audience: audienceOf(ctx.manager, currentRoom, mapId, group.token),
+        options: group.options,
+        apply: (choice: ReactionChoice): boolean => {
+          const roomNow = ctx.getRoom();
+          if (!roomNow || !choice.optionId) return true;
+          group.actions.get(choice.optionId)?.(roomNow, choice);
+          return true;
+        },
+      });
+    }
+    if (!offers.length) return false;
+    const first = saves[0]!;
+    return openReactionWindow(ctx, currentRoom, {
+      mapId,
+      trigger,
+      sourceName: first.subject ?? first.target.name,
+      offers,
+      done: () => {
+        if (!ctx.getRoom()) return;
+        if (run()) return;
+        resume();
+      },
+    });
+  };
+  return run();
+}
+
+/**
+ * Удобный вход для одиночного спасброска: бросок + сообщение + окно реакций.
+ * Возвращает true, если окно открыто (продолжение придёт в onResolved позже);
+ * false — реакций нет, onResolved уже вызван синхронно.
+ */
+export function resolveSaveWithReactions(
+  ctx: ConnCtx,
+  room: Room,
+  mapId: string,
+  req: SaveRequest,
+  onResolved: (state: SaveState) => void
+): boolean {
+  const state = rollSaveState(room, req);
+  const subject = req.subject ?? `${req.target.name}`;
+  pushSaveMessage(ctx, room, {
+    ...(req.author ? { author: req.author } : {}),
+    subject,
+    roll: state.roll,
+    success: state.success,
+  });
+  const finish = () => {
+    if (!ctx.getRoom()) return;
+    onResolved(state);
+  };
+  if (openSaveReactionWindow(ctx, room, mapId, [state], finish)) return true;
+  finish();
+  return false;
+}

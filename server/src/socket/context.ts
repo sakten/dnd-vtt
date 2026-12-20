@@ -311,7 +311,7 @@ export function createCtx(io: AppServer, socket: AppSocket, manager: RoomManager
       const controllerId = manager.controllerOfToken(room, token);
       if (controllerId) ctx.emitResources(room, controllerId);
       ctx.notifyPlayers(room);
-      if (amount < 0 && opts.concentration !== false) rollConcentrationOnDamage(ctx, room, token, -amount);
+      if (amount < 0 && opts.concentration !== false) rollConcentrationOnDamage(ctx, room, token, -amount, mapId);
       if (amount < 0 && opts.damageEvent) rollDamageSavesOnDamage(ctx, room, mapId, token);
     },
     syncCombat: (room, mapId) => {

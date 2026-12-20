@@ -25,6 +25,7 @@ import { removeBrokenEffects } from './effectsApply';
 import { pushRollMessage, pushSaveMessage } from './messages';
 import { applyTriggerDamage, type ApplyDamageFn } from './triggerDamage';
 import { markUsedThisTurn, usedThisTurn } from './turnMarks';
+import { openSaveReactionWindow, rollSaveState } from './saveReactions';
 
 /**
  * Диспетчеры триггеров (R14, `AUTOMATION.md` §3.2): единые точки событий
@@ -274,8 +275,9 @@ export function afterDamage(ctx: ConnCtx, room: Room, e: DamageEvent, apply?: Ap
 
 /**
  * Гейт `targetedByAttack` (Sanctuary): атакующий защищённую цель проходит спас Мдр
- * (СЛ каста) или теряет атаку/заклинание. Одна точка входа для оружия и заклинаний.
- * Возвращает true — цель заблокирована.
+ * (СЛ каста) или теряет атаку/заклинание. Возвращает true — цель заблокирована.
+ * Синхронный вариант для низкоуровневых вызовов/тестов; боевые пути используют
+ * `checkAttackGate` с окном реакций.
  */
 export function gateAttackOnTarget(
   ctx: ConnCtx,
@@ -295,4 +297,53 @@ export function gateAttackOnTarget(
     params: { name: target.name, attacker: attacker.name },
   });
   return true;
+}
+
+export type AttackGateOutcome = 'allowed' | 'blocked' | 'pending';
+
+/**
+ * Асинхронный гейт Sanctuary через окно реакций. При успехе/отсутствии защиты
+ * синхронно вызывает `onAllowed`; `pending` — окно открыто, `onAllowed` придёт позже.
+ */
+export function checkAttackGate(
+  ctx: ConnCtx,
+  room: Room,
+  mapId: string,
+  attacker: Token | null | undefined,
+  target: Token | null | undefined,
+  onAllowed: () => void
+): AttackGateOutcome {
+  if (!attacker || !target || attacker.id === target.id) {
+    onAllowed();
+    return 'allowed';
+  }
+  const ward = target.effects.find((e) => triggerOn(e, 'targetedByAttack')?.save);
+  if (!ward) {
+    onAllowed();
+    return 'allowed';
+  }
+  const dc = triggerOn(ward, 'targetedByAttack')?.save?.dc ?? 10;
+  const subject = `Sanctuary · ${attacker.name}`;
+  const state = rollSaveState(room, {
+    target: attacker,
+    ability: 'wis',
+    dc,
+    author: attacker.name,
+    subject,
+    damageExpected: false,
+  });
+  pushSaveMessage(ctx, room, { author: attacker.name, subject, roll: state.roll, success: state.success });
+  const finish = (): void => {
+    if (state.success) {
+      onAllowed();
+      return;
+    }
+    ctx.systemMessage(room, {
+      code: 'automation.sanctuary',
+      params: { name: target.name, attacker: attacker.name },
+    });
+  };
+  if (openSaveReactionWindow(ctx, room, mapId, [state], finish, 'save')) return 'pending';
+  finish();
+  return state.success ? 'allowed' : 'blocked';
 }

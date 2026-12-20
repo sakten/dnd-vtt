@@ -26,8 +26,9 @@ import { applyDamage } from './damage';
 import { applyEffectTo } from './effectsApply';
 import { applyForcedMovement } from './force';
 import { leapCandidates } from './leaps';
-import { pushRollMessage, pushSaveMessage } from './messages';
+import { pushRollMessage } from './messages';
 import { performCounterAttack } from './reactions/opportunity';
+import { resolveSaveWithReactions } from './saveReactions';
 
 const OPTION_PREFIX = 'item:reaction:';
 
@@ -52,12 +53,12 @@ export interface HookReactionMatch {
   resource?: { key: string; cost: number; left: number };
 }
 
-interface ResourceInfo {
+export interface ResourceInfo {
   affordable: boolean;
   resource?: { key: string; cost: number; left: number };
 }
 
-function reactionResourceInfo(
+export function reactionResourceInfo(
   room: Room,
   controllerId: string,
   itemId: string,
@@ -86,7 +87,8 @@ export function hookReactionMatchesFor(
   room: Room,
   token: Token,
   hookKind: ItemReactionHook['kind'],
-  protectedToken?: Token
+  protectedToken?: Token,
+  ability?: string
 ): HookReactionMatch[] {
   const { controllerId: cid, sheet } = sheetOfToken(room, token);
   if (!cid || !sheet) return [];
@@ -96,10 +98,20 @@ export function hookReactionMatchesFor(
     const def = findItemDef(item.key, room.customItems);
     if (!def) continue;
     for (const reaction of def.mechanics.reactions ?? []) {
-      if (!isHookItemReaction(reaction) || reaction.hook.kind !== hookKind) continue;
-      if (reaction.hook.kind === 'allyHitByAttack' || reaction.hook.kind === 'allyDamaged') {
+      if (!isHookItemReaction(reaction)) continue;
+      const hook = reaction.hook;
+      if (hook.kind !== hookKind) continue;
+      if (
+        hook.kind === 'allyHitByAttack' ||
+        hook.kind === 'allyDamaged' ||
+        hook.kind === 'allySaveFailed' ||
+        hook.kind === 'enemySavePassed'
+      ) {
         if (!protectedToken) continue;
-        if (!withinFeet(room, token, protectedToken, reaction.hook.radiusFeet)) continue;
+        if (!withinFeet(room, token, protectedToken, hook.radiusFeet)) continue;
+      }
+      if (hook.kind === 'saveFailed' || hook.kind === 'allySaveFailed' || hook.kind === 'enemySavePassed') {
+        if (hook.ability && hook.ability !== ability) continue;
       }
       const info = reactionResourceInfo(room, cid, item.id, reaction);
       if (!info.affordable) continue;
@@ -212,44 +224,53 @@ function applyAttackResponse(
   effect: Extract<ItemReactionEffect, { kind: 'attackResponse' }>
 ): void {
   const reactionName = reaction.name;
-  let saved = false;
+  const applyOutcome = (saved: boolean): void => {
+    if (effect.damage && (!saved || effect.save?.halfDamage === true)) {
+      const roll = rollDice(effect.damage.dice);
+      const amount = saved ? Math.floor(roll.total / 2) : roll.total;
+      const damageType = effect.damage.damageType;
+      applyDamage(ctx, {
+        target: attacker,
+        mapId,
+        amount,
+        damageType,
+        roll,
+        author: reactor.name,
+        kind: 'damage',
+        params: { subject: `${reactionName} · ${attacker.name}`, damageType },
+      });
+    }
+    if (!saved && (effect.conditions?.length || effect.modifiers?.length)) {
+      applyStatus(
+        ctx,
+        room,
+        mapId,
+        attacker,
+        `item-reaction:${itemId}:${reaction.id}:target`,
+        reactor.id,
+        reactionName,
+        effect
+      );
+    }
+  };
   if (effect.save) {
-    const save = ctx.manager.rollSave(room, attacker, effect.save.ability, effect.save.dc);
-    pushSaveMessage(ctx, room, {
-      author: reactor.name,
-      subject: `${reactionName} · ${attacker.name}`,
-      roll: save.roll,
-      success: save.success,
-    });
-    saved = save.success;
-  }
-  if (effect.damage && (!saved || effect.save?.halfDamage === true)) {
-    const roll = rollDice(effect.damage.dice);
-    const amount = saved ? Math.floor(roll.total / 2) : roll.total;
-    const damageType = effect.damage.damageType;
-    applyDamage(ctx, {
-      target: attacker,
-      mapId,
-      amount,
-      damageType,
-      roll,
-      author: reactor.name,
-      kind: 'damage',
-      params: { subject: `${reactionName} · ${attacker.name}`, damageType },
-    });
-  }
-  if (!saved && (effect.conditions?.length || effect.modifiers?.length)) {
-    applyStatus(
+    resolveSaveWithReactions(
       ctx,
       room,
       mapId,
-      attacker,
-      `item-reaction:${itemId}:${reaction.id}:target`,
-      reactor.id,
-      reactionName,
-      effect
+      {
+        target: attacker,
+        ability: effect.save.ability,
+        dc: effect.save.dc,
+        author: reactor.name,
+        subject: `${reactionName} · ${attacker.name}`,
+        damageExpected: !!effect.damage,
+      },
+      (save) => applyOutcome(save.success)
     );
+    return;
   }
+  applyOutcome(false);
 }
 
 function logReaction(ctx: ConnCtx, room: Room, reactor: Token, item: ItemDef, reaction: ItemHookReactionDef): void {
@@ -625,48 +646,57 @@ function applyTargetEffect(
   reaction: ItemHookReactionDef,
   effect: ItemReactionTargetEffectDef
 ): void {
-  let saved = false;
+  const applyOutcome = (saved: boolean): void => {
+    if (effect.damage && (!saved || effect.save?.halfDamage === true)) {
+      const roll = rollDice(effect.damage.dice);
+      const amount = saved ? Math.floor(roll.total / 2) : roll.total;
+      const damageType = effect.damage.damageType;
+      applyDamage(ctx, {
+        target,
+        mapId,
+        amount,
+        damageType,
+        roll,
+        author: reactor.name,
+        kind: 'damage',
+        params: { subject: `${reaction.name} · ${target.name}`, damageType },
+      });
+    }
+    if (saved) return;
+    if (effect.conditions?.length || effect.modifiers?.length) {
+      applyStatus(
+        ctx,
+        room,
+        mapId,
+        target,
+        `item-reaction:${itemId}:${reaction.id}:target`,
+        reactor.id,
+        reaction.name,
+        effect
+      );
+    }
+    if (effect.pullFeet && ctx.manager.findMap(room, mapId)) {
+      applyForcedMovement(ctx, room, mapId, reactor, target, { kind: 'pull', feet: effect.pullFeet });
+    }
+  };
   if (effect.save) {
-    const save = ctx.manager.rollSave(room, target, effect.save.ability, effect.save.dc);
-    pushSaveMessage(ctx, room, {
-      author: reactor.name,
-      subject: `${reaction.name} · ${target.name}`,
-      roll: save.roll,
-      success: save.success,
-    });
-    saved = save.success;
-  }
-  if (effect.damage && (!saved || effect.save?.halfDamage === true)) {
-    const roll = rollDice(effect.damage.dice);
-    const amount = saved ? Math.floor(roll.total / 2) : roll.total;
-    const damageType = effect.damage.damageType;
-    applyDamage(ctx, {
-      target,
-      mapId,
-      amount,
-      damageType,
-      roll,
-      author: reactor.name,
-      kind: 'damage',
-      params: { subject: `${reaction.name} · ${target.name}`, damageType },
-    });
-  }
-  if (saved) return;
-  if (effect.conditions?.length || effect.modifiers?.length) {
-    applyStatus(
+    resolveSaveWithReactions(
       ctx,
       room,
       mapId,
-      target,
-      `item-reaction:${itemId}:${reaction.id}:target`,
-      reactor.id,
-      reaction.name,
-      effect
+      {
+        target,
+        ability: effect.save.ability,
+        dc: effect.save.dc,
+        author: reactor.name,
+        subject: `${reaction.name} · ${target.name}`,
+        damageExpected: !!effect.damage,
+      },
+      (save) => applyOutcome(save.success)
     );
+    return;
   }
-  if (effect.pullFeet && ctx.manager.findMap(room, mapId)) {
-    applyForcedMovement(ctx, room, mapId, reactor, target, { kind: 'pull', feet: effect.pullFeet });
-  }
+  applyOutcome(false);
 }
 
 /** Перемещение цели реакции: отбросить/притянуть/сбить с ног, опционально спасбросок. */
@@ -679,24 +709,36 @@ function applyMoveTarget(
   reaction: ItemHookReactionDef,
   effect: Extract<ItemReactionEffect, { kind: 'moveTarget' }>
 ): void {
+  const applyMove = (): void => {
+    if (effect.move === 'prone') {
+      applyForcedMovement(ctx, room, mapId, reactor, target, { kind: 'push', feet: 0, prone: true });
+    } else {
+      applyForcedMovement(ctx, room, mapId, reactor, target, {
+        kind: effect.move,
+        feet: effect.feet ?? 5,
+      });
+    }
+  };
   if (effect.save) {
-    const save = ctx.manager.rollSave(room, target, effect.save.ability, effect.save.dc);
-    pushSaveMessage(ctx, room, {
-      author: reactor.name,
-      subject: `${reaction.name} · ${target.name}`,
-      roll: save.roll,
-      success: save.success,
-    });
-    if (save.success) return;
+    resolveSaveWithReactions(
+      ctx,
+      room,
+      mapId,
+      {
+        target,
+        ability: effect.save.ability,
+        dc: effect.save.dc,
+        author: reactor.name,
+        subject: `${reaction.name} · ${target.name}`,
+        damageExpected: false,
+      },
+      (save) => {
+        if (!save.success) applyMove();
+      }
+    );
+    return;
   }
-  if (effect.move === 'prone') {
-    applyForcedMovement(ctx, room, mapId, reactor, target, { kind: 'push', feet: 0, prone: true });
-  } else {
-    applyForcedMovement(ctx, room, mapId, reactor, target, {
-      kind: effect.move,
-      feet: effect.feet ?? 5,
-    });
-  }
+  applyMove();
 }
 
 function applyHealSelf(

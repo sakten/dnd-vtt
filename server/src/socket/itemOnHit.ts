@@ -11,7 +11,7 @@ import { controllerIdOfToken, hasResourceFor } from '../rooms';
 import type { Room } from '../roomTypes';
 import type { ConnCtx } from './context';
 import { applyEffectTo } from './effectsApply';
-import { pushSaveMessage } from './messages';
+import { resolveSaveWithReactions } from './saveReactions';
 import type { ChoiceRider } from './attackRiders';
 
 const ON_HIT_PREFIX = 'irider:';
@@ -163,21 +163,33 @@ export function applyItemOnHitRiders(
       parts.push(`${dice}${rider.damage.damageType}`);
     }
     notes.push(`${attacker.name}: ${note}`);
-    if (rider.save && target) {
-      const { roll, success } = ctx.manager.rollSave(room, target, rider.save.ability, rider.save.dc, {
-        conditionsAutoFail: true,
-      });
-      pushSaveMessage(ctx, room, { author: attacker.name, subject: `${base} · ${target.name}`, roll, success });
-      if (!success) {
-        applyEffectTo(ctx, room, {
-          sourceKey: `item:${item.id}:onHit:${rider.id}`,
-          sourceId: attacker.id,
-          mapId,
+    const riderSave = rider.save;
+    if (riderSave && target) {
+      resolveSaveWithReactions(
+        ctx,
+        room,
+        mapId,
+        {
           target,
-          effectDef: itemEffectToAutomation(rider.save.onFail.name ?? def.name, rider.save.onFail),
-        });
-        ctx.emitToken(room, 'token:update', mapId, target);
-      }
+          ability: riderSave.ability,
+          dc: riderSave.dc,
+          opts: { conditionsAutoFail: true },
+          author: attacker.name,
+          subject: `${base} · ${target.name}`,
+          damageExpected: false,
+        },
+        (state) => {
+          if (state.success) return;
+          applyEffectTo(ctx, room, {
+            sourceKey: `item:${item.id}:onHit:${rider.id}`,
+            sourceId: attacker.id,
+            mapId,
+            target,
+            effectDef: itemEffectToAutomation(riderSave.onFail.name ?? def.name, riderSave.onFail),
+          });
+          ctx.emitToken(room, 'token:update', mapId, target);
+        }
+      );
     }
   }
   return { parts, notes };

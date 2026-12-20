@@ -27,7 +27,8 @@ import type { ConnCtx } from '../context';
 import { findSpell } from '../../spells';
 import { controllerIdOfToken, sheetOfToken, withinFeet } from '../../rooms';
 import { fail } from '../errors';
-import { pushRollMessage, pushSaveMessage } from '../messages';
+import { pushRollMessage } from '../messages';
+import { resolveSaveWithReactions } from '../saveReactions';
 import { casterStatsFor } from '../spellStats';
 import { resolveCatSpring } from '../catSpring';
 import { resolveSpellCast, validateSpellCast, type SpellCastInput } from '../spellResolve';
@@ -242,22 +243,36 @@ export function applyFountReaction(ctx: ConnCtx, room: Room, choice: ReactionCho
   if (!reaction) return;
   if (!ctx.manager.spendSlot(room, choice.mapId, token, 'reaction')) return;
   const dc = casterStatsFor(room, token, effect.sourceKey ?? 'XPHB:Fount of Moonlight')?.dc ?? 10;
-  const { roll, success } = ctx.manager.rollSave(room, source, reaction.ability, dc, { magical: true });
-  pushSaveMessage(ctx, room, { author: token.name, subject: `${effect.name} · ${source.name}`, roll, success });
-  if (!success) {
-    const id = randomUUID();
-    ctx.manager.applyEffect(room, source, {
-      id,
-      name: effect.name,
-      sourceKey: effect.sourceKey,
-      sourceId: token.id,
-      duration: { type: 'endOfTurn', of: 'source' },
-      modifiers: [],
-      conditions: [reaction.condition],
-    });
-    ctx.emitToken(room, 'token:update', choice.mapId, source);
-  }
-  ctx.syncCombat(room, choice.mapId);
+  resolveSaveWithReactions(
+    ctx,
+    room,
+    choice.mapId,
+    {
+      target: source,
+      ability: reaction.ability,
+      dc,
+      opts: { magical: true },
+      author: token.name,
+      subject: `${effect.name} · ${source.name}`,
+      damageExpected: false,
+    },
+    (save) => {
+      if (!save.success) {
+        const id = randomUUID();
+        ctx.manager.applyEffect(room, source, {
+          id,
+          name: effect.name,
+          sourceKey: effect.sourceKey,
+          sourceId: token.id,
+          duration: { type: 'endOfTurn', of: 'source' },
+          modifiers: [],
+          conditions: [reaction.condition],
+        });
+        ctx.emitToken(room, 'token:update', choice.mapId, source);
+      }
+      ctx.syncCombat(room, choice.mapId);
+    }
+  );
 }
 
 const { key: COUNTERSPELL_KEY, level: COUNTERSPELL_LEVEL, rangeFeet: COUNTERSPELL_RANGE_FEET } = COUNTERSPELL;

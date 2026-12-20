@@ -475,6 +475,16 @@ function reactionEffectText(reaction: ItemHookReactionDef, source: ArtifactDescr
       }
       return t('ui.artifact.desc.reactionEffect.restoreUseGeneric');
     }
+    case 'rerollSave':
+      return t('ui.artifact.desc.reactionEffect.rerollSave');
+    case 'saveBonus':
+      return t('ui.artifact.desc.reactionEffect.saveBonus', { value: signedValue(effect.value) });
+    case 'savePenalty':
+      return t('ui.artifact.desc.reactionEffect.savePenalty', { value: rawValueText(effect.value) });
+    case 'saveSuccess':
+      return t('ui.artifact.desc.reactionEffect.saveSuccess');
+    case 'saveFailure':
+      return t('ui.artifact.desc.reactionEffect.saveFailure');
   }
 }
 
@@ -518,6 +528,21 @@ function reactionLine(reaction: ItemHookReactionDef, source: ArtifactDescription
     case 'critDealt':
       trigger = t('ui.artifact.desc.reactionHook.critDealt');
       break;
+    case 'saveFailed': {
+      const ability = hook.ability ? ` (${abilityName(hook.ability)})` : '';
+      trigger = `${t('ui.artifact.desc.reactionHook.saveFailed')}${ability}`;
+      break;
+    }
+    case 'allySaveFailed': {
+      const ability = hook.ability ? ` (${abilityName(hook.ability)})` : '';
+      trigger = `${t('ui.artifact.desc.reactionHook.allySaveFailed', { radius: Math.round(hook.radiusFeet) })}${ability}`;
+      break;
+    }
+    case 'enemySavePassed': {
+      const ability = hook.ability ? ` (${abilityName(hook.ability)})` : '';
+      trigger = `${t('ui.artifact.desc.reactionHook.enemySavePassed', { radius: Math.round(hook.radiusFeet) })}${ability}`;
+      break;
+    }
     default:
       trigger = t('ui.artifact.desc.reactionHook.hitByAttack');
       break;

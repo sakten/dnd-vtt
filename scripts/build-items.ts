@@ -458,7 +458,17 @@ const CURATED: CuratedItem[] = [
     name: 'Ring of Evasion',
     slot: 'ring',
     charges: 3,
-    extra: { reactions: [{ kind: 'saveSuccess', ability: 'dex' }] },
+    extra: {
+      reactions: [
+        {
+          id: 'evasion',
+          name: 'Evasion',
+          hook: { kind: 'saveFailed', ability: 'dex' },
+          effect: { kind: 'saveSuccess' },
+          chargeCost: 1,
+        },
+      ],
+    },
   },
   {
     name: 'Ring of Regeneration',

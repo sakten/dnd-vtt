@@ -44,8 +44,8 @@ import { applyDamage } from '../damage';
 import { applyEffectTo, removeConditionInstances } from '../effectsApply';
 import { fail } from '../errors';
 import { rejectIfSpellsBlocked } from '../guards';
-import { pushSaveMessage } from '../messages';
 import { resolveSpellCastWithReactions } from '../reactions';
+import { resolveSaveWithReactions } from '../saveReactions';
 import { casterStatsFor, spellStatsFor } from '../spellStats';
 import { hasFreeSummonSpot, removeSummonToken, runSummon, summonEntry } from '../summons';
 import { validateCreatureTargets } from '../targeting';
@@ -214,13 +214,25 @@ function applyPotionEffects(
     });
   }
   if (use.save) {
-    const { roll, success } = ctx.manager.rollSave(room, target, use.save.ability, use.save.dc);
-    pushSaveMessage(ctx, room, { author, subject: `${def.name} · ${target.name}`, roll, success });
-    if (!success && use.save.onFail) {
-      const effectDef = itemUseEffectToAutomation(def.name, use.save.onFail);
-      const sourceKey = `${sourcePrefix}:save`;
-      applyEffectTo(ctx, room, { sourceKey, sourceId: sourceKey, mapId, effectDef, target });
-    }
+    resolveSaveWithReactions(
+      ctx,
+      room,
+      mapId,
+      {
+        target,
+        ability: use.save.ability,
+        dc: use.save.dc,
+        author,
+        subject: `${def.name} · ${target.name}`,
+        damageExpected: false,
+      },
+      (save) => {
+        if (save.success || !use.save?.onFail) return;
+        const effectDef = itemUseEffectToAutomation(def.name, use.save.onFail);
+        const sourceKey = `${sourcePrefix}:save`;
+        applyEffectTo(ctx, room, { sourceKey, sourceId: sourceKey, mapId, effectDef, target });
+      }
+    );
   }
   resolved.effects.forEach((effectDef, index) => {
     const sourceKey = resolved.effects.length === 1 ? sourcePrefix : `${sourcePrefix}:${index}`;

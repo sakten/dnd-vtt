@@ -19,8 +19,8 @@ import { parseDiceExpression } from 'shared';
 import { controllerIdOfToken, hasResourceFor } from '../rooms';
 import type { Room } from '../roomTypes';
 import type { ConnCtx } from './context';
-import { pushSaveMessage } from './messages';
 import { applyMasteryChoice, MASTERY_RU, masteryFor } from './masteries';
+import { resolveSaveWithReactions } from './saveReactions';
 import { markUsedThisTurn, usedThisTurn } from './turnMarks';
 import { applyItemOnHitRiders, availableItemOnHitOptions } from './itemOnHit';
 
@@ -249,32 +249,43 @@ function applyRiderSave(
 ): void {
   const save = rider.save;
   if (!save) return;
-  const { roll, success } = ctx.manager.rollSave(room, target, save.ability, dc, {
-    conditionsAutoFail: true,
-    condition: save.condition,
-  });
-  pushSaveMessage(ctx, room, { author: attacker.name, subject: `${rider.name} · ${target.name}`, roll, success });
-  const id = randomUUID();
-  const effect: EffectInstance = success
-    ? {
-        id,
-        name: `${rider.name}: успех`,
-        sourceKey: `rider:${rider.id}`,
-        sourceId: attacker.id,
-        duration: { type: 'endOfTurn', of: 'source' },
-        modifiers: [{ id: `${id}:m0`, target: 'speed', mode: 'multiply', value: 0.5 }],
-      }
-    : {
-        id,
-        name: rider.name,
-        sourceKey: `rider:${rider.id}`,
-        sourceId: attacker.id,
-        duration: { type: 'endOfTurn', of: 'source' },
-        modifiers: [],
-        conditions: [save.condition],
-      };
-  ctx.manager.applyEffect(room, target, effect);
-  ctx.emitToken(room, 'token:update', mapId, target);
+  resolveSaveWithReactions(
+    ctx,
+    room,
+    mapId,
+    {
+      target,
+      ability: save.ability,
+      dc,
+      opts: { conditionsAutoFail: true, condition: save.condition },
+      author: attacker.name,
+      subject: `${rider.name} · ${target.name}`,
+      damageExpected: false,
+    },
+    (state) => {
+      const id = randomUUID();
+      const effect: EffectInstance = state.success
+        ? {
+            id,
+            name: `${rider.name}: успех`,
+            sourceKey: `rider:${rider.id}`,
+            sourceId: attacker.id,
+            duration: { type: 'endOfTurn', of: 'source' },
+            modifiers: [{ id: `${id}:m0`, target: 'speed', mode: 'multiply', value: 0.5 }],
+          }
+        : {
+            id,
+            name: rider.name,
+            sourceKey: `rider:${rider.id}`,
+            sourceId: attacker.id,
+            duration: { type: 'endOfTurn', of: 'source' },
+            modifiers: [],
+            conditions: [save.condition],
+          };
+      ctx.manager.applyEffect(room, target, effect);
+      ctx.emitToken(room, 'token:update', mapId, target);
+    }
+  );
 }
 
 

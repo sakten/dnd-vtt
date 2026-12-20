@@ -139,6 +139,9 @@ export const ARTIFACT_REACTION_HOOKS = [
   'missWithAttack',
   'missedByAttack',
   'critDealt',
+  'saveFailed',
+  'allySaveFailed',
+  'enemySavePassed',
 ] as const;
 export const ARTIFACT_REACTION_EFFECTS = [
   'acBonus',
@@ -159,6 +162,11 @@ export const ARTIFACT_REACTION_EFFECTS = [
   'redirectAttack',
   'heal',
   'restoreResource',
+  'rerollSave',
+  'saveBonus',
+  'savePenalty',
+  'saveSuccess',
+  'saveFailure',
 ] as const;
 export const ARTIFACT_REACTION_EFFECTS_BY_HOOK: Record<
   ArtifactReactionHookKind,
@@ -173,6 +181,9 @@ export const ARTIFACT_REACTION_EFFECTS_BY_HOOK: Record<
   missWithAttack: ['rerollAttack', 'addAttackBonus', 'targetEffect', 'redirectAttack'],
   missedByAttack: ['counterAttack', 'attackResponse'],
   critDealt: ['targetEffect', 'moveTarget', 'heal', 'tempHp', 'restoreResource'],
+  saveFailed: ['rerollSave', 'saveBonus', 'saveSuccess'],
+  allySaveFailed: ['rerollSave', 'saveBonus', 'saveSuccess', 'takeDamage'],
+  enemySavePassed: ['rerollSave', 'savePenalty', 'saveFailure'],
 };
 export const ARTIFACT_REACTION_MOVE_KINDS = ['push', 'pull', 'prone'] as const;
 export const ARTIFACT_RESTORE_RESOURCES = ['charges', 'use'] as const;
@@ -216,8 +227,12 @@ export interface ArtifactReactionDraft {
   id: string;
   name: string;
   hook: ArtifactReactionHookKind;
-  /** Радиус для хука allyHitByAttack, футы. */
+  /** Радиус для хуков с радиусом, футы. */
   radiusFeet: number;
+  /** Необязательный фильтр характеристики для хуков спасбросков. */
+  hookAbility: AbilityKey | '';
+  /** Бонус/штраф к спасброску (число или формула). */
+  saveModifier: string;
   effectKind: ArtifactReactionEffectKind;
   usage: ArtifactUseMode;
   chargeCost: number;
@@ -349,6 +364,8 @@ export function blankArtifactReaction(id: string): ArtifactReactionDraft {
     name: '',
     hook: 'hitByAttack',
     radiusFeet: 5,
+    hookAbility: '',
+    saveModifier: '2',
     effectKind: 'acBonus',
     usage: 'none',
     chargeCost: 1,
@@ -689,6 +706,16 @@ function reactionEffectFromDraft(reaction: ArtifactReactionDraft): ItemReactionE
         resource: reaction.restoreResource,
         ...(reaction.restoreResource === 'use' ? { use: reaction.restoreUse.trim() } : {}),
       };
+    case 'rerollSave':
+      return { kind: 'rerollSave' };
+    case 'saveBonus':
+      return { kind: 'saveBonus', value: parseValue(reaction.saveModifier.trim()) };
+    case 'savePenalty':
+      return { kind: 'savePenalty', value: parseValue(reaction.saveModifier.trim()) };
+    case 'saveSuccess':
+      return { kind: 'saveSuccess' };
+    case 'saveFailure':
+      return { kind: 'saveFailure' };
   }
 }
 
@@ -702,6 +729,17 @@ function reactionHookFromDraft(reaction: ArtifactReactionDraft): ItemReactionHoo
   if (reaction.hook === 'missWithAttack') return { kind: 'missWithAttack' };
   if (reaction.hook === 'missedByAttack') return { kind: 'missedByAttack' };
   if (reaction.hook === 'critDealt') return { kind: 'critDealt' };
+  if (reaction.hook === 'saveFailed' || reaction.hook === 'allySaveFailed' || reaction.hook === 'enemySavePassed') {
+    const ability = reaction.hookAbility || undefined;
+    if (reaction.hook === 'saveFailed') {
+      return { kind: 'saveFailed', ...(ability ? { ability } : {}) };
+    }
+    return {
+      kind: reaction.hook,
+      radiusFeet: Math.max(1, Math.round(reaction.radiusFeet)),
+      ...(ability ? { ability } : {}),
+    };
+  }
   return { kind: 'hitByAttack' };
 }
 
@@ -804,9 +842,19 @@ function reactionToDraft(
     name: reaction.name,
     hook: reaction.hook.kind,
     radiusFeet:
-      reaction.hook.kind === 'allyHitByAttack' || reaction.hook.kind === 'allyDamaged'
+      reaction.hook.kind === 'allyHitByAttack' ||
+      reaction.hook.kind === 'allyDamaged' ||
+      reaction.hook.kind === 'allySaveFailed' ||
+      reaction.hook.kind === 'enemySavePassed'
         ? reaction.hook.radiusFeet
         : base.radiusFeet,
+    hookAbility:
+      (reaction.hook.kind === 'saveFailed' ||
+        reaction.hook.kind === 'allySaveFailed' ||
+        reaction.hook.kind === 'enemySavePassed') &&
+      reaction.hook.ability
+        ? reaction.hook.ability
+        : '',
     effectKind: effect.kind,
     usage: reaction.use ? 'use' : (reaction.chargeCost ?? 0) > 0 ? 'charges' : 'none',
     chargeCost: reaction.chargeCost && reaction.chargeCost > 0 ? reaction.chargeCost : 1,
@@ -885,6 +933,8 @@ function reactionToDraft(
   } else if (effect.kind === 'restoreResource') {
     out.restoreResource = effect.resource;
     out.restoreUse = effect.use ?? '';
+  } else if (effect.kind === 'saveBonus' || effect.kind === 'savePenalty') {
+    out.saveModifier = String(effect.value);
   }
   return out;
 }
@@ -1012,8 +1062,20 @@ function validateReactionDraft(draft: ArtifactDraft, reaction: ArtifactReactionD
   if (!reaction.name.trim() || reaction.name.trim().length > 40) return false;
   if (!ARTIFACT_REACTION_HOOKS.includes(reaction.hook)) return false;
   if (
-    (reaction.hook === 'allyHitByAttack' || reaction.hook === 'allyDamaged') &&
+    (reaction.hook === 'allyHitByAttack' ||
+      reaction.hook === 'allyDamaged' ||
+      reaction.hook === 'allySaveFailed' ||
+      reaction.hook === 'enemySavePassed') &&
     !isIntBetween(reaction.radiusFeet, 5, 300)
+  ) {
+    return false;
+  }
+  if (
+    (reaction.hook === 'saveFailed' ||
+      reaction.hook === 'allySaveFailed' ||
+      reaction.hook === 'enemySavePassed') &&
+    reaction.hookAbility !== '' &&
+    !ARTIFACT_ABILITIES.includes(reaction.hookAbility)
   ) {
     return false;
   }
@@ -1146,6 +1208,13 @@ function validateReactionDraft(draft: ArtifactDraft, reaction: ArtifactReactionD
       if (reaction.restoreResource === 'charges') return isIntBetween(draft.charges, 1, 20);
       return draftUseIds(draft).has(reaction.restoreUse.trim());
     }
+    case 'rerollSave':
+    case 'saveSuccess':
+    case 'saveFailure':
+      return true;
+    case 'saveBonus':
+    case 'savePenalty':
+      return isValidPositiveFormula(reaction.saveModifier);
   }
 }
 

@@ -61,9 +61,9 @@ describe('Кольцо уклонения: реакция на провал DEX-
       slotLevel: 3,
       origin: { x: 625, y: 125 },
     });
-    const offer = pendingOffers('TEST').find((o) => o.options.some((op) => op.id === 'item:saveSuccess:ring'));
+    const offer = pendingOffers('TEST').find((o) => o.options.some((op) => op.id === 'item:reaction:ring:evasion'));
     expect(offer).toBeDefined();
-    const option = offer!.options.find((op) => op.id === 'item:saveSuccess:ring')!;
+    const option = offer!.options.find((op) => op.id === 'item:reaction:ring:evasion')!;
     expect(option).toMatchObject({
       kind: 'feature',
       itemKey: 'XDMG:Ring of Evasion',
@@ -92,7 +92,7 @@ describe('Кольцо уклонения: реакция на провал DEX-
     rand.mockRestore();
 
     expect(
-      pendingOffers('TEST').some((o) => o.options.some((op) => op.id === 'item:saveSuccess:ring'))
+      pendingOffers('TEST').some((o) => o.options.some((op) => op.id === 'item:reaction:ring:evasion'))
     ).toBe(false);
     expect(room.resources.p2!.hp.current).toBe(22); // 8 урона целиком
     expect(room.resources.p2!.resources.find((r) => r.key === 'item:ring')?.current).toBe(0);

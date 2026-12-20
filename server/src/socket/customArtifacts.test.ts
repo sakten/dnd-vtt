@@ -521,6 +521,91 @@ describe('кастомные предметы (артефакты): импорт
     expect(room.customItems).toHaveLength(2);
   });
 
+  it('DM импортирует реакции на спасброски (saveFailed / allySaveFailed / enemySavePassed)', () => {
+    const data = {
+      key: 'CUSTOM:Кольцо спасбросков',
+      name: 'Кольцо спасбросков',
+      source: 'CUSTOM',
+      rarity: 'rare',
+      slot: 'ring',
+      description: '',
+      charges: 2,
+      chargesReset: 'long',
+      mechanics: {
+        reactions: [
+          {
+            id: 'self-fail',
+            name: 'Стойкость',
+            hook: { kind: 'saveFailed', ability: 'dex' },
+            effect: { kind: 'rerollSave' },
+          },
+          {
+            id: 'self-bonus',
+            name: 'Поддержка',
+            hook: { kind: 'saveFailed' },
+            effect: { kind: 'saveBonus', value: '1d4' },
+          },
+          {
+            id: 'self-success',
+            name: 'Уклонение',
+            hook: { kind: 'saveFailed', ability: 'dex' },
+            effect: { kind: 'saveSuccess' },
+            chargeCost: 1,
+          },
+          {
+            id: 'ally-take',
+            name: 'Щит',
+            hook: { kind: 'allySaveFailed', radiusFeet: 10, ability: 'dex' },
+            effect: { kind: 'takeDamage' },
+          },
+          {
+            id: 'enemy-penalty',
+            name: 'Помеха',
+            hook: { kind: 'enemySavePassed', radiusFeet: 30 },
+            effect: { kind: 'savePenalty', value: 2 },
+          },
+          {
+            id: 'enemy-fail',
+            name: 'Провал',
+            hook: { kind: 'enemySavePassed', radiusFeet: 10 },
+            effect: { kind: 'saveFailure' },
+          },
+        ],
+      },
+    };
+    const { room, f } = dmSetup();
+    f.invoke('customItem:import', { json: JSON.stringify(data) });
+    expect(room.customItems).toHaveLength(1);
+    expect(room.customItems[0]?.mechanics.reactions).toEqual(data.mechanics.reactions);
+    expect(hydrateRoom(toPersistedRoom(room)).customItems).toEqual(room.customItems);
+
+    const bad = (patch: (d: { mechanics: { reactions: Record<string, unknown>[] } }) => void) => {
+      const clone = structuredClone(data) as unknown as { mechanics: { reactions: Record<string, unknown>[] } };
+      patch(clone);
+      f.invoke('customItem:import', { json: JSON.stringify(clone) });
+      expect(lastError(f)).toBe('customInvalid');
+    };
+    bad((d) => {
+      d.mechanics.reactions[0]!.hook = { kind: 'saveFailed', ability: 'luck' };
+    });
+    bad((d) => {
+      d.mechanics.reactions[3]!.hook = { kind: 'allySaveFailed', radiusFeet: 1 };
+    });
+    bad((d) => {
+      d.mechanics.reactions[4]!.hook = { kind: 'enemySavePassed' };
+    });
+    bad((d) => {
+      d.mechanics.reactions[1]!.effect = { kind: 'saveBonus', value: 0 };
+    });
+    bad((d) => {
+      d.mechanics.reactions[4]!.effect = { kind: 'savePenalty', value: 'abc' };
+    });
+    bad((d) => {
+      d.mechanics.reactions[5]!.effect = { kind: 'saveSuccess' };
+    });
+    expect(room.customItems).toHaveLength(1);
+  });
+
   it('битые активные действия, заряды и использования отклоняются', () => {
     const { room, f } = dmSetup();
     const bad = (patch: Record<string, unknown>) => {

@@ -302,6 +302,57 @@ describe('ItemConstructorModal: предметы', () => {
     ]);
   });
 
+  it('создаёт реакции на спасброски: фильтр характеристики, радиус, бонус и штраф', () => {
+    render(<ItemConstructorModal initial={null} onClose={vi.fn()} />);
+    fireEvent.change(screen.getByTestId('item-name'), { target: { value: 'Кольцо спасбросков' } });
+    fireEvent.change(screen.getByTestId('artifact-charges'), { target: { value: '2' } });
+
+    fireEvent.click(screen.getByTestId('artifact-add-reaction'));
+    fireEvent.change(screen.getAllByTestId('artifact-reaction-name')[0]!, { target: { value: 'Стойкость' } });
+    fireEvent.change(screen.getAllByTestId('artifact-reaction-hook')[0]!, { target: { value: 'saveFailed' } });
+    fireEvent.change(screen.getAllByTestId('artifact-reaction-hook-ability')[0]!, { target: { value: 'dex' } });
+    fireEvent.change(screen.getAllByTestId('artifact-reaction-usage')[0]!, { target: { value: 'charges' } });
+
+    fireEvent.click(screen.getByTestId('artifact-add-reaction'));
+    fireEvent.change(screen.getAllByTestId('artifact-reaction-name')[1]!, { target: { value: 'Поддержка' } });
+    fireEvent.change(screen.getAllByTestId('artifact-reaction-hook')[1]!, { target: { value: 'allySaveFailed' } });
+    fireEvent.change(screen.getAllByTestId('artifact-reaction-radius')[0]!, { target: { value: '10' } });
+    fireEvent.change(screen.getAllByTestId('artifact-reaction-hook-ability')[1]!, { target: { value: 'dex' } });
+    fireEvent.change(screen.getAllByTestId('artifact-reaction-effect')[1]!, { target: { value: 'saveBonus' } });
+    fireEvent.change(screen.getAllByTestId('artifact-reaction-save-modifier')[0]!, { target: { value: '1d4' } });
+
+    fireEvent.click(screen.getByTestId('artifact-add-reaction'));
+    fireEvent.change(screen.getAllByTestId('artifact-reaction-name')[2]!, { target: { value: 'Помеха' } });
+    fireEvent.change(screen.getAllByTestId('artifact-reaction-hook')[2]!, { target: { value: 'enemySavePassed' } });
+    fireEvent.change(screen.getAllByTestId('artifact-reaction-radius')[1]!, { target: { value: '30' } });
+    fireEvent.change(screen.getAllByTestId('artifact-reaction-effect')[2]!, { target: { value: 'savePenalty' } });
+    fireEvent.change(screen.getAllByTestId('artifact-reaction-save-modifier')[1]!, { target: { value: '2' } });
+    fireEvent.click(screen.getByTestId('item-save'));
+
+    const item = importedItem();
+    expect(item.mechanics.reactions).toEqual([
+      {
+        id: 'reaction-1',
+        name: 'Стойкость',
+        hook: { kind: 'saveFailed', ability: 'dex' },
+        effect: { kind: 'rerollSave' },
+        chargeCost: 1,
+      },
+      {
+        id: 'reaction-2',
+        name: 'Поддержка',
+        hook: { kind: 'allySaveFailed', radiusFeet: 10, ability: 'dex' },
+        effect: { kind: 'saveBonus', value: '1d4' },
+      },
+      {
+        id: 'reaction-3',
+        name: 'Помеха',
+        hook: { kind: 'enemySavePassed', radiusFeet: 30 },
+        effect: { kind: 'savePenalty', value: 2 },
+      },
+    ]);
+  });
+
   it('показывает ошибки валидации и не отправляет пустой предмет', () => {
     const onClose = vi.fn();
     render(<ItemConstructorModal initial={null} onClose={onClose} />);

@@ -24,8 +24,8 @@ import type { ConnCtx } from './context';
 import { anchorConcentration, dropConcentration, runBurst } from './automation';
 import { applyEffectTo } from './effectsApply';
 import { applyForcedMovement } from './force';
-import { pushSaveMessage } from './messages';
 import { casterStatsFor } from './spellStats';
+import { resolveSaveWithReactions } from './saveReactions';
 
 function knowsSmite(sheet: Pick<CharacterSheet, 'spells' | 'classes'>, key: string): boolean {
   if ((sheet.spells ?? []).some((s) => s.key === key)) return true;
@@ -190,23 +190,49 @@ export function applySmiteChoice(
   // Banishing Smite: спас CHA — только после урона атаки и лишь при остатке ≤ 50 HP
   // (`applyBanishing`); общий блок спасброска для него не бросается вообще.
   if (effectDef && def.save && !effectDef.banish) {
-    const save = ctx.manager.rollSave(room, target, def.save.ability, dc, {
-      conditionsAutoFail: true,
-      condition: effectDef.conditions?.[0],
-      // Ensnaring Strike: Large или больше имеет преимущество на спас Силы (XPHB 2024).
-      ...(spellKey === 'XPHB:Ensnaring Strike' && target.cells > 1 ? { advantage: true } : {}),
-    });
-    pushSaveMessage(ctx, room, {
-      author: attacker.name,
-      subject: `${spell.name} · ${target.name}`,
-      roll: save.roll,
-      success: save.success,
-    });
-    failed = !save.success;
-    if (save.success) resisted = true;
+    const saveAbility = def.save.ability;
+    resolveSaveWithReactions(
+      ctx,
+      room,
+      mapId,
+      {
+        target,
+        ability: saveAbility,
+        dc,
+        opts: {
+          conditionsAutoFail: true,
+          condition: effectDef.conditions?.[0],
+          // Ensnaring Strike: Large или больше имеет преимущество на спас Силы (XPHB 2024).
+          ...(spellKey === 'XPHB:Ensnaring Strike' && target.cells > 1 ? { advantage: true } : {}),
+        },
+        author: attacker.name,
+        subject: `${spell.name} · ${target.name}`,
+        damageExpected: false,
+      },
+      (save) => {
+        failed = !save.success;
+        resisted = save.success;
+        if (failed) {
+          applyEffectTo(ctx, room, {
+            sourceKey: spellKey,
+            sourceId: attacker.id,
+            mapId,
+            effectDef,
+            target,
+            maxRounds: def.maxRounds,
+            untilSaveDc: dc,
+            escapeDc: dc,
+          });
+          if (def.concentration) anchorConcentration(ctx, room, attacker, mapId, def);
+          if (def.force) applyForcedMovement(ctx, room, mapId, attacker, target, def.force);
+        }
+        finish(resisted);
+      }
+    );
+    return result;
   }
 
-  if (effectDef && failed) {
+  if (effectDef) {
     if (effectDef.banish) {
       // Banishing Smite: спас CHA и изгнание — только если после урона осталось ≤ 50 HP.
       result.afterDamage = () => applyBanishing(ctx, room, mapId, attacker, target, spell, effectDef, def, dc);
@@ -242,23 +268,31 @@ function applyBanishing(
   dc: number
 ): void {
   if (target.hpCurrent > BANISH_HP) return;
-  const save = ctx.manager.rollSave(room, target, 'cha', dc);
-  pushSaveMessage(ctx, room, {
-    author: attacker.name,
-    subject: `${spell.name} · ${target.name}`,
-    roll: save.roll,
-    success: save.success,
-  });
-  if (save.success) return;
-  applyEffectTo(ctx, room, {
-    sourceKey: spell.key,
-    sourceId: attacker.id,
+  resolveSaveWithReactions(
+    ctx,
+    room,
     mapId,
-    effectDef,
-    target,
-    maxRounds: def.maxRounds,
-    untilSaveDc: dc,
-    escapeDc: dc,
-  });
-  anchorConcentration(ctx, room, attacker, mapId, def);
+    {
+      target,
+      ability: 'cha',
+      dc,
+      author: attacker.name,
+      subject: `${spell.name} · ${target.name}`,
+      damageExpected: false,
+    },
+    (save) => {
+      if (save.success) return;
+      applyEffectTo(ctx, room, {
+        sourceKey: spell.key,
+        sourceId: attacker.id,
+        mapId,
+        effectDef,
+        target,
+        maxRounds: def.maxRounds,
+        untilSaveDc: dc,
+        escapeDc: dc,
+      });
+      anchorConcentration(ctx, room, attacker, mapId, def);
+    }
+  );
 }

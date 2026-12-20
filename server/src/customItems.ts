@@ -98,6 +98,9 @@ const REACTION_EFFECTS_BY_HOOK: Record<ItemReactionHook['kind'], string[]> = {
   missWithAttack: ['rerollAttack', 'addAttackBonus', 'targetEffect', 'redirectAttack'],
   missedByAttack: ['counterAttack', 'attackResponse'],
   critDealt: ['targetEffect', 'moveTarget', 'heal', 'tempHp', 'restoreResource'],
+  saveFailed: ['rerollSave', 'saveBonus', 'saveSuccess'],
+  allySaveFailed: ['rerollSave', 'saveBonus', 'saveSuccess', 'takeDamage'],
+  enemySavePassed: ['rerollSave', 'savePenalty', 'saveFailure'],
 };
 
 function bad(what: string): never {
@@ -764,6 +767,11 @@ function reactionEffect(
     }
     bad(`${what}.resource: ${resource}`);
   }
+  if (kind === 'rerollSave') return { kind: 'rerollSave' };
+  if (kind === 'saveSuccess') return { kind: 'saveSuccess' };
+  if (kind === 'saveFailure') return { kind: 'saveFailure' };
+  if (kind === 'saveBonus') return { kind: 'saveBonus', value: positiveValue(r.value, `${what}.value`) };
+  if (kind === 'savePenalty') return { kind: 'savePenalty', value: positiveValue(r.value, `${what}.value`) };
   // applyEffect
   const status = reactionStatus(r, what, true);
   return {
@@ -818,6 +826,32 @@ function artifactReactions(
       hook = { kind: 'missedByAttack' };
     } else if (hookRaw.kind === 'critDealt') {
       hook = { kind: 'critDealt' };
+    } else if (hookRaw.kind === 'saveFailed') {
+      const abilityKey =
+        hookRaw.ability === undefined || hookRaw.ability === ''
+          ? undefined
+          : ability(hookRaw.ability, `${what}.hook.ability`);
+      hook = { kind: 'saveFailed', ...(abilityKey ? { ability: abilityKey } : {}) };
+    } else if (hookRaw.kind === 'allySaveFailed') {
+      const abilityKey =
+        hookRaw.ability === undefined || hookRaw.ability === ''
+          ? undefined
+          : ability(hookRaw.ability, `${what}.hook.ability`);
+      hook = {
+        kind: 'allySaveFailed',
+        radiusFeet: intIn(hookRaw.radiusFeet, `${what}.hook.radiusFeet`, 5, 300),
+        ...(abilityKey ? { ability: abilityKey } : {}),
+      };
+    } else if (hookRaw.kind === 'enemySavePassed') {
+      const abilityKey =
+        hookRaw.ability === undefined || hookRaw.ability === ''
+          ? undefined
+          : ability(hookRaw.ability, `${what}.hook.ability`);
+      hook = {
+        kind: 'enemySavePassed',
+        radiusFeet: intIn(hookRaw.radiusFeet, `${what}.hook.radiusFeet`, 5, 300),
+        ...(abilityKey ? { ability: abilityKey } : {}),
+      };
     } else {
       bad(`${what}.hook.kind: ${String(hookRaw.kind)}`);
     }

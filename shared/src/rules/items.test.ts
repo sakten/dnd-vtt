@@ -249,7 +249,15 @@ describe('каталог предметов', () => {
       ignoresDifficultTerrain: true,
     });
     expect(itemByKey('XDMG:Ring of Evasion')?.charges).toBe(3);
-    expect(itemByKey('XDMG:Ring of Evasion')?.mechanics.reactions).toEqual([{ kind: 'saveSuccess', ability: 'dex' }]);
+    expect(itemByKey('XDMG:Ring of Evasion')?.mechanics.reactions).toEqual([
+      {
+        id: 'evasion',
+        name: 'Evasion',
+        hook: { kind: 'saveFailed', ability: 'dex' },
+        effect: { kind: 'saveSuccess' },
+        chargeCost: 1,
+      },
+    ]);
     expect(itemByKey('XDMG:Ring of Regeneration')?.byDesign).toBe(true);
     expect(itemByKey('XDMG:Ring of Invisibility')?.activeActions).toEqual([
       { id: 'invisibility', labelKey: 'invisibility', cost: 'action', applyEffect: { conditions: ['invisible'] } },

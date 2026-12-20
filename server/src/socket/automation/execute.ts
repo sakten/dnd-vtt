@@ -92,6 +92,7 @@ import {
   rollTargetSaveFor,
   type TargetSave,
 } from './handlers';
+import { resolveSaveWithReactions } from '../saveReactions';
 
 /**
  * Всплеск вокруг цели: спас и урон по всем существам в радиусе (Ice Knife —
@@ -511,28 +512,46 @@ function runWeaponAttacks(run: AutomationRun, stats: SpellStats): boolean {
         if (applied?.applied) {
           offerDamageReactions(ctx, room, hitMapId, hitTarget, caster, { amount: applied.amount, damageType });
         }
-        if (def.save && def.effects?.length) {
-          const save = rollTargetSaveFor(
+        const continueAfterSave = (saved: boolean) => {
+          if (saved) return done();
+          applyTargetEffects(run, hitTarget, stats);
+          if (def.force) applyForcedMovement(ctx, room, hitMapId, caster, hitTarget, def.force);
+
+          // Chromatic Orb: совпадение граней d8 на всех кубах заклинания (включая апкаст).
+          if (
+            finalRoll &&
+            leap &&
+            leap.used < leap.budget &&
+            duplicateSpellDice(finalRoll, expression, leap.diceSides)
+          ) {
+            leapFrom = hitTarget;
+          }
+          done(finalRoll?.total);
+        };
+        if (def.save && def.effects?.length && stats) {
+          resolveSaveWithReactions(
             ctx,
             room,
-            def,
-            author,
-            hitTarget,
-            stats,
-            def.save.ability,
-            undefined,
-            run.heightened === true && hitTarget.id === targets[0]?.id
+            hitMapId,
+            {
+              target: hitTarget,
+              ability: def.save.ability,
+              dc: stats.dc,
+              opts: {
+                conditionsAutoFail: true,
+                condition: def.effects?.[0]?.conditions?.[0],
+                magical: true,
+                ...(run.heightened === true && hitTarget.id === targets[0]?.id ? { disadvantage: true } : {}),
+              },
+              author,
+              subject: `${def.name} · ${hitTarget.name}`,
+              damageExpected: false,
+            },
+            (save) => continueAfterSave(save.success)
           );
-          if (save.success) return done();
+          return;
         }
-        applyTargetEffects(run, hitTarget, stats);
-        if (def.force) applyForcedMovement(ctx, room, hitMapId, caster, hitTarget, def.force);
-
-        // Chromatic Orb: совпадение граней d8 на всех кубах заклинания (включая апкаст).
-        if (finalRoll && leap && leap.used < leap.budget && duplicateSpellDice(finalRoll, expression, leap.diceSides)) {
-          leapFrom = hitTarget;
-        }
-        done(finalRoll?.total);
+        continueAfterSave(false);
       };
       const rollAndContinue = (expr: string | null) => {
         const damageRoll = expr ? attackDamageRoll(expr, damageParts, effectiveCrit) : undefined;
@@ -748,19 +767,54 @@ function runHealOrDamage(run: AutomationRun, stats: SpellStats): void {
   if (!def.save || !def.heal || !def.damage) return;
   const healExpr = resolveDiceExpression(def.heal, abilities, proficiency);
   const damageExpr = resolveDiceExpression(def.damage, abilities, proficiency);
-  for (const target of targets) {
+  const process = (index: number): void => {
+    const target = targets[index];
+    if (!target) return;
     const hostile = hostileTokens(caster, target);
     const targetExpr = hostile ? damageExpr : healExpr;
-    if (!targetExpr) continue;
-    const roll = rollDice(targetExpr);
-    let halve: boolean | undefined;
-    if (hostile) {
-      const save = rollTargetSaveFor(run.ctx, run.room, def, run.author, target, stats, def.save.ability);
-      if (save.success && (!def.save.half || saveNoDamage(target.effects))) continue;
-      halve = save.success && !saveNoDamage(target.effects);
+    if (!targetExpr) {
+      process(index + 1);
+      return;
     }
-    applyResult(run, target, roll, { kind: hostile ? 'damage' : 'heal', ...(halve !== undefined && { halve }) });
-  }
+    const roll = rollDice(targetExpr);
+    const finish = (saved = false, damageBearer?: { token: Token }): void => {
+      if (hostile && saved && (!def.save!.half || saveNoDamage(target.effects))) {
+        process(index + 1);
+        return;
+      }
+      const halve = hostile ? saved && !saveNoDamage(target.effects) : undefined;
+      const damageTarget = hostile && !saved && damageBearer ? damageBearer.token : target;
+      applyResult(run, damageTarget, roll, {
+        kind: hostile ? 'damage' : 'heal',
+        ...(halve !== undefined && { halve }),
+      });
+      process(index + 1);
+    };
+    if (hostile) {
+      resolveSaveWithReactions(
+        run.ctx,
+        run.room,
+        run.mapId,
+        {
+          target,
+          ability: def.save!.ability,
+          dc: stats.dc,
+          opts: {
+            conditionsAutoFail: true,
+            condition: def.effects?.[0]?.conditions?.[0],
+            magical: true,
+          },
+          author: run.author,
+          subject: `${def.name} · ${target.name}`,
+          damageExpected: true,
+        },
+        (save) => finish(save.success, save.damageBearer)
+      );
+      return;
+    }
+    finish();
+  };
+  process(0);
 }
 
 /** Life Transference: кастер получает неуменьшаемый урон, цель лечится на долю от него. */
@@ -873,6 +927,8 @@ function runSave(run: AutomationRun, stats: SpellStats): void {
       }
       if (!damageRoll && !successExpr) continue;
       if (save.success && saveNoDamage(save.target.effects)) continue;
+      const damageBearer = !save.success && save.damageBearer ? save.damageBearer.token : undefined;
+      const damageTarget = damageBearer ?? save.target;
       if (successExpr) {
         const expr = save.success ? successExpr : expression;
         if (!expr) continue;
@@ -883,17 +939,17 @@ function runSave(run: AutomationRun, stats: SpellStats): void {
           kind: 'damage',
           params: { subject: `${run.subject} · ${save.target.name}`, damageType: run.damageType },
         });
-        applyResult(run, save.target, roll, { silent: true });
+        applyResult(run, damageTarget, roll, { silent: true });
         continue;
       }
       if (save.success && !half) continue;
-      applyResult(run, save.target, damageRoll!, {
+      applyResult(run, damageTarget, damageRoll!, {
         halve: save.success,
         silent: true,
         onResolved: (result) => {
           // Harm: провал спасброска снижает максимум HP на фактически полученный урон.
           if (def.maxHpFromDamage && !save.success && result.applied && result.amount > 0) {
-            applyMaxHpFromDamage(run, save.target, result.amount);
+            applyMaxHpFromDamage(run, damageTarget, result.amount);
           }
         },
       });

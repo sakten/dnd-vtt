@@ -485,6 +485,69 @@ describe('авто-описание кастомного предмета', () =
     ]);
   });
 
+  it('реакции на спасброски в описании (RU/EN)', () => {
+    setLocale('ru');
+    const item = sample({
+      mechanics: {
+        reactions: [
+          {
+            id: 'reroll',
+            name: 'Стойкость',
+            hook: { kind: 'saveFailed', ability: 'dex' },
+            effect: { kind: 'rerollSave' },
+          },
+          {
+            id: 'bonus',
+            name: 'Поддержка',
+            hook: { kind: 'allySaveFailed', radiusFeet: 10, ability: 'dex' },
+            effect: { kind: 'saveBonus', value: '1d4' },
+          },
+          {
+            id: 'success',
+            name: 'Уклонение',
+            hook: { kind: 'saveFailed' },
+            effect: { kind: 'saveSuccess' },
+          },
+          {
+            id: 'take',
+            name: 'Щит',
+            hook: { kind: 'allySaveFailed', radiusFeet: 10 },
+            effect: { kind: 'takeDamage' },
+          },
+          {
+            id: 'penalty',
+            name: 'Помеха',
+            hook: { kind: 'enemySavePassed', radiusFeet: 30 },
+            effect: { kind: 'savePenalty', value: 2 },
+          },
+          {
+            id: 'failure',
+            name: 'Провал',
+            hook: { kind: 'enemySavePassed', radiusFeet: 10 },
+            effect: { kind: 'saveFailure' },
+          },
+        ],
+      },
+    });
+    expect(artifactGeneratedDescription(item).split('\n').slice(4)).toEqual([
+      'Реакция «Стойкость» — ты провалил спасбросок (Ловкость): перебросить спасбросок.',
+      'Реакция «Поддержка» — союзник в радиусе 10 фт провалил спасбросок (Ловкость): добавить +1к4 к спасброску.',
+      'Реакция «Уклонение» — ты провалил спасбросок: успех вместо провала.',
+      'Реакция «Щит» — союзник в радиусе 10 фт провалил спасбросок: принять урон на себя.',
+      'Реакция «Помеха» — противник в радиусе 30 фт прошёл спасбросок: штраф 2 к спасброску.',
+      'Реакция «Провал» — противник в радиусе 10 фт прошёл спасбросок: провал вместо успеха.',
+    ]);
+    setLocale('en');
+    expect(artifactGeneratedDescription(item).split('\n').slice(4, 10)).toEqual([
+      'Reaction “Стойкость” — you fail a saving throw (Dexterity): reroll the saving throw.',
+      'Reaction “Поддержка” — an ally within 10 ft fails a saving throw (Dexterity): add +1d4 to the saving throw.',
+      'Reaction “Уклонение” — you fail a saving throw: succeed instead of failing.',
+      'Reaction “Щит” — an ally within 10 ft fails a saving throw: take the damage instead.',
+      'Reaction “Помеха” — an enemy within 30 ft succeeds on a saving throw: penalty 2 to the saving throw.',
+      'Reaction “Провал” — an enemy within 10 ft succeeds on a saving throw: fail instead of succeeding.',
+    ]);
+  });
+
   it('режимы multiply/set и все варианты атак/проверок', () => {
     setLocale('ru');
     const item = sample();

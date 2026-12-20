@@ -13,10 +13,10 @@ import {
   type WeaponAttackPlan,
   type WeaponAttackPrep,
 } from '../attackResolve';
+import { checkAttackGate } from '../triggers';
 import { acAfterMods, attackHitRoll, type WeaponDamageMods } from '../../room/attackMath';
 import { autoCrit } from 'shared/rules';
 import { applySmiteChoice, availableSmites, type SmiteOption } from '../smites';
-import { gateAttackOnTarget } from '../triggers';
 import { openReactionWindow, type ReactionOfferInput } from './queue';
 import { audienceOf, type ReactionChoice } from '../../room/reactionRules';
 import { applyAttackRollChoices, openRedirectWindow, preRollOffers } from './features';
@@ -346,29 +346,35 @@ export function resolveWeaponAttackWithReactions(
   } = {}
 ): AttackResolveResult {
   const room = ctx.getRoom();
-  // Sanctuary: защищённая цель заставляет атакующего пройти спас или потерять атаку.
-  if (room && gateAttackOnTarget(ctx, room, input.attacker, input.target)) return {};
   if (!room) return {};
-  // Arrow-Catching Shield: реакция «принять дальнюю атаку на себя» до броска и AC цели.
-  if (input.attack.rangeType === 'ranged' && input.target && input.targetMapId) {
-    const holder: AttackResolveResult = {};
-    const opened = openRangedAttackIntercept(
-      ctx,
-      room,
-      input.targetMapId,
-      input.target,
-      input.attacker,
-      input.attacker?.name ?? input.prefix ?? '',
-      (newTarget) => {
-        if (!ctx.getRoom()) return;
-        const nextInput =
-          newTarget && newTarget.id !== input.target!.id ? { ...input, target: newTarget } : input;
-        Object.assign(holder, resolveWeaponAttackFlow(ctx, nextInput, opts));
-      }
-    );
-    if (opened) return holder;
-  }
-  return resolveWeaponAttackFlow(ctx, input, opts);
+  const holder: AttackResolveResult = {};
+  const proceed = (): void => {
+    if (!ctx.getRoom()) return;
+    // Arrow-Catching Shield: реакция «принять дальнюю атаку на себя» до броска и AC цели.
+    if (input.attack.rangeType === 'ranged' && input.target && input.targetMapId) {
+      const opened = openRangedAttackIntercept(
+        ctx,
+        room,
+        input.targetMapId,
+        input.target,
+        input.attacker,
+        input.attacker?.name ?? input.prefix ?? '',
+        (newTarget) => {
+          if (!ctx.getRoom()) return;
+          const nextInput =
+            newTarget && newTarget.id !== input.target!.id ? { ...input, target: newTarget } : input;
+          Object.assign(holder, resolveWeaponAttackFlow(ctx, nextInput, opts));
+        }
+      );
+      if (opened) return;
+    }
+    Object.assign(holder, resolveWeaponAttackFlow(ctx, input, opts));
+  };
+  // Sanctuary: защищённая цель заставляет атакующего пройти спас или потерять атаку.
+  const mapId = input.targetMapId ?? input.attackerMapId ?? '';
+  const gate = checkAttackGate(ctx, room, mapId, input.attacker, input.target, proceed);
+  if (gate === 'blocked') return {};
+  return holder;
 }
 
 function resolveWeaponAttackFlow(

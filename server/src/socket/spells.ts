@@ -51,7 +51,7 @@ import { casterStatsFor, spellClassFor } from './spellStats';
 import { collectSpellCast, expandChainTargets } from './spellTargeting';
 import { validateSpellCast } from './spellResolve';
 import { resolveSpellCastWithReactions } from './reactions';
-import { gateAttackOnTarget } from './triggers';
+import { checkAttackGate } from './triggers';
 import { removeBrokenEffects } from './effectsApply';
 import { endConcentrationOf } from './effects';
 import { spellsInShapeAllowed } from './shapeLifecycle';
@@ -406,23 +406,44 @@ export function registerSpellHandlers(ctx: ConnCtx) {
       }
     }
 
-    // Sanctuary: атака или дамажащий каст по защищённой цели — спас Мдр или потеря заклинания.
-    if (!input.area && (spell.spellAttack || (spell.damage && !spell.healing))) {
-      const blocked = input.targets.filter((t) => gateAttackOnTarget(ctx, room, token, t));
-      if (blocked.length) input.targets = input.targets.filter((t) => !blocked.includes(t));
-    }
-
     // Invisibility: применение заклинания досрочно обрывает эффект носителя.
     // Снимок до каста — чтобы рекаст не снял только что наложенный эффект.
-    const breakIds = new Set(
-      token.effects.filter((e) => endsOn(e, 'ownSpellCast')).map((e) => e.id)
-    );
-    const result = resolveSpellCastWithReactions(ctx, input);
-    if (result.error) {
-      socket.emit('chat:error', result.error);
-    } else if (breakIds.size) {
-      removeBrokenEffects(ctx, room, mapId, token, 'ownSpellCast', breakIds);
+    const startCast = () => {
+      const breakIds = new Set(
+        token.effects.filter((e) => endsOn(e, 'ownSpellCast')).map((e) => e.id)
+      );
+      const result = resolveSpellCastWithReactions(ctx, input);
+      if (result.error) {
+        socket.emit('chat:error', result.error);
+      } else if (breakIds.size) {
+        removeBrokenEffects(ctx, room, mapId, token, 'ownSpellCast', breakIds);
+      }
+    };
+
+    // Sanctuary: атака или дамажащий каст по защищённой цели — спас Мдр или потеря заклинания.
+    if (!input.area && (spell.spellAttack || (spell.damage && !spell.healing))) {
+      const originalTargets = [...input.targets];
+      const allowed: typeof originalTargets = [];
+      const processTarget = (index: number): void => {
+        const target = originalTargets[index];
+        if (!target) {
+          input.targets = allowed;
+          startCast();
+          return;
+        }
+        const gate = checkAttackGate(ctx, room, mapId, token, target, () => {
+          allowed.push(target);
+          processTarget(index + 1);
+        });
+        if (gate === 'pending') return;
+        if (gate === 'allowed') return;
+        processTarget(index + 1);
+      };
+      processTarget(0);
+      return;
     }
+
+    startCast();
   });
 
   ctx.on('spell:endConcentration', ({ mapId, tokenId }) => {

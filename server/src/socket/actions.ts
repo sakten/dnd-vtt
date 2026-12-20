@@ -30,8 +30,9 @@ import { shapeStatblock } from '../room/shape';
 import { checkPartsForToken } from '../room/effects';
 import { controllerIdOfItem } from '../room/helpers';
 import { hasFreeSummonSpot, toggleFamiliarSenses } from './summons';
-import { pushRollMessage, pushSaveMessage } from './messages';
+import { pushRollMessage } from './messages';
 import { maybeRollAnim } from './rollAnim';
+import { resolveSaveWithReactions } from './saveReactions';
 
 
 import { useAttackAction } from './actions/attack';
@@ -74,14 +75,26 @@ function escapeEffect(
 
   // Повторный спасбросок действием («Собраться»): спас с владением и истощением.
   if (escape.kind === 'save') {
-    const { roll, success } = ctx.manager.rollSave(room, token, escape.ability, escape.dc);
-    pushSaveMessage(ctx, room, { author: token.name, subject: escape.label ?? effect.name, roll, success });
-    if (!success) return;
-    finish();
-    ctx.systemMessage(room, {
-      code: 'actions.recovered',
-      params: { name: token.name, action: escape.label ?? 'Выпутаться', effect: effect.name },
-    });
+    resolveSaveWithReactions(
+      ctx,
+      room,
+      mapId,
+      {
+        target: token,
+        ability: escape.ability,
+        dc: escape.dc,
+        author: token.name,
+        subject: escape.label ?? effect.name,
+      },
+      (save) => {
+        if (!save.success) return;
+        finish();
+        ctx.systemMessage(room, {
+          code: 'actions.recovered',
+          params: { name: token.name, action: escape.label ?? 'Выпутаться', effect: effect.name },
+        });
+      }
+    );
     return;
   }
 

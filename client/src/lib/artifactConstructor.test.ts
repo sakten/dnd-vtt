@@ -886,6 +886,124 @@ describe('конструктор кастомных предметов', () => {
     expect(draftToItem(back)).toEqual(item);
   });
 
+  it('реакции на спасброски: хуки 10–12, переброс/бонус/штраф/успех/провал, roundtrip', () => {
+    const draft = blankArtifactDraft();
+    draft.name = 'Кольцо спасбросков';
+    draft.slot = 'ring';
+    draft.charges = 2;
+    draft.reactions = [
+      {
+        ...blankArtifactReaction('reaction-1'),
+        name: 'Стойкость',
+        hook: 'saveFailed',
+        hookAbility: 'dex',
+        effectKind: 'rerollSave',
+        usage: 'charges',
+        chargeCost: 1,
+      },
+      {
+        ...blankArtifactReaction('reaction-2'),
+        name: 'Поддержка',
+        hook: 'saveFailed',
+        effectKind: 'saveBonus',
+        saveModifier: '1d4',
+      },
+      {
+        ...blankArtifactReaction('reaction-3'),
+        name: 'Уклонение',
+        hook: 'saveFailed',
+        hookAbility: 'dex',
+        effectKind: 'saveSuccess',
+      },
+      {
+        ...blankArtifactReaction('reaction-4'),
+        name: 'Щит',
+        hook: 'allySaveFailed',
+        radiusFeet: 10,
+        hookAbility: 'dex',
+        effectKind: 'takeDamage',
+      },
+      {
+        ...blankArtifactReaction('reaction-5'),
+        name: 'Помеха',
+        hook: 'enemySavePassed',
+        radiusFeet: 30,
+        effectKind: 'savePenalty',
+        saveModifier: '2',
+      },
+      {
+        ...blankArtifactReaction('reaction-6'),
+        name: 'Провал',
+        hook: 'enemySavePassed',
+        radiusFeet: 10,
+        effectKind: 'saveFailure',
+      },
+    ];
+    expect(validateArtifactDraft(draft)).toBeNull();
+    const item = draftToItem(draft);
+    expect(item.mechanics.reactions).toEqual([
+      {
+        id: 'reaction-1',
+        name: 'Стойкость',
+        hook: { kind: 'saveFailed', ability: 'dex' },
+        effect: { kind: 'rerollSave' },
+        chargeCost: 1,
+      },
+      {
+        id: 'reaction-2',
+        name: 'Поддержка',
+        hook: { kind: 'saveFailed' },
+        effect: { kind: 'saveBonus', value: '1d4' },
+      },
+      {
+        id: 'reaction-3',
+        name: 'Уклонение',
+        hook: { kind: 'saveFailed', ability: 'dex' },
+        effect: { kind: 'saveSuccess' },
+      },
+      {
+        id: 'reaction-4',
+        name: 'Щит',
+        hook: { kind: 'allySaveFailed', radiusFeet: 10, ability: 'dex' },
+        effect: { kind: 'takeDamage' },
+      },
+      {
+        id: 'reaction-5',
+        name: 'Помеха',
+        hook: { kind: 'enemySavePassed', radiusFeet: 30 },
+        effect: { kind: 'savePenalty', value: 2 },
+      },
+      {
+        id: 'reaction-6',
+        name: 'Провал',
+        hook: { kind: 'enemySavePassed', radiusFeet: 10 },
+        effect: { kind: 'saveFailure' },
+      },
+    ]);
+    const back = itemToDraft(item);
+    expect(back.reactions[0]).toMatchObject({
+      hook: 'saveFailed',
+      hookAbility: 'dex',
+      effectKind: 'rerollSave',
+      usage: 'charges',
+      chargeCost: 1,
+    });
+    expect(back.reactions[1]).toMatchObject({ hook: 'saveFailed', effectKind: 'saveBonus', saveModifier: '1d4' });
+    expect(back.reactions[3]).toMatchObject({
+      hook: 'allySaveFailed',
+      radiusFeet: 10,
+      hookAbility: 'dex',
+      effectKind: 'takeDamage',
+    });
+    expect(back.reactions[4]).toMatchObject({
+      hook: 'enemySavePassed',
+      radiusFeet: 30,
+      effectKind: 'savePenalty',
+      saveModifier: '2',
+    });
+    expect(draftToItem(back)).toEqual(item);
+  });
+
   it('валидация реакций атак и крита: значения и ограничения эффектов', () => {
     const base = (
       hook: ReturnType<typeof blankArtifactReaction>['hook'],
@@ -947,6 +1065,17 @@ describe('конструктор кастомных предметов', () => {
     expect(
       validateArtifactDraft(base('critDealt', { effectKind: 'restoreResource', restoreResource: 'use', restoreUse: '' }))
     ).toBe('reaction');
+
+    expect(validateArtifactDraft(base('saveFailed', { effectKind: 'rerollSave', hookAbility: 'dex' }))).toBeNull();
+    expect(validateArtifactDraft(base('saveFailed', { effectKind: 'saveBonus', saveModifier: '1d4' }))).toBeNull();
+    expect(validateArtifactDraft(base('saveFailed', { effectKind: 'saveBonus', saveModifier: '0' }))).toBe('reaction');
+    expect(validateArtifactDraft(base('saveFailed', { effectKind: 'saveSuccess' }))).toBeNull();
+    expect(validateArtifactDraft(base('allySaveFailed', { effectKind: 'takeDamage', radiusFeet: 5 }))).toBeNull();
+    expect(validateArtifactDraft(base('allySaveFailed', { effectKind: 'takeDamage', radiusFeet: 1 }))).toBe('reaction');
+    expect(validateArtifactDraft(base('enemySavePassed', { effectKind: 'savePenalty', saveModifier: 'abc' }))).toBe('reaction');
+    expect(validateArtifactDraft(base('enemySavePassed', { effectKind: 'saveFailure' }))).toBeNull();
+    expect(validateArtifactDraft(base('enemySavePassed', { effectKind: 'saveSuccess' }))).toBe('reaction');
+    expect(validateArtifactDraft(base('saveFailed', { effectKind: 'takeDamage' }))).toBe('reaction');
   });
 
   it('редактирование: itemToDraft сохраняет ключ и восстанавливает фильтры', () => {

@@ -239,25 +239,33 @@ export function savePartsForToken(
  * Бросок спасброска токена против СЛ. `conditionsAutoFail` — учитывать
  * авто-провал от состояний (парализован и т.п. для Силы/Ловкости).
  */
-export function rollSave(
+export interface SaveRollOptions {
+  conditionsAutoFail?: boolean;
+  advantage?: boolean;
+  disadvantage?: boolean;
+  condition?: ConditionKey;
+  magical?: boolean;
+  concentration?: boolean;
+}
+
+export interface PreparedSaveRoll {
+  /** Готовая формула броска (d20 + модификаторы + преимущество/помеха). */
+  expression: string;
+  autoFail: boolean;
+}
+
+/** Готовит бросок спасброска: формула и авто-провал; одноразовые штрафы сгорают здесь. */
+export function prepareSaveRoll(
   room: Room,
   token: Token,
   ability: AbilityKey,
-  dc: number,
-  opts: {
-    conditionsAutoFail?: boolean;
-    advantage?: boolean;
-    disadvantage?: boolean;
-    condition?: ConditionKey;
-    magical?: boolean;
-    concentration?: boolean;
-  } = {}
-): { roll: DiceRollResult; success: boolean } {
+  opts: SaveRollOptions = {}
+): PreparedSaveRoll {
   const parts = savePartsForToken(room, token, ability, opts.condition, opts.magical, opts.concentration);
   let mode = parts.mode;
   if (opts.advantage) mode = mode === 'd' ? undefined : 'a';
   if (opts.disadvantage) mode = mode === 'a' ? undefined : 'd';
-  const roll = rollDice(withAdvantage(withRollParts('d20', parts), mode));
+  const expression = withAdvantage(withRollParts('d20', parts), mode);
   // Одноразовые штрафы к спасброску (Mind Sliver): сгорают после этого броска.
   // Сам эффект не удаляем: спасброски бросаются и в цикле `tickEffects` по effects;
   // снимаем флаг и save-модификаторы — чип доживает до конца длительности без механики.
@@ -267,18 +275,84 @@ export function rollSave(
     effect.modifiers = effect.modifiers.filter((m) => m.target !== 'save');
   }
   const autoFail = opts.conditionsAutoFail === true && autoFailSave(token.conditions, ability);
-  return { roll, success: !autoFail && roll.total >= dc };
+  return { expression, autoFail };
+}
+
+export function rollSave(
+  room: Room,
+  token: Token,
+  ability: AbilityKey,
+  dc: number,
+  opts: SaveRollOptions = {}
+): { roll: DiceRollResult; success: boolean } {
+  const prepared = prepareSaveRoll(room, token, ability, opts);
+  const roll = rollDice(prepared.expression);
+  return { roll, success: !prepared.autoFail && roll.total >= dc };
 }
 
 /**
  * Тик состояний в начале/конце хода носителя: повторный спасбросок (start/end)
  * и уменьшение длительности (раунды). Возвращает события для рассылки.
  */
+export interface ResolvedSaveRoll {
+  roll: DiceRollResult;
+  success: boolean;
+}
+
+export interface TickSaveRequest {
+  name: string;
+  ability: AbilityKey;
+  dc: number;
+  opts: SaveRollOptions;
+  subject: string;
+}
+
+/** Спасброски состояний, которые `tickConditions` бросит на этой фазе (для окна реакций). */
+export function collectConditionSaveRequests(token: Token, phase: 'start' | 'end'): TickSaveRequest[] {
+  return token.conditions
+    .filter((cond) => cond.save && cond.save.timing === phase)
+    .map((cond) => ({
+      name: cond.name,
+      ability: cond.save!.ability,
+      dc: cond.save!.dc,
+      opts: { condition: cond.key },
+      subject: `${cond.name} · ${token.name}`,
+    }));
+}
+
+/** Спасброски эффектов (untilSave и Bestow Curse) на этой фазе — в порядке `tickEffects`. */
+export function collectEffectSaveRequests(token: Token, phase: 'start' | 'end'): TickSaveRequest[] {
+  const out: TickSaveRequest[] = [];
+  for (const effect of token.effects) {
+    const d = effect.duration;
+    if (d.type === 'untilSave' && d.timing === phase) {
+      out.push({
+        name: effect.name,
+        ability: d.ability,
+        dc: d.dc,
+        opts: { condition: effect.conditions?.[0], magical: true },
+        subject: `${effect.name} · ${token.name}`,
+      });
+    }
+    if (phase === 'start' && effect.turnDodge) {
+      out.push({
+        name: effect.name,
+        ability: effect.turnDodge.ability,
+        dc: effect.turnDodge.dc,
+        opts: { magical: true },
+        subject: `${effect.name} · ${token.name}`,
+      });
+    }
+  }
+  return out;
+}
+
 export function tickConditions(
   m: EffectsDeps,
   room: Room,
   token: Token,
-  phase: 'start' | 'end'
+  phase: 'start' | 'end',
+  resolved?: readonly ResolvedSaveRoll[]
 ): {
   changed: boolean;
   saves: { name: string; roll: DiceRollResult; success: boolean }[];
@@ -287,10 +361,17 @@ export function tickConditions(
   const saves: { name: string; roll: DiceRollResult; success: boolean }[] = [];
   const removed: { key: ConditionKey; name: string }[] = [];
   let changed = false;
+  let saveIndex = 0;
+  const takeSave = (ability: AbilityKey, dc: number, opts: SaveRollOptions): ResolvedSaveRoll => {
+    const pre = resolved?.[saveIndex];
+    saveIndex += 1;
+    if (pre) return pre;
+    return rollSave(room, token, ability, dc, opts);
+  };
   const kept = token.conditions.filter((cond) => {
     let remove = false;
     if (cond.save && cond.save.timing === phase) {
-      const { roll, success } = rollSave(room, token, cond.save.ability, cond.save.dc, { condition: cond.key });
+      const { roll, success } = takeSave(cond.save.ability, cond.save.dc, { condition: cond.key });
       saves.push({ name: cond.name, roll, success });
       if (success) remove = true;
     }
@@ -522,7 +603,8 @@ export function tickEffects(
   m: EffectsDeps,
   room: Room,
   token: Token,
-  phase: 'start' | 'end'
+  phase: 'start' | 'end',
+  resolved?: readonly ResolvedSaveRoll[]
 ): {
   changed: boolean;
   saves: { name: string; roll: DiceRollResult; success: boolean }[];
@@ -549,12 +631,19 @@ export function tickEffects(
   const vanished: { mapId: string; token: Token }[] = [];
   const ending: EffectInstance[] = [];
   let changed = false;
+  let saveIndex = 0;
+  const takeSave = (ability: AbilityKey, dc: number, opts: SaveRollOptions): ResolvedSaveRoll => {
+    const pre = resolved?.[saveIndex];
+    saveIndex += 1;
+    if (pre) return pre;
+    return rollSave(room, token, ability, dc, opts);
+  };
 
   const kept = token.effects.filter((effect) => {
     let remove = false;
     const d = effect.duration;
     if (d.type === 'untilSave' && d.timing === phase) {
-      const { roll, success } = rollSave(room, token, d.ability, d.dc, {
+      const { roll, success } = takeSave(d.ability, d.dc, {
         condition: effect.conditions?.[0],
         magical: true,
       });
@@ -632,9 +721,12 @@ export function tickEffects(
     }
     // Bestow Curse («Уклонение»): спас в начале хода; провал — Уклонение на этот ход.
     if (!remove && phase === 'start' && effect.turnDodge) {
-      const { roll, success } = rollSave(room, token, effect.turnDodge.ability, effect.turnDodge.dc, { magical: true });
+      const { roll, success } = takeSave(effect.turnDodge.ability, effect.turnDodge.dc, { magical: true });
       saves.push({ name: effect.name, roll, success });
       if (!success) forcedDodges.push(effect);
+    } else if (remove && phase === 'start' && effect.turnDodge && resolved) {
+      // Спас не требовался (эффект снят раньше в этом же тике), но pre-roll слот есть — пропускаем.
+      saveIndex += 1;
     }
     if (remove) {
       ending.push(effect);
@@ -817,11 +909,29 @@ export function clearEffectsForPlayer(m: EffectsDeps, room: Room, playerId: stri
  * Проверка концентрации при получении урона: СЛ 10 или половина урона.
  * При провале эффекты концентрации снимаются. null — концентрации нет.
  */
+export function concentrationSaveInfo(
+  room: Room,
+  token: Token,
+  damage: number
+): { dc: number; advantage: boolean; names: string[] } | null {
+  const active = concentratingEffectsOf(room, token);
+  if (!active.length) return null;
+  const dc = concentrationDc(damage);
+  // Eldritch Mind / Extended Spell: преимущество на спасброски концентрации.
+  const controllerId = controllerIdOfToken(room, token);
+  const advantage =
+    (!!controllerId && hasConcentrationAdvantage(room.sheets[controllerId] ?? {})) ||
+    active.some((effect) => effect.concentrationAdvantage === true);
+  const names = [...new Set(active.map((e) => e.name))];
+  return { dc, advantage, names };
+}
+
 export function concentrationCheck(
   m: EffectsDeps,
   room: Room,
   token: Token,
-  damage: number
+  damage: number,
+  forced?: ResolvedSaveRoll
 ):
   | {
       dc: number;
@@ -831,18 +941,14 @@ export function concentrationCheck(
       changed: { mapId: string; token: Token }[];
     }
   | null {
-  const active = concentratingEffectsOf(room, token);
-  if (!active.length) return null;
-  const dc = concentrationDc(damage);
-  // Eldritch Mind / Extended Spell: преимущество на спасброски концентрации.
-  const controllerId = controllerIdOfToken(room, token);
-  const advantage =
-    (!!controllerId && hasConcentrationAdvantage(room.sheets[controllerId] ?? {})) ||
-    active.some((effect) => effect.concentrationAdvantage === true);
-  const { roll, success } = rollSave(room, token, 'con', dc, { advantage, concentration: true });
-  const names = [...new Set(active.map((e) => e.name))];
+  const info = concentrationSaveInfo(room, token, damage);
+  if (!info) return null;
+  const { roll, success } = forced ?? rollSave(room, token, 'con', info.dc, {
+    advantage: info.advantage,
+    concentration: true,
+  });
   const changed = success ? [] : clearConcentration(m, room, token.id);
-  return { dc, roll, success, names, changed };
+  return { dc: info.dc, roll, success, names: info.names, changed };
 }
 
 /** Навешивает «Без сознания»/«Мёртв»/ничего по состоянию HP (прочие состояния сохраняются). */

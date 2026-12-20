@@ -13,6 +13,7 @@ import SpellIcon from './SpellIcon';
 
 const TRIGGER_RU: Partial<Record<string, MessageKey>> = {
   saveFail: 'ui.reaction.trigger.saveFail',
+  save: 'ui.reaction.trigger.save',
   attackRoll: 'ui.reaction.trigger.attackRoll',
   attackHit: 'ui.reaction.trigger.attackHit',
   damage: 'ui.reaction.trigger.damage',

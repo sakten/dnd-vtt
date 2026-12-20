@@ -7,12 +7,10 @@ import {
   type AutomationDef,
   type AutomationEffect,
   type AutomationUtility,
-  type ReactionOption,
   type Token,
   type TurnState,
 } from 'shared/domain';
 import {
-  autoFailSave,
   cellCenter,
   combineRollMode,
   d20Expr,
@@ -38,7 +36,6 @@ import type { Room } from '../../roomTypes';
 import { gridSizeOfMap, sheetOfToken } from '../../rooms';
 import { checkPartsForToken } from '../../room/effects';
 import { applyEffectTo } from '../effectsApply';
-import { bonusDieOptions, spendBonusDie } from '../bonusDice';
 import { applyDamage, singleDamageType } from '../damage';
 import { fail, type ErrorCode } from '../errors';
 import { removeConditionInstances } from '../effectsApply';
@@ -51,9 +48,12 @@ import { endDispelledEffect, endDispelledZone } from '../dispel';
 import { maybeRollAnim } from '../rollAnim';
 import { handleMovementZones } from '../zones';
 import { syncSurrounded } from '../surrounded';
-import { audienceOf, type ReactionChoice } from '../../room/reactionRules';
-import { itemSaveSuccessOptions, parseItemSaveReactionId, spendItemSaveSuccess } from '../itemReactions';
-import { openReactionWindow, type ReactionOfferInput } from '../reactions/queue';
+import {
+  openSaveReactionWindow,
+  resolveSaveWithReactions,
+  rollSaveState,
+  type SaveState,
+} from '../saveReactions';
 import {
   applyEffectLight,
   proficiencyFor,
@@ -62,16 +62,10 @@ import {
   type AutomationInput,
 } from './core';
 
-/** Результат спасброска цели: хранится для пересчёта вдохновением и реакцией Кольца уклонения. */
-export interface TargetSave {
-  target: Token;
-  ability: AbilityKey;
-  roll: DiceRollResult;
-  autoFail: boolean;
-  success: boolean;
-}
+/** Результат спасброска цели (состояние для окна реакций и пересчёта). */
+export type TargetSave = SaveState;
 
-/** Спасбросок цели с сообщением в чат; авто-провал хранится отдельно (для пересчёта костью). */
+/** Спасбросок цели с сообщением в чат; дальше может быть изменён окном реакций. */
 export function rollTargetSaveFor(
   ctx: ConnCtx,
   room: Room,
@@ -83,84 +77,36 @@ export function rollTargetSaveFor(
   advantage?: boolean,
   disadvantage?: boolean
 ): TargetSave {
-  const autoFail = autoFailSave(target.conditions, ability);
-  const { roll, success } = ctx.manager.rollSave(room, target, ability, stats.dc, {
-    conditionsAutoFail: true,
-    condition: def.effects?.[0]?.conditions?.[0],
-    magical: true,
-    ...(advantage ? { advantage: true } : {}),
-    ...(disadvantage ? { disadvantage: true } : {}),
+  const subject = `${def.name} · ${target.name}`;
+  const save = rollSaveState(room, {
+    target,
+    ability,
+    dc: stats.dc,
+    opts: {
+      conditionsAutoFail: true,
+      condition: def.effects?.[0]?.conditions?.[0],
+      magical: true,
+      ...(advantage ? { advantage: true } : {}),
+      ...(disadvantage ? { disadvantage: true } : {}),
+    },
+    author,
+    subject,
   });
-  pushSaveMessage(ctx, room, { author, subject: `${def.name} · ${target.name}`, roll, success });
-  return { target, ability, roll, autoFail, success };
+  pushSaveMessage(ctx, room, { author, subject, roll: save.roll, success: save.success });
+  return save;
 }
 
-/** Варианты реакции на провал спасброска: кости вдохновения и Кольцо уклонения. */
-function saveFailOptions(
-  ctx: ConnCtx,
-  room: Room,
-  mapId: string,
-  target: Token,
-  ability: AbilityKey
-): ReactionOption[] {
-  return [
-    ...bonusDieOptions(target),
-    ...itemSaveSuccessOptions(ctx.manager, room, mapId, target, ability),
-  ];
-}
-
-/** Окно реакций на проваленные спасброски: кость вдохновения или заряд Кольца уклонения. */
+/** Окно реакций на спасброски: хуки 10–12, вдохновение и легаси-Кольцо уклонения. */
 export function openSaveWindow(
   ctx: ConnCtx,
   room: Room,
   mapId: string,
-  dc: number,
-  subject: string,
+  _dc: number,
+  _subject: string,
   saves: TargetSave[],
   resume: () => void
 ): boolean {
-  const offers: ReactionOfferInput[] = [];
-  for (const s of saves) {
-    if (s.success) continue;
-    const options = saveFailOptions(ctx, room, mapId, s.target, s.ability);
-    if (!options.length) continue;
-    offers.push({
-      token: s.target,
-      audience: audienceOf(ctx.manager, room, mapId, s.target),
-      options,
-      apply: (choice: ReactionChoice): boolean => {
-        const currentRoom = ctx.getRoom();
-        const id = choice.optionId ?? '';
-        if (!currentRoom) return true;
-        const target = ctx.manager.findToken(currentRoom, choice.mapId, choice.tokenId);
-        if (!target) return true;
-        if (id.startsWith('bonusdie:')) {
-          const bonus = spendBonusDie(ctx, currentRoom, choice.mapId, target, id.slice('bonusdie:'.length));
-          if (bonus > 0 && !s.autoFail && s.roll.total + bonus >= dc) {
-            s.success = true;
-            ctx.systemMessage(currentRoom, {
-              code: 'automation.bardicSuccess',
-              params: { name: target.name },
-            });
-          }
-          return true;
-        }
-        const itemId = parseItemSaveReactionId(id);
-        if (itemId && spendItemSaveSuccess(ctx, currentRoom, choice.mapId, target, itemId)) {
-          s.success = true;
-        }
-        return true;
-      },
-    });
-  }
-  if (!offers.length) return false;
-  return openReactionWindow(ctx, room, {
-    mapId,
-    trigger: 'saveFail',
-    sourceName: subject,
-    offers,
-    done: () => resume(),
-  });
+  return openSaveReactionWindow(ctx, room, mapId, saves, resume, 'save');
 }
 
 /** Накладывает эффекты заклинания (баффы/дебаффы), включая спасброски целей. */
@@ -249,7 +195,8 @@ export function applyDefEffects(ctx: ConnCtx, input: AutomationInput): void {
           });
           searSent = true;
         }
-        applyDamage(ctx, { target: app.target, mapId, amount: searRoll.total, damageType: searType, parts: searRoll.damageParts });
+        const damageTarget = app.save.damageBearer?.token ?? app.target;
+        applyDamage(ctx, { target: damageTarget, mapId, amount: searRoll.total, damageType: searType, parts: searRoll.damageParts });
       }
       const effectId = applyEffectLight(ctx, room, mapId, {
         sourceKey: def.key,
@@ -794,38 +741,46 @@ const UTILITY_HANDLERS: Record<AutomationUtility['kind'], UtilityHandler> = {
       return;
     }
     const ability = input.def.save?.ability ?? 'str';
-    const { roll, success } = ctx.manager.rollSave(room, target, ability, input.stats?.dc ?? 10, {});
-    pushSaveMessage(ctx, room, {
-      author: input.author,
-      subject: `${input.def.name} · ${target.name}`,
-      roll,
-      success,
-    });
-    if (success) return;
-    for (const point of path.points.slice(1)) {
-      const from = { x: target.x, y: target.y };
-      target.x = point.x;
-      target.y = point.y;
-      handleMovementZones(ctx, room, input.mapId, { token: target, from, to: { x: point.x, y: point.y } });
-    }
-    ctx.emitToken(room, 'token:update', input.mapId, target);
-    syncSurrounded(ctx, room, input.mapId);
-    // Restrained — до начала следующего хода кастера (снятие — тик эффектов источника).
-    const restrained: AutomationEffect = {
-      name: input.def.name,
-      duration: { type: 'endOfTurn', of: 'source' },
-      to: 'targets',
-      modifiers: [],
-      conditions: ['restrained'],
-      concentration: true,
-    };
-    applyEffectLight(ctx, room, input.mapId, {
-      sourceKey: input.def.key,
-      sourceId: input.caster.id,
-      mapId: input.mapId,
-      effectDef: restrained,
-      target,
-    });
+    resolveSaveWithReactions(
+      ctx,
+      room,
+      input.mapId,
+      {
+        target,
+        ability,
+        dc: input.stats?.dc ?? 10,
+        author: input.author,
+        subject: `${input.def.name} · ${target.name}`,
+        damageExpected: false,
+      },
+      (save) => {
+        if (save.success) return;
+        for (const point of path.points.slice(1)) {
+          const from = { x: target.x, y: target.y };
+          target.x = point.x;
+          target.y = point.y;
+          handleMovementZones(ctx, room, input.mapId, { token: target, from, to: { x: point.x, y: point.y } });
+        }
+        ctx.emitToken(room, 'token:update', input.mapId, target);
+        syncSurrounded(ctx, room, input.mapId);
+        // Restrained — до начала следующего хода кастера (снятие — тик эффектов источника).
+        const restrained: AutomationEffect = {
+          name: input.def.name,
+          duration: { type: 'endOfTurn', of: 'source' },
+          to: 'targets',
+          modifiers: [],
+          conditions: ['restrained'],
+          concentration: true,
+        };
+        applyEffectLight(ctx, room, input.mapId, {
+          sourceKey: input.def.key,
+          sourceId: input.caster.id,
+          mapId: input.mapId,
+          effectDef: restrained,
+          target,
+        });
+      }
+    );
   },
   /**
    * Dispel Magic: цель — существо или зона на карте. Заклинания уровня ≤ круга
@@ -886,26 +841,48 @@ const UTILITY_HANDLERS: Record<AutomationUtility['kind'], UtilityHandler> = {
     }
     const limit = utility.destinationFeet ?? 120;
     const dc = input.stats?.dc ?? 10;
-    for (const placement of placements) {
+    const process = (index: number): void => {
+      const placement = placements[index];
+      if (!placement) return;
       const target = ctx.manager.findToken(room, input.mapId, placement.targetId);
-      if (!target) continue;
+      if (!target) {
+        process(index + 1);
+        return;
+      }
       const issue = teleportIssue(room, input.mapId, target, { x: placement.x, y: placement.y }, limit, input.caster);
-      if (issue) continue;
+      if (issue) {
+        process(index + 1);
+        return;
+      }
+      const move = () => {
+        executeTeleport(ctx, room, input.mapId, target, { x: placement.x, y: placement.y });
+        process(index + 1);
+      };
       const willing = target.id === input.caster.id || sideMatches(input.caster, target, 'ally');
-      if (!willing) {
-        const { roll, success } = ctx.manager.rollSave(room, target, 'wis', dc, {
-          advantage: input.advantage === 'a' ? true : undefined,
-        });
-        pushSaveMessage(ctx, room, {
+      if (willing) {
+        move();
+        return;
+      }
+      resolveSaveWithReactions(
+        ctx,
+        room,
+        input.mapId,
+        {
+          target,
+          ability: 'wis',
+          dc,
+          opts: input.advantage === 'a' ? { advantage: true } : {},
           author: input.author,
           subject: `${input.def.name} · ${target.name}`,
-          roll,
-          success,
-        });
-        if (success) continue;
-      }
-      executeTeleport(ctx, room, input.mapId, target, { x: placement.x, y: placement.y });
-    }
+          damageExpected: false,
+        },
+        (save) => {
+          if (!save.success) move();
+          else process(index + 1);
+        }
+      );
+    };
+    process(0);
   },
 };
 

@@ -30,8 +30,8 @@ import type { Room } from '../roomTypes';
 import type { ConnCtx } from './context';
 import { applyDamage, singleDamageType } from './damage';
 import { areaTokens } from './areaTokens';
-import { pushSaveMessage } from './messages';
 import { applyEffectTo, removeZoneEffects } from './effectsApply';
+import { resolveSaveWithReactions, type SaveState } from './saveReactions';
 import { actorStats, creatureTypeOf } from '../room/actor';
 import { effectSpellLevel, zoneSpellLevel } from '../room/dispel';
 import { syncSurrounded } from './surrounded';
@@ -103,17 +103,55 @@ function applyZonePayload(
 ): boolean {
   if (!payload || !targets.length) return false;
   let changed = false;
+  let finished = false;
   const damageType = singleDamageType(payload.damage?.types);
-  for (const target of targets) {
+  const finish = (): void => {
+    if (finished) return;
+    finished = true;
+    const map = ctx.manager.findMap(room, mapId);
+    if (!map?.zones?.some((z) => z.id === zone.id)) return;
+    // Заряды кончились (Cordon of Arrows): стрелы истрачены — зона гаснет.
+    if (zone.charges !== undefined && zone.charges <= 0) {
+      expireZone(ctx, room, mapId, zone);
+      ctx.broadcastZones(room, mapId);
+      return;
+    }
+    // Guardian of Faith: нанеся суммарно 60 урона, страж исчезает.
+    if (zone.dealtLimit != null && (zone.dealtTotal ?? 0) >= zone.dealtLimit) {
+      expireZone(ctx, room, mapId, zone);
+      ctx.broadcastZones(room, mapId);
+      return;
+    }
+    if (changed) ctx.broadcastZones(room, mapId);
+  };
+
+  const process = (index: number): void => {
+    const target = targets[index];
+    if (!target) {
+      finish();
+      return;
+    }
     // Лечение при полном HP бесполезно: заряд не тратится, карта не выходит
     // (Healing Spirit — payload только с лечением).
-    if (payload.heal && !payload.damage && !payload.save && !payload.effects?.length && payload.healTo === undefined) {
+    if (
+      payload.heal &&
+      !payload.damage &&
+      !payload.save &&
+      !payload.effects?.length &&
+      payload.healTo === undefined
+    ) {
       const hp = actorStats(room, target).hp;
-      if (hp.current >= hp.max) continue;
+      if (hp.current >= hp.max) {
+        process(index + 1);
+        return;
+      }
     }
     // Заряды зоны (Cordon of Arrows, Healing Spirit): трата на каждую затронутую цель.
     if (zone.charges !== undefined) {
-      if (zone.charges <= 0) break;
+      if (zone.charges <= 0) {
+        finish();
+        return;
+      }
       zone.charges -= 1;
       changed = true;
     }
@@ -132,69 +170,87 @@ function applyZonePayload(
         });
       }
     }
-    let success = false;
+    const applyPayload = (success: boolean, saveState?: SaveState): void => {
+      if (payload.save && success && (!payload.save.half || saveNoDamage(target.effects))) {
+        process(index + 1);
+        return;
+      }
+      // Лечение зоны (Healing Spirit): кость на цель, жетон — обычной картой в чате.
+      if (payload.heal) {
+        const roll = rollDice(payload.heal.dice);
+        applyDamage(ctx, {
+          target,
+          mapId,
+          amount: roll.total,
+          kind: 'heal',
+          roll,
+          author: zone.name,
+          params: { subject: `${zone.name} · ${target.name}` },
+        });
+      }
+      if (payload.damage) {
+        const roll = rollDice(payload.damage.dice);
+        const damageTarget = !success && saveState?.damageBearer ? saveState.damageBearer.token : target;
+        applyDamage(ctx, {
+          target: damageTarget,
+          mapId,
+          amount: roll.total,
+          damageType,
+          // Составной урон: части типизированного выражения — каждая со своими защитами.
+          ...(roll.damageParts.length ? { parts: roll.damageParts } : {}),
+          halve: payload.save ? success : false,
+          roll,
+          author: zone.name,
+          kind: 'damage',
+          params: { subject: `${zone.name} · ${target.name}`, damageType },
+          onResolved: (resolved) => {
+            // Guardian of Faith: счётчик фактически нанесённого урона (60 — исчезает).
+            if (zone.dealtLimit != null) {
+              zone.dealtTotal = (zone.dealtTotal ?? 0) + resolved.amount;
+            }
+          },
+        });
+        if (zone.dealtLimit != null) changed = true;
+      }
+      for (const effectDef of payload.effects ?? []) {
+        applyEffectTo(ctx, room, {
+          sourceKey: zone.sourceKey,
+          sourceId: zone.sourceId,
+          mapId,
+          effectDef,
+          target,
+          untilSaveDc: zone.dc,
+          escapeDc: zone.dc,
+          zoneId: zone.id,
+        });
+      }
+      process(index + 1);
+    };
     if (payload.save) {
-      const result = ctx.manager.rollSave(room, target, payload.save.ability, zone.dc ?? 10, {
-        condition: payload.effects?.[0]?.conditions?.[0],
-        magical: true,
-      });
-      success = result.success;
-      pushSaveMessage(ctx, room, { subject: `${zone.name} · ${target.name}`, roll: result.roll, success });
-      if (success && (!payload.save.half || saveNoDamage(target.effects))) continue;
-    }
-    // Лечение зоны (Healing Spirit): кость на цель, жетон — обычной картой в чате.
-    if (payload.heal) {
-      const roll = rollDice(payload.heal.dice);
-      applyDamage(ctx, {
-        target,
+      const opened = resolveSaveWithReactions(
+        ctx,
+        room,
         mapId,
-        amount: roll.total,
-        kind: 'heal',
-        roll,
-        author: zone.name,
-        params: { subject: `${zone.name} · ${target.name}` },
-      });
-    }
-    if (payload.damage) {
-      const roll = rollDice(payload.damage.dice);
-      applyDamage(ctx, {
-        target,
-        mapId,
-        amount: roll.total,
-        damageType,
-        // Составной урон: части типизированного выражения — каждая со своими защитами.
-        ...(roll.damageParts.length ? { parts: roll.damageParts } : {}),
-        halve: payload.save ? success : false,
-        roll,
-        author: zone.name,
-        kind: 'damage',
-        params: { subject: `${zone.name} · ${target.name}`, damageType },
-        onResolved: (resolved) => {
-          // Guardian of Faith: счётчик фактически нанесённого урона (60 — исчезает).
-          if (zone.dealtLimit != null) {
-            zone.dealtTotal = (zone.dealtTotal ?? 0) + resolved.amount;
-          }
+        {
+          target,
+          ability: payload.save.ability,
+          dc: zone.dc ?? 10,
+          opts: {
+            condition: payload.effects?.[0]?.conditions?.[0],
+            magical: true,
+          },
+          author: zone.name,
+          subject: `${zone.name} · ${target.name}`,
+          damageExpected: !!payload.damage,
         },
-      });
-      if (zone.dealtLimit != null) changed = true;
+        (state) => applyPayload(state.success, state)
+      );
+      if (opened) return;
+      return;
     }
-    for (const effectDef of payload.effects ?? []) {
-      applyEffectTo(ctx, room, {
-        sourceKey: zone.sourceKey,
-        sourceId: zone.sourceId,
-        mapId,
-        effectDef,
-        target,
-        untilSaveDc: zone.dc,
-        escapeDc: zone.dc,
-        zoneId: zone.id,
-      });
-    }
-  }
-  // Заряды кончились (Cordon of Arrows): стрелы истрачены — зона гаснет.
-  if (zone.charges !== undefined && zone.charges <= 0) expireZone(ctx, room, mapId, zone);
-  // Guardian of Faith: нанеся суммарно 60 урона, страж исчезает.
-  if (zone.dealtLimit != null && (zone.dealtTotal ?? 0) >= zone.dealtLimit) expireZone(ctx, room, mapId, zone);
+    applyPayload(false);
+  };
+  process(0);
   return changed;
 }
 

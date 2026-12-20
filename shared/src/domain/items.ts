@@ -121,7 +121,13 @@ export type ItemReactionHook =
   /** По носителю промахнулись атакой (окно промаха). */
   | { kind: 'missedByAttack' }
   /** Носитель нанёс критический удар (после подтверждения попадания, до урона). */
-  | { kind: 'critDealt' };
+  | { kind: 'critDealt' }
+  /** Носитель провалил спасбросок (опц. фильтр по характеристике). */
+  | { kind: 'saveFailed'; ability?: AbilityKey }
+  /** Союзник в радиусе `radiusFeet` провалил спасбросок. */
+  | { kind: 'allySaveFailed'; radiusFeet: number; ability?: AbilityKey }
+  /** Противник в радиусе `radiusFeet` прошёл спасбросок. */
+  | { kind: 'enemySavePassed'; radiusFeet: number; ability?: AbilityKey };
 
 /** Эффект реакции над существом/целью: состояния и/или модификаторы на длительность. */
 export interface ItemReactionStatusDef {
@@ -189,7 +195,17 @@ export type ItemReactionEffect =
   /** Лечение носителя. */
   | { kind: 'heal'; amount: number | string }
   /** Восстановить 1 заряд пула или 1 именованное использование предмета. */
-  | { kind: 'restoreResource'; resource: 'charges' | 'use'; use?: string };
+  | { kind: 'restoreResource'; resource: 'charges' | 'use'; use?: string }
+  /** Перебросить спасбросок (с теми же модификаторами). */
+  | { kind: 'rerollSave' }
+  /** Бонус к спасброску (число или формула). */
+  | { kind: 'saveBonus'; value: number | string }
+  /** Штраф к спасброску противника (число или формула). */
+  | { kind: 'savePenalty'; value: number | string }
+  /** Успех вместо провала спасброска. */
+  | { kind: 'saveSuccess' }
+  /** Провал вместо успеха спасброска. */
+  | { kind: 'saveFailure' };
 
 /** Новая декларативная реакция предмета: хук + эффект + стоимость. */
 export interface ItemHookReactionDef {

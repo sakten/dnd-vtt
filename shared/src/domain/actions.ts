@@ -90,7 +90,15 @@ export interface ActionDef {
 }
 
 /** Триггер, на который можно потратить реакцию. */
-export type ReactionTriggerKind = 'attackRoll' | 'attackHit' | 'attackMiss' | 'damage' | 'leaveReach' | 'spellCast' | 'saveFail';
+export type ReactionTriggerKind =
+  | 'attackRoll'
+  | 'attackHit'
+  | 'attackMiss'
+  | 'damage'
+  | 'leaveReach'
+  | 'spellCast'
+  | 'saveFail'
+  | 'save';
 
 /** Вариант реакции, предложенный сервером в окне. */
 export interface ReactionOption {

@@ -8,6 +8,8 @@ import { pushSaveMessage } from './messages';
 import { removeConcSummonsOf, summonSourceIds } from './summons';
 import { endShapesOf } from './shapeLifecycle';
 import { removeZonesOfSource } from './zones';
+import { concentrationSaveInfo } from '../room/effects';
+import { openSaveReactionWindow, rollSaveState } from './saveReactions';
 
 /**
  * Триггеры эффектов в начале хода носителя (Heroism: врем. HP; смайты: повторный урон).
@@ -76,19 +78,33 @@ export function tickEndTurnEffectTriggers(ctx: ConnCtx, room: Room, mapId: strin
  */
 export function rollDamageSavesOnDamage(ctx: ConnCtx, room: Room, mapId: string, token: Token) {
   const pending = token.effects.filter((e) => e.duration.type === 'untilSave' && repeatSaveOf(e));
+  if (!pending.length) return;
+  const entries: { effectId: string; state: ReturnType<typeof rollSaveState> }[] = [];
   for (const effect of pending) {
     const duration = effect.duration;
     if (duration.type !== 'untilSave') continue;
     const repeat = repeatSaveOf(effect);
-    const { roll, success } = ctx.manager.rollSave(room, token, duration.ability, duration.dc, {
-      advantage: repeat?.advantage,
+    const subject = `${effect.name} · ${token.name}`;
+    const state = rollSaveState(room, {
+      target: token,
+      ability: duration.ability,
+      dc: duration.dc,
+      opts: { advantage: repeat?.advantage },
+      subject,
     });
-    pushSaveMessage(ctx, room, { subject: `${effect.name} · ${token.name}`, roll, success });
-    if (success) {
-      ctx.manager.removeEffect(room, token, effect.id);
-      ctx.emitToken(room, 'token:update', mapId, token);
-    }
+    pushSaveMessage(ctx, room, { subject, roll: state.roll, success: state.success });
+    entries.push({ effectId: effect.id, state });
   }
+  const finish = (): void => {
+    let changed = false;
+    for (const entry of entries) {
+      if (!entry.state.success) continue;
+      if (ctx.manager.removeEffect(room, token, entry.effectId)) changed = true;
+    }
+    if (changed) ctx.emitToken(room, 'token:update', mapId, token);
+  };
+  if (openSaveReactionWindow(ctx, room, mapId, entries.map((entry) => entry.state), finish, 'save')) return;
+  finish();
 }
 
 /**
@@ -118,17 +134,47 @@ export function endConcentrationOf(
  * Проверка концентрации при получении урона (СЛ 10 или половина урона).
  * Провал — эффекты концентрации снимаются, в чат уходит бросок и системка.
  */
-export function rollConcentrationOnDamage(ctx: ConnCtx, room: Room, token: Token, damage: number) {
+export function rollConcentrationOnDamage(
+  ctx: ConnCtx,
+  room: Room,
+  token: Token,
+  damage: number,
+  mapId?: string
+) {
   if (!Number.isFinite(damage) || damage <= 0) return;
-  const result = ctx.manager.concentrationCheck(room, token, damage);
-  if (!result) return;
-  pushSaveMessage(ctx, room, { subject: `Концентрация: ${result.names.join(', ')}`, roll: result.roll, success: result.success });
-  if (!result.success) {
-    ctx.emitChanged(room, result.changed);
-    endConcentrationOf(ctx, room, token);
-    ctx.systemMessage(room, {
-      code: 'concentration.broken',
-      params: { name: token.name, effects: result.names.join(', ') },
+  const info = concentrationSaveInfo(room, token, damage);
+  if (!info) return;
+  const subject = `Концентрация: ${info.names.join(', ')}`;
+  const state = rollSaveState(room, {
+    target: token,
+    ability: 'con',
+    dc: info.dc,
+    opts: { advantage: info.advantage, concentration: true },
+    subject,
+  });
+  pushSaveMessage(ctx, room, { subject, roll: state.roll, success: state.success });
+  const finish = (): void => {
+    const result = ctx.manager.concentrationCheck(room, token, damage, {
+      roll: state.roll,
+      success: state.success,
     });
+    if (!result) return;
+    if (!result.success) {
+      ctx.emitChanged(room, result.changed);
+      endConcentrationOf(ctx, room, token);
+      ctx.systemMessage(room, {
+        code: 'concentration.broken',
+        params: { name: token.name, effects: result.names.join(', ') },
+      });
+    }
+  };
+  if (openSaveReactionWindow(ctx, room, mapId ?? tokenMapId(room, token), [state], finish, 'save')) return;
+  finish();
+}
+
+function tokenMapId(room: Room, token: Token): string {
+  for (const map of room.scene.maps) {
+    if (map.tokens.includes(token)) return map.id;
   }
+  return room.scene.maps[0]?.id ?? 'm1';
 }

@@ -355,13 +355,7 @@ export class RoomManager {
     token: Token,
     ability: AbilityKey,
     dc: number,
-    opts: {
-      conditionsAutoFail?: boolean;
-      advantage?: boolean;
-      condition?: ConditionKey;
-      magical?: boolean;
-      concentration?: boolean;
-    } = {}
+    opts: Effects.SaveRollOptions = {}
   ): { roll: DiceRollResult; success: boolean } {
     return Effects.rollSave(room, token, ability, dc, opts);
   }
@@ -373,13 +367,14 @@ export class RoomManager {
   tickConditions(
     room: Room,
     token: Token,
-    phase: 'start' | 'end'
+    phase: 'start' | 'end',
+    resolved?: readonly Effects.ResolvedSaveRoll[]
   ): {
     changed: boolean;
     saves: { name: string; roll: DiceRollResult; success: boolean }[];
     removed: { key: ConditionKey; name: string }[];
   } {
-    return Effects.tickConditions(this, room, token, phase);
+    return Effects.tickConditions(this, room, token, phase, resolved);
   }
 
   applyEffect(room: Room, token: Token, effect: EffectInstance) {
@@ -410,7 +405,8 @@ export class RoomManager {
   tickEffects(
     room: Room,
     token: Token,
-    phase: 'start' | 'end'
+    phase: 'start' | 'end',
+    resolved?: readonly Effects.ResolvedSaveRoll[]
   ): {
     changed: boolean;
     saves: { name: string; roll: DiceRollResult; success: boolean }[];
@@ -422,7 +418,7 @@ export class RoomManager {
     pruned: { mapId: string; token: Token }[];
     vanished: { mapId: string; token: Token }[];
   } {
-    return Effects.tickEffects(this, room, token, phase);
+    return Effects.tickEffects(this, room, token, phase, resolved);
   }
 
   concentratingEffectsOf(room: Room, token: Token): EffectInstance[] {
@@ -448,7 +444,8 @@ export class RoomManager {
   concentrationCheck(
     room: Room,
     token: Token,
-    damage: number
+    damage: number,
+    forced?: Effects.ResolvedSaveRoll
   ):
     | {
         dc: number;
@@ -458,7 +455,7 @@ export class RoomManager {
         changed: { mapId: string; token: Token }[];
       }
     | null {
-    return Effects.concentrationCheck(this, room, token, damage);
+    return Effects.concentrationCheck(this, room, token, damage, forced);
   }
 
   /** Фиксирует потраченное передвижение бойца (предупреждение, не блокировка). */

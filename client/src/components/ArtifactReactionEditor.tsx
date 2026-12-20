@@ -274,7 +274,10 @@ export default function ArtifactReactionEditor({
             ))}
           </select>
         </Field>
-        {(reaction.hook === 'allyHitByAttack' || reaction.hook === 'allyDamaged') && (
+        {(reaction.hook === 'allyHitByAttack' ||
+          reaction.hook === 'allyDamaged' ||
+          reaction.hook === 'allySaveFailed' ||
+          reaction.hook === 'enemySavePassed') && (
           <Field label={t('ui.artifact.reactionRadius')}>
             <input
               type="number"
@@ -285,6 +288,27 @@ export default function ArtifactReactionEditor({
               aria-label={t('ui.artifact.reactionRadius')}
               onChange={(e) => onChange({ radiusFeet: clampInt(e.target.value, 5, 300, 5) })}
             />
+          </Field>
+        )}
+        {(reaction.hook === 'saveFailed' ||
+          reaction.hook === 'allySaveFailed' ||
+          reaction.hook === 'enemySavePassed') && (
+          <Field label={t('ui.artifact.reactionHookAbility')}>
+            <select
+              data-testid="artifact-reaction-hook-ability"
+              aria-label={t('ui.artifact.reactionHookAbility')}
+              value={reaction.hookAbility}
+              onChange={(e) =>
+                onChange({ hookAbility: e.target.value as ArtifactReactionDraft['hookAbility'] })
+              }
+            >
+              <option value="">{t('ui.artifact.reactionHookAbilityAny')}</option>
+              {ARTIFACT_ABILITIES.map((ability) => (
+                <option key={ability} value={ability}>
+                  {abilityName(ability)}
+                </option>
+              ))}
+            </select>
           </Field>
         )}
       </div>
@@ -867,6 +891,20 @@ export default function ArtifactReactionEditor({
               </select>
             </Field>
           )}
+        </div>
+      )}
+
+      {(reaction.effectKind === 'saveBonus' || reaction.effectKind === 'savePenalty') && (
+        <div className="field-row">
+          <Field label={t('ui.artifact.reactionSaveModifier')}>
+            <input
+              value={reaction.saveModifier}
+              placeholder="2 или 1d4"
+              data-testid="artifact-reaction-save-modifier"
+              aria-label={t('ui.artifact.reactionSaveModifier')}
+              onChange={(e) => onChange({ saveModifier: e.target.value })}
+            />
+          </Field>
         </div>
       )}
     </div>
