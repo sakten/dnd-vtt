@@ -26,7 +26,7 @@
     "typecheck": "npm run typecheck --workspaces --if-present",
     "lint": "eslint .",
     "lint:fix": "eslint . --fix",
-    "docs:check": "node scripts/check-docs.mjs",
+    "docs:check": "node --test --test-reporter=dot scripts/check-docs.test.mjs && node scripts/check-docs.mjs",
     "check": "npm test && npm run typecheck && npm run lint && npm run docs:check",
     "check:quiet": "npm run test:quiet && npm run typecheck && npm run lint && npm run docs:check",
     "verify:server": "npm run check:quiet && npm run smoke",

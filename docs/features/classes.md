@@ -15,7 +15,7 @@ Distracting Strike (наездник попадания; `filter.otherThanSource
 run feats`), `rules/feats.ts` (`featChoiceEffects`), выборы заклинаний черт — `rules/spellChoices.ts` (Магические находки), клиент `components/FeatsForm.tsx`
 
 - Flex Caster (VSS:PP2): Upcast — доп. ячейка минимального доступного уровня и эффективный круг +1 (только при `spell.upcast`); Downcast — базовый круг и возврат ячейки 1 круга; Twinned складывается, потолок 9 — `server/src/socket/spells.ts`, `client/src/components/SpellPopover.tsx`.
-- Shadowmoor Hexer (VSS:PP2): Hex всегда подготовлен (основная заклинательная, иначе высшая), бесплатный каст 1/долгий отдых или ячейкой; Магия проклятия — психический урон PB при попадании проклятого по носителю, раз в ход — `server/src/socket/hitByAttack.ts`, событие `hitByAttack`.
+- Shadowmoor Hexer (VSS:PP2): Hex всегда подготовлен (основная заклинательная, иначе высшая), бесплатный каст 1/долгий отдых или ячейкой; Магия проклятия — психический урон PB при попадании проклятого по носителю, раз в ход — `server/src/socket/triggerDamage.ts`, событие `hitByAttack`.
 
 ## Воззвания варлока (XPHB)
 

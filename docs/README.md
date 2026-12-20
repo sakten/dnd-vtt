@@ -28,6 +28,13 @@
 - [features/world.md](features/world.md) — карты, туман, стены, двери, зрение.
 - [features/content.md](features/content.md) — виды, бестиарий, оружие, локализация.
 
+## Архив
+
+- [../HANDOFF.md](../HANDOFF.md) — handoff сессии 03.12.2026.
+- [../audit_todo.md](../audit_todo.md) — сводка аудита 02.12.2026.
+- [../audits/2026-12-02-dnd-vtt-audit-top20.md](../audits/2026-12-02-dnd-vtt-audit-top20.md) — топ-20 аудита.
+- [../audits/2026-12-02-dnd-vtt-audit-full.md](../audits/2026-12-02-dnd-vtt-audit-full.md) — полный аудит.
+
 Операционные документы (`AGENTS.md`, `PLAN.md`, `SESSION.md`, `DEPLOY.md`, `ISSUES_RELEASE.md`, `Legal_TODO.md`, `Load_test.md`) ведутся локально и в репозиторий не входят.
 
 ## Правило чтения

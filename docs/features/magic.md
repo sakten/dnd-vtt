@@ -20,6 +20,15 @@ ajv, материализация канонической записи `SpellDe
 (`executeAutomation`), контракт веток — `automation/dispatch.ts`; UI конструктора кастомов — `client/src/components/SpellConstructorModal.tsx` + `lib/spellConstructor.ts` (R16 шаг 5: мастер
 профилей/копия/мета-форма/превью, сохранение полной записи тем же `custom:import`, деривация `generatedAutomation` из `automation/generate.ts` без реестра спеков); дизайн `AutomationSpec` (R16) — `AUTOMATION.md`
 
+## Конструктор кастомных заклинаний (R16 К4)
+
+Открывается из «Настройки комнаты» → «Кастомные заклинания» (`RoomSettingsModal.tsx`): список кастомов, создать/изменить/скачать/удалить, JSON-импорт. Мастер (`SpellConstructorModal.tsx`,
+`lib/spellKits.ts`, `lib/spellConstructor.ts`) выбирает payload (урон/лечение/эффект/состояние/призыв/утилита/оружие-райдер/форма/ручная) и доставку (атака/спас/авто × цели/область/зона/аура),
+копию канона или кастома (`extends` + `patch`, `copyRecord`) и ведёт в мета-форму с живым превью и `validateConstructor` (локальные ошибки + `SpecIssue` + проверка компиляции). Форма редактирует мету,
+эффекты/модификаторы/триггеры, зоны, выборы, призыв, урон и оружие; сложные `Leveled`, тонкие стены, гейты и ссылки «Из данных» редактируются в JSON-вкладке («Применить» → форма, «Сохранить» → `custom:import`).
+Сохранение идёт тем же DM-only `custom:import` (`server/src/customSpells.ts`: JSON-Schema + `validateSpec` + `compileSpec`), запись попадает в `room.customSpecs` и рассылается всем; ошибка — `chat:error`
+`customInvalid`. E2E — `scripts/e2e/13-constructor.mjs` (мастер, валидация, JSON-вкладка, копия Fireball).
+
 ## Эффекты применения (fx:play)
 
 `SpellFxPayload` (`shared/src/domain/fx.ts`; `selfArea` — область от кастера), рассылка из `executeAutomation` (`server/src/socket/fx.ts`; `area` — из `spell.areaSpec` или области способности); клиент
@@ -34,7 +43,7 @@ negative-прогон) — `AGENTS.md`, «FX-эффекты»
 разовый `onCreate` при появлении — Storm Sphere, `excludeCreatureTypes`; аура/триггеры фильтруются `side`/`excludeSource`), `socket/effectsApply.ts` (`applyEffectTo`/`removeZoneEffects`), оси тонкой стены — независимы:
 `zone.wall.blocksMovement`/`blocksLineOfSight`/`blocksActions` (`shared/src/rules/zoneWalls.ts` → `Wall.blocksMovement`/`kind`/`blocksActions`, `rules/walls.ts blocks()`), геометрия `shared/src/rules/areas.ts`
 (`areaCells`/`tokensInArea`/`tokenFullyInArea`; `ring` — кольцо с безопасной серединой), флаги `movementCost` (×4, Wall of Thorns) и `obscured: heavy` (мгла) — `rules/movement.ts`/`rules/vision.ts`, клиент
-`components/ZoneLayer.tsx`, действия зон — `useZoneAction` (`server/socket/actions.ts`) + `useActionContext`
+`components/ZoneLayer.tsx`, действия зон — `useZoneAction` (`server/src/socket/actions.ts`) + `useActionContext`
 
 ## Концентрация
 

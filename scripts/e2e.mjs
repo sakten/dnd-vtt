@@ -15,6 +15,7 @@ const SCENARIOS = [
   ['09', './e2e/09-walls.mjs'],
   ['12', './e2e/12-lights.mjs'],
   ['10', './e2e/10-shapes.mjs'],
+  ['13', './e2e/13-constructor.mjs'],
   ['08', './e2e/08-admin-invite.mjs'],
 ];
 

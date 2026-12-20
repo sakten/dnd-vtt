@@ -10,8 +10,8 @@
 
 ## A1. Видимость: две реализации — закрыто (B + переезд)
 
-- Было: `shared/src/rules/vision.ts` (`canSee`) и `client/src/lib/los.ts` (`visibleCells`, `enterableCell`, `visionViewers`) — два независимых расчёта. Свежий баг: опция `fogSight` была только в `visibleCells`, поэтому токен в тумане был виден, а его чипы — нет.
-- Сделано: `visibleCells`/`enterableCell`/`visionViewers` перенесены в `shared/src/rules/vision.ts`; общее решение «видна ли клетка» — один `pointVisible`, `canSee` — тонкая обёртка. `client/src/lib/los.ts` удалён, тесты переехали в `shared/src/rules/visibleCells.test.ts` (включая parity-матрицу).
+- Было: `shared/src/rules/vision.ts` (`canSee`) и удалённый клиентский `los.ts` (`visibleCells`, `enterableCell`, `visionViewers`) — два независимых расчёта. Свежий баг: опция `fogSight` была только в `visibleCells`, поэтому токен в тумане был виден, а его чипы — нет.
+- Сделано: `visibleCells`/`enterableCell`/`visionViewers` перенесены в `shared/src/rules/vision.ts`; общее решение «видна ли клетка» — один `pointVisible`, `canSee` — тонкая обёртка. Клиентский `los.ts` удалён, тесты переехали в `shared/src/rules/visibleCells.test.ts` (включая parity-матрицу).
 - Правило: новые правила/опции видимости добавлять только в `shared/src/rules/vision.ts`; клиентский слой (`useVision.ts`, `TableTop`) — только зрители и рендер.
 
 ## A2. Границы импортов (P2, S) — закрыто ARCH-01
@@ -30,7 +30,7 @@
 
 | Файл | Строк | Что внутри | Когда делить |
 |---|---:|---|---|
-| `client/src/components/SpellConstructorModal.tsx` | 3198 | конструктор заклинаний | уже R16; остаток — e2e/доки |
+| `client/src/components/SpellConstructorModal.tsx` | 3198 | конструктор заклинаний | R16 закрыт (e2e/доки); кандидат на сплит |
 | `client/src/components/ActionPanel.tsx` | 1200 | панель + пикеры (форма/точилка/наложение рук/выбор) | при следующей правке: вынести пикеры в `components/actionPanel/*` |
 | `server/src/socket/actions.ts` | 1191 | базовые действия, зоны-действия, выданные действия | при добавлении действия: вынести зоны/выданные в helpers |
 | `client/src/components/TableTop.tsx` | 1064 | композиция 5 слоёв, ввод, камера | камера/кисти уже в `lib/`; дальше — только при боли |
