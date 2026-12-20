@@ -1,6 +1,6 @@
 import { S } from './state.mjs';
 import { check, sleep } from '../lib/check.mjs';
-import { eventOnce, joinAndAck, waitMsg, addLibrary, setSheet, spawnToken, waitToken } from '../lib/smoke-helpers.mjs';
+import { eventOnce, joinAndAck, waitMsg, addLibrary, patchResources, setSheet, spawnToken, waitToken } from '../lib/smoke-helpers.mjs';
 
 const dummyItem = await addLibrary(S, 'Манекен', {
   imageUrl: '/uploads/dummy.png',
@@ -60,9 +60,9 @@ check(!dmGotSheet, 'лист игрока невидим другим игрок
 check(!dmGotResources, 'ресурсы игрока невидимы другим игрокам');
 
 const resourcesEditPromise = eventOnce(S.player, 'resources:update');
-S.player.emit('resources:update', {
-  ...playerResources,
-  hp: { ...playerResources.hp, current: 7, max: 20 },
+patchResources(S.player, playerResources, (draft) => {
+  draft.hp.current = 7;
+  draft.hp.max = 20;
 });
 const editedResources = await resourcesEditPromise;
 check(editedResources.hp.current === 7 && editedResources.hp.max === 20, 'изменение HP сохраняется');

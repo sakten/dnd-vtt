@@ -1,6 +1,6 @@
 import { S } from './state.mjs';
 import { check, sleep } from '../lib/check.mjs';
-import { addLibrary, eventOnce, setCharacter, setSheet, spawnToken, waitFor } from '../lib/smoke-helpers.mjs';
+import { addLibrary, eventOnce, patchResources, setCharacter, setSheet, spawnToken, waitFor } from '../lib/smoke-helpers.mjs';
 
 // Формы (С5): витрина зверя через резолвер, отдельный пул HP, форма держится при пуле 0 (XPHB),
 // возврат бонусным действием, синхронизация подошвы (отечественная 1×1 ↔ 2×2) без потери своих полей.
@@ -47,7 +47,10 @@ const wildUses = () => resources?.resources?.find((r) => r.key === 'druid:wildSh
 await waitFor(() => wildUses() === 3);
 // HP персонажа: без настроенных ресурсов урон уходил бы в поля токена и валил его.
 if ((resources?.hp?.current ?? 0) <= 0) {
-  S.player.emit('resources:update', { ...resources, hp: { ...resources.hp, current: resources.hp.max, temp: 0 } });
+  patchResources(S.player, resources, (draft) => {
+    draft.hp.current = draft.hp.max;
+    draft.hp.temp = 0;
+  });
 }
 await waitFor(() => (resources?.hp?.current ?? 0) > 0);
 
@@ -135,9 +138,8 @@ await waitFor(() => resources?.hitDice?.length);
 // Смена класса друида обнуляет кости хитов в syncResources: возвращаем остаток,
 // который ждёт 05-admin-persistence (в 09 потрачена одна, 13 восстановила до 2).
 if (resources?.hitDice?.length) {
-  S.player.emit('resources:update', {
-    ...resources,
-    hitDice: resources.hitDice.map((h, i) => (i === 0 ? { ...h, current: 2 } : h)),
+  patchResources(S.player, resources, (draft) => {
+    draft.hitDice = draft.hitDice.map((h, i) => (i === 0 ? { ...h, current: 2 } : h));
   });
 }
 await sleep(200);

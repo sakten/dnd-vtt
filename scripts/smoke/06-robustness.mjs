@@ -20,7 +20,7 @@ socket.emit('dice:roll', null);
 socket.emit('chat:send', 12345);
 socket.emit('room:create');
 socket.emit('admin:list');
-socket.emit('resources:update', null);
+socket.emit('resources:patch', null);
 socket.emit('sheet:update', null);
 
 await sleep(400);

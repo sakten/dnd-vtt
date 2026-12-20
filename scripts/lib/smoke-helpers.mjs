@@ -110,6 +110,14 @@ export async function setSheet(S, sheet, socket = S.player) {
   return await echoP;
 }
 
+/** Патч ресурсов игрока: `base` — текущий снимок, `mutate` правит черновик. */
+export function patchResources(socket, base, mutate) {
+  const resources = structuredClone(base);
+  mutate(resources);
+  socket.emit('resources:patch', { base, resources, baseRev: base.rev ?? 0 });
+  return resources;
+}
+
 /** Ждёт token:update по id с предикатом (эффекты, HP и т.п.). */
 export function waitToken(S, id, predicate, socket = S.dm, timeout = 8000) {
   return new Promise((resolve, reject) => {

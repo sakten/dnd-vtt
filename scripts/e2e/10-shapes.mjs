@@ -94,7 +94,8 @@ const setup = await S.page.evaluate(async () => {
     window.__vtt.getState().resources?.resources?.some((r) => r.key === 'druid:wildShape' && r.current === 3)
   );
   const res = window.__vtt.getState().resources;
-  socket.emit('resources:update', { ...res, hp: { ...res.hp, current: res.hp.max, temp: 0 } });
+  const draft = { ...res, hp: { ...res.hp, current: res.hp.max, temp: 0 } };
+  socket.emit('resources:patch', { base: res, resources: draft, baseRev: res.rev ?? 0 });
   await waitState(() => (window.__vtt.getState().resources?.hp?.current ?? 0) > 0);
   return { mapId, tokenId: token.id, ok: !!set && !('error' in set) };
 });

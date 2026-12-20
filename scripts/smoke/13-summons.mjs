@@ -1,6 +1,6 @@
 import { S } from './state.mjs';
 import { check, sleep } from '../lib/check.mjs';
-import { addLibrary, eventOnce, setCharacter, setSheet, spawnToken, waitFor } from '../lib/smoke-helpers.mjs';
+import { addLibrary, eventOnce, patchResources, setCharacter, setSheet, spawnToken, waitFor } from '../lib/smoke-helpers.mjs';
 
 // Призывы: спавн Summon Fey, скейл круга, фракция, гейт Pact of the Chain,
 // сброс концентрации снимает призыв, но не фамильяра.
@@ -124,9 +124,8 @@ await setSheet(S, {
 });
 await waitFor(() => latestResources?.spellSlots?.some((s) => s.level === 1) && latestResources?.hitDice?.length);
 if (latestResources) {
-  S.player.emit('resources:update', {
-    ...latestResources,
-    hitDice: latestResources.hitDice.map((h, i) => (i === 0 ? { ...h, current: preHitDie } : h)),
+  patchResources(S.player, latestResources, (draft) => {
+    draft.hitDice = draft.hitDice.map((h, i) => (i === 0 ? { ...h, current: preHitDie } : h));
   });
 }
 await sleep(200);

@@ -1,6 +1,6 @@
 ﻿import { S } from './state.mjs';
 import { check, sleep } from '../lib/check.mjs';
-import { addLibrary, eventOnce, setCharacter, setSheet, spawnToken, waitFor, waitToken } from '../lib/smoke-helpers.mjs';
+import { addLibrary, eventOnce, patchResources, setCharacter, setSheet, spawnToken, waitFor, waitToken } from '../lib/smoke-helpers.mjs';
 
 // Новая концентрация снимает прежнюю зону (Spirit Guardians → Hunger of Hadar).
 S.dm.emit('map:bring:request', S.map1.id);
@@ -126,8 +126,7 @@ await setSheet(S, {
   spells: [{ key: 'XPHB:Fireball', className: 'wizard' }],
 });
 await waitFor(() => latestResources?.spellSlots?.some((s) => s.level === 1) && latestResources?.hitDice?.length);
-S.player.emit('resources:update', {
-  ...latestResources,
-  hitDice: latestResources.hitDice.map((h, i) => (i === 0 ? { ...h, current: preHitDie } : h)),
+patchResources(S.player, latestResources, (draft) => {
+  draft.hitDice = draft.hitDice.map((h, i) => (i === 0 ? { ...h, current: preHitDie } : h));
 });
 await sleep(200);

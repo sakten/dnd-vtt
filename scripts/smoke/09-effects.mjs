@@ -1,6 +1,6 @@
 import { S } from './state.mjs';
 import { check, sleep } from '../lib/check.mjs';
-import { eventOnce, waitFor, addLibrary, setCharacter, setSheet, spawnToken, waitToken } from '../lib/smoke-helpers.mjs';
+import { eventOnce, waitFor, addLibrary, patchResources, setCharacter, setSheet, spawnToken, waitToken } from '../lib/smoke-helpers.mjs';
 
 // Карта 1 активна у всех после предыдущих сценариев.
 S.dm.emit('map:bring:request', S.map1.id);
@@ -139,9 +139,8 @@ check(true, 'долгий отдых снял эффекты и метку');
 
 // Возвращаем потраченные кости хитов: их проверяет 05-persistence.
 await waitFor(() => latestResources && latestResources.hp.current === latestResources.hp.max);
-S.player.emit('resources:update', {
-  ...latestResources,
-  hitDice: latestResources.hitDice.map((h, i) => (i === 0 ? { ...h, current: preRestHitDie } : h)),
+patchResources(S.player, latestResources, (draft) => {
+  draft.hitDice = draft.hitDice.map((h, i) => (i === 0 ? { ...h, current: preRestHitDie } : h));
 });
 await sleep(200);
 
