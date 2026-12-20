@@ -43,9 +43,9 @@ export function combatOf(room: Room, mapId: string): CombatState | null {
   return room.scene.maps.find((m) => m.id === mapId)?.combat ?? null;
 }
 
-/** Текущий номер хода; старые комнаты без поля считаются нулевыми. */
+/** Текущий номер смены активного хода. */
 export function combatTurnSeq(combat: CombatState): number {
-  return combat.turnSeq ?? 0;
+  return combat.turnSeq;
 }
 
 /** Новая смена активного хода — инвалидирует запоздавшие endTurn. */
@@ -608,8 +608,8 @@ function restoreActive(combat: CombatState, entryId: string | undefined) {
 }
 
 /**
- * Гарантирует активную запись и её ресурсы хода: лечит легаси-бой без
- * `currentIndex`/`turns` и добор токенов уже начатого боя.
+ * Гарантирует активную запись и её ресурсы хода: чинит сбитый `currentIndex`
+ * и добирает состояние хода для уже начатого боя.
  */
 export function ensureActiveTurn(room: Room, mapId: string) {
   const combat = combatOf(room, mapId);

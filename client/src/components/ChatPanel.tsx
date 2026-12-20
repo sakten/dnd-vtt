@@ -65,17 +65,10 @@ function buildTerms(roll: DiceRollResult): Term[] {
   return terms;
 }
 
-function rollLabelType(kind?: RollKind, label?: string): 'attack' | 'save' | 'check' | 'plain' {
-  if (kind && kind !== 'plain') {
-    if (kind === 'attack' || kind === 'damage') return 'attack';
-    if (kind === 'save' || kind === 'death') return 'save';
-    if (kind === 'check') return 'check';
-    return 'plain';
-  }
-  if (!label) return 'plain';
-  if (label.startsWith('Атака') || label.startsWith('Урон')) return 'attack';
-  if (label.startsWith('Спасбросок')) return 'save';
-  if (label.startsWith('Проверка')) return 'check';
+function rollLabelType(kind?: RollKind): 'attack' | 'save' | 'check' | 'plain' {
+  if (kind === 'attack' || kind === 'damage') return 'attack';
+  if (kind === 'save' || kind === 'death') return 'save';
+  if (kind === 'check') return 'check';
   return 'plain';
 }
 
@@ -139,7 +132,7 @@ function MessageView({ message, grouped }: { message: ChatMessage; grouped?: boo
   }
   const crit = message.crit ? 'crit' : formatRoll(message.roll);
   const label = rollMessageLabel(message);
-  const labelType = rollLabelType(message.rollKind, message.label);
+  const labelType = rollLabelType(message.rollKind);
   const outcome = rollOutcome(message);
   const dice = buildTerms(message.roll)
     .filter((t): t is DieEntry => t.kind === 'die')

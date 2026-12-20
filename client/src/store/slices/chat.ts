@@ -12,9 +12,7 @@ export const createChatSlice: Slice<Pick<GameState, 'onChatMessage' | 'onChatErr
     onChatMessage: (message) =>
       set((s) => {
         if (s.chat.some((m) => m.id === message.id)) return s;
-        const isAttack =
-          message.kind === 'roll' &&
-          (message.rollKind === 'attack' || (!message.rollKind && !!message.label?.startsWith('Атака')));
+        const isAttack = message.kind === 'roll' && message.rollKind === 'attack';
         const critHit =
           message.kind === 'roll' && isAttack && isCriticalHit(message.roll)
             ? { id: message.id, author: message.author, label: rollMessageLabel(message), total: message.roll.total }
