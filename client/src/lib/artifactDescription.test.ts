@@ -341,6 +341,57 @@ describe('авто-описание кастомного предмета', () =
     ]);
   });
 
+  it('реакции: модификатор КЗ на эту атаку и длительности до начала/конца хода носителя (RU/EN)', () => {
+    setLocale('ru');
+    const item = sample({
+      mechanics: {
+        reactions: [
+          {
+            id: 'shield',
+            name: 'Щит',
+            hook: { kind: 'hitByAttack' },
+            effect: {
+              kind: 'applyEffect',
+              modifiers: [{ target: 'ac', mode: 'add', value: 5 }],
+              duration: { type: 'attack' },
+            },
+          },
+          {
+            id: 'ward',
+            name: 'Стойкость',
+            hook: { kind: 'hitByAttack' },
+            effect: {
+              kind: 'applyEffect',
+              modifiers: [{ target: 'ac', mode: 'add', value: 2 }],
+              duration: { type: 'endOfTurn', of: 'source', timing: 'start' },
+            },
+          },
+          {
+            id: 'last',
+            name: 'Последний',
+            hook: { kind: 'hitByAttack' },
+            effect: {
+              kind: 'applyEffect',
+              modifiers: [{ target: 'ac', mode: 'add', value: 2 }],
+              duration: { type: 'endOfTurn', of: 'source', timing: 'end' },
+            },
+          },
+        ],
+      },
+    });
+    expect(artifactGeneratedDescription(item).split('\n').slice(4)).toEqual([
+      'Реакция «Щит» — попадание атакой по тебе: эффект на себя: КЗ +5, только против этой атаки.',
+      'Реакция «Стойкость» — попадание атакой по тебе: эффект на себя: КЗ +2, длительность: до начала след. хода источника.',
+      'Реакция «Последний» — попадание атакой по тебе: эффект на себя: КЗ +2, длительность: до конца след. хода источника.',
+    ]);
+    setLocale('en');
+    expect(artifactGeneratedDescription(item).split('\n').slice(4, 7)).toEqual([
+      'Reaction “Щит” — an attack hits you: effect on self: AC +5, against this attack only.',
+      'Reaction “Стойкость” — an attack hits you: effect on self: AC +2, duration: until start of source’s next turn.',
+      'Reaction “Последний” — an attack hits you: effect on self: AC +2, duration: until end of source’s next turn.',
+    ]);
+  });
+
   it('реакции урона и крита в описании (RU/EN)', () => {
     setLocale('ru');
     const item = sample({

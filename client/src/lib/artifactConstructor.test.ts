@@ -362,8 +362,9 @@ describe('конструктор кастомных предметов', () => {
       {
         ...blankArtifactReaction('reaction-1'),
         name: 'Щит',
-        effectKind: 'acBonus',
-        acBonus: 5,
+        effectKind: 'applyEffect',
+        modifiers: [{ target: 'ac', mode: 'add', value: '5' }],
+        durationKey: 'attack',
         usage: 'charges',
         chargeCost: 1,
       },
@@ -415,7 +416,11 @@ describe('конструктор кастомных предметов', () => {
           id: 'reaction-1',
           name: 'Щит',
           hook: { kind: 'hitByAttack' },
-          effect: { kind: 'acBonus', amount: 5 },
+          effect: {
+            kind: 'applyEffect',
+            modifiers: [{ target: 'ac', mode: 'add', value: 5 }],
+            duration: { type: 'attack' },
+          },
           chargeCost: 1,
         },
         {
@@ -454,7 +459,13 @@ describe('конструктор кастомных предметов', () => {
     });
     expect(item.uses).toEqual([{ id: 'reaction-2', name: 'Принять удар', max: 2, reset: 'short' }]);
     const back = itemToDraft(item);
-    expect(back.reactions[0]).toMatchObject({ hook: 'hitByAttack', effectKind: 'acBonus', usage: 'charges' });
+    expect(back.reactions[0]).toMatchObject({
+      hook: 'hitByAttack',
+      effectKind: 'applyEffect',
+      modifiers: [{ target: 'ac', mode: 'add', value: '5' }],
+      durationKey: 'attack',
+      usage: 'charges',
+    });
     expect(back.reactions[1]).toMatchObject({
       hook: 'allyHitByAttack',
       radiusFeet: 5,
@@ -474,6 +485,36 @@ describe('конструктор кастомных предметов', () => {
       durationKey: 'round1',
     });
     expect(draftToItem(back)).toEqual(item);
+  });
+
+  it('старая «Защита КЗ» (acBonus) открывается как модификатор КЗ на эту атаку', () => {
+    const item: ItemDef = {
+      key: 'CUSTOM:Старый щит',
+      name: 'Старый щит',
+      source: 'CUSTOM',
+      rarity: 'rare',
+      slot: 'shield',
+      description: '',
+      mechanics: {
+        reactions: [
+          { id: 'reaction-1', name: 'Щит', hook: { kind: 'hitByAttack' }, effect: { kind: 'acBonus', amount: 5 } },
+        ],
+      },
+    };
+    const draft = itemToDraft(item);
+    expect(draft.reactions[0]).toMatchObject({
+      effectKind: 'applyEffect',
+      modifiers: [{ target: 'ac', mode: 'add', value: '5' }],
+      durationKey: 'attack',
+    });
+    expect(draftToItem(draft).mechanics?.reactions).toEqual([
+      {
+        id: 'reaction-1',
+        name: 'Щит',
+        hook: { kind: 'hitByAttack' },
+        effect: { kind: 'applyEffect', modifiers: [{ target: 'ac', mode: 'add', value: 5 }], duration: { type: 'attack' } },
+      },
+    ]);
   });
 
   it('реакции: хуки урона и крита, защита/сопротивление/временные HP, roundtrip', () => {
@@ -578,10 +619,59 @@ describe('конструктор кастомных предметов', () => {
     const base = () => {
       const draft = blankArtifactDraft();
       draft.name = 'Тест';
-      draft.reactions = [{ ...blankArtifactReaction('reaction-1'), name: 'Щит', effectKind: 'acBonus' }];
+      draft.reactions = [
+        {
+          ...blankArtifactReaction('reaction-1'),
+          name: 'Щит',
+          effectKind: 'applyEffect',
+          modifiers: [{ target: 'ac', mode: 'add', value: '5' }],
+          durationKey: 'round1',
+        },
+      ];
       return draft;
     };
     expect(validateArtifactDraft(base())).toBeNull();
+
+    const badAttackOnly = base();
+    badAttackOnly.reactions[0] = {
+      ...badAttackOnly.reactions[0]!,
+      durationKey: 'attack',
+      modifiers: [{ target: 'ac', mode: 'add', value: '1d4' }],
+    };
+    expect(validateArtifactDraft(badAttackOnly)).toBe('reaction');
+    badAttackOnly.reactions[0] = {
+      ...badAttackOnly.reactions[0]!,
+      durationKey: 'attack',
+      modifiers: [{ target: 'ac', mode: 'add', value: '5' }],
+      conditions: ['blinded'],
+    };
+    expect(validateArtifactDraft(badAttackOnly)).toBe('reaction');
+    badAttackOnly.reactions[0] = {
+      ...badAttackOnly.reactions[0]!,
+      effectKind: 'reduceDamage',
+      reduceMode: 'half',
+      conditions: [],
+    };
+    expect(validateArtifactDraft(badAttackOnly)).toBe('reaction');
+
+    const timed = base();
+    timed.reactions[0] = {
+      ...timed.reactions[0]!,
+      conditions: [],
+      modifiers: [{ target: 'ac', mode: 'add', value: '5' }],
+      durationKey: 'turnSourceStart',
+    };
+    expect(validateArtifactDraft(timed)).toBeNull();
+    const timedItem = draftToItem(timed);
+    expect(timedItem.mechanics?.reactions?.[0]?.effect).toEqual({
+      kind: 'applyEffect',
+      modifiers: [{ target: 'ac', mode: 'add', value: 5 }],
+      duration: { type: 'endOfTurn', of: 'source', timing: 'start' },
+    });
+    expect(itemToDraft(timedItem).reactions[0]).toMatchObject({
+      effectKind: 'applyEffect',
+      durationKey: 'turnSourceStart',
+    });
 
     const badRadius = base();
     badRadius.reactions[0] = { ...badRadius.reactions[0]!, hook: 'allyHitByAttack', radiusFeet: 1 };
@@ -600,7 +690,7 @@ describe('конструктор кастомных предметов', () => {
     expect(validateArtifactDraft(noPool)).toBe('reaction');
 
     const emptyResponse = base();
-    emptyResponse.reactions[0] = { ...emptyResponse.reactions[0]!, effectKind: 'attackResponse' };
+    emptyResponse.reactions[0] = { ...emptyResponse.reactions[0]!, effectKind: 'attackResponse', modifiers: [] };
     expect(validateArtifactDraft(emptyResponse)).toBe('reaction');
     emptyResponse.reactions[0] = {
       ...emptyResponse.reactions[0]!,
@@ -612,7 +702,7 @@ describe('конструктор кастомных предметов', () => {
     expect(validateArtifactDraft(emptyResponse)).toBeNull();
 
     const badApply = base();
-    badApply.reactions[0] = { ...badApply.reactions[0]!, effectKind: 'applyEffect' };
+    badApply.reactions[0] = { ...badApply.reactions[0]!, effectKind: 'applyEffect', modifiers: [] };
     expect(validateArtifactDraft(badApply)).toBe('reaction');
     badApply.reactions[0] = {
       ...badApply.reactions[0]!,

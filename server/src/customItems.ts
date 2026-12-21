@@ -13,6 +13,7 @@ import type {
   ItemDef,
   ItemHookReactionDef,
   ItemRarity,
+  ItemReactionDuration,
   ItemReactionEffect,
   ItemReactionHook,
   ItemReactionStatusDef,
@@ -447,16 +448,28 @@ function artifactActiveActions(
   });
 }
 
-function reactionDuration(value: unknown, what: string): EffectDuration | undefined {
+function reactionDuration(value: unknown, what: string): EffectDuration | undefined;
+function reactionDuration(value: unknown, what: string, allowAttack: true): ItemReactionDuration | undefined;
+function reactionDuration(value: unknown, what: string, allowAttack = false): ItemReactionDuration | undefined {
   if (value === undefined) return undefined;
   const r = rec(value, what);
   const type = text(r.type, `${what}.type`, 20);
   if (type === 'permanent') return { type: 'permanent' };
   if (type === 'rounds') return { type: 'rounds', rounds: intIn(r.rounds, `${what}.rounds`, 1, 9999) };
+  if (type === 'attack') {
+    if (!allowAttack) bad(`${what}.type: attack доступен только для эффекта на себя/союзника против этой атаки`);
+    return { type: 'attack' };
+  }
   if (type === 'endOfTurn') {
     const of = text(r.of, `${what}.of`, 10);
     if (of !== 'source' && of !== 'target') bad(`${what}.of: ${of}`);
-    return { type: 'endOfTurn', of };
+    let timing: 'start' | 'end' | undefined;
+    if (r.timing !== undefined) {
+      const t = text(r.timing, `${what}.timing`, 10);
+      if (t !== 'start' && t !== 'end') bad(`${what}.timing: ${t}`);
+      timing = t;
+    }
+    return { type: 'endOfTurn', of, ...(timing ? { timing } : {}) };
   }
   if (type === 'untilSave') {
     const saveAbility = ability(r.ability, `${what}.ability`);
@@ -468,7 +481,12 @@ function reactionDuration(value: unknown, what: string): EffectDuration | undefi
   bad(`${what}.type: ${type}`);
 }
 
-function reactionStatus(raw: Record<string, unknown>, what: string, requireContent: boolean): ItemReactionStatusDef {
+function reactionStatus(
+  raw: Record<string, unknown>,
+  what: string,
+  requireContent: boolean,
+  allowAttack = false
+): ItemReactionStatusDef {
   const out: ItemReactionStatusDef = {};
   const conditions = conditionList(raw.conditions, `${what}.conditions`);
   if (conditions) out.conditions = conditions;
@@ -479,12 +497,30 @@ function reactionStatus(raw: Record<string, unknown>, what: string, requireConte
     }
     out.modifiers = mods;
   }
-  const duration = reactionDuration(raw.duration, `${what}.duration`);
+  const duration = allowAttack
+    ? reactionDuration(raw.duration, `${what}.duration`, true)
+    : reactionDuration(raw.duration, `${what}.duration`);
   if (duration) out.duration = duration;
   if (requireContent && !out.conditions?.length && !out.modifiers?.length) {
     bad(`${what}: нужны состояния или модификаторы`);
   }
   return out;
+}
+
+/** «Только эта атака» имеет смысл лишь для КЗ-модификатора в окне попадания. */
+const ATTACK_ONLY_AC_HOOKS = new Set<ItemReactionHook['kind']>(['hitByAttack', 'allyHitByAttack', 'critReceived']);
+
+function validateAttackOnlyStatus(status: ItemReactionStatusDef, hookKind: ItemReactionHook['kind'], what: string): void {
+  if (status.duration?.type !== 'attack') return;
+  if (!ATTACK_ONLY_AC_HOOKS.has(hookKind)) bad(`${what}.duration: «только эта атака» недоступна для этого хука`);
+  if (status.conditions?.length) bad(`${what}: «только эта атака» не поддерживает состояния`);
+  if (!status.modifiers?.length) bad(`${what}: «только эта атака» требует модификатор КЗ`);
+  for (const mod of status.modifiers) {
+    const num = typeof mod.value === 'number' ? mod.value : typeof mod.value === 'string' && /^[+-]?\d+$/.test(mod.value.trim()) ? Number(mod.value) : NaN;
+    if (mod.target !== 'ac' || mod.mode !== 'add' || !Number.isFinite(num) || num === 0) {
+      bad(`${what}: «только эта атака» поддерживает только числовой модификатор КЗ`);
+    }
+  }
 }
 
 function positiveValue(raw: unknown, what: string): number | string {
@@ -874,7 +910,8 @@ function reactionEffect(
   if (kind === 'stayAtOneHp') return { kind: 'stayAtOneHp' };
   if (kind === 'moveAlly') return { kind: 'moveAlly' };
   // applyEffect
-  const status = reactionStatus(r, what, true);
+  const status = reactionStatus(r, what, true, ATTACK_ONLY_AC_HOOKS.has(hookKind));
+  validateAttackOnlyStatus(status, hookKind, what);
   return {
     kind: 'applyEffect',
     ...(status.conditions ? { conditions: status.conditions } : {}),

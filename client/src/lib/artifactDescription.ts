@@ -1,10 +1,10 @@
 import type {
   ConditionKey,
-  EffectDuration,
   ItemActiveActionDef,
   ItemDef,
   ItemHookReactionDef,
   ItemModifierDef,
+  ItemReactionDuration,
   ItemSlot,
 } from 'shared/domain';
 import { getLocale, t, type MessageKey } from '../i18n';
@@ -297,7 +297,7 @@ function activeActionLines(action: ItemActiveActionDef, source: ArtifactDescript
 function reactionStatusParts(status: {
   conditions?: ConditionKey[];
   modifiers?: ItemModifierDef[];
-  duration?: EffectDuration;
+  duration?: ItemReactionDuration;
 }): string[] {
   const parts: string[] = [];
   for (const condition of status.conditions ?? []) {
@@ -308,7 +308,9 @@ function reactionStatusParts(status: {
     );
   }
   for (const mod of status.modifiers ?? []) parts.push(artifactModifierLine(mod));
-  if (status.duration && ((status.conditions?.length ?? 0) > 0 || (status.modifiers?.length ?? 0) > 0)) {
+  if (status.duration?.type === 'attack') {
+    parts.push(t('ui.artifact.desc.reactionDurationAttack'));
+  } else if (status.duration && ((status.conditions?.length ?? 0) > 0 || (status.modifiers?.length ?? 0) > 0)) {
     parts.push(
       t('ui.artifact.desc.reactionDuration', {
         duration: effectDurationText(status.duration).replace(/\.$/, ''),

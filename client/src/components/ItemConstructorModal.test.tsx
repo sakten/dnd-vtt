@@ -154,7 +154,10 @@ describe('ItemConstructorModal: предметы', () => {
 
     fireEvent.click(screen.getByTestId('artifact-add-reaction'));
     fireEvent.change(screen.getAllByTestId('artifact-reaction-name')[0]!, { target: { value: 'Щит' } });
-    fireEvent.change(screen.getAllByTestId('artifact-reaction-ac')[0]!, { target: { value: '5' } });
+    fireEvent.click(screen.getAllByTestId('artifact-reaction-add-modifier')[0]!);
+    fireEvent.change(screen.getAllByTestId('artifact-reaction-mod-target')[0]!, { target: { value: 'ac' } });
+    fireEvent.change(screen.getAllByTestId('artifact-reaction-mod-value')[0]!, { target: { value: '5' } });
+    fireEvent.change(screen.getAllByTestId('artifact-reaction-duration')[0]!, { target: { value: 'attack' } });
     fireEvent.change(screen.getAllByTestId('artifact-reaction-usage')[0]!, { target: { value: 'charges' } });
     fireEvent.change(screen.getAllByTestId('artifact-reaction-charges')[0]!, { target: { value: '1' } });
 
@@ -176,7 +179,7 @@ describe('ItemConstructorModal: предметы', () => {
     fireEvent.click(screen.getByLabelText('Спасбросок'));
     fireEvent.change(screen.getAllByTestId('artifact-reaction-save-ability')[0]!, { target: { value: 'dex' } });
     fireEvent.change(screen.getAllByTestId('artifact-reaction-save-dc')[0]!, { target: { value: '13' } });
-    fireEvent.change(screen.getAllByTestId('artifact-reaction-condition-add')[0]!, { target: { value: 'poisoned' } });
+    fireEvent.change(screen.getAllByTestId('artifact-reaction-condition-add').at(-1)!, { target: { value: 'poisoned' } });
     fireEvent.click(screen.getByTestId('item-save'));
 
     const item = importedItem();
@@ -186,7 +189,11 @@ describe('ItemConstructorModal: предметы', () => {
         id: 'reaction-1',
         name: 'Щит',
         hook: { kind: 'hitByAttack' },
-        effect: { kind: 'acBonus', amount: 5 },
+        effect: {
+          kind: 'applyEffect',
+          modifiers: [{ target: 'ac', mode: 'add', value: 5 }],
+          duration: { type: 'attack' },
+        },
         chargeCost: 1,
       },
       {

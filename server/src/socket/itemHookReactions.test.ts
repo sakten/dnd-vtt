@@ -233,14 +233,18 @@ afterEach(() => {
 });
 
 describe('реакции предметов: хуки попадания (hitByAttack / allyHitByAttack)', () => {
-  it('hitByAttack: КЗ +5 превращает попадание в промах; из нескольких реакций игрок выбирает одну', () => {
+  it('hitByAttack: модификатор КЗ +5 на эту атаку превращает попадание в промах; из реакций выбирают одну', () => {
     const item = customItem(
       [
         {
           id: 'shield',
           name: 'Щит',
           hook: { kind: 'hitByAttack' },
-          effect: { kind: 'acBonus', amount: 5 },
+          effect: {
+            kind: 'applyEffect',
+            modifiers: [{ target: 'ac', mode: 'add', value: 5 }],
+            duration: { type: 'attack' },
+          },
           chargeCost: 1,
         },
         {
@@ -270,6 +274,66 @@ describe('реакции предметов: хуки попадания (hitByA
     expect(victim.hpCurrent).toBe(50);
     expect(charges()).toBe(1);
     expect(combatOf(room).turns.e2!.reactionUsed).toBe(true);
+  });
+
+  it('hitByAttack: КЗ +5 до начала хода носителя действует на эту и следующие атаки, затем снимается', () => {
+    const item = customItem([
+      {
+        id: 'shield',
+        name: 'Щит',
+        hook: { kind: 'hitByAttack' },
+        effect: {
+          kind: 'applyEffect',
+          modifiers: [{ target: 'ac', mode: 'add', value: 5 }],
+          duration: { type: 'endOfTurn', of: 'source', timing: 'start' },
+        },
+      },
+    ]);
+    const { room, victim, attack, p1 } = setupSolo(item);
+    // d20=7 + 5 = 12: попадание по КЗ 10; реакция +5 КЗ → 15, промах.
+    const rand = seqRandom([0.3, 0.3]);
+    attack();
+    const offer = reactionOffer('item:reaction:ring:shield')!;
+    expect(offer).toBeDefined();
+    p1.invoke('reaction:respond', { id: offer.id, optionId: 'item:reaction:ring:shield' });
+    expect(victim.hpCurrent).toBe(50);
+    const effect = victim.effects.find((e) => e.sourceKey === 'item-reaction:ring:shield');
+    expect(effect?.modifiers.some((mod) => mod.target === 'ac' && mod.mode === 'add' && mod.value === 5)).toBe(true);
+    expect(effect?.duration).toEqual({ type: 'endOfTurn', of: 'source', timing: 'start' });
+    // Следующая атака в том же ходу тоже идёт по КЗ 15 — снова промах.
+    attack();
+    rand.mockRestore();
+    expect(victim.hpCurrent).toBe(50);
+    // Начало хода носителя реакции снимает эффект.
+    p1.ctx.manager.tickEffects(room, victim, 'start');
+    expect(victim.effects.some((e) => e.sourceKey === 'item-reaction:ring:shield')).toBe(false);
+  });
+
+  it('hitByAttack: КЗ +5 до конца хода носителя снимается в конце его хода', () => {
+    const item = customItem([
+      {
+        id: 'shield',
+        name: 'Щит',
+        hook: { kind: 'hitByAttack' },
+        effect: {
+          kind: 'applyEffect',
+          modifiers: [{ target: 'ac', mode: 'add', value: 5 }],
+          duration: { type: 'endOfTurn', of: 'source', timing: 'end' },
+        },
+      },
+    ]);
+    const { room, victim, attack, p1 } = setupSolo(item);
+    const rand = seqRandom([0.3]);
+    attack();
+    const offer = reactionOffer('item:reaction:ring:shield')!;
+    p1.invoke('reaction:respond', { id: offer.id, optionId: 'item:reaction:ring:shield' });
+    rand.mockRestore();
+    const before = victim.effects.find((e) => e.sourceKey === 'item-reaction:ring:shield');
+    expect(before?.duration).toEqual({ type: 'endOfTurn', of: 'source', timing: 'end' });
+    p1.ctx.manager.tickEffects(room, victim, 'start');
+    expect(victim.effects.some((e) => e.sourceKey === 'item-reaction:ring:shield')).toBe(true);
+    p1.ctx.manager.tickEffects(room, victim, 'end');
+    expect(victim.effects.some((e) => e.sourceKey === 'item-reaction:ring:shield')).toBe(false);
   });
 
   it('hitByAttack: снижение урона формулой обнуляет урон атаки', () => {

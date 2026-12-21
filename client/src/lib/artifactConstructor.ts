@@ -10,6 +10,7 @@ import type {
   ItemHookReactionDef,
   ItemModifierDef,
   ItemRarity,
+  ItemReactionDuration,
   ItemReactionEffect,
   ItemReactionHook,
   ItemSlot,
@@ -151,7 +152,6 @@ export const ARTIFACT_REACTION_HOOKS = [
   'allyDowned',
 ] as const;
 export const ARTIFACT_REACTION_EFFECTS = [
-  'acBonus',
   'reduceDamage',
   'resistDamage',
   'takeHit',
@@ -187,8 +187,8 @@ export const ARTIFACT_REACTION_EFFECTS_BY_HOOK: Record<
   ArtifactReactionHookKind,
   ArtifactReactionEffectKind[]
 > = {
-  hitByAttack: ['acBonus', 'reduceDamage', 'attackResponse', 'applyEffect', 'counterAttack'],
-  allyHitByAttack: ['acBonus', 'reduceDamage', 'takeHit', 'attackResponse', 'applyEffect', 'counterAttack'],
+  hitByAttack: ['reduceDamage', 'attackResponse', 'applyEffect', 'counterAttack'],
+  allyHitByAttack: ['reduceDamage', 'takeHit', 'attackResponse', 'applyEffect', 'counterAttack'],
   damaged: ['reduceDamage', 'resistDamage', 'attackResponse', 'applyEffect', 'counterAttack'],
   allyDamaged: ['reduceDamage', 'resistDamage', 'takeDamage', 'attackResponse', 'applyEffect', 'counterAttack', 'tempHp'],
   critReceived: ['negateCrit', 'critProtection', 'attackResponse', 'applyEffect', 'counterAttack'],
@@ -259,7 +259,6 @@ export interface ArtifactReactionDraft {
   chargeCost: number;
   useMax: number;
   useReset: ArtifactReset;
-  acBonus: number;
   reduceMode: 'formula' | 'half' | 'zero';
   reduceValue: string;
   reduceDamageType: string;
@@ -403,12 +402,11 @@ export function blankArtifactReaction(id: string): ArtifactReactionDraft {
     radiusFeet: 5,
     hookAbility: '',
     saveModifier: '2',
-    effectKind: 'acBonus',
+    effectKind: 'applyEffect',
     usage: 'none',
     chargeCost: 1,
     useMax: 1,
     useReset: 'long',
-    acBonus: 5,
     reduceMode: 'formula',
     reduceValue: '1d10',
     reduceDamageType: '',
@@ -613,24 +611,47 @@ function reactionModifierToDraft(mod: ItemModifierDef): ArtifactReactionModifier
   };
 }
 
+/** «Только на эту атаку»: эффект на себя/союзника с числовым модификатором КЗ в окне попадания. */
+export function canAttackOnlyAcReaction(reaction: ArtifactReactionDraft): boolean {
+  if (reaction.effectKind !== 'applyEffect') return false;
+  if (reaction.hook !== 'hitByAttack' && reaction.hook !== 'allyHitByAttack' && reaction.hook !== 'critReceived') {
+    return false;
+  }
+  if (reaction.conditions.length > 0 || reaction.modifiers.length === 0) return false;
+  return reaction.modifiers.every((mod) => {
+    if (mod.target !== 'ac' || mod.mode !== 'add') return false;
+    const raw = mod.value.trim();
+    if (!/^[+-]?\d+$/.test(raw)) return false;
+    return Number(raw) !== 0;
+  });
+}
+
+function reactionDurationFromDraft(reaction: ArtifactReactionDraft): ItemReactionDuration {
+  if (reaction.durationKey === 'attack') return { type: 'attack' };
+  return effectDurationByKey(reaction.durationKey);
+}
+
+function reactionDurationKey(duration: ItemReactionDuration | undefined): string {
+  if (duration?.type === 'attack') return 'attack';
+  return effectDurationKey(duration);
+}
+
 function reactionStatusFromDraft(reaction: ArtifactReactionDraft): {
   conditions?: ConditionKey[];
   modifiers?: ItemModifierDef[];
-  duration?: ReturnType<typeof effectDurationByKey>;
+  duration?: ItemReactionDuration;
 } {
   const conditions = reaction.conditions.length ? [...reaction.conditions] : undefined;
   const modifiers = reaction.modifiers.length ? reaction.modifiers.map(reactionModifierToItem) : undefined;
   return {
     ...(conditions ? { conditions } : {}),
     ...(modifiers ? { modifiers } : {}),
-    ...(conditions || modifiers ? { duration: effectDurationByKey(reaction.durationKey) } : {}),
+    ...(conditions || modifiers ? { duration: reactionDurationFromDraft(reaction) } : {}),
   };
 }
 
 function reactionEffectFromDraft(reaction: ArtifactReactionDraft): ItemReactionEffect {
   switch (reaction.effectKind) {
-    case 'acBonus':
-      return { kind: 'acBonus', amount: Math.max(1, Math.round(reaction.acBonus)) };
     case 'reduceDamage': {
       const damageType = reaction.reduceDamageType.trim();
       return {
@@ -706,7 +727,7 @@ function reactionEffectFromDraft(reaction: ArtifactReactionDraft): ItemReactionE
       return {
         kind: 'applyEffect',
         ...status,
-        duration: effectDurationByKey(reaction.durationKey),
+        duration: reactionDurationFromDraft(reaction),
       };
     }
     case 'targetEffect': {
@@ -984,14 +1005,17 @@ function reactionToDraft(
       reaction.hook.ability
         ? reaction.hook.ability
         : '',
-    effectKind: effect.kind,
+    effectKind: effect.kind === 'acBonus' ? 'applyEffect' : effect.kind,
     usage: reaction.use ? 'use' : (reaction.chargeCost ?? 0) > 0 ? 'charges' : 'none',
     chargeCost: reaction.chargeCost && reaction.chargeCost > 0 ? reaction.chargeCost : 1,
     useMax: use?.max ?? 1,
     useReset: use?.reset ?? 'long',
   };
-  if (effect.kind === 'acBonus') out.acBonus = effect.amount;
-  else if (effect.kind === 'reduceDamage') {
+  if (effect.kind === 'acBonus') {
+    // Старые предметы с отдельной «Защитой КЗ» открываются как эффект с модификатором КЗ на эту атаку.
+    out.modifiers = [{ target: 'ac', mode: 'add', value: String(effect.amount) }];
+    out.durationKey = 'attack';
+  } else if (effect.kind === 'reduceDamage') {
     if (effect.zero) out.reduceMode = 'zero';
     else if (effect.halve) out.reduceMode = 'half';
     else {
@@ -1023,7 +1047,7 @@ function reactionToDraft(
   } else if (effect.kind === 'attackResponse' || effect.kind === 'applyEffect' || effect.kind === 'targetEffect') {
     out.conditions = [...(effect.conditions ?? [])];
     out.modifiers = (effect.modifiers ?? []).map(reactionModifierToDraft);
-    out.durationKey = effectDurationKey(effect.duration);
+    out.durationKey = reactionDurationKey(effect.duration);
     if (effect.kind === 'attackResponse' || effect.kind === 'targetEffect') {
       out.hasDamage = !!effect.damage;
       if (effect.damage) {
@@ -1209,6 +1233,7 @@ function validateReactionStatusDraft(reaction: ArtifactReactionDraft): boolean {
   if (reaction.conditions.some((condition) => !ARTIFACT_CONDITIONS.includes(condition))) return false;
   if (reaction.modifiers.length > 6) return false;
   if (reaction.modifiers.some((mod) => !validateReactionModifierDraft(mod))) return false;
+  if (reaction.durationKey === 'attack') return canAttackOnlyAcReaction(reaction);
   return EFFECT_DURATION_KEYS.includes(reaction.durationKey);
 }
 
@@ -1271,8 +1296,6 @@ function validateReactionDraft(draft: ArtifactDraft, reaction: ArtifactReactionD
   }
   if (!validateReactionStatusDraft(reaction)) return false;
   switch (reaction.effectKind) {
-    case 'acBonus':
-      return isIntBetween(reaction.acBonus, 1, 30);
     case 'reduceDamage': {
       if (reaction.reduceDamageType && !ARTIFACT_DAMAGE_TYPES.includes(reaction.reduceDamageType)) return false;
       if (reaction.reduceMode === 'zero' || reaction.reduceMode === 'half') return true;

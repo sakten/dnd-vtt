@@ -239,8 +239,10 @@ export function collectHitHookReactions(
 }
 
 function statusEffect(name: string, status: ItemReactionStatusDef) {
+  const duration =
+    status.duration && status.duration.type !== 'attack' ? status.duration : { type: 'rounds' as const, rounds: 10 };
   return itemEffectToAutomation(name, {
-    duration: status.duration ?? { type: 'rounds', rounds: 10 },
+    duration,
     modifiers: status.modifiers ?? [],
     ...(status.conditions?.length ? { conditions: status.conditions } : {}),
   });
@@ -472,6 +474,14 @@ export function applyHitHookReaction(
       const selfHook = reaction.hook.kind === 'hitByAttack' || reaction.hook.kind === 'critReceived';
       const recipient = selfHook ? reactor : context.protectedToken;
       const recipientMapId = selfHook ? choice.mapId : context.targetMapId;
+      // Модификатор КЗ из эффекта работает и против текущей атаки (как Щит/Защита КЗ).
+      const acBonus = (effect.modifiers ?? []).reduce((sum, mod) => {
+        if (mod.target !== 'ac' || mod.mode !== 'add') return sum;
+        const value = typeof mod.value === 'number' ? mod.value : Number(mod.value);
+        return Number.isFinite(value) ? sum + value : sum;
+      }, 0);
+      if (acBonus) mods.extraAc = (mods.extraAc ?? 0) + acBonus;
+      if (effect.duration?.type === 'attack') break;
       applyStatus(
         ctx,
         room,

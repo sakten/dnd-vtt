@@ -672,6 +672,79 @@ describe('кастомные предметы (артефакты): импорт
     expect(room.customItems).toHaveLength(1);
   });
 
+  it('DM импортирует модификатор КЗ «только эта атака» / до начала хода и отклоняет несовместимые комбинации', () => {
+    const data = {
+      key: 'CUSTOM:Щит на реакцию',
+      name: 'Щит на реакцию',
+      source: 'CUSTOM',
+      rarity: 'rare',
+      slot: 'shield',
+      description: '',
+      charges: 2,
+      chargesReset: 'long',
+      mechanics: {
+        reactions: [
+          {
+            id: 'shield',
+            name: 'Щит',
+            hook: { kind: 'hitByAttack' },
+            effect: {
+              kind: 'applyEffect',
+              modifiers: [{ target: 'ac', mode: 'add', value: 5 }],
+              duration: { type: 'attack' },
+            },
+            chargeCost: 1,
+          },
+          {
+            id: 'ward',
+            name: 'Стойкость',
+            hook: { kind: 'hitByAttack' },
+            effect: {
+              kind: 'applyEffect',
+              modifiers: [{ target: 'ac', mode: 'add', value: 2 }],
+              duration: { type: 'endOfTurn', of: 'source', timing: 'start' },
+            },
+          },
+        ],
+      },
+    };
+    const { room, f } = dmSetup();
+    f.invoke('customItem:import', { json: JSON.stringify(data) });
+    expect(room.customItems[0]?.mechanics.reactions).toEqual(data.mechanics.reactions);
+    expect(hydrateRoom(toPersistedRoom(room)).customItems).toEqual(room.customItems);
+
+    const bad = (patch: (d: { mechanics: { reactions: Record<string, unknown>[] } }) => void) => {
+      const clone = structuredClone(data) as unknown as { mechanics: { reactions: Record<string, unknown>[] } };
+      patch(clone);
+      f.invoke('customItem:import', { json: JSON.stringify(clone) });
+      expect(lastError(f)).toBe('customInvalid');
+    };
+    bad((d) => {
+      (d.mechanics.reactions[0]!.effect as Record<string, unknown>).modifiers = [
+        { target: 'ac', mode: 'add', value: '1d4' },
+      ];
+    });
+    bad((d) => {
+      (d.mechanics.reactions[0]!.effect as Record<string, unknown>).conditions = ['blinded'];
+    });
+    bad((d) => {
+      (d.mechanics.reactions[0]!.effect as Record<string, unknown>).modifiers = [
+        { target: 'speed', mode: 'add', value: 5 },
+      ];
+    });
+    bad((d) => {
+      d.mechanics.reactions[0]!.hook = { kind: 'damaged' };
+    });
+    bad((d) => {
+      d.mechanics.reactions[1]!.effect = {
+        kind: 'attackResponse',
+        modifiers: [{ target: 'ac', mode: 'add', value: 2 }],
+        duration: { type: 'attack' },
+      };
+    });
+    expect(room.customItems).toHaveLength(1);
+  });
+
   it('DM импортирует реакции хуков 13–14 (каст, выход из зоны контроля)', () => {
     const data = {
       key: 'CUSTOM:Кольцо хуков 13-14',

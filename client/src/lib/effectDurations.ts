@@ -6,6 +6,16 @@ export const EFFECT_DURATION_OPTIONS: { key: string; label: MessageKey; duration
   { key: 'turnSource', label: 'ui.ability.duration.turnSource', duration: { type: 'endOfTurn', of: 'source' } },
   { key: 'turnTarget', label: 'ui.ability.duration.turnTarget', duration: { type: 'endOfTurn', of: 'target' } },
   {
+    key: 'turnSourceStart',
+    label: 'ui.ability.duration.turnSourceStart',
+    duration: { type: 'endOfTurn', of: 'source', timing: 'start' },
+  },
+  {
+    key: 'turnSourceEnd',
+    label: 'ui.ability.duration.turnSourceEnd',
+    duration: { type: 'endOfTurn', of: 'source', timing: 'end' },
+  },
+  {
     key: 'untilSaveEnd',
     label: 'ui.ability.duration.untilSaveEnd',
     duration: { type: 'untilSave', ability: 'con', dc: 0, timing: 'end' },

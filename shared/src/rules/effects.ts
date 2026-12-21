@@ -641,6 +641,22 @@ export function effectDurationParts(duration: EffectDuration): EffectTextPart {
         key: duration.timing === 'start' ? 'domain.effect.duration.untilSaveStart' : 'domain.effect.duration.untilSaveEnd',
       };
     case 'endOfTurn':
+      if (duration.timing === 'start') {
+        return {
+          key:
+            duration.of === 'target'
+              ? 'domain.effect.duration.endOfTurnTargetStart'
+              : 'domain.effect.duration.endOfTurnSourceStart',
+        };
+      }
+      if (duration.timing === 'end') {
+        return {
+          key:
+            duration.of === 'target'
+              ? 'domain.effect.duration.endOfTurnTargetEnd'
+              : 'domain.effect.duration.endOfTurnSourceEnd',
+        };
+      }
       return {
         key:
           duration.of === 'target'

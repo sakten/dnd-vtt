@@ -141,6 +141,12 @@ describe('i18n domain', () => {
     );
     expect(effectDurationText({ type: 'endOfTurn', of: 'target' })).toBe('до конца хода цели');
     expect(effectDurationText({ type: 'endOfTurn', of: 'source' })).toBe('до конца хода источника');
+    expect(effectDurationText({ type: 'endOfTurn', of: 'source', timing: 'start' })).toBe(
+      'до начала след. хода источника'
+    );
+    expect(effectDurationText({ type: 'endOfTurn', of: 'source', timing: 'end' })).toBe(
+      'до конца след. хода источника'
+    );
     expect(effectDurationText({ type: 'concentration' })).toBe('концентрация');
     expect(effectDurationText({ type: 'permanent' })).toBe('до снятия');
   });

@@ -11,6 +11,7 @@ import {
   ARTIFACT_REACTION_MODIFIER_TARGETS,
   ARTIFACT_REACTION_MOVE_KINDS,
   ARTIFACT_RESTORE_RESOURCES,
+  canAttackOnlyAcReaction,
   reactionModifierModes,
   type ArtifactReactionDraft,
   type ArtifactReactionHookKind,
@@ -93,9 +94,18 @@ export default function ArtifactReactionEditor({
     return t(`ui.artifact.reactionEffect.${effectKind}` as MessageKey);
   };
 
+  const changeReaction = (patch: Partial<ArtifactReactionDraft>) => {
+    const next = { ...reaction, ...patch };
+    if (next.durationKey === 'attack' && !canAttackOnlyAcReaction(next)) {
+      onChange({ ...patch, durationKey: 'round1' });
+      return;
+    }
+    onChange(patch);
+  };
+
   const changeHook = (hook: ArtifactReactionHookKind) => {
     const nextAllowed = ARTIFACT_REACTION_EFFECTS_BY_HOOK[hook];
-    onChange({
+    changeReaction({
       hook,
       ...(nextAllowed.includes(reaction.effectKind) ? {} : { effectKind: nextAllowed[0]! }),
     });
@@ -111,28 +121,28 @@ export default function ArtifactReactionEditor({
         next.restoreUse = availableUses[0].id;
       }
     }
-    onChange(next);
+    changeReaction(next);
   };
 
   const addCondition = (condition: string) => {
     if (!condition || reaction.conditions.includes(condition as ConditionKey)) return;
-    onChange({ conditions: [...reaction.conditions, condition as ConditionKey] });
+    changeReaction({ conditions: [...reaction.conditions, condition as ConditionKey] });
   };
 
   const patchModifier = (modIndex: number, next: Partial<ArtifactReactionDraft['modifiers'][number]>) => {
-    onChange({
+    changeReaction({
       modifiers: reaction.modifiers.map((mod, i) => (i === modIndex ? { ...mod, ...next } : mod)),
     });
   };
 
   const addModifier = () => {
-    onChange({
+    changeReaction({
       modifiers: [...reaction.modifiers, { target: 'ac', mode: 'add', value: '1' }],
     });
   };
 
   const removeModifier = (modIndex: number) => {
-    onChange({ modifiers: reaction.modifiers.filter((_, i) => i !== modIndex) });
+    changeReaction({ modifiers: reaction.modifiers.filter((_, i) => i !== modIndex) });
   };
 
   const conditionsEditor = (
@@ -146,7 +156,7 @@ export default function ArtifactReactionEditor({
                 type="button"
                 data-testid="artifact-reaction-condition-remove"
                 aria-label={`${t('ui.common.delete')} ${conditionLabel(condition)}`}
-                onClick={() => onChange({ conditions: reaction.conditions.filter((entry) => entry !== condition) })}
+                onClick={() => changeReaction({ conditions: reaction.conditions.filter((entry) => entry !== condition) })}
               >
                 ×
               </button>
@@ -236,6 +246,13 @@ export default function ArtifactReactionEditor({
     </div>
   );
 
+  const attackOnlyAllowed = canAttackOnlyAcReaction(reaction);
+  const durationOptions = [
+    ...(attackOnlyAllowed
+      ? [{ key: 'attack', label: 'ui.artifact.reactionDurationAttack' as MessageKey }]
+      : []),
+    ...EFFECT_DURATION_OPTIONS,
+  ];
   const durationEditor = (
     <div className="field-row">
       <Field label={t('ui.artifact.reactionDuration')}>
@@ -245,7 +262,7 @@ export default function ArtifactReactionEditor({
           value={reaction.durationKey}
           onChange={(e) => onChange({ durationKey: e.target.value })}
         >
-          {EFFECT_DURATION_OPTIONS.map((option) => (
+          {durationOptions.map((option) => (
             <option key={option.key} value={option.key}>
               {t(option.label)}
             </option>
@@ -404,22 +421,6 @@ export default function ArtifactReactionEditor({
           </>
         )}
       </div>
-
-      {reaction.effectKind === 'acBonus' && (
-        <div className="field-row">
-          <Field label={t('ui.artifact.reactionAcBonus')}>
-            <input
-              type="number"
-              min={1}
-              max={30}
-              value={reaction.acBonus}
-              data-testid="artifact-reaction-ac"
-              aria-label={t('ui.artifact.reactionAcBonus')}
-              onChange={(e) => onChange({ acBonus: clampInt(e.target.value, 1, 30, 1) })}
-            />
-          </Field>
-        </div>
-      )}
 
       {reaction.effectKind === 'reduceDamage' && (
         <div className="field-row">

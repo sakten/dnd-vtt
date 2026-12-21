@@ -137,11 +137,14 @@ export type ItemReactionHook =
   /** Союзник в радиусе `radiusFeet` падает до 0 HP (урон перехватывается). */
   | { kind: 'allyDowned'; radiusFeet: number };
 
+/** Длительность эффекта реакции: обычная или «только против вызвавшей атаки». */
+export type ItemReactionDuration = EffectDuration | { type: 'attack' };
+
 /** Эффект реакции над существом/целью: состояния и/или модификаторы на длительность. */
 export interface ItemReactionStatusDef {
   conditions?: ConditionKey[];
   modifiers?: ItemModifierDef[];
-  duration?: EffectDuration;
+  duration?: ItemReactionDuration;
 }
 
 /** Ответ атакующему/источнику: урон и/или состояние/эффект, опциональный спасбросок. */
@@ -159,7 +162,10 @@ export type ItemReactionMoveKind = 'push' | 'pull' | 'prone';
 
 /** Что делает реакция после срабатывания хука. */
 export type ItemReactionEffect =
-  /** +N к КЗ цели атаки против этой атаки (может превратить попадание в промах). */
+  /**
+   * Устаревшая отдельная «Защита КЗ»: +N к КЗ цели атаки против этой атаки.
+   * Новые предметы задают это как applyEffect с модификатором КЗ и duration { type: 'attack' }.
+   */
   | { kind: 'acBonus'; amount: number }
   /** Снижение урона на число/формулу, вдвое или до нуля (опц. фильтр типа урона). */
   | { kind: 'reduceDamage'; value?: number | string; halve?: boolean; zero?: boolean; damageType?: string }
