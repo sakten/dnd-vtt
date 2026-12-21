@@ -180,6 +180,42 @@ describe('TokenMenu', () => {
     expect(payload.inventory[0]).toMatchObject({ key: 'XDMG:Cloak of Protection' });
   });
 
+  it('DM в меню предмета монстра может экипировать и удалить предмет (token:inventory)', () => {
+    const map = makeMap('m1', [
+      makeToken('t1', {
+        name: 'Гоблин',
+        hpMax: '30',
+        hpCurrent: 30,
+        inventory: [
+          { id: 'cloak', key: 'XDMG:Cloak of Protection' },
+          { id: 'ring', key: 'XDMG:Ring of Protection', equipped: true },
+        ],
+      }),
+    ]);
+    useGameStore.setState({
+      scene: { maps: [map], activeMapId: 'm1', grid: { ...DEFAULT_GRID } },
+      viewMapId: 'm1',
+      tokenMenuId: 't1',
+    });
+    render(<TokenMenu />);
+    fireEvent.click(screen.getByTestId('token-tab-items'));
+
+    fireEvent.contextMenu(screen.getByTestId('inventory-item'));
+    fireEvent.click(screen.getByTestId('inventory-equip-option'));
+    const equipped = emitted.filter((event) => event.event === 'token:inventory').at(-1)?.payload as {
+      inventory: { id: string; equipped?: boolean }[];
+    };
+    expect(equipped.inventory.find((item) => item.id === 'cloak')).toMatchObject({ equipped: true });
+
+    fireEvent.contextMenu(screen.getByTestId('inventory-slot-ring1'));
+    fireEvent.click(screen.getByTestId('inventory-delete-option'));
+    const deleted = emitted.filter((event) => event.event === 'token:inventory').at(-1)?.payload as {
+      inventory: { id: string }[];
+    };
+    expect(deleted.inventory.some((item) => item.id === 'ring')).toBe(false);
+    expect(deleted.inventory.map((item) => item.id)).toContain('cloak');
+  });
+
   it('вкладка «Предметы» скрыта у токена персонажа', () => {
     const map = makeMap('m1', [makeToken('t1', { name: 'Конан', character: true, libraryItemId: 'lib1' })]);
     useGameStore.setState({

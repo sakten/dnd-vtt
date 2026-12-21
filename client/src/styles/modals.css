@@ -764,6 +764,18 @@
   background: var(--panel-3);
   color: var(--text-bright);
 }
+.inventory-context-option.danger {
+  color: #ff8a8a;
+}
+.inventory-context-option.danger:hover {
+  background: rgba(255, 107, 107, 0.14);
+  color: #ffb3b3;
+}
+.inventory-context-sep {
+  height: 1px;
+  margin: 4px 2px;
+  background: var(--panel-border);
+}
 .inventory-context-empty {
   padding: 6px 10px;
   color: var(--text-dim);

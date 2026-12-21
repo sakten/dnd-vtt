@@ -621,6 +621,7 @@ export const en: Partial<Record<MessageKey, string>> = {
   'ui.sheet.footerNote': 'Changes apply after saving',
   'ui.sheet.abilityEffective': 'Effective score with items',
   'ui.inventory.pickFor': 'Slot: {slot} - choose an item',
+  'ui.inventory.equip': 'Equip',
   'ui.inventory.unequip': 'Unequip',
   'ui.inventory.noItems': 'No items for this slot yet',
   'ui.inventory.backpack': 'Backpack',

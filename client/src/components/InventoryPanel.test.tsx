@@ -340,7 +340,7 @@ describe('InventoryPanel: рюкзак, пояс и слоты', () => {
     expect(backpackItem('XDMG:Potion of Healing')).toBeTruthy();
   });
 
-  it('ПКМ по предмету рюкзака открывает меню «Отдать»; экипированный предмет меню не открывает', () => {
+  it('ПКМ открывает меню предмета: «Экипировать»/«Снять», «Удалить» и «Отдать» для рюкзака', () => {
     const onGive = vi.fn();
     render(
       <Harness
@@ -354,15 +354,49 @@ describe('InventoryPanel: рюкзак, пояс и слоты', () => {
     );
     fireEvent.click(backpackItem('XDMG:Ring of Protection'));
     fireEvent.contextMenu(slot('ring1'));
-    expect(screen.queryByTestId('inventory-context-menu')).toBeNull();
+    const equippedMenu = screen.getByTestId('inventory-context-menu');
+    expect(within(equippedMenu).getByTestId('inventory-unequip-option').textContent).toBe('Снять');
+    expect(within(equippedMenu).getByTestId('inventory-delete-option').textContent).toBe('Удалить');
+    expect(within(equippedMenu).queryByTestId('inventory-equip-option')).toBeNull();
+    expect(within(equippedMenu).queryByTestId('inventory-give-option')).toBeNull();
+    fireEvent.mouseMove(document.body);
 
     fireEvent.contextMenu(backpackItem('XDMG:Ring of Fire Resistance'));
     expect(screen.getByTestId('inventory-context-menu')).toBeTruthy();
+    expect(screen.getByTestId('inventory-equip-option').textContent).toBe('Экипировать');
+    expect(screen.getByTestId('inventory-delete-option').textContent).toBe('Удалить');
     const option = screen.getByTestId('inventory-give-option');
     expect(option.textContent).toBe('Отдать: Боб');
     fireEvent.click(option);
     expect(onGive).toHaveBeenCalledWith('p2', 'ring2', 1);
     expect(screen.queryByTestId('inventory-context-menu')).toBeNull();
+  });
+
+  it('меню предмета без onGive (инвентарь монстра): экипировать, снять и удалить', () => {
+    render(
+      <Harness
+        initial={[
+          { id: 'ring', key: 'XDMG:Ring of Protection' },
+          { id: 'cloak', key: 'XDMG:Cloak of Protection', equipped: true },
+        ]}
+      />
+    );
+    fireEvent.contextMenu(backpackItem('XDMG:Ring of Protection'));
+    const menu = screen.getByTestId('inventory-context-menu');
+    expect(within(menu).queryByTestId('inventory-give-option')).toBeNull();
+    expect(within(menu).queryByText('Нет игроков онлайн с персонажем')).toBeNull();
+    fireEvent.click(within(menu).getByTestId('inventory-equip-option'));
+    expect(state().find((item) => item.id === 'ring')).toMatchObject({ equipped: true });
+
+    fireEvent.contextMenu(slot('cloak'));
+    fireEvent.click(screen.getByTestId('inventory-delete-option'));
+    expect(state().some((item) => item.id === 'cloak')).toBe(false);
+    expect(slot('cloak').getAttribute('aria-label')).toBe('Плащ');
+
+    fireEvent.contextMenu(slot('ring1'));
+    fireEvent.click(screen.getByTestId('inventory-unequip-option'));
+    expect(state().find((item) => item.id === 'ring')).not.toHaveProperty('equipped');
+    expect(backpackItem('XDMG:Ring of Protection')).toBeTruthy();
   });
 
   it('стопка открывает ползунок количества; подтверждение отдаёт выбранное количество', () => {

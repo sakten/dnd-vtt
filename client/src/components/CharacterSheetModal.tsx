@@ -589,6 +589,7 @@ export default function CharacterSheetModal({
               <InventoryPanel
                 inventory={draft.inventory ?? []}
                 handContext={{ attacks: draft.attacks, hands: draft.hands }}
+                readOnly={readOnly}
                 onChange={(inventory) => setDraft((d) => (d ? { ...d, inventory } : d))}
                 recipients={recipients}
                 onGive={canGive ? giveItem : undefined}

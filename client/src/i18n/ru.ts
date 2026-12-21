@@ -618,6 +618,7 @@ export const ru = {
   'ui.sheet.footerNote': 'Изменения применятся после сохранения',
   'ui.sheet.abilityEffective': 'Эффективная характеристика с предметами',
   'ui.inventory.pickFor': 'Слот: {slot} — выберите предмет',
+  'ui.inventory.equip': 'Экипировать',
   'ui.inventory.unequip': 'Снять',
   'ui.inventory.noItems': 'Для этого слота пока нет предметов',
   'ui.inventory.backpack': 'Рюкзак',

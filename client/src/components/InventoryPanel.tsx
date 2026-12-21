@@ -44,6 +44,8 @@ interface Props {
   onGive?: (toPlayerId: string, itemId: string, qty: number) => void;
   /** Оружие в руках (для блокировки слотов рук двуручным/занятым хватом). */
   handContext?: { attacks?: AttackEntry[]; hands?: SheetHands };
+  /** Просмотр чужого листа: контекстное меню предмета недоступно. */
+  readOnly?: boolean;
 }
 
 type UiSlot =
@@ -179,7 +181,14 @@ function ItemVisual({ def, className }: { def: ItemDef; className?: string }) {
 }
 
 /** Инвентарь персонажа: слоты экипировки, 2 слота пояса под расходники и рюкзак. */
-export default function InventoryPanel({ inventory, onChange, recipients = [], onGive, handContext }: Props) {
+export default function InventoryPanel({
+  inventory,
+  onChange,
+  recipients = [],
+  onGive,
+  handContext,
+  readOnly = false,
+}: Props) {
   const [catalogOpen, setCatalogOpen] = useState(false);
   const [catalogQuery, setCatalogQuery] = useState('');
   const [catalogSlot, setCatalogSlot] = useState<CatalogSlotFilter>('all');
@@ -206,6 +215,9 @@ export default function InventoryPanel({ inventory, onChange, recipients = [], o
     left: leftWeapon || rightTwoHanded,
   };
   const menuItem = menu ? inventory.find((item) => item.id === menu.itemId) : undefined;
+  const menuDef = menuItem ? lookup(menuItem.key) : undefined;
+  const menuInBackpack = !!menuItem && !menuItem.equipped && !menuItem.beltSlot;
+  const menuEquippable = !!menuDef && (!!menuDef.consumable || !!menuDef.slot);
   const giveItemEntry = giveDialog ? inventory.find((item) => item.id === giveDialog.itemId) : undefined;
   const giveDef = giveItemEntry ? lookup(giveItemEntry.key) : undefined;
 
@@ -242,13 +254,17 @@ export default function InventoryPanel({ inventory, onChange, recipients = [], o
     };
   }, [menu]);
 
-  const openGiveMenu = (e: ReactMouseEvent<HTMLDivElement>, itemId: string) => {
-    if (!onGive) return;
+  const openContextMenu = (e: ReactMouseEvent<HTMLElement>, itemId: string) => {
+    if (readOnly) return;
     e.preventDefault();
     e.stopPropagation();
     const x = Math.max(4, Math.min(e.clientX, window.innerWidth - 240));
     const y = Math.max(4, Math.min(e.clientY, window.innerHeight - 220));
     setMenu({ itemId, x, y });
+  };
+
+  const removeItem = (itemId: string) => {
+    onChange(inventory.filter((entry) => entry.id !== itemId));
   };
 
   const chooseRecipient = (item: InventoryItem, target: GiveRecipient) => {
@@ -478,7 +494,7 @@ export default function InventoryPanel({ inventory, onChange, recipients = [], o
   const changeQty = (item: InventoryItem, delta: number) => {
     const next = itemQty(item) + delta;
     if (next <= 0) {
-      onChange(inventory.filter((entry) => entry.id !== item.id));
+      removeItem(item.id);
       return;
     }
     updateItem(item.id, { qty: Math.min(MAX_ITEM_STACK, next) });
@@ -515,6 +531,9 @@ export default function InventoryPanel({ inventory, onChange, recipients = [], o
               onDragEnd={handleDragEnd}
               onClick={() => {
                 if (item) sendToBackpack(item.id);
+              }}
+              onContextMenu={(e) => {
+                if (item) openContextMenu(e, item.id);
               }}
               {...dropProps(slot.key)}
             >
@@ -569,6 +588,9 @@ export default function InventoryPanel({ inventory, onChange, recipients = [], o
                 onDragEnd={handleDragEnd}
                 onClick={() => {
                   if (item) sendToBackpack(item.id);
+                }}
+                onContextMenu={(e) => {
+                  if (item) openContextMenu(e, item.id);
                 }}
                 {...dropProps(target)}
               >
@@ -634,7 +656,7 @@ export default function InventoryPanel({ inventory, onChange, recipients = [], o
                   }
                   onDragStart={(e) => handleDragStart(e, item.id)}
                   onDragEnd={handleDragEnd}
-                  onContextMenu={(e) => openGiveMenu(e, item.id)}
+                  onContextMenu={(e) => openContextMenu(e, item.id)}
                   onClick={() => (consumable ? assignBelt(item.id) : equipItem(item.id))}
                   onKeyDown={(e) => {
                     if (e.key === 'Enter' || e.key === ' ') {
@@ -777,7 +799,6 @@ export default function InventoryPanel({ inventory, onChange, recipients = [], o
 
       {menu &&
         menuItem &&
-        onGive &&
         createPortal(
           <div
             className="inventory-context-menu"
@@ -787,22 +808,67 @@ export default function InventoryPanel({ inventory, onChange, recipients = [], o
             onMouseDown={(e) => e.stopPropagation()}
             onContextMenu={(e) => e.preventDefault()}
           >
-            {recipients.length === 0 ? (
-              <div className="inventory-context-empty">{t('ui.inventory.giveNoRecipients')}</div>
-            ) : (
-              recipients.map((target) => (
-                <button
-                  key={target.id}
-                  type="button"
-                  role="menuitem"
-                  className="inventory-context-option"
-                  data-testid="inventory-give-option"
-                  data-player-id={target.id}
-                  onClick={() => chooseRecipient(menuItem, target)}
-                >
-                  {t('ui.inventory.giveTo', { name: target.name })}
-                </button>
-              ))
+            {menuInBackpack && menuEquippable && (
+              <button
+                type="button"
+                role="menuitem"
+                className="inventory-context-option"
+                data-testid="inventory-equip-option"
+                onClick={() => {
+                  setMenu(null);
+                  equipItem(menuItem.id);
+                }}
+              >
+                {t('ui.inventory.equip')}
+              </button>
+            )}
+            {!menuInBackpack && (
+              <button
+                type="button"
+                role="menuitem"
+                className="inventory-context-option"
+                data-testid="inventory-unequip-option"
+                onClick={() => {
+                  setMenu(null);
+                  sendToBackpack(menuItem.id);
+                }}
+              >
+                {t('ui.inventory.unequip')}
+              </button>
+            )}
+            <button
+              type="button"
+              role="menuitem"
+              className="inventory-context-option danger"
+              data-testid="inventory-delete-option"
+              onClick={() => {
+                setMenu(null);
+                removeItem(menuItem.id);
+              }}
+            >
+              {t('ui.common.delete')}
+            </button>
+            {onGive && menuInBackpack && (
+              <>
+                <div className="inventory-context-sep" />
+                {recipients.length === 0 ? (
+                  <div className="inventory-context-empty">{t('ui.inventory.giveNoRecipients')}</div>
+                ) : (
+                  recipients.map((target) => (
+                    <button
+                      key={target.id}
+                      type="button"
+                      role="menuitem"
+                      className="inventory-context-option"
+                      data-testid="inventory-give-option"
+                      data-player-id={target.id}
+                      onClick={() => chooseRecipient(menuItem, target)}
+                    >
+                      {t('ui.inventory.giveTo', { name: target.name })}
+                    </button>
+                  ))
+                )}
+              </>
             )}
           </div>,
           document.body
