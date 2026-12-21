@@ -8,6 +8,7 @@ import { pendingOffers, registerReactionHandlers } from './reactions';
 import { registerActionHandlers } from './actions';
 import { registerCustomHandlers } from './custom';
 import { registerTokenHandlers } from './token';
+import { createZoneFromDef, tickZones } from './zones';
 
 afterEach(() => {
   vi.restoreAllMocks();
@@ -177,7 +178,7 @@ describe('предметы монстра: оружейные атаки, on-hit
             id: 'luck',
             name: 'Удача',
             hook: { kind: 'saveFailed' },
-            effect: { kind: 'saveBonus', value: 5 },
+            effect: { kind: 'saveBonus', value: 15 },
             chargeCost: 1,
           },
         ],
@@ -190,7 +191,8 @@ describe('предметы монстра: оружейные атаки, on-hit
     });
     expect(monster.itemResources).toEqual({ 'item:r1': 1 });
 
-    const rand = vi.spyOn(Math, 'random').mockReturnValue(0.05);
+    // d8=5 (урон), d20=2 — провал; бонус +15 превращает в успех (половина урона 2).
+    const rand = vi.spyOn(Math, 'random').mockReturnValueOnce(0.5).mockReturnValue(0.05);
     executeAutomation(f.ctx, {
       caster,
       mapId: 'm1',
@@ -211,5 +213,87 @@ describe('предметы монстра: оружейные атаки, on-hit
     rand.mockRestore();
 
     expect(monster.itemResources?.['item:r1']).toBe(0);
+    expect(monster.hpCurrent).toBe(48);
+    const saveCards = room.chat.filter((m) => m.kind === 'roll' && m.rollKind === 'save');
+    expect(saveCards).toHaveLength(2);
+    expect(saveCards[1]!.kind === 'roll' && saveCards[1]!.labelParams?.saveOutcome).toBe('success');
+    expect(saveCards[1]!.kind === 'roll' && saveCards[1]!.roll.total).toBe(17);
+  });
+
+  it('зона startOfTurn: бонус к сейву монстра превращает провал в успех и режет урон вдвое', () => {
+    const caster = makeToken('t1', { x: 100, y: 100, faction: 'ally' });
+    const monster = makeToken('t2', {
+      name: 'Огр',
+      x: 150,
+      y: 100,
+      hpMax: '50',
+      hpCurrent: 50,
+      faction: 'enemy',
+      statblock: { abilities: { str: 10, dex: 10, con: 10, int: 10, wis: 10, cha: 10 } },
+    });
+    const room = makeRoom();
+    const map = room.scene.maps[0]!;
+    map.width = 1000;
+    map.height = 1000;
+    map.tokens = [caster, monster];
+    const f = makeConnCtx(room, { dm: true });
+    registerTokenHandlers(f.ctx);
+    registerCustomHandlers(f.ctx);
+    registerReactionHandlers(f.ctx);
+    importItem(f, {
+      key: 'CUSTOM:Плащ',
+      name: 'Плащ',
+      source: 'CUSTOM',
+      rarity: 'rare',
+      slot: 'cloak',
+      description: '',
+      mechanics: {
+        reactions: [
+          { id: 'save', name: 'Спас', hook: { kind: 'saveFailed' }, effect: { kind: 'saveBonus', value: 15 } },
+        ],
+      },
+    });
+    f.invoke('token:inventory', {
+      mapId: 'm1',
+      id: 't2',
+      inventory: [{ id: 'cloak', key: 'CUSTOM:Плащ', equipped: true }],
+    });
+    createZoneFromDef(f.ctx, {
+      caster,
+      mapId: 'm1',
+      def: {
+        key: 'TEST:ZoneSave',
+        name: 'Духи',
+        resolution: 'save',
+        zone: {
+          area: { shape: 'sphere', size: 20 },
+          origin: 'point',
+          duration: { type: 'rounds', rounds: 10 },
+          side: 'hostile',
+          triggers: {
+            startOfTurn: {
+              save: { ability: 'wis', half: true },
+              damage: { dice: '3d8', types: ['radiant'] },
+            },
+          },
+        },
+      },
+      stats: { ability: 'wis', mod: 3, dc: 16, attack: 5 },
+      origin: { x: 150, y: 100 },
+    });
+
+    // d20=13 — провал против СЛ 16; бонус +15 → 28 — успех; 3d8=15 → половина 7.
+    const rand = vi.spyOn(Math, 'random').mockReturnValueOnce(0.6).mockReturnValue(0.5);
+    tickZones(f.ctx, room, 'm1', monster, 'start');
+    const offer = reactionOffer('item:reaction:cloak:save');
+    expect(offer).toBeDefined();
+    f.invoke('reaction:respond', { id: offer!.id, optionId: 'item:reaction:cloak:save' });
+    rand.mockRestore();
+
+    expect(monster.hpCurrent).toBe(43);
+    const saveCards = room.chat.filter((m) => m.kind === 'roll' && m.rollKind === 'save');
+    expect(saveCards).toHaveLength(2);
+    expect(saveCards[1]!.kind === 'roll' && saveCards[1]!.labelParams?.saveOutcome).toBe('success');
+    expect(saveCards[1]!.kind === 'roll' && saveCards[1]!.roll.total).toBe(28);
   });
 });

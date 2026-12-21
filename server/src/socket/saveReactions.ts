@@ -108,6 +108,36 @@ function logSaveReaction(ctx: ConnCtx, room: Room, reactor: Token, def: ItemDef,
   });
 }
 
+/** Итог спасброска с накопленными реакциями: бонус/штраф виден в числе и разбивке. */
+function saveRollWithDelta(roll: DiceRollResult, delta: number): DiceRollResult {
+  if (!delta) return roll;
+  const suffix = delta > 0 ? ` + ${delta}` : ` - ${Math.abs(delta)}`;
+  return {
+    ...roll,
+    modifier: roll.modifier + delta,
+    total: roll.total + delta,
+    breakdown: `${roll.breakdown}${suffix}`,
+    expression: `${roll.expression}${suffix}`,
+  };
+}
+
+/** Новая карточка спасброска после реакции (успех/провал и итог с бонусом). */
+function pushUpdatedSaveMessage(
+  ctx: ConnCtx,
+  room: Room,
+  state: SaveState,
+  author: string,
+  note: string
+): void {
+  const base = state.subject ?? state.target.name;
+  pushSaveMessage(ctx, room, {
+    author,
+    subject: `${base} · ${note}`,
+    roll: saveRollWithDelta(state.roll, state.delta),
+    success: state.success,
+  });
+}
+
 function applySaveHookReaction(
   ctx: ConnCtx,
   room: Room,
@@ -168,18 +198,14 @@ function applySaveHookReaction(
       state.forced = undefined;
       state.roll = rollDice(state.expression);
       recomputeSaveSuccess(state);
-      pushSaveMessage(ctx, room, {
-        author: reactor.name,
-        subject: state.subject ? `${state.subject} · переброс` : `${reaction.name} · ${state.target.name}`,
-        roll: state.roll,
-        success: state.success,
-      });
+      pushUpdatedSaveMessage(ctx, room, state, reactor.name, 'переброс');
       break;
     case 'saveBonus': {
       state.forced = undefined;
       const amount = effectValue(ctx, room, reactor, reaction.name, effect.value, 1);
       state.delta += amount;
       recomputeSaveSuccess(state);
+      pushUpdatedSaveMessage(ctx, room, state, reactor.name, `${reaction.name} (+${amount})`);
       break;
     }
     case 'savePenalty': {
@@ -187,15 +213,18 @@ function applySaveHookReaction(
       const amount = effectValue(ctx, room, reactor, reaction.name, effect.value, -1);
       state.delta -= amount;
       recomputeSaveSuccess(state);
+      pushUpdatedSaveMessage(ctx, room, state, reactor.name, `${reaction.name} (−${amount})`);
       break;
     }
     case 'saveSuccess':
       state.forced = 'success';
       recomputeSaveSuccess(state);
+      pushUpdatedSaveMessage(ctx, room, state, reactor.name, reaction.name);
       break;
     case 'saveFailure':
       state.forced = 'failure';
       recomputeSaveSuccess(state);
+      pushUpdatedSaveMessage(ctx, room, state, reactor.name, reaction.name);
       break;
     case 'takeDamage':
       state.damageBearer = { token: reactor, mapId: choice.mapId };
@@ -268,6 +297,7 @@ export function openSaveReactionWindow(
             if (bonus <= 0) return;
             state.delta += bonus;
             recomputeSaveSuccess(state);
+            pushUpdatedSaveMessage(ctx, current, state, state.target.name, `${opt.name} (+${bonus})`);
             if (state.success) {
               ctx.systemMessage(current, {
                 code: 'automation.bardicSuccess',

@@ -247,6 +247,12 @@ describe('реакции предметов на спасброски (хуки 
     second.p2.invoke('reaction:respond', { id: bonusOffer.id, optionId: 'item:reaction:ring:bonus' });
     rand2.mockRestore();
     expect(second.room.resources.p2!.hp.current).toBe(48);
+    const saveCards = second.room.chat.filter((m) => m.kind === 'roll' && m.rollKind === 'save');
+    expect(saveCards).toHaveLength(2);
+    expect(saveCards[0]!.kind === 'roll' && saveCards[0]!.labelParams?.saveOutcome).toBe('fail');
+    expect(saveCards[1]!.kind === 'roll' && saveCards[1]!.labelParams?.saveOutcome).toBe('success');
+    expect(saveCards[1]!.kind === 'roll' && saveCards[1]!.roll.total).toBe(15);
+    expect(saveCards[1]!.kind === 'roll' && saveCards[1]!.labelParams?.subject).toContain('Поддержка');
 
     const successItem = customItem(
       [
