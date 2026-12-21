@@ -449,8 +449,11 @@
   margin-top: 9.6px;
 }
 
+.sheet-ui input:not([type]),
 .sheet-ui input[type='text'],
 .sheet-ui input[type='number'],
+.sheet-ui input[type='search'],
+.sheet-ui input[type='password'],
 .sheet-ui select,
 .sheet-ui textarea {
   width: 100%;
@@ -462,8 +465,11 @@
   font-size: 15.6px;
 }
 
+.sheet-ui input:not([type]):focus,
 .sheet-ui input[type='text']:focus,
 .sheet-ui input[type='number']:focus,
+.sheet-ui input[type='search']:focus,
+.sheet-ui input[type='password']:focus,
 .sheet-ui select:focus,
 .sheet-ui textarea:focus {
   outline: none;
