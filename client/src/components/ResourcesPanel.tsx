@@ -1,6 +1,12 @@
 import { useEffect, useMemo, useState } from 'react';
 import { type PlayerResources, type ResourceItem } from 'shared/domain';
-import { ARCANE_RECOVERY_MAX_SLOT_LEVEL, arcaneRecoveryBudget, effectiveAbilities, sheetBaseAc } from 'shared/rules';
+import {
+  ARCANE_RECOVERY_MAX_SLOT_LEVEL,
+  arcaneRecoveryBudget,
+  effectiveAbilities,
+  effectiveTokenAbilities,
+  sheetBaseAc,
+} from 'shared/rules';
 import { useGameStore } from '../store/useGameStore';
 import { t } from '../i18n';
 import { resourceLabel } from '../i18n/domain';
@@ -142,8 +148,8 @@ export default function ResourcesPanel() {
     ? maps.map((m) => characterTokenOf(m, currentCharacterId)).find((token) => !!token) ?? null
     : null;
   const acAbilities = sheet
-    ? effectiveAbilities(sheet, characterToken?.effects)
-    : characterToken?.statblock?.abilities;
+    ? effectiveAbilities(sheet, characterToken?.effects, customItems)
+    : effectiveTokenAbilities(characterToken, customItems);
   const ac = acBreakdownOf(
     sheet ? sheetBaseAc(sheet, acAbilities, customItems) : characterToken?.ac,
     characterToken?.effects,

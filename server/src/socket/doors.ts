@@ -9,6 +9,7 @@ import {
   d20Check,
   d20Expr,
   effectiveAbilities,
+  effectiveTokenAbilities,
   segmentRectDistance,
   tokenRect,
   withAdvantage,
@@ -49,7 +50,7 @@ export function pickExpression(room: Room, token: Token): string {
     const level = sheet.skills['sleightOfHand'] ?? 0;
     return d20Check(mod, sheet.proficiencyBonus, level);
   }
-  const dex = abilityMod(Number(token.statblock?.abilities?.dex) || 10);
+  const dex = abilityMod(effectiveTokenAbilities(token, room.customItems)?.dex ?? token.statblock?.abilities?.dex ?? 10);
   return d20Expr(dex);
 }
 

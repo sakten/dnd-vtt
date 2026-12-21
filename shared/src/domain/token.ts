@@ -3,6 +3,7 @@ import type { AttackRangeType, ConditionKey } from './base';
 import type { AbilityKey, Faction } from './core';
 import type { DamageDefense } from './damage';
 import type { ConditionInstance, EffectInstance } from './effects';
+import type { InventoryItem } from './items';
 import type { Sense } from './sense';
 
 export type { AttackRangeType } from './base';
@@ -106,6 +107,8 @@ export interface Token extends TokenFields {
   senses: Sense[];
   conditions: ConditionInstance[];
   effects: EffectInstance[];
+  /** Инвентарь монстра/NPC-токена (DM выдаёт из каталога; у персонажей — `CharacterSheet.inventory`). */
+  inventory?: InventoryItem[];
 }
 
 /** Данные монстра, которые DM вводит вручную (позже — бестиарий). */

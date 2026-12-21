@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { emptyCombatState } from './domain/combat';
 import { DEFAULT_SPEED } from './domain/core';
 import { DEFAULT_GRID, defaultFog } from './domain/scene';
+import type { ItemDef } from './domain/items';
 import { isRecord, normalizeLibraryItem, normalizeMapInfo, normalizeMapLights, normalizeScene, normalizeToken, normalizeWalls } from './normalize';
 
 describe('isRecord', () => {
@@ -68,6 +69,34 @@ describe('normalizeToken', () => {
   it('сохраняет неизвестные поля (совместимость формата)', () => {
     const token = normalizeToken({ id: 't1', futureField: 'x' });
     expect((token as unknown as { futureField?: string }).futureField).toBe('x');
+  });
+
+  it('инвентарь токена нормализуется с кастомными предметами комнаты', () => {
+    const custom: ItemDef = {
+      key: 'CUSTOM:Кольцо',
+      name: 'Кольцо',
+      source: 'CUSTOM',
+      rarity: 'rare',
+      slot: 'ring',
+      description: '',
+      mechanics: {},
+    };
+    const token = normalizeToken(
+      {
+        id: 't1',
+        inventory: [
+          { id: 'a', key: 'XDMG:Cloak of Protection', equipped: true },
+          { id: 'b', key: 'CUSTOM:Кольцо', equipped: true },
+          { id: 'c', key: 'NOPE' },
+        ],
+      },
+      { customItems: [custom] }
+    );
+    expect(token.inventory).toEqual([
+      { id: 'a', key: 'XDMG:Cloak of Protection', equipped: true },
+      { id: 'b', key: 'CUSTOM:Кольцо', equipped: true },
+    ]);
+    expect(normalizeToken({ id: 't2', inventory: [] }).inventory).toBeUndefined();
   });
 });
 

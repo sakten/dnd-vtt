@@ -68,7 +68,11 @@ function normalizeResourceMap(raw: unknown): Room['resources'] {
  * Вход не мутирует — собирает новую комнату (в т.ч. карты и токены).
  */
 export function hydrateRoom(p: PersistedRoom): Room {
-  const scene = normalizeScene(p.scene as Scene);
+  // Кастомные предметы (зелья/предметы конструктора) — до сцены: инвентари хранят ключи `CUSTOM:`.
+  const customItems = Array.isArray(p.customItems)
+    ? p.customItems.map((item) => normalizeStoredCustomItem(item)).filter((item): item is NonNullable<typeof item> => !!item)
+    : [];
+  const scene = normalizeScene(p.scene as Scene, { customItems });
   dropOrphanZones(scene);
   dropOrphanZoneEffects(scene);
   // Состояния без живого эффекта-источника — мусор от старых снимков/патчей.
@@ -85,10 +89,6 @@ export function hydrateRoom(p: PersistedRoom): Room {
       if (typeof lid === 'string' && lid) controllers[pid] = lid;
     }
   }
-  // Кастомные предметы (зелья конструктора) — до листов: инвентарь хранит ключи `CUSTOM:`.
-  const customItems = Array.isArray(p.customItems)
-    ? p.customItems.map((item) => normalizeStoredCustomItem(item)).filter((item): item is NonNullable<typeof item> => !!item)
-    : [];
   const sheets: Record<string, CharacterSheet> = {};
   if (isRecord(p.sheets)) {
     for (const [id, sheet] of Object.entries(p.sheets)) {

@@ -1,3 +1,4 @@
+import { normalizeInventory } from 'shared';
 import { effectiveAbilities, sheetMods, syncResources } from 'shared/rules';
 import { importCustomItem } from '../customItems';
 import { importCustomSpell } from '../customSpells';
@@ -36,6 +37,16 @@ function resyncCustomItems(ctx: ConnCtx, room: Room): void {
         room.customItems
       );
       ctx.emitResources(room, playerId);
+    }
+  }
+  for (const map of room.scene.maps) {
+    for (const token of map.tokens) {
+      if (!token.inventory?.length) continue;
+      const normalized = normalizeInventory(token.inventory, { customItems: room.customItems });
+      if (normalized.length) token.inventory = normalized;
+      else delete token.inventory;
+      syncItemEffects(ctx, room, map.id, token, token.inventory);
+      ctx.emitChanged(room, [{ mapId: map.id, token }]);
     }
   }
 }

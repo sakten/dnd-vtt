@@ -28,6 +28,7 @@ import {
   seesHidden,
   segmentRectDistance,
   effectiveAbilities,
+  effectiveTokenAbilities,
   shadowBladeEffectIdOf,
   sightContextOf,
   sourcesMode,
@@ -348,7 +349,7 @@ export default function TableTop() {
     const abilities =
       from.libraryItemId && from.libraryItemId === currentCharacterId && sheet
         ? effectiveAbilities(sheet)
-        : from.statblock?.abilities;
+        : effectiveTokenAbilities(from, useGameStore.getState().customItems);
     const adjacentEnemy = activeMap.tokens.some(
       (t) =>
         t.id !== from.id &&

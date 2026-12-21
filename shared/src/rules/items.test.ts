@@ -8,6 +8,7 @@ import { hasFreeHand } from './hands';
 import { loadoutOf, weaponContextOf } from './loadout';
 import {
   effectiveAbilities,
+  effectiveTokenAbilities,
   equippedItemEffects,
   equippedSlotCounts,
   inventoryDelta,
@@ -812,6 +813,23 @@ describe('эффекты надетых предметов', () => {
     // Эффект-зелье Giant Strength: максимум с базой, не понижает выше и откатывается без эффекта.
     expect(effectiveAbilities({ ...sheet, inventory: [] }, [{ abilitySet: { str: 25 } }]).str).toBe(25);
     expect(effectiveAbilities(sheet, [{ abilitySet: { str: 15 } }]).str).toBe(21);
+  });
+
+  it('эффективные характеристики монстра: abilitySet и abilityBonus надетых предметов', () => {
+    const base = { ...DEFAULT_ABILITIES, str: 10, int: 10 };
+    const token = {
+      statblock: { abilities: base },
+      effects: [],
+      inventory: [
+        { id: 'stone', key: 'XDMG:Ioun Stone, Strength', equipped: true },
+        { id: 'head', key: 'XDMG:Headband of Intellect', equipped: true },
+      ],
+    };
+    expect(effectiveTokenAbilities(token)?.str).toBe(12);
+    expect(effectiveTokenAbilities(token)?.int).toBe(19);
+    expect(
+      effectiveTokenAbilities({ ...token, inventory: [{ id: 'stone', key: 'XDMG:Ioun Stone, Strength' }] })?.str
+    ).toBe(10);
   });
 
   it('abilityBonus: Иунский камень даёт +2 с потолком 20, выше потолка не понижает', () => {

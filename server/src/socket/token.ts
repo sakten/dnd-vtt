@@ -9,6 +9,7 @@ import {
   isRecord,
   normalizeConditions,
   normalizeEffects,
+  normalizeInventory,
   normalizeSenses,
   normalizeStatblock,
   normalizeTokenFieldsPatch,
@@ -19,6 +20,8 @@ import { rejectIfReaction, scopedToken } from './guards';
 import { playerScope } from './scope';
 import { actorStats } from '../room/actor';
 import { syncTurnExtraActions } from '../room/combat';
+import { controllerIdOfToken } from '../room/helpers';
+import { syncItemEffects } from './itemEffects';
 import { endEffectsOnConditions, finalizeRemovedEffects, tokenConditionImmunities } from '../room/effects';
 import { endShapeToken } from './shapeLifecycle';
 import { endConcentrationOf } from './effects';
@@ -319,6 +322,21 @@ export function registerTokenHandlers(ctx: ConnCtx) {
       }
       emitToken(room, 'token:update', mapId, token);
       if (manager.combatOf(room, mapId)?.active) syncCombat(room, mapId);
+    });
+
+    ctx.on('token:inventory', ({ mapId, id, inventory }) => {
+      const scope = scopedToken(ctx, mapId, id, { dmOnly: true });
+      if (!scope) return;
+      const { room, token } = scope;
+      if (controllerIdOfToken(room, token) || !Array.isArray(inventory)) {
+        fail(ctx, 'badRequest');
+        return;
+      }
+      const normalized = normalizeInventory(inventory, { customItems: room.customItems });
+      if (normalized.length) token.inventory = normalized;
+      else delete token.inventory;
+      syncItemEffects(ctx, room, mapId, token, token.inventory);
+      emitChanged(room, [{ mapId, token }]);
     });
 
     ctx.on('token:hp', ({ mapId, id, delta }) => {

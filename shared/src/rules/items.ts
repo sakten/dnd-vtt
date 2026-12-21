@@ -11,6 +11,7 @@ import type {
   ItemSpellEffectDef,
   ItemUseEffectDef,
 } from '../domain/items';
+import type { Token } from '../domain/token';
 
 interface ItemData {
   attribution: string;
@@ -326,24 +327,50 @@ export function applyEffectAbilitySets(
   return out;
 }
 
-/**
- * Эффективные характеристики персонажа: базовые из листа + надетые предметы
- * с `abilitySet` (берётся наибольшее значение; ниже базового не опускает).
- */
-export function effectiveAbilities(
-  sheet?: { abilities: Record<AbilityKey, number>; inventory?: InventoryItem[] } | null,
-  effects?: readonly { abilitySet?: Partial<Record<AbilityKey, number>> }[] | null
-): Record<AbilityKey, number> {
-  if (!sheet) return {} as Record<AbilityKey, number>;
-  let out: Record<AbilityKey, number> = { ...DEFAULT_ABILITIES, ...(sheet.abilities ?? {}) };
-  for (const item of sheet.inventory ?? []) {
+/** Прибавки к характеристикам от надетых предметов произвольного инвентаря (`abilitySet`/`abilityBonus`). */
+export function applyInventoryAbilities(
+  base: Record<AbilityKey, number> | undefined,
+  inventory: readonly InventoryItem[] | undefined,
+  customItems?: readonly ItemDef[] | null
+): Record<AbilityKey, number> | undefined {
+  if (!base) return undefined;
+  let out = base;
+  for (const item of inventory ?? []) {
     if (!item.equipped) continue;
-    const mechanics = itemByKey(item.key)?.mechanics;
+    const mechanics = findItemDef(item.key, customItems)?.mechanics;
     for (const effect of mechanics?.effects ?? []) out = applyAbilitySet(out, effect.abilitySet);
     out = applyAbilityBonus(out, mechanics?.abilityBonus);
   }
+  return out;
+}
+
+/**
+ * Эффективные характеристики персонажа: базовые из листа + надетые предметы
+ * с `abilitySet`/`abilityBonus` (берётся наибольшее значение; ниже базового не опускает).
+ */
+export function effectiveAbilities(
+  sheet?: { abilities: Record<AbilityKey, number>; inventory?: InventoryItem[] } | null,
+  effects?: readonly { abilitySet?: Partial<Record<AbilityKey, number>> }[] | null,
+  customItems?: readonly ItemDef[] | null
+): Record<AbilityKey, number> {
+  if (!sheet) return {} as Record<AbilityKey, number>;
+  let out: Record<AbilityKey, number> = { ...DEFAULT_ABILITIES, ...(sheet.abilities ?? {}) };
+  out = applyInventoryAbilities(out, sheet.inventory, customItems) ?? out;
   for (const effect of effects ?? []) out = applyAbilitySet(out, effect.abilitySet);
   return out;
+}
+
+/** Эффективные характеристики токена-монстра: статблок + скрытые эффекты + надетые предметы. */
+export function effectiveTokenAbilities(
+  token: Pick<Token, 'statblock' | 'effects' | 'inventory'> | null | undefined,
+  customItems?: readonly ItemDef[] | null
+): Record<AbilityKey, number> | undefined {
+  if (!token) return undefined;
+  return applyInventoryAbilities(
+    applyEffectAbilitySets(token.statblock?.abilities, token.effects),
+    token.inventory,
+    customItems
+  );
 }
 
 

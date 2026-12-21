@@ -28,6 +28,10 @@
 шлёт обоим `sheet:update` с `inventoryDelta` (вливается в открытый черновик `CharacterSheetModal`) и системное сообщение в чат;
 правила — `shared/src/rules/items.ts` (`takeInventoryItemForGive`, `inventoryDelta`), UI — `InventoryPanel.tsx`.
 
+Инвентарь монстра/NPC-токена хранится в `Token.inventory` (только DM, `token:inventory`, вкладка «Предметы» в `TokenMenu`):
+предметы добавляются из каталога/кастомов, надетые дают скрытые пассивные эффекты (`syncItemEffects`), а `abilitySet`/`abilityBonus`
+учитываются в `effectiveTokenAbilities`/`actorStats`; паспорт `armor` AC монстра не пересчитывает — работают только модификаторы `+AC`.
+
 Броня и руки в инвентаре: слоты `armor` и две руки (`held` — правая/левая, щит `shield` — только левая; `InventoryItem.hand`);
 конфликты с оружием и двуручным хватом снимаются в `normalize/sheet.ts` (`reconcileHands`), хват/свободные руки —
 `rules/hands.ts` (`handOccupied`/`hasFreeHand`/`rightGrip` учитывают предметы инвентаря). Стандартная броня XPHB (13,

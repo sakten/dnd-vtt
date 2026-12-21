@@ -1,13 +1,17 @@
 import { DEFAULT_SPEED, statNumber } from '../domain/core';
+import type { ItemDef } from '../domain/items';
 import type { LibraryItem, Token, TokenFields } from '../domain/token';
 import { normalizeTokenFields } from '../fields';
 import { normalizeConditions, normalizeEffects } from './effects';
 import { isRecord } from './guards';
+import { normalizeInventory } from './items';
 import { normalizeSenses } from './sense';
 
 export interface NormalizeEntityOptions {
   /** Лимит имени: 40 — токен, 60 — предмет библиотеки. */
   nameLimit?: number;
+  /** Кастомные предметы комнаты для инвентаря токена (`CUSTOM:`). */
+  customItems?: readonly ItemDef[];
 }
 
 /**
@@ -42,6 +46,11 @@ export function normalizeToken(raw: unknown, opts: NormalizeEntityOptions = {}):
     conditions: normalizeConditions(source.conditions),
     effects: normalizeEffects(source.effects),
   };
+  if (source.inventory !== undefined) {
+    const inventory = normalizeInventory(source.inventory, { customItems: opts.customItems });
+    if (inventory.length) token.inventory = inventory;
+    else delete token.inventory;
+  }
   if (!token.statblock) delete token.statblock;
   return token;
 }

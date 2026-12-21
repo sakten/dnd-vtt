@@ -10,6 +10,7 @@ import {
 import {
   HANDS_SHIELD,
   effectiveAbilities,
+  effectiveTokenAbilities,
   findItemDef,
   handOf,
   isTwoHandedAttack,
@@ -66,7 +67,7 @@ export default function LoadoutPanel({ token, sheet, resources, readOnly, onOpen
   const rightItem = handItem('right');
   const leftItem = handItem('left');
   const leftShield = leftItem?.def.slot === 'shield' || sheet.hands?.left === HANDS_SHIELD;
-  const abilities = effectiveAbilities(sheet, token.effects) ?? token.statblock?.abilities;
+  const abilities = effectiveAbilities(sheet, token.effects, customItems) ?? effectiveTokenAbilities(token, customItems);
   const hp =
     resources && resources.hp.max > 0
       ? resources.hp

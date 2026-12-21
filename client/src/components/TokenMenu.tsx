@@ -9,7 +9,14 @@ import {
   type TokenFields,
   type TokenStatblock,
 } from 'shared/domain';
-import { ITEMS, druidLevelOf, effectiveAbilities, hasMoonCircle, valuesEqual } from 'shared/rules';
+import {
+  ITEMS,
+  druidLevelOf,
+  effectiveAbilities,
+  effectiveTokenAbilities,
+  hasMoonCircle,
+  valuesEqual,
+} from 'shared/rules';
 import { useGameStore } from '../store/useGameStore';
 import { acBreakdownOf, acTipOf } from '../lib/ac';
 import { t, type MessageKey } from '../i18n';
@@ -27,6 +34,7 @@ import ConditionsForm from './ConditionsForm';
 import DamageDefensesForm from './DamageDefensesForm';
 import DefenseChips from './DefenseChips';
 import EffectChips from './EffectChips';
+import InventoryPanel from './InventoryPanel';
 import Modal from './Modal';
 import ShapePicker from './ShapePicker';
 import StatblockForm from './StatblockForm';
@@ -65,7 +73,7 @@ export default function TokenMenu() {
     (s) => s.resources?.resources.find((r) => r.key === 'druid:wildShape')?.current ?? 0
   );
 
-  const [tab, setTab] = useState<'main' | 'statblock' | 'spells'>('main');
+  const [tab, setTab] = useState<'main' | 'statblock' | 'spells' | 'items'>('main');
   const [draft, setDraft] = useState<TokenFields | null>(null);
   const baseRef = useRef<TokenMenuSnapshot | null>(null);
   const hpManualRef = useRef(false);
@@ -187,7 +195,7 @@ export default function TokenMenu() {
       ? sheet
         ? effectiveAbilities(sheet)
         : undefined
-      : token.statblock?.abilities;
+      : effectiveTokenAbilities(token, customItems);
   const ac = acBreakdownOf(draft.ac, token.effects, acAbilities);
   const acEffective = ac.effective;
   const acBonus = ac.bonus;
@@ -372,6 +380,15 @@ export default function TokenMenu() {
           {(isDm || canEdit) && statblock?.spellcasting && (
             <button className={`tm-tab${tab === 'spells' ? ' active' : ''}`} onClick={() => setTab('spells')}>
               {t('ui.common.spells')}
+            </button>
+          )}
+          {isDm && !isCharacter && (
+            <button
+              className={`tm-tab${tab === 'items' ? ' active' : ''}`}
+              data-testid="token-tab-items"
+              onClick={() => setTab('items')}
+            >
+              {t('ui.token.tabItems')}
             </button>
           )}
         </div>
@@ -634,6 +651,16 @@ export default function TokenMenu() {
 
           {tab === 'spells' && (isDm || canEdit) && statblock?.spellcasting && (
             <StatblockSpells statblock={statblock} onChange={setStatblock} />
+          )}
+
+          {tab === 'items' && isDm && !isCharacter && (
+            <InventoryPanel
+              inventory={token.inventory ?? []}
+              onChange={(inventory) => {
+                if (!socket || !viewMapId) return;
+                socket.emit('token:inventory', { mapId: viewMapId, id: token.id, inventory });
+              }}
+            />
           )}
         </div>
 

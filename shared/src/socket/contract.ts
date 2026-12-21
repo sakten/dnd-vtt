@@ -5,7 +5,7 @@ import type { SpellFxPayload } from '../domain/fx';
 import type { CombatState } from '../domain/combat';
 import type { Player, RollAnimPayload, RoomView, OptionalRules } from '../domain/room';
 import type { SpellDef } from '../domain/spell';
-import type { ChestContents, InventoryDelta, ItemDef } from '../domain/items';
+import type { ChestContents, InventoryDelta, InventoryItem, ItemDef } from '../domain/items';
 import type { Chest, FogState, GridSettings, LightArea, MapInfo, MapLight, VisionSettings, Wall, DrawStroke, DeploymentSettings } from '../domain/scene';
 import type { CharacterSheet, PlayerResources } from '../domain/sheet';
 import type { LibraryItem, Token, TokenFields } from '../domain/token';
@@ -180,6 +180,8 @@ export interface ClientToServerEvents {
   /** Изменить высоту полёта: вверх (0→15) или вниз (15→0), 15 фт движения в бою. */
   'token:fly': (payload: { mapId: string; id: string; direction: 'up' | 'down' }) => void;
   'token:patch': (payload: { mapId: string; id: string; patch: Partial<Token> }) => void;
+  /** Инвентарь монстра/NPC-токена (только DM; у персонажей — инвентарь листа). */
+  'token:inventory': (payload: { mapId: string; id: string; inventory: InventoryItem[] }) => void;
   /** Быстрое изменение HP токена (только DM): delta>0 — лечение, <0 — урон. */
   'token:hp': (payload: { mapId: string; id: string; delta: number }) => void;
   /** DM применяет любое зелье к любому токену без списания из инвентаря и траты хода. */

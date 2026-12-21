@@ -7,6 +7,7 @@ import {
   grantedSpells,
   INNATE_SORCERY_ID,
   effectiveAbilities,
+  effectiveTokenAbilities,
   modifiedValue,
   raceSpellGrants,
   sheetMods,
@@ -47,7 +48,8 @@ export function spellStatsFor(room: Room, token: Token, className?: string): Spe
   }
   const sc = token.statblock?.spellcasting;
   if (sc) {
-    const mod = abilityMod(token.statblock?.abilities[sc.ability] ?? 10);
+    const abilities = effectiveTokenAbilities(token, room.customItems);
+    const mod = abilityMod(abilities?.[sc.ability] ?? token.statblock?.abilities[sc.ability] ?? 10);
     return { ability: sc.ability, mod, dc: sc.dc ?? 8 + mod, attack: sc.attack ?? mod };
   }
   return null;

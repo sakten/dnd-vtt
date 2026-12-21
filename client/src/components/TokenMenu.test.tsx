@@ -160,6 +160,37 @@ describe('TokenMenu', () => {
     expect(useGameStore.getState().tokenMenuId).toBeNull();
   });
 
+  it('DM выдаёт предмет монстру на вкладке «Предметы»: выбор из каталога уходит в token:inventory', () => {
+    render(<TokenMenu />);
+    fireEvent.click(screen.getByTestId('token-tab-items'));
+    expect(screen.getByTestId('inventory-panel')).toBeTruthy();
+
+    fireEvent.click(screen.getByTestId('inventory-add'));
+    const picker = screen.getByTestId('inventory-picker');
+    const option = picker.querySelector<HTMLButtonElement>('[data-key="XDMG:Cloak of Protection"]')!;
+    fireEvent.click(option);
+
+    const payload = emitted.find((event) => event.event === 'token:inventory')?.payload as {
+      mapId: string;
+      id: string;
+      inventory: { key: string }[];
+    };
+    expect(payload).toMatchObject({ mapId: 'm1', id: 't1' });
+    expect(payload.inventory).toHaveLength(1);
+    expect(payload.inventory[0]).toMatchObject({ key: 'XDMG:Cloak of Protection' });
+  });
+
+  it('вкладка «Предметы» скрыта у токена персонажа', () => {
+    const map = makeMap('m1', [makeToken('t1', { name: 'Конан', character: true, libraryItemId: 'lib1' })]);
+    useGameStore.setState({
+      scene: { maps: [map], activeMapId: 'm1', grid: { ...DEFAULT_GRID } },
+      viewMapId: 'm1',
+      tokenMenuId: 't1',
+    });
+    render(<TokenMenu />);
+    expect(screen.queryByTestId('token-tab-items')).toBeNull();
+  });
+
   it('у токена персонажа статы read-only, статблок показывает данные листа', () => {
     const { socket, emitted: list } = fakeSocket();
     emitted = list;
