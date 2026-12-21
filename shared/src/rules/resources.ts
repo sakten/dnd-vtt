@@ -129,6 +129,33 @@ export function syncTokenItemResources(
   else delete token.itemResources;
 }
 
+/** Есть ли у монстра остаток ресурса предмета (`item:<id>` / `item:<id>:use:<id>`). */
+export function hasTokenItemResource(token: { itemResources?: Record<string, number> }, key: string, amount = 1): boolean {
+  return (token.itemResources?.[key] ?? 0) >= amount;
+}
+
+/** Тратит ресурс предмета монстра; false — не хватает остатка. */
+export function spendTokenItemResource(token: { itemResources?: Record<string, number> }, key: string, amount = 1): boolean {
+  const current = token.itemResources?.[key] ?? 0;
+  if (current < amount) return false;
+  token.itemResources = { ...(token.itemResources ?? {}), [key]: current - amount };
+  return true;
+}
+
+/** Восстанавливает ресурс предмета монстра до потолка; false — уже на максимуме/нет доступа. */
+export function restoreTokenItemResource(
+  token: { itemResources?: Record<string, number> },
+  key: string,
+  max: number,
+  amount = 1
+): boolean {
+  if (!token.itemResources || !(key in token.itemResources)) return false;
+  const current = token.itemResources[key] ?? 0;
+  if (current >= max) return false;
+  token.itemResources = { ...token.itemResources, [key]: Math.min(max, current + amount) };
+  return true;
+}
+
 export function emptyResources(): PlayerResources {
   return {
     rev: 0,

@@ -14,6 +14,7 @@ import {
   classFeatures,
   consumableUseActionId,
   druidLevelOf,
+  effectiveTokenAbilities,
   featSpellGrants,
   grantedSpells,
   handOf,
@@ -138,9 +139,11 @@ export function useActionContext(): ActionContext | null {
     const loadout = loadoutOf({
       attacks: fromSheet ? fromSheet.attacks : token.attacks,
       hands: fromSheet?.hands,
-      inventory: fromSheet?.inventory,
+      inventory: fromSheet ? fromSheet.inventory : !isCharacter ? token.inventory : undefined,
       effects: token.effects,
-      ...weaponContextOf(fromSheet, token.effects),
+      ...(fromSheet
+        ? weaponContextOf(fromSheet, token.effects)
+        : { abilities: effectiveTokenAbilities(token, customItems) ?? {}, classes: [] }),
     });
     const weapons: { entry: AttackEntry; index: number }[] = loadout.attacks
       .map((entry, index) => ({ entry, index }))

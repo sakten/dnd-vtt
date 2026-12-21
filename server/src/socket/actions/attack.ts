@@ -3,6 +3,7 @@ import {
   applyAttackAbilityOverride,
   applyWeaponOverrides,
   consumeSlotTurn,
+  effectiveTokenAbilities,
   gridDistanceFeet,
   gripAdjustedDamage,
   handOf,
@@ -58,9 +59,11 @@ export function useAttackAction(ctx: ConnCtx, input: AttackActionInput): void {
   const loadout = loadoutOf({
     attacks: fromSheet ? fromSheet.attacks : shapeAttacks(token),
     hands: fromSheet?.hands,
-    inventory: fromSheet?.inventory,
+    inventory: fromSheet ? fromSheet.inventory : token.inventory,
     effects: token.effects,
-    ...weaponContextOf(sheet, token.effects),
+    ...(fromSheet
+      ? weaponContextOf(fromSheet, token.effects)
+      : { abilities: effectiveTokenAbilities(token, room.customItems) ?? {}, classes: [] }),
   });
   const attacks: AttackEntry[] = loadout.attacks;
   const entry = action.id === 'unarmedStrike' ? unarmedStrikeEntry(ctx, room, token, sheet) : attacks[index];

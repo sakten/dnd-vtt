@@ -2,6 +2,7 @@ import { randomUUID } from 'node:crypto';
 import type {
   EffectDuration,
   EffectInstance,
+  InventoryItem,
   ItemDef,
   ItemHookReactionDef,
   ItemReactionEffect,
@@ -21,11 +22,13 @@ import {
   itemChargeKey,
   itemEffectToAutomation,
   itemUseKey,
+  restoreTokenItemResource,
   sideMatches,
+  spendTokenItemResource,
 } from 'shared/rules';
 import { rollDice } from 'shared';
 import type { Room } from '../roomTypes';
-import { gridSizeOfMap, hasResourceFor, sheetOfToken, withinFeet } from '../rooms';
+import { gridSizeOfMap, sheetOfToken, withinFeet } from '../rooms';
 import { audienceOf, reactionCanSee, reactionSlotFree, type ReactionChoice } from '../room/reactionRules';
 import type { ConnCtx } from './context';
 import { applyDamage } from './damage';
@@ -67,28 +70,67 @@ export interface ResourceInfo {
   resource?: { key: string; cost: number; left: number };
 }
 
+/** Инвентарь реактора: лист персонажа или token.inventory монстра. */
+function reactorInventory(room: Room, token: Token): InventoryItem[] | undefined {
+  const { controllerId, sheet } = sheetOfToken(room, token);
+  if (sheet) return sheet.inventory;
+  return controllerId ? undefined : token.inventory;
+}
+
+/** Надетый предмет реактора по id (лист персонажа или инвентарь монстра). */
+export function equippedReactionItem(
+  room: Room,
+  reactor: Token,
+  itemId: string
+): { item: InventoryItem; def: ItemDef } | null {
+  const item = reactorInventory(room, reactor)?.find((entry) => entry.id === itemId && entry.equipped);
+  const def = item ? findItemDef(item.key, room.customItems) : undefined;
+  return item && def ? { item, def } : null;
+}
+
 export function reactionResourceInfo(
   room: Room,
-  controllerId: string,
+  token: Token,
   itemId: string,
   reaction: ItemHookReactionDef
 ): ResourceInfo {
+  const { controllerId: cid, sheet } = sheetOfToken(room, token);
+  const characterResources = cid && sheet ? room.resources[cid]?.resources : undefined;
+  const leftOf = (key: string): number =>
+    characterResources ? characterResources.find((r) => r.key === key)?.current ?? 0 : token.itemResources?.[key] ?? 0;
   if (reaction.use) {
     const key = itemUseKey(itemId, reaction.use);
-    const entry = room.resources[controllerId]?.resources.find((r) => r.key === key);
-    if (!entry || entry.current < 1 || !hasResourceFor(room, controllerId, key, 1)) return { affordable: false };
-    return { affordable: true, resource: { key, cost: 1, left: entry.current } };
+    const left = leftOf(key);
+    if (left < 1) return { affordable: false };
+    return { affordable: true, resource: { key, cost: 1, left } };
   }
   const cost = Math.max(0, Math.round(reaction.chargeCost ?? 0));
   if (cost > 0) {
     const key = itemChargeKey(itemId);
-    const entry = room.resources[controllerId]?.resources.find((r) => r.key === key);
-    if (!entry || entry.current < cost || !hasResourceFor(room, controllerId, key, cost)) {
-      return { affordable: false };
-    }
-    return { affordable: true, resource: { key, cost, left: entry.current } };
+    const left = leftOf(key);
+    if (left < cost) return { affordable: false };
+    return { affordable: true, resource: { key, cost, left } };
   }
   return { affordable: true };
+}
+
+/** Списывает оплату реакции с ресурсов персонажа или монстра. */
+export function spendReactionResource(
+  ctx: ConnCtx,
+  room: Room,
+  mapId: string,
+  reactor: Token,
+  info: ResourceInfo
+): void {
+  if (!info.resource) return;
+  const { controllerId: cid, sheet } = sheetOfToken(room, reactor);
+  if (cid && sheet) {
+    ctx.manager.spendResource(room, cid, info.resource.key, info.resource.cost);
+    ctx.emitResources(room, cid);
+    return;
+  }
+  if (!spendTokenItemResource(reactor, info.resource.key, info.resource.cost)) return;
+  ctx.emitToken(room, 'token:update', mapId, reactor);
 }
 
 /** Доступные реакции токена под хук (с учётом зарядов/использований). */
@@ -99,10 +141,10 @@ export function hookReactionMatchesFor(
   protectedToken?: Token,
   ability?: string
 ): HookReactionMatch[] {
-  const { controllerId: cid, sheet } = sheetOfToken(room, token);
-  if (!cid || !sheet) return [];
+  const inventory = reactorInventory(room, token);
+  if (!inventory) return [];
   const out: HookReactionMatch[] = [];
-  for (const item of sheet.inventory ?? []) {
+  for (const item of inventory) {
     if (!item.equipped) continue;
     const def = findItemDef(item.key, room.customItems);
     if (!def) continue;
@@ -124,7 +166,7 @@ export function hookReactionMatchesFor(
       if (hook.kind === 'saveFailed' || hook.kind === 'allySaveFailed' || hook.kind === 'enemySavePassed') {
         if (hook.ability && hook.ability !== ability) continue;
       }
-      const info = reactionResourceInfo(room, cid, item.id, reaction);
+      const info = reactionResourceInfo(room, token, item.id, reaction);
       if (!info.affordable) continue;
       out.push({ item, def, reaction, ...(info.resource ? { resource: info.resource } : {}) });
     }
@@ -349,14 +391,13 @@ export function applyHitHookReaction(
   if (!parsed) return false;
   const reactor = ctx.manager.findToken(room, choice.mapId, choice.tokenId);
   if (!reactor) return false;
-  const { controllerId: cid, sheet } = sheetOfToken(room, reactor);
-  if (!cid || !sheet) return false;
-  const item = sheet.inventory?.find((entry) => entry.id === parsed.itemId && entry.equipped);
-  const def = item ? findItemDef(item.key, room.customItems) : undefined;
-  const reaction = def?.mechanics.reactions?.find(
+  const equipped = equippedReactionItem(room, reactor, parsed.itemId);
+  if (!equipped) return false;
+  const { item, def } = equipped;
+  const reaction = def.mechanics.reactions?.find(
     (entry) => entry.id === parsed.reactionId
   );
-  if (!item || !def || !reaction) return false;
+  if (!reaction) return false;
 
   // Проверка хука и дистанции (вариант могли подделать/устареть).
   if (reaction.hook.kind === 'hitByAttack') {
@@ -378,13 +419,10 @@ export function applyHitHookReaction(
   }
   if (reaction.effect.kind === 'takeHit' && mods.takeHit) return false;
   if (!reactionSlotFree(ctx.manager, room, choice.mapId, reactor)) return false;
-  const info = reactionResourceInfo(room, cid, item.id, reaction);
+  const info = reactionResourceInfo(room, reactor, item.id, reaction);
   if (!info.affordable) return false;
   if (!ctx.manager.spendSlot(room, choice.mapId, reactor, 'reaction')) return false;
-  if (info.resource) {
-    ctx.manager.spendResource(room, cid, info.resource.key, info.resource.cost);
-    ctx.emitResources(room, cid);
-  }
+  spendReactionResource(ctx, room, choice.mapId, reactor, info);
   logReaction(ctx, room, reactor, def, reaction);
 
   const effect = reaction.effect;
@@ -535,14 +573,13 @@ export function applyDamageHookReaction(
   if (!parsed) return false;
   const reactor = ctx.manager.findToken(room, choice.mapId, choice.tokenId);
   if (!reactor) return false;
-  const { controllerId: cid, sheet } = sheetOfToken(room, reactor);
-  if (!cid || !sheet) return false;
-  const item = sheet.inventory?.find((entry) => entry.id === parsed.itemId && entry.equipped);
-  const def = item ? findItemDef(item.key, room.customItems) : undefined;
-  const reaction = def?.mechanics.reactions?.find(
+  const equipped = equippedReactionItem(room, reactor, parsed.itemId);
+  if (!equipped) return false;
+  const { item, def } = equipped;
+  const reaction = def.mechanics.reactions?.find(
     (entry) => entry.id === parsed.reactionId
   );
-  if (!item || !def || !reaction) return false;
+  if (!reaction) return false;
 
   if (reaction.hook.kind === 'damaged') {
     if (reactor.id !== context.target.id) return false;
@@ -565,13 +602,10 @@ export function applyDamageHookReaction(
   if (needsDamageSource(reaction.effect) && !context.attacker) return false;
   if (reaction.effect.kind === 'takeDamage' && state.takeDamage) return false;
   if (!reactionSlotFree(ctx.manager, room, choice.mapId, reactor)) return false;
-  const info = reactionResourceInfo(room, cid, item.id, reaction);
+  const info = reactionResourceInfo(room, reactor, item.id, reaction);
   if (!info.affordable) return false;
   if (!ctx.manager.spendSlot(room, choice.mapId, reactor, 'reaction')) return false;
-  if (info.resource) {
-    ctx.manager.spendResource(room, cid, info.resource.key, info.resource.cost);
-    ctx.emitResources(room, cid);
-  }
+  spendReactionResource(ctx, room, choice.mapId, reactor, info);
   logReaction(ctx, room, reactor, def, reaction);
 
   const effect = reaction.effect;
@@ -821,29 +855,47 @@ function applyHealTo(
 function restoreItemResource(
   ctx: ConnCtx,
   room: Room,
-  controllerId: string,
+  mapId: string,
+  reactor: Token,
   itemId: string,
   def: ItemDef,
   effect: Extract<ItemReactionEffect, { kind: 'restoreResource' }>
 ): void {
-  const resources = room.resources[controllerId]?.resources;
-  if (!resources) return;
-  if (effect.resource === 'charges') {
-    const entry = resources.find((r) => r.key === itemChargeKey(itemId));
-    const max = Math.max(1, Math.round(def.charges ?? 0));
+  const { controllerId: cid, sheet } = sheetOfToken(room, reactor);
+  if (cid && sheet) {
+    const resources = room.resources[cid]?.resources;
+    if (!resources) return;
+    if (effect.resource === 'charges') {
+      const entry = resources.find((r) => r.key === itemChargeKey(itemId));
+      const max = Math.max(1, Math.round(def.charges ?? 0));
+      if (!entry || entry.current >= max) return;
+      entry.current += 1;
+      ctx.emitResources(room, cid);
+      return;
+    }
+    if (!effect.use) return;
+    const useId = effect.use;
+    const entry = resources.find((r) => r.key === itemUseKey(itemId, useId));
+    const slot = def.uses?.find((use) => use.id === useId);
+    const max = Math.max(1, Math.round(slot?.max ?? 1));
     if (!entry || entry.current >= max) return;
     entry.current += 1;
-    ctx.emitResources(room, controllerId);
+    ctx.emitResources(room, cid);
     return;
   }
-  if (!effect.use) return;
-  const useId = effect.use;
-  const entry = resources.find((r) => r.key === itemUseKey(itemId, useId));
-  const slot = def.uses?.find((use) => use.id === useId);
-  const max = Math.max(1, Math.round(slot?.max ?? 1));
-  if (!entry || entry.current >= max) return;
-  entry.current += 1;
-  ctx.emitResources(room, controllerId);
+  const key =
+    effect.resource === 'charges'
+      ? itemChargeKey(itemId)
+      : effect.use
+        ? itemUseKey(itemId, effect.use)
+        : undefined;
+  if (!key || !reactor.itemResources || !(key in reactor.itemResources)) return;
+  const max =
+    effect.resource === 'charges'
+      ? Math.max(1, Math.round(def.charges ?? 0))
+      : Math.max(1, Math.round(def.uses?.find((use) => use.id === effect.use)?.max ?? 1));
+  if (!restoreTokenItemResource(reactor, key, max, 1)) return;
+  ctx.emitToken(room, 'token:update', mapId, reactor);
 }
 
 /** Реакции носителя на собственное попадание (hitWithAttack) и крит (critDealt). */
@@ -878,14 +930,13 @@ export function applyOffensiveHitHookReaction(
   if (!parsed) return false;
   const reactor = ctx.manager.findToken(room, choice.mapId, choice.tokenId);
   if (!reactor || reactor.id !== context.attacker.id) return false;
-  const { controllerId: cid, sheet } = sheetOfToken(room, reactor);
-  if (!cid || !sheet) return false;
-  const item = sheet.inventory?.find((entry) => entry.id === parsed.itemId && entry.equipped);
-  const def = item ? findItemDef(item.key, room.customItems) : undefined;
-  const reaction = def?.mechanics.reactions?.find(
+  const equipped = equippedReactionItem(room, reactor, parsed.itemId);
+  if (!equipped) return false;
+  const { item, def } = equipped;
+  const reaction = def.mechanics.reactions?.find(
     (entry) => entry.id === parsed.reactionId
   );
-  if (!item || !def || !reaction) return false;
+  if (!reaction) return false;
   const hookKind = reaction.hook.kind;
   if (hookKind === 'critDealt') {
     if (!context.crit) return false;
@@ -902,13 +953,10 @@ export function applyOffensiveHitHookReaction(
         reaction.effect.kind === 'restoreResource';
   if (!allowed) return false;
   if (!reactionSlotFree(ctx.manager, room, choice.mapId, reactor)) return false;
-  const info = reactionResourceInfo(room, cid, item.id, reaction);
+  const info = reactionResourceInfo(room, reactor, item.id, reaction);
   if (!info.affordable) return false;
   if (!ctx.manager.spendSlot(room, choice.mapId, reactor, 'reaction')) return false;
-  if (info.resource) {
-    ctx.manager.spendResource(room, cid, info.resource.key, info.resource.cost);
-    ctx.emitResources(room, cid);
-  }
+  spendReactionResource(ctx, room, choice.mapId, reactor, info);
   logReaction(ctx, room, reactor, def, reaction);
 
   const effect = reaction.effect;
@@ -928,7 +976,7 @@ export function applyOffensiveHitHookReaction(
       }
       break;
     case 'restoreResource':
-      restoreItemResource(ctx, room, cid, item.id, def, effect);
+      restoreItemResource(ctx, room, choice.mapId, reactor, item.id, def, effect);
       break;
     default:
       break;
@@ -963,24 +1011,20 @@ export function applyMissedByAttackHookReaction(
   if (!parsed) return false;
   const reactor = ctx.manager.findToken(room, choice.mapId, choice.tokenId);
   if (!reactor || reactor.id !== context.target.id) return false;
-  const { controllerId: cid, sheet } = sheetOfToken(room, reactor);
-  if (!cid || !sheet) return false;
-  const item = sheet.inventory?.find((entry) => entry.id === parsed.itemId && entry.equipped);
-  const def = item ? findItemDef(item.key, room.customItems) : undefined;
-  const reaction = def?.mechanics.reactions?.find(
+  const equipped = equippedReactionItem(room, reactor, parsed.itemId);
+  if (!equipped) return false;
+  const { item, def } = equipped;
+  const reaction = def.mechanics.reactions?.find(
     (entry) => entry.id === parsed.reactionId
   );
-  if (!item || !def || !reaction) return false;
+  if (!reaction) return false;
   if (reaction.hook.kind !== 'missedByAttack') return false;
   if (reaction.effect.kind !== 'counterAttack' && reaction.effect.kind !== 'attackResponse') return false;
   if (!reactionSlotFree(ctx.manager, room, choice.mapId, reactor)) return false;
-  const info = reactionResourceInfo(room, cid, item.id, reaction);
+  const info = reactionResourceInfo(room, reactor, item.id, reaction);
   if (!info.affordable) return false;
   if (!ctx.manager.spendSlot(room, choice.mapId, reactor, 'reaction')) return false;
-  if (info.resource) {
-    ctx.manager.spendResource(room, cid, info.resource.key, info.resource.cost);
-    ctx.emitResources(room, cid);
-  }
+  spendReactionResource(ctx, room, choice.mapId, reactor, info);
   logReaction(ctx, room, reactor, def, reaction);
 
   if (reaction.effect.kind === 'attackResponse') {
@@ -1050,14 +1094,13 @@ export function applyMissWithAttackHookReaction(
   if (!parsed) return null;
   const reactor = ctx.manager.findToken(room, choice.mapId, choice.tokenId);
   if (!reactor || reactor.id !== context.attacker.id) return null;
-  const { controllerId: cid, sheet } = sheetOfToken(room, reactor);
-  if (!cid || !sheet) return null;
-  const item = sheet.inventory?.find((entry) => entry.id === parsed.itemId && entry.equipped);
-  const def = item ? findItemDef(item.key, room.customItems) : undefined;
-  const reaction = def?.mechanics.reactions?.find(
+  const equipped = equippedReactionItem(room, reactor, parsed.itemId);
+  if (!equipped) return null;
+  const { item, def } = equipped;
+  const reaction = def.mechanics.reactions?.find(
     (entry) => entry.id === parsed.reactionId
   );
-  if (!item || !def || !reaction) return null;
+  if (!reaction) return null;
   if (reaction.hook.kind !== 'missWithAttack') return null;
   const effect = reaction.effect;
   if (!['rerollAttack', 'addAttackBonus', 'targetEffect', 'redirectAttack'].includes(effect.kind)) return null;
@@ -1066,13 +1109,10 @@ export function applyMissWithAttackHookReaction(
     if (!candidates.length) return null;
   }
   if (!reactionSlotFree(ctx.manager, room, choice.mapId, reactor)) return null;
-  const info = reactionResourceInfo(room, cid, item.id, reaction);
+  const info = reactionResourceInfo(room, reactor, item.id, reaction);
   if (!info.affordable) return null;
   if (!ctx.manager.spendSlot(room, choice.mapId, reactor, 'reaction')) return null;
-  if (info.resource) {
-    ctx.manager.spendResource(room, cid, info.resource.key, info.resource.cost);
-    ctx.emitResources(room, cid);
-  }
+  spendReactionResource(ctx, room, choice.mapId, reactor, info);
   logReaction(ctx, room, reactor, def, reaction);
 
   switch (effect.kind) {
@@ -1158,12 +1198,11 @@ export function applySpellCastHookReaction(
   if (!parsed) return null;
   const reactor = ctx.manager.findToken(room, choice.mapId, choice.tokenId);
   if (!reactor) return null;
-  const { controllerId: cid, sheet } = sheetOfToken(room, reactor);
-  if (!cid || !sheet) return null;
-  const item = sheet.inventory?.find((entry) => entry.id === parsed.itemId && entry.equipped);
-  const def = item ? findItemDef(item.key, room.customItems) : undefined;
-  const reaction = def?.mechanics.reactions?.find((entry) => entry.id === parsed.reactionId);
-  if (!item || !def || !reaction) return null;
+  const equipped = equippedReactionItem(room, reactor, parsed.itemId);
+  if (!equipped) return null;
+  const { item, def } = equipped;
+  const reaction = def.mechanics.reactions?.find((entry) => entry.id === parsed.reactionId);
+  if (!reaction) return null;
   if (reaction.hook.kind !== 'enemySpellCast') return null;
   const effect = reaction.effect;
   if (effect.kind !== 'interruptSpell' && effect.kind !== 'absorbSpell' && effect.kind !== 'attackResponse') {
@@ -1180,13 +1219,10 @@ export function applySpellCastHookReaction(
   ) {
     return null;
   }
-  const info = reactionResourceInfo(room, cid, item.id, reaction);
+  const info = reactionResourceInfo(room, reactor, item.id, reaction);
   if (!info.affordable) return null;
   if (!ctx.manager.spendSlot(room, choice.mapId, reactor, 'reaction')) return null;
-  if (info.resource) {
-    ctx.manager.spendResource(room, cid, info.resource.key, info.resource.cost);
-    ctx.emitResources(room, cid);
-  }
+  spendReactionResource(ctx, room, choice.mapId, reactor, info);
   logReaction(ctx, room, reactor, def, reaction);
 
   if (effect.kind === 'interruptSpell') {
@@ -1213,7 +1249,7 @@ export function applySpellCastHookReaction(
         ctx.emitToken(room, 'token:update', choice.mapId, reactor);
       }
     } else if (effect.restore) {
-      restoreItemResource(ctx, room, cid, item.id, def, {
+      restoreItemResource(ctx, room, choice.mapId, reactor, item.id, def, {
         kind: 'restoreResource',
         resource: effect.restore,
         ...(effect.use ? { use: effect.use } : {}),
@@ -1258,12 +1294,11 @@ export function applyLeaveReachHookReaction(
   if (!parsed) return false;
   const reactor = ctx.manager.findToken(room, choice.mapId, choice.tokenId);
   if (!reactor) return false;
-  const { controllerId: cid, sheet } = sheetOfToken(room, reactor);
-  if (!cid || !sheet) return false;
-  const item = sheet.inventory?.find((entry) => entry.id === parsed.itemId && entry.equipped);
-  const def = item ? findItemDef(item.key, room.customItems) : undefined;
-  const reaction = def?.mechanics.reactions?.find((entry) => entry.id === parsed.reactionId);
-  if (!item || !def || !reaction) return false;
+  const equipped = equippedReactionItem(room, reactor, parsed.itemId);
+  if (!equipped) return false;
+  const { item, def } = equipped;
+  const reaction = def.mechanics.reactions?.find((entry) => entry.id === parsed.reactionId);
+  if (!reaction) return false;
   if (reaction.hook.kind !== 'enemyLeavesReach') return false;
   const effect = reaction.effect;
   if (effect.kind !== 'counterAttack' && effect.kind !== 'stopMovement' && effect.kind !== 'moveTarget') {
@@ -1278,13 +1313,10 @@ export function applyLeaveReachHookReaction(
   ) {
     return false;
   }
-  const info = reactionResourceInfo(room, cid, item.id, reaction);
+  const info = reactionResourceInfo(room, reactor, item.id, reaction);
   if (!info.affordable) return false;
   if (!ctx.manager.spendSlot(room, choice.mapId, reactor, 'reaction')) return false;
-  if (info.resource) {
-    ctx.manager.spendResource(room, cid, info.resource.key, info.resource.cost);
-    ctx.emitResources(room, cid);
-  }
+  spendReactionResource(ctx, room, choice.mapId, reactor, info);
   logReaction(ctx, room, reactor, def, reaction);
 
   if (effect.kind === 'counterAttack') {
@@ -1428,12 +1460,11 @@ function applyEnemyDiedHookReaction(
   if (!parsed) return false;
   const reactor = ctx.manager.findToken(room, choice.mapId, choice.tokenId);
   if (!reactor) return false;
-  const { controllerId: cid, sheet } = sheetOfToken(room, reactor);
-  if (!cid || !sheet) return false;
-  const item = sheet.inventory?.find((entry) => entry.id === parsed.itemId && entry.equipped);
-  const def = item ? findItemDef(item.key, room.customItems) : undefined;
-  const reaction = def?.mechanics.reactions?.find((entry) => entry.id === parsed.reactionId);
-  if (!item || !def || !reaction) return false;
+  const equipped = equippedReactionItem(room, reactor, parsed.itemId);
+  if (!equipped) return false;
+  const { item, def } = equipped;
+  const reaction = def.mechanics.reactions?.find((entry) => entry.id === parsed.reactionId);
+  if (!reaction) return false;
   if (reaction.hook.kind !== 'enemyDied') return false;
   const effect = reaction.effect;
   const allowed = ['heal', 'tempHp', 'burst', 'applyEffect', 'summon', 'empowerNextAttack'];
@@ -1449,13 +1480,10 @@ function applyEnemyDiedHookReaction(
   ) {
     return false;
   }
-  const info = reactionResourceInfo(room, cid, item.id, reaction);
+  const info = reactionResourceInfo(room, reactor, item.id, reaction);
   if (!info.affordable) return false;
   if (!ctx.manager.spendSlot(room, choice.mapId, reactor, 'reaction')) return false;
-  if (info.resource) {
-    ctx.manager.spendResource(room, cid, info.resource.key, info.resource.cost);
-    ctx.emitResources(room, cid);
-  }
+  spendReactionResource(ctx, room, choice.mapId, reactor, info);
   logReaction(ctx, room, reactor, def, reaction);
 
   switch (effect.kind) {

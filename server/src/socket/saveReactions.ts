@@ -6,15 +6,22 @@ import {
   type ReactionTriggerKind,
   type Token,
 } from 'shared/domain';
-import { findItemDef, hostileTokens, isIncapacitated, sideMatches } from 'shared/rules';
+import { hostileTokens, isIncapacitated, sideMatches } from 'shared/rules';
 import { rollDice, type DiceRollResult } from 'shared';
 import type { Room } from '../roomTypes';
-import { sheetOfToken, withinFeet } from '../rooms';
+import { withinFeet } from '../rooms';
 import { audienceOf, reactionSlotFree, type ReactionChoice } from '../room/reactionRules';
 import type { ConnCtx } from './context';
 import { openReactionWindow, type ReactionOfferInput } from './reactions/queue';
 import { bonusDieOptions, spendBonusDie } from './bonusDice';
-import { hookReactionMatchesFor, hookReactionOption, parseHookReactionOptionId, reactionResourceInfo } from './itemHookReactions';
+import {
+  equippedReactionItem,
+  hookReactionMatchesFor,
+  hookReactionOption,
+  parseHookReactionOptionId,
+  reactionResourceInfo,
+  spendReactionResource,
+} from './itemHookReactions';
 import { prepareSaveRoll, type SaveRollOptions } from '../room/effects';
 import { pushRollMessage, pushSaveMessage } from './messages';
 
@@ -113,12 +120,11 @@ function applySaveHookReaction(
   if (!parsed) return false;
   const reactor = ctx.manager.findToken(room, choice.mapId, choice.tokenId);
   if (!reactor) return false;
-  const { controllerId: cid, sheet } = sheetOfToken(room, reactor);
-  if (!cid || !sheet) return false;
-  const item = sheet.inventory?.find((entry) => entry.id === parsed.itemId && entry.equipped);
-  const def = item ? findItemDef(item.key, room.customItems) : undefined;
-  const reaction = def?.mechanics.reactions?.find((entry) => entry.id === parsed.reactionId);
-  if (!item || !def || !reaction) return false;
+  const equipped = equippedReactionItem(room, reactor, parsed.itemId);
+  if (!equipped) return false;
+  const { item, def } = equipped;
+  const reaction = def.mechanics.reactions?.find((entry) => entry.id === parsed.reactionId);
+  if (!reaction) return false;
   const hook = reaction.hook;
   if (hook.kind !== expectedHook) return false;
   if (hook.kind === 'saveFailed') {
@@ -151,13 +157,10 @@ function applySaveHookReaction(
   if (!allowed.includes(effect.kind)) return false;
   if (effect.kind === 'takeDamage' && state.damageBearer) return false;
   if (!reactionSlotFree(ctx.manager, room, choice.mapId, reactor)) return false;
-  const info = reactionResourceInfo(room, cid, item.id, reaction);
+  const info = reactionResourceInfo(room, reactor, item.id, reaction);
   if (!info.affordable) return false;
   if (!ctx.manager.spendSlot(room, choice.mapId, reactor, 'reaction')) return false;
-  if (info.resource) {
-    ctx.manager.spendResource(room, cid, info.resource.key, info.resource.cost);
-    ctx.emitResources(room, cid);
-  }
+  spendReactionResource(ctx, room, choice.mapId, reactor, info);
   logSaveReaction(ctx, room, reactor, def, reaction);
 
   switch (effect.kind) {

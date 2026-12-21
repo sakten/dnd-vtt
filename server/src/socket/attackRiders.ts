@@ -54,70 +54,69 @@ export function applyAttackRiders(
 ): AppliedRiders {
   const cid = controllerIdOfToken(room, attacker);
   const sheet = cid ? room.sheets[cid] : undefined;
-  if (!cid || !sheet) return { expr: '', notes: [] };
-
-  // Мастерства по выбору (Push/Topple) из того же окна выбора, что и наездники.
-  if (attack && target) {
-    for (const id of activated ?? []) {
-      if (id.startsWith('mastery:')) {
-        applyMasteryChoice(ctx, room, mapId, attacker, target, attack, id.slice('mastery:'.length));
-      }
-    }
-  }
-
   const abilities = ctx.manager.abilitiesForToken(room, attacker) ?? {};
-  const wisMod = abilityMod((abilities as Partial<Record<string, number>>).wis ?? 10);
-  const level = (className: string) => sheet.classes.find((c) => c.className === className)?.level ?? 0;
-  const hasEffect = (key: string) => attacker.effects.some((e) => e.sourceKey === key);
-  const saveDc =
-    8 +
-    proficiencyBonus(characterLevel(sheet.classes)) +
-    wisMod;
-  // Кэнсэй-оружие: наездники Deft Strike срабатывают только с оружием основной руки.
-  const kensei = !!attack && isKenseiAttack({ attacks: sheet.attacks, hands: sheet.hands, classes: sheet.classes }, attack);
-
   const parts: string[] = [];
   const notes: string[] = [];
-  for (const rider of attackRidersFor(sheet.classes, sheet.race, sheet.choices)) {
-    if (rider.requiresRage && !hasEffect(RAGE_KEY)) continue;
-    if (rider.requiresReckless && !hasEffect(RECKLESS_KEY)) continue;
-    if (rider.requiresMarker && !hasEffect(rider.requiresMarker)) continue;
-    if (rider.kensei && !kensei) continue;
-    if (rider.choiceOnHit && !activated?.includes(rider.id)) continue;
-    if (!rider.noTurnLimit && usedThisTurn(room, mapId, riderMark(rider))) continue;
-    if (rider.resourceKey && !hasResourceFor(room, cid, rider.resourceKey, rider.resourceAmount ?? 1)) continue;
 
-    const expr = riderExpression(rider, level, abilities);
-    if (!expr && !rider.save && !rider.conditionOnHit && !rider.targetEffect) continue;
-    if (expr) {
-      try {
-        parseDiceExpression(expr);
-      } catch {
-        // Выражение — данные каталога; битое не применяем и не роняем атаку целиком.
-        console.error(`Некорректное выражение наездника ${rider.id}: ${expr}`);
-        continue;
-      }
-    }
-
-    if (rider.resourceKey) {
-      ctx.manager.spendResource(room, cid, rider.resourceKey, rider.resourceAmount ?? 1);
-      ctx.emitResources(room, cid);
-    }
-    if (expr) parts.push(expr);
-    notes.push(expr ? `${attacker.name}: ${rider.name} (+${expr})` : `${attacker.name}: ${rider.name}`);
-    if (!rider.noTurnLimit) {
-      // Метка-активатор (Vex и подобные) снимается вместе с расходом «раз в ход».
-      if (rider.requiresMarker) {
-        for (const effect of attacker.effects.filter((e) => e.sourceKey === rider.requiresMarker)) {
-          ctx.manager.removeEffect(room, attacker, effect.id);
+  if (cid && sheet) {
+    // Мастерства по выбору (Push/Topple) из того же окна выбора, что и наездники.
+    if (attack && target) {
+      for (const id of activated ?? []) {
+        if (id.startsWith('mastery:')) {
+          applyMasteryChoice(ctx, room, mapId, attacker, target, attack, id.slice('mastery:'.length));
         }
-        ctx.emitToken(room, 'token:update', mapId, attacker);
       }
-      markUsedThisTurn(ctx, room, mapId, riderMark(rider));
     }
-    if (rider.save && target) applyRiderSave(ctx, room, mapId, attacker, target, rider, saveDc);
-    if (rider.conditionOnHit && target) applyRiderCondition(ctx, room, mapId, attacker, target, rider);
-    if (rider.targetEffect && target) applyRiderTargetEffect(ctx, room, mapId, attacker, target, rider);
+
+    const wisMod = abilityMod((abilities as Partial<Record<string, number>>).wis ?? 10);
+    const level = (className: string) => sheet.classes.find((c) => c.className === className)?.level ?? 0;
+    const hasEffect = (key: string) => attacker.effects.some((e) => e.sourceKey === key);
+    const saveDc = 8 + proficiencyBonus(characterLevel(sheet.classes)) + wisMod;
+    // Кэнсэй-оружие: наездники Deft Strike срабатывают только с оружием основной руки.
+    const kensei =
+      !!attack && isKenseiAttack({ attacks: sheet.attacks, hands: sheet.hands, classes: sheet.classes }, attack);
+
+    for (const rider of attackRidersFor(sheet.classes, sheet.race, sheet.choices)) {
+      if (rider.requiresRage && !hasEffect(RAGE_KEY)) continue;
+      if (rider.requiresReckless && !hasEffect(RECKLESS_KEY)) continue;
+      if (rider.requiresMarker && !hasEffect(rider.requiresMarker)) continue;
+      if (rider.kensei && !kensei) continue;
+      if (rider.choiceOnHit && !activated?.includes(rider.id)) continue;
+      if (!rider.noTurnLimit && usedThisTurn(room, mapId, riderMark(rider))) continue;
+      if (rider.resourceKey && !hasResourceFor(room, cid, rider.resourceKey, rider.resourceAmount ?? 1)) continue;
+
+      const expr = riderExpression(rider, level, abilities);
+      if (!expr && !rider.save && !rider.conditionOnHit && !rider.targetEffect) continue;
+      if (expr) {
+        try {
+          parseDiceExpression(expr);
+        } catch {
+          // Выражение — данные каталога; битое не применяем и не роняем атаку целиком.
+          console.error(`Некорректное выражение наездника ${rider.id}: ${expr}`);
+          continue;
+        }
+      }
+
+      if (rider.resourceKey) {
+        ctx.manager.spendResource(room, cid, rider.resourceKey, rider.resourceAmount ?? 1);
+        ctx.emitResources(room, cid);
+      }
+      if (expr) parts.push(expr);
+      notes.push(expr ? `${attacker.name}: ${rider.name} (+${expr})` : `${attacker.name}: ${rider.name}`);
+      if (!rider.noTurnLimit) {
+        // Метка-активатор (Vex и подобные) снимается вместе с расходом «раз в ход».
+        if (rider.requiresMarker) {
+          for (const effect of attacker.effects.filter((e) => e.sourceKey === rider.requiresMarker)) {
+            ctx.manager.removeEffect(room, attacker, effect.id);
+          }
+          ctx.emitToken(room, 'token:update', mapId, attacker);
+        }
+        markUsedThisTurn(ctx, room, mapId, riderMark(rider));
+      }
+      if (rider.save && target) applyRiderSave(ctx, room, mapId, attacker, target, rider, saveDc);
+      if (rider.conditionOnHit && target) applyRiderCondition(ctx, room, mapId, attacker, target, rider);
+      if (rider.targetEffect && target) applyRiderTargetEffect(ctx, room, mapId, attacker, target, rider);
+    }
   }
   // Райдеры попадания предметов в руке (Staff of Striking/Withering/Thunder and Lightning).
   const items = applyItemOnHitRiders(ctx, room, mapId, attacker, target, activated);
@@ -188,28 +187,30 @@ export interface ChoiceRider {
 export function availableChoiceRiders(ctx: ConnCtx, room: Room, attacker: Token, attack?: AttackEntry): ChoiceRider[] {
   const cid = controllerIdOfToken(room, attacker);
   const sheet = cid ? room.sheets[cid] : undefined;
-  if (!cid || !sheet) return [];
   const out: ChoiceRider[] = [];
-  const mapId = ctx.manager.locateToken(room, attacker.id)?.mapId ?? null;
-  const kensei = !!attack && isKenseiAttack({ attacks: sheet.attacks, hands: sheet.hands, classes: sheet.classes }, attack);
-  for (const rider of attackRidersFor(sheet.classes, sheet.race, sheet.choices)) {
-    if (!rider.choiceOnHit) continue;
-    if (rider.kensei && !kensei) continue;
-    if (!rider.noTurnLimit && usedThisTurn(room, mapId, riderMark(rider))) continue;
-    if (rider.resourceKey && !hasResourceFor(room, cid, rider.resourceKey, rider.resourceAmount ?? 1)) continue;
-    out.push({
-      id: rider.id,
-      name: rider.name,
-      resourceKey: rider.resourceKey,
-      resourceAmount: rider.resourceAmount,
-      iconKey: rider.iconKey ?? rider.id,
-    });
-  }
-  // Мастерства Push/Topple: правило «you can» — выбор игрока, отдельный пункт окна.
-  if (attack) {
-    const mastery = masteryFor(ctx, room, attacker, attack);
-    if (mastery === 'Push' || mastery === 'Topple') {
-      out.push({ id: `mastery:${mastery}`, name: `${MASTERY_RU[mastery] ?? mastery} (мастерство)` });
+  if (cid && sheet) {
+    const mapId = ctx.manager.locateToken(room, attacker.id)?.mapId ?? null;
+    const kensei =
+      !!attack && isKenseiAttack({ attacks: sheet.attacks, hands: sheet.hands, classes: sheet.classes }, attack);
+    for (const rider of attackRidersFor(sheet.classes, sheet.race, sheet.choices)) {
+      if (!rider.choiceOnHit) continue;
+      if (rider.kensei && !kensei) continue;
+      if (!rider.noTurnLimit && usedThisTurn(room, mapId, riderMark(rider))) continue;
+      if (rider.resourceKey && !hasResourceFor(room, cid, rider.resourceKey, rider.resourceAmount ?? 1)) continue;
+      out.push({
+        id: rider.id,
+        name: rider.name,
+        resourceKey: rider.resourceKey,
+        resourceAmount: rider.resourceAmount,
+        iconKey: rider.iconKey ?? rider.id,
+      });
+    }
+    // Мастерства Push/Topple: правило «you can» — выбор игрока, отдельный пункт окна.
+    if (attack) {
+      const mastery = masteryFor(ctx, room, attacker, attack);
+      if (mastery === 'Push' || mastery === 'Topple') {
+        out.push({ id: `mastery:${mastery}`, name: `${MASTERY_RU[mastery] ?? mastery} (мастерство)` });
+      }
     }
   }
   out.push(...availableItemOnHitOptions(ctx, room, attacker, attack));

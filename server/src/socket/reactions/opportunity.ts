@@ -11,6 +11,7 @@ import {
   hostileTokens as hostile,
   isHigh,
   isIncapacitated,
+  loadoutOf,
   monsterAbilityAutomation,
   monsterStats,
   pathLeavesReach,
@@ -55,7 +56,15 @@ function meleeWeapons(room: Room, token: Token): AttackEntry[] {
     classes: sheet?.classes ?? [],
     ...(sheet?.choices ? { choices: sheet.choices } : {}),
   };
-  return stats.attacks.map((a) => applyAttackAbilityOverride(a, token.effects, context)).filter((a) => {
+  const attacks = hasSheet
+    ? stats.attacks
+    : loadoutOf({
+        attacks: stats.attacks,
+        inventory: token.inventory,
+        effects: token.effects,
+        ...context,
+      }).attacks;
+  return attacks.map((a) => applyAttackAbilityOverride(a, token.effects, context)).filter((a) => {
     if (!a.hit) return false;
     // «Без дистанции» — атаки статблоков (укус и т.п.); у персонажа такую запись
     // (например, добавленный вручную кантрип-«выстрел») в OA не предлагаем.

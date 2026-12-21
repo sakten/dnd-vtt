@@ -1,13 +1,15 @@
 import type { AttackEntry, ItemDef, ItemOnHitDef, Token } from 'shared/domain';
 import {
   findItemDef,
+  hasTokenItemResource,
   itemChargeKey,
   itemEffectToAutomation,
   itemUseKey,
   restrictionsFor,
   scaleItemDiceByCharges,
+  spendTokenItemResource,
 } from 'shared/rules';
-import { controllerIdOfToken, hasResourceFor } from '../rooms';
+import { hasResourceFor, sheetOfToken } from '../rooms';
 import type { Room } from '../roomTypes';
 import type { ConnCtx } from './context';
 import { applyEffectTo } from './effectsApply';
@@ -77,12 +79,14 @@ export function availableItemOnHitOptions(
   attack?: AttackEntry
 ): ChoiceRider[] {
   if (!attack?.weaponKey) return [];
-  const cid = controllerIdOfToken(room, attacker);
-  const sheet = cid ? room.sheets[cid] : undefined;
-  if (!cid || !sheet) return [];
+  const { controllerId: cid, sheet } = sheetOfToken(room, attacker);
+  const inventory = sheet ? sheet.inventory : cid ? undefined : attacker.inventory;
+  if (!inventory) return [];
   const mapId = ctx.manager.locateToken(room, attacker.id)?.mapId ?? null;
+  const has = (key: string, amount: number) =>
+    cid ? hasResourceFor(room, cid, key, amount) : hasTokenItemResource(attacker, key, amount);
   const out: ChoiceRider[] = [];
-  for (const item of sheet.inventory ?? []) {
+  for (const item of inventory) {
     if (!item.equipped || !item.hand) continue;
     const def = itemDefOnHit(room, item.key);
     if (!def?.weapon || def.weapon.weaponKey !== attack.weaponKey || !def.onHit?.length) continue;
@@ -90,7 +94,7 @@ export function availableItemOnHitOptions(
       const base = rider.name ?? def.name;
       if (rider.charges?.length) {
         for (const n of rider.charges) {
-          if (!hasResourceFor(room, cid, itemChargeKey(item.id), n)) continue;
+          if (!has(itemChargeKey(item.id), n)) continue;
           out.push({
             id: itemOnHitOptionId(item.id, rider.id, n),
             name: optionName(base, rider, n),
@@ -102,7 +106,7 @@ export function availableItemOnHitOptions(
       }
       if (rider.bonusAction && !bonusActionAvailable(ctx, room, mapId, attacker)) continue;
       const key = rider.use ? itemUseKey(item.id, rider.use) : undefined;
-      if (key && !hasResourceFor(room, cid, key, 1)) continue;
+      if (key && !has(key, 1)) continue;
       out.push({
         id: itemOnHitOptionId(item.id, rider.id),
         name: optionName(base, rider, 1),
@@ -126,13 +130,23 @@ export function applyItemOnHitRiders(
   const notes: string[] = [];
   const ids = (activated ?? []).filter((id) => id.startsWith(ON_HIT_PREFIX));
   if (!ids.length) return { parts, notes };
-  const cid = controllerIdOfToken(room, attacker);
-  const sheet = cid ? room.sheets[cid] : undefined;
-  if (!cid || !sheet) return { parts, notes };
+  const { controllerId: cid, sheet } = sheetOfToken(room, attacker);
+  const inventory = sheet ? sheet.inventory : cid ? undefined : attacker.inventory;
+  if (!inventory) return { parts, notes };
+  const has = (key: string, amount: number) =>
+    cid ? hasResourceFor(room, cid, key, amount) : hasTokenItemResource(attacker, key, amount);
+  const spend = (key: string, amount: number): void => {
+    if (cid) {
+      ctx.manager.spendResource(room, cid, key, amount);
+      ctx.emitResources(room, cid);
+      return;
+    }
+    if (spendTokenItemResource(attacker, key, amount)) ctx.emitToken(room, 'token:update', mapId, attacker);
+  };
   for (const raw of ids) {
     const parsed = parseItemOnHitOptionId(raw);
     if (!parsed) continue;
-    const item = sheet.inventory?.find((entry) => entry.id === parsed.itemId && entry.equipped && entry.hand);
+    const item = inventory.find((entry) => entry.id === parsed.itemId && entry.equipped && entry.hand);
     const def = item ? itemDefOnHit(room, item.key) : undefined;
     const rider = def?.onHit?.find((entry) => entry.id === parsed.riderId);
     if (!item || !def || !rider) continue;
@@ -142,18 +156,12 @@ export function applyItemOnHitRiders(
     const note = optionName(base, rider, n);
     // Проверки оплаты до списания (окно попадания заморожено, но проверяем явно).
     const chargeKey = rider.charges?.length ? itemChargeKey(item.id) : undefined;
-    if (chargeKey && !hasResourceFor(room, cid, chargeKey, n)) continue;
+    if (chargeKey && !has(chargeKey, n)) continue;
     const useKey = rider.use ? itemUseKey(item.id, rider.use) : undefined;
-    if (useKey && !hasResourceFor(room, cid, useKey, 1)) continue;
+    if (useKey && !has(useKey, 1)) continue;
     if (rider.bonusAction && !bonusActionAvailable(ctx, room, mapId, attacker)) continue;
-    if (chargeKey) {
-      ctx.manager.spendResource(room, cid, chargeKey, n);
-      ctx.emitResources(room, cid);
-    }
-    if (useKey) {
-      ctx.manager.spendResource(room, cid, useKey, 1);
-      ctx.emitResources(room, cid);
-    }
+    if (chargeKey) spend(chargeKey, n);
+    if (useKey) spend(useKey, 1);
     if (rider.bonusAction) {
       ctx.manager.spendSlot(room, mapId, attacker, 'bonus');
       ctx.syncCombat(room, mapId);
