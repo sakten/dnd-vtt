@@ -1,5 +1,5 @@
 import { normalizeInventory } from 'shared';
-import { effectiveAbilities, sheetMods, syncResources } from 'shared/rules';
+import { effectiveAbilities, sheetMods, syncResources, syncTokenItemResources } from 'shared/rules';
 import { importCustomItem } from '../customItems';
 import { importCustomSpell } from '../customSpells';
 import { tokensOfLibraryItem } from '../room/helpers';
@@ -45,6 +45,7 @@ function resyncCustomItems(ctx: ConnCtx, room: Room): void {
       const normalized = normalizeInventory(token.inventory, { customItems: room.customItems });
       if (normalized.length) token.inventory = normalized;
       else delete token.inventory;
+      syncTokenItemResources(token, room.customItems);
       syncItemEffects(ctx, room, map.id, token, token.inventory);
       ctx.emitChanged(room, [{ mapId: map.id, token }]);
     }

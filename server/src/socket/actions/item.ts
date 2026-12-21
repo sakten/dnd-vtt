@@ -1,4 +1,4 @@
-import { normalizeSheet, rollDice } from 'shared';
+import { normalizeInventory, normalizeSheet, rollDice } from 'shared';
 import {
   abilityMod,
   gridOfMap,
@@ -33,8 +33,10 @@ import {
   parseItemActionKey,
   proficiencyBonus,
   scaleItemDiceByCharges,
+  syncTokenItemResources,
   type SpellStats,
 } from 'shared/rules';
+import { controllerIdOfToken } from '../../room/helpers';
 import type { Room } from '../../roomTypes';
 import { findSpell } from '../../spells';
 import { executeAutomation } from '../automation';
@@ -126,6 +128,26 @@ function spendConsumableStack(
   room.sheets[playerId] = updated;
   ctx.emitTo(room, playerId, 'sheet:update', { sheet: updated });
   if (ctx.playerId && ctx.playerId !== playerId) ctx.socket.emit('sheet:update', { sheet: updated });
+}
+
+/** Уменьшает стопку расходника в инвентаре монстра на 1 и рассылает обновление токена. */
+function spendTokenConsumableStack(
+  ctx: ConnCtx,
+  room: Room,
+  mapId: string,
+  token: Token,
+  itemId: string
+): void {
+  const inventory = (token.inventory ?? []).flatMap((entry) => {
+    if (entry.id !== itemId) return [entry];
+    const left = itemQty(entry) - 1;
+    return left > 0 ? [{ ...entry, qty: left }] : [];
+  });
+  const normalized = normalizeInventory(inventory, { customItems: room.customItems });
+  if (normalized.length) token.inventory = normalized;
+  else delete token.inventory;
+  syncTokenItemResources(token, room.customItems);
+  ctx.emitToken(room, 'token:update', mapId, token);
 }
 
 /**
@@ -270,7 +292,7 @@ function useConsumableItem(
   ctx: ConnCtx,
   args: ItemActionInput,
   item: InventoryItem,
-  sheet: CharacterSheet,
+  sheet: CharacterSheet | undefined,
   mode: 'use' | 'give'
 ): void {
   const { room, mapId, token, playerId, slot, author } = args;
@@ -351,7 +373,8 @@ function useConsumableItem(
       origin,
       area: throwDef.area,
     });
-    spendConsumableStack(ctx, room, playerId, sheet, item.id);
+    if (sheet) spendConsumableStack(ctx, room, playerId, sheet, item.id);
+    else spendTokenConsumableStack(ctx, room, mapId, token, item.id);
     ctx.emitChanged(room, [{ mapId, token }]);
     ctx.syncCombat(room, mapId);
     return;
@@ -406,7 +429,8 @@ function useConsumableItem(
     return;
   }
   applyPotionEffects(ctx, room, mapId, def, target, resolvedEffects, `item-potion:${item.id}`, author);
-  spendConsumableStack(ctx, room, playerId, sheet, item.id);
+  if (sheet) spendConsumableStack(ctx, room, playerId, sheet, item.id);
+  else spendTokenConsumableStack(ctx, room, mapId, token, item.id);
   ctx.emitChanged(room, target.id === token.id ? [{ mapId, token }] : [{ mapId, token: target }, { mapId, token }]);
   ctx.syncCombat(room, mapId);
 }
@@ -417,10 +441,19 @@ export function useItemAction(ctx: ConnCtx, args: ItemActionInput): void {
     args;
   const parsed = parseItemActionKey(actionId);
   if (!parsed) return;
-  const currentSheet = room.sheets[playerId] ?? sheet;
-  const item = currentSheet?.inventory?.find((entry) => entry.id === parsed.itemId);
+  const controllerId = controllerIdOfToken(room, token);
+  const currentSheet = sheet ?? (controllerId ? room.sheets[playerId] : undefined);
+  // Инвентарь монстра доступен только DM (у персонажа — инвентарь листа).
+  const monsterInventory = !currentSheet && !sheet && ctx.isDm() && !controllerId;
+  if (monsterInventory) syncTokenItemResources(token, room.customItems);
+  const inventory = currentSheet?.inventory ?? (monsterInventory ? token.inventory : undefined);
+  const item = inventory?.find((entry) => entry.id === parsed.itemId);
   const def = item ? findItemDef(item.key, room.customItems) : undefined;
-  if (item && def?.consumable && currentSheet) {
+  if (item && def?.consumable) {
+    if (!currentSheet && !monsterInventory) {
+      fail(ctx, 'itemUnavailable');
+      return;
+    }
     if ((parsed.actionId !== 'use' && parsed.actionId !== 'give') || !def.use) {
       fail(ctx, 'itemUnavailable');
       return;
@@ -447,7 +480,23 @@ export function useItemAction(ctx: ConnCtx, args: ItemActionInput): void {
   }
   if (action.spellKey && rejectIfSpellsBlocked(ctx, token)) return;
 
-  // Заряды: проверяем до списания действия/целей.
+  // Заряды/использования: проверяем до списания действия/целей.
+  const hasItemResource = (key: string, amount: number): boolean =>
+    monsterInventory
+      ? (token.itemResources?.[key] ?? 0) >= amount
+      : ctx.manager.hasResource(room, playerId, key, amount);
+  let monsterResourcesSpent = false;
+  const spendItemResource = (key: string, amount: number): void => {
+    if (!monsterInventory) {
+      ctx.manager.spendResource(room, playerId, key, amount);
+      ctx.emitResources(room, playerId);
+      if (ctx.actingPlayerId === playerId && ctx.playerId) ctx.emitResources(room, ctx.playerId);
+      return;
+    }
+    const current = token.itemResources?.[key] ?? 0;
+    token.itemResources = { ...(token.itemResources ?? {}), [key]: Math.max(0, current - amount) };
+    monsterResourcesSpent = true;
+  };
   const resourceKey = itemChargeKey(item.id);
   let charges = 0;
   if (action.charges?.length) {
@@ -457,7 +506,7 @@ export function useItemAction(ctx: ConnCtx, args: ItemActionInput): void {
       fail(ctx, 'itemNoCharges');
       return;
     }
-    if (!ctx.manager.hasResource(room, playerId, resourceKey, requested)) {
+    if (!hasItemResource(resourceKey, requested)) {
       fail(ctx, 'itemNoCharges');
       return;
     }
@@ -468,7 +517,7 @@ export function useItemAction(ctx: ConnCtx, args: ItemActionInput): void {
       fail(ctx, 'itemUnavailable');
       return;
     }
-    if (!ctx.manager.hasResource(room, playerId, itemUseKey(item.id, action.use), 1)) {
+    if (!hasItemResource(itemUseKey(item.id, action.use), 1)) {
       fail(ctx, 'itemNoCharges');
       return;
     }
@@ -487,14 +536,17 @@ export function useItemAction(ctx: ConnCtx, args: ItemActionInput): void {
       fail(ctx, 'spellNotFound');
       return;
     }
-    if (!sheet) {
+    if (!sheet && !monsterInventory) {
       fail(ctx, 'itemUnavailable');
       return;
     }
     const baseCharges = Math.max(1, Math.round(action.baseCharges ?? 1));
     const castLevel = spell.level + Math.max(0, charges > 0 ? charges - baseCharges : 0);
     const baseStats: SpellStats = casterStatsFor(room, token, spell.key) ??
-      spellStatsFor(room, token) ?? { ability: sheet.spellAbility ?? 'int', mod: 0, dc: 10, attack: 3 };
+      spellStatsFor(room, token) ??
+      (sheet
+        ? { ability: sheet.spellAbility ?? 'int', mod: 0, dc: 10, attack: 3 }
+        : { ability: 'int', mod: 0, dc: 10, attack: 3 });
     const stats: SpellStats = {
       ...baseStats,
       ...(action.dc !== undefined ? { dc: action.dc } : {}),
@@ -505,7 +557,7 @@ export function useItemAction(ctx: ConnCtx, args: ItemActionInput): void {
       caster: token,
       spell,
       castLevel,
-      characterLevel: characterLevel(sheet.classes),
+      characterLevel: sheet ? characterLevel(sheet.classes) : 1,
       stats,
       targetIds: action.selfOnly ? [token.id] : targetIds,
       advantage,
@@ -617,7 +669,7 @@ export function useItemAction(ctx: ConnCtx, args: ItemActionInput): void {
       return;
     }
   } else if (action.utility === 'restoreSpellSlot') {
-    if (!canRestoreSpellSlot(room.resources[playerId])) {
+    if (monsterInventory || !canRestoreSpellSlot(room.resources[playerId])) {
       fail(ctx, 'noExpendedSlots');
       return;
     }
@@ -646,16 +698,9 @@ export function useItemAction(ctx: ConnCtx, args: ItemActionInput): void {
   }
   ctx.syncCombat(room, mapId);
 
-  if (charges > 0) {
-    ctx.manager.spendResource(room, playerId, resourceKey, charges);
-    ctx.emitResources(room, playerId);
-    if (ctx.actingPlayerId === playerId && ctx.playerId) ctx.emitResources(room, ctx.playerId);
-  }
-  if (action.use) {
-    ctx.manager.spendResource(room, playerId, itemUseKey(item.id, action.use), 1);
-    ctx.emitResources(room, playerId);
-    if (ctx.actingPlayerId === playerId && ctx.playerId) ctx.emitResources(room, ctx.playerId);
-  }
+  if (charges > 0) spendItemResource(resourceKey, charges);
+  if (action.use) spendItemResource(itemUseKey(item.id, action.use), 1);
+  if (monsterResourcesSpent) ctx.emitChanged(room, [{ mapId, token }]);
 
   if (input && spell) {
     const result = resolveSpellCastWithReactions(ctx, input);

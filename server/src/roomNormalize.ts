@@ -1,7 +1,7 @@
 import type { CharacterSheet, EffectInstance, PlayerResources, Scene } from 'shared/domain';
 import { isRecord, normalizeLibraryItem, normalizeScene, normalizeSheet } from 'shared';
 import { syncChoiceDamage } from 'shared/automation';
-import { normalizeChestContents } from 'shared/rules';
+import { normalizeChestContents, syncTokenItemResources } from 'shared/rules';
 import type { Room } from './roomTypes';
 import type { PersistedRoom } from './room/state';
 import { isCustomSpellDef } from './customSpells';
@@ -101,8 +101,11 @@ export function hydrateRoom(p: PersistedRoom): Room {
   const characterLibIds = new Set(Object.values(controllers));
   for (const map of scene.maps) {
     for (const token of map.tokens) {
-      if (!characterLibIds.has(token.libraryItemId)) continue;
-      clearCharacterStats(token);
+      if (characterLibIds.has(token.libraryItemId)) {
+        clearCharacterStats(token);
+        continue;
+      }
+      if (token.inventory || token.itemResources) syncTokenItemResources(token, customItems);
     }
   }
   // Инвентари сундуков: только для существующих сундуков и с известными предметами.

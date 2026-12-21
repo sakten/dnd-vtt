@@ -51,6 +51,17 @@ export function normalizeToken(raw: unknown, opts: NormalizeEntityOptions = {}):
     if (inventory.length) token.inventory = inventory;
     else delete token.inventory;
   }
+  if (isRecord(source.itemResources)) {
+    const resources: Record<string, number> = {};
+    for (const [key, value] of Object.entries(source.itemResources)) {
+      if (!key || typeof value !== 'number' || !Number.isFinite(value)) continue;
+      resources[key] = Math.max(0, Math.round(value));
+    }
+    if (Object.keys(resources).length) token.itemResources = resources;
+    else delete token.itemResources;
+  } else if (source.itemResources !== undefined) {
+    delete token.itemResources;
+  }
   if (!token.statblock) delete token.statblock;
   return token;
 }

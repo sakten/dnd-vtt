@@ -599,4 +599,51 @@ describe('способность-призыв босса', () => {
       expect(interaction.aim.spec).toEqual({ shape: 'sphere', size: 0 });
     }
   });
+
+  it('DM видит активные предметы и расходники из token.inventory монстра; заряды из itemResources', () => {
+    const { socket } = fakeSocket();
+    const monster = makeToken('t1', {
+      name: 'Гоблин-шаман',
+      x: 50,
+      y: 75,
+      hpMax: '30',
+      hpCurrent: 30,
+      faction: 'enemy',
+      inventory: [
+        { id: 'w1', key: 'XDMG:Wand of Magic Missiles', equipped: true },
+        { id: 'p1', key: 'XDMG:Potion of Healing', qty: 2, beltSlot: 1 },
+      ],
+      itemResources: { 'item:w1': 5 },
+    });
+    const map = makeMap('m1', [monster]);
+    useGameStore.setState({
+      socket,
+      selfId: 'dm',
+      role: 'dm',
+      testMode: false,
+      scene: makeScene([map], 'm1'),
+      viewMapId: 'm1',
+      selectedTokenId: 't1',
+      currentCharacterId: null,
+      sheet: null,
+      resources: null,
+      interaction: null,
+    });
+    const { rerender } = render(<ActionPanel />);
+
+    const wand = document.querySelector<HTMLElement>('.ap-slot[data-item-id="feature:item:w1:magic-missile"]');
+    expect(wand).toBeTruthy();
+    expect(wand?.querySelector('button')?.getAttribute('aria-label')).toContain('(5)');
+    expect(screen.getByRole('button', { name: 'Зелье лечения (2)' })).toBeTruthy();
+
+    useGameStore.setState({
+      scene: makeScene(
+        [makeMap('m1', [{ ...monster, itemResources: { 'item:w1': 0 } }])],
+        'm1'
+      ),
+    });
+    rerender(<ActionPanel />);
+    const wandZero = document.querySelector<HTMLElement>('.ap-slot[data-item-id="feature:item:w1:magic-missile"]');
+    expect(wandZero?.querySelector('button')?.disabled).toBe(true);
+  });
 });

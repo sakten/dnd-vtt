@@ -223,9 +223,11 @@ export function useActionContext(): ActionContext | null {
       : [];
     // Активные предметы (жезлы/кольца) и расходники (зелья): встают в секции по стоимости.
     // В бою расходники доступны только с двух слотов пояса; вне боя — из рюкзака и с пояса.
+    // У монстра — инвентарь токена (выдаёт и использует только DM).
     const itemActions: ActionDef[] = [];
-    if (fromSheet && sheet) {
-      for (const item of sheet.inventory ?? []) {
+    const itemInventory = fromSheet?.inventory ?? (!isCharacter && isDm ? token.inventory : undefined);
+    if (itemInventory) {
+      for (const item of itemInventory) {
         const def = findItemDef(item.key, customItems);
         if (!def) continue;
         if (def.consumable && def.use) {

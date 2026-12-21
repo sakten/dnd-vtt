@@ -3,6 +3,7 @@ import {
   isBanished,
   isIncapacitated,
   movementBlocked,
+  syncTokenItemResources,
   tokenCells,
 } from 'shared/rules';
 import {
@@ -335,6 +336,7 @@ export function registerTokenHandlers(ctx: ConnCtx) {
       const normalized = normalizeInventory(inventory, { customItems: room.customItems });
       if (normalized.length) token.inventory = normalized;
       else delete token.inventory;
+      syncTokenItemResources(token, room.customItems);
       syncItemEffects(ctx, room, mapId, token, token.inventory);
       emitChanged(room, [{ mapId, token }]);
     });

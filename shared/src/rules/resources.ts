@@ -23,6 +23,39 @@ interface AutoDef {
   max: number;
 }
 
+export type ItemResourceDef = AutoDef;
+
+/** Авто-ресурсы надетых предметов инвентаря: пул зарядов и именованные использования. */
+export function itemResourceDefs(
+  inventory?: readonly InventoryItem[],
+  customItems?: readonly ItemDef[] | null
+): ItemResourceDef[] {
+  const out: ItemResourceDef[] = [];
+  for (const item of inventory ?? []) {
+    if (!item.equipped) continue;
+    const def = findItemDef(item.key, customItems);
+    if (!def) continue;
+    if (def.charges && def.charges > 0) {
+      out.push({
+        key: `item:${item.id}`,
+        name: def.name,
+        reset: def.chargesReset === 'short' ? 'short' : 'long',
+        max: def.charges,
+      });
+    }
+    // Именованные использования предмета (Staff of Thunder and Lightning: 1/рассвет каждое).
+    for (const use of def.uses ?? []) {
+      out.push({
+        key: itemUseKey(item.id, use.id),
+        name: `${def.name}: ${use.name ?? use.id}`,
+        reset: use.reset ?? 'long',
+        max: Math.max(1, Math.round(use.max ?? 1)),
+      });
+    }
+  }
+  return out;
+}
+
 export function autoResourceDefs(
   classes: ClassLevel[],
   mods: Record<AbilityKey, number>,
@@ -56,28 +89,7 @@ export function autoResourceDefs(
   }
   out.push(...raceResourceDefs(race, classes));
   // Заряды надетых активных предметов — авто-ресурсы персонажа (сброс на отдыхе).
-  for (const item of inventory ?? []) {
-    if (!item.equipped) continue;
-    const def = findItemDef(item.key, customItems);
-    if (!def) continue;
-    if (def.charges && def.charges > 0) {
-      out.push({
-        key: `item:${item.id}`,
-        name: def.name,
-        reset: def.chargesReset === 'short' ? 'short' : 'long',
-        max: def.charges,
-      });
-    }
-    // Именованные использования предмета (Staff of Thunder and Lightning: 1/рассвет каждое).
-    for (const use of def.uses ?? []) {
-      out.push({
-        key: itemUseKey(item.id, use.id),
-        name: `${def.name}: ${use.name ?? use.id}`,
-        reset: use.reset ?? 'long',
-        max: Math.max(1, Math.round(use.max ?? 1)),
-      });
-    }
-  }
+  out.push(...itemResourceDefs(inventory, customItems));
   return out;
 }
 
@@ -93,6 +105,29 @@ export function sheetMods(abilities: Record<AbilityKey, number>): Record<Ability
 }
 
 const clampCurrent = (current: number, max: number) => Math.min(max, Math.max(0, Math.round(current || 0)));
+
+/**
+ * Синхронизирует остатки зарядов/использований надетых предметов на токене монстра
+ * с текущим инвентарём: soft — сохранить остатки, full — восстановить до максимума.
+ */
+export function syncTokenItemResources(
+  token: { inventory?: readonly InventoryItem[]; itemResources?: Record<string, number> },
+  customItems?: readonly ItemDef[] | null,
+  mode: 'soft' | 'full' = 'soft'
+): void {
+  const defs = itemResourceDefs(token.inventory, customItems);
+  const prev = token.itemResources ?? {};
+  const next: Record<string, number> = {};
+  for (const def of defs) {
+    const before = prev[def.key];
+    next[def.key] =
+      mode === 'full' || typeof before !== 'number' || !Number.isFinite(before)
+        ? def.max
+        : clampCurrent(before, def.max);
+  }
+  if (Object.keys(next).length) token.itemResources = next;
+  else delete token.itemResources;
+}
 
 export function emptyResources(): PlayerResources {
   return {

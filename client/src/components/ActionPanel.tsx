@@ -27,6 +27,7 @@ import {
   isUnarmedAttack,
   findItemDef,
   itemChargeKey,
+  itemResourceDefs,
   knownMetamagic,
   LAY_ON_HANDS_ACTION,
   LAY_ON_HANDS_POISON_COST,
@@ -353,9 +354,20 @@ export default function ActionPanel() {
     if (advantage) setRollMode(null);
   };
 
+  const actorInventory = isCharacter ? sheet?.inventory : token.inventory;
+  const tokenItemResourceMax = (key: string): number =>
+    itemResourceDefs(token.inventory, customItems).find((def) => def.key === key)?.max ?? 0;
+  const itemChargesLeft = (itemId: string): number => {
+    const key = itemChargeKey(itemId);
+    return isCharacter
+      ? resources?.resources.find((r) => r.key === key)?.current ?? 0
+      : token.itemResources?.[key] ?? tokenItemResourceMax(key);
+  };
   const resourceLeft = (f: ActionDef): number | null => {
     if (!f.resourceKey) return null;
-    const left = resources?.resources.find((r) => r.key === f.resourceKey)?.current ?? 0;
+    const left = isCharacter
+      ? resources?.resources.find((r) => r.key === f.resourceKey)?.current ?? 0
+      : token.itemResources?.[f.resourceKey] ?? tokenItemResourceMax(f.resourceKey);
     // Запасной ресурс (Знай врага: потраченное использование восстанавливается костью).
     if (left <= 0 && f.fallbackResourceKey) {
       return resources?.resources.find((r) => r.key === f.fallbackResourceKey)?.current ?? 0;
@@ -580,7 +592,7 @@ export default function ActionPanel() {
     // Активный предмет из инвентаря: заклинание через попап (заряды/цели) или встроенное действие.
     if (f.id.startsWith('item:')) {
       const parsed = parseItemActionKey(f.id);
-      const invItem = parsed ? sheet?.inventory?.find((entry) => entry.id === parsed.itemId) : undefined;
+      const invItem = parsed ? actorInventory?.find((entry) => entry.id === parsed.itemId) : undefined;
       const def = invItem ? findItemDef(invItem.key, customItems) : undefined;
       if (invItem && def?.consumable && (parsed?.actionId === 'use' || parsed?.actionId === 'give')) {
         const slot = featureSlot(f, turnCtx);
@@ -610,9 +622,7 @@ export default function ActionPanel() {
         }
         const spell = spellByKey.get(action.spellKey);
         if (!spell) return;
-        const chargesLeft = action.charges?.length
-          ? (resources?.resources.find((r) => r.key === itemChargeKey(invItem.id))?.current ?? 0)
-          : 0;
+        const chargesLeft = action.charges?.length ? itemChargesLeft(invItem.id) : 0;
         setCasting({
           spell,
           item: {
@@ -641,8 +651,7 @@ export default function ActionPanel() {
       if (action.automation) {
         const charges = action.charges?.length ? action.charges : [];
         if (charges.length > 1) {
-          const chargesLeft =
-            resources?.resources.find((r) => r.key === itemChargeKey(invItem.id))?.current ?? 0;
+          const chargesLeft = itemChargesLeft(invItem.id);
           setItemChargePick({ action: f, chargesLeft, charges, slot });
           return;
         }
@@ -801,7 +810,7 @@ export default function ActionPanel() {
     const inactive =
       !!f.requiresEffect && !token.effects.some((e) => e.sourceKey === f.requiresEffect);
     const itemParsed = f.id.startsWith('item:') ? parseItemActionKey(f.id) : undefined;
-    const itemInv = itemParsed ? sheet?.inventory?.find((entry) => entry.id === itemParsed.itemId) : undefined;
+    const itemInv = itemParsed ? actorInventory?.find((entry) => entry.id === itemParsed.itemId) : undefined;
     const itemDef = itemInv ? findItemDef(itemInv.key, customItems) : undefined;
     const consumableDef = itemDef?.consumable ? itemDef : undefined;
     const consumableArt = consumableDef ? itemArtUrl(consumableDef) : undefined;

@@ -24,7 +24,14 @@ import {
 } from './items';
 import spellsData from '../spellsData';
 import { automationForSpell } from './automation';
-import { applyRest, autoResourceDefs, emptyResources, syncResources } from './resources';
+import {
+  applyRest,
+  autoResourceDefs,
+  emptyResources,
+  itemResourceDefs,
+  syncResources,
+  syncTokenItemResources,
+} from './resources';
 import { tokenSenses } from './vision';
 
 const mods = (abilities: Record<AbilityKey, number> = DEFAULT_ABILITIES) => ({
@@ -830,6 +837,35 @@ describe('эффекты надетых предметов', () => {
     expect(
       effectiveTokenAbilities({ ...token, inventory: [{ id: 'stone', key: 'XDMG:Ioun Stone, Strength' }] })?.str
     ).toBe(10);
+  });
+
+  it('itemResourceDefs/syncTokenItemResources: заряды и использования монстра', () => {
+    const inventory: InventoryItem[] = [
+      { id: 'w', key: 'XDMG:Wand of Magic Missiles', equipped: true },
+      { id: 'off', key: 'XDMG:Wand of Web' },
+      { id: 's', key: 'XDMG:Staff of Thunder and Lightning', equipped: true },
+    ];
+    expect(itemResourceDefs(inventory).map((def) => [def.key, def.max])).toEqual([
+      ['item:w', 7],
+      ['item:s:use:lightning', 1],
+      ['item:s:use:thunder', 1],
+      ['item:s:use:thunder-lightning', 1],
+      ['item:s:use:lightning-strike', 1],
+      ['item:s:use:thunderclap', 1],
+    ]);
+    const token: { inventory: InventoryItem[]; itemResources?: Record<string, number> } = { inventory };
+    syncTokenItemResources(token);
+    expect(token.itemResources?.['item:w']).toBe(7);
+    expect(token.itemResources?.['item:off']).toBeUndefined();
+    expect(token.itemResources?.['item:s:use:lightning-strike']).toBe(1);
+    token.itemResources!['item:w'] = 2;
+    syncTokenItemResources(token);
+    expect(token.itemResources?.['item:w']).toBe(2);
+    syncTokenItemResources(token, undefined, 'full');
+    expect(token.itemResources?.['item:w']).toBe(7);
+    token.inventory = [];
+    syncTokenItemResources(token);
+    expect(token.itemResources).toBeUndefined();
   });
 
   it('abilityBonus: Иунский камень даёт +2 с потолком 20, выше потолка не понижает', () => {

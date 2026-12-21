@@ -109,6 +109,8 @@ export interface Token extends TokenFields {
   effects: EffectInstance[];
   /** Инвентарь монстра/NPC-токена (DM выдаёт из каталога; у персонажей — `CharacterSheet.inventory`). */
   inventory?: InventoryItem[];
+  /** Остатки зарядов/использований надетых предметов монстра по ключам `item:<id>[:use:<id>]`. */
+  itemResources?: Record<string, number>;
 }
 
 /** Данные монстра, которые DM вводит вручную (позже — бестиарий). */

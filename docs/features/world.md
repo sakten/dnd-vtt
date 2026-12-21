@@ -31,6 +31,8 @@
 Инвентарь монстра/NPC-токена хранится в `Token.inventory` (только DM, `token:inventory`, вкладка «Предметы» в `TokenMenu`):
 предметы добавляются из каталога/кастомов, надетые дают скрытые пассивные эффекты (`syncItemEffects`), а `abilitySet`/`abilityBonus`
 учитываются в `effectiveTokenAbilities`/`actorStats`; паспорт `armor` AC монстра не пересчитывает — работают только модификаторы `+AC`.
+Активные действия и расходники монстра доступны DM в панели действий (`action:use`), заряды и именованные использования
+хранятся в `Token.itemResources` (`syncTokenItemResources`).
 
 Броня и руки в инвентаре: слоты `armor` и две руки (`held` — правая/левая, щит `shield` — только левая; `InventoryItem.hand`);
 конфликты с оружием и двуручным хватом снимаются в `normalize/sheet.ts` (`reconcileHands`), хват/свободные руки —

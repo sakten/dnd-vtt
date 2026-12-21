@@ -242,6 +242,9 @@ export function redactToken(token: Token): Token {
   out.hpCurrent = 0;
   // Пул формы — те же скрытые HP: чужим сам объект формы не отдаём.
   delete out.shape;
+  // Инвентарь монстра и его заряды — только DM.
+  delete out.inventory;
+  delete out.itemResources;
   return out;
 }
 
