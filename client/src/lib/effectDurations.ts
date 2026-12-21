@@ -6,11 +6,6 @@ export const EFFECT_DURATION_OPTIONS: { key: string; label: MessageKey; duration
   { key: 'turnSource', label: 'ui.ability.duration.turnSource', duration: { type: 'endOfTurn', of: 'source' } },
   { key: 'turnTarget', label: 'ui.ability.duration.turnTarget', duration: { type: 'endOfTurn', of: 'target' } },
   {
-    key: 'turnSourceStart',
-    label: 'ui.ability.duration.turnSourceStart',
-    duration: { type: 'endOfTurn', of: 'source', timing: 'start' },
-  },
-  {
     key: 'turnSourceEnd',
     label: 'ui.ability.duration.turnSourceEnd',
     duration: { type: 'endOfTurn', of: 'source', timing: 'end' },
@@ -33,6 +28,10 @@ export const EFFECT_DURATION_OPTIONS: { key: string; label: MessageKey; duration
 export const EFFECT_DURATION_KEYS = EFFECT_DURATION_OPTIONS.map((option) => option.key);
 
 export function effectDurationKey(duration: EffectDuration | undefined): string {
+  // `timing: 'start'` совпадает с поведением по умолчанию (снятие в начале хода) — одна каноническая форма.
+  if (duration?.type === 'endOfTurn' && duration.timing === 'start') {
+    return duration.of === 'source' ? 'turnSource' : 'turnTarget';
+  }
   return (
     EFFECT_DURATION_OPTIONS.find((option) => JSON.stringify(option.duration) === JSON.stringify(duration))?.key ??
     'turnTarget'

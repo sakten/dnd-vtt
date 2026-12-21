@@ -305,7 +305,7 @@ describe('концентрация', () => {
     );
     expect(effectDurationParts({ type: 'endOfTurn', of: 'target' }).key).toBe('domain.effect.duration.endOfTurnTarget');
     expect(effectDurationParts({ type: 'endOfTurn', of: 'source' }).key).toBe(
-      'domain.effect.duration.endOfTurnSource'
+      'domain.effect.duration.endOfTurnSourceStart'
     );
     expect(effectDurationParts({ type: 'concentration' })).toEqual({ key: 'domain.effect.duration.concentration' });
     expect(effectDurationParts({ type: 'permanent' }).key).toBe('domain.effect.duration.permanent');

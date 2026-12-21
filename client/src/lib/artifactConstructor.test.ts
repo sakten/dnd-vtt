@@ -487,36 +487,6 @@ describe('конструктор кастомных предметов', () => {
     expect(draftToItem(back)).toEqual(item);
   });
 
-  it('старая «Защита КЗ» (acBonus) открывается как модификатор КЗ на эту атаку', () => {
-    const item: ItemDef = {
-      key: 'CUSTOM:Старый щит',
-      name: 'Старый щит',
-      source: 'CUSTOM',
-      rarity: 'rare',
-      slot: 'shield',
-      description: '',
-      mechanics: {
-        reactions: [
-          { id: 'reaction-1', name: 'Щит', hook: { kind: 'hitByAttack' }, effect: { kind: 'acBonus', amount: 5 } },
-        ],
-      },
-    };
-    const draft = itemToDraft(item);
-    expect(draft.reactions[0]).toMatchObject({
-      effectKind: 'applyEffect',
-      modifiers: [{ target: 'ac', mode: 'add', value: '5' }],
-      durationKey: 'attack',
-    });
-    expect(draftToItem(draft).mechanics?.reactions).toEqual([
-      {
-        id: 'reaction-1',
-        name: 'Щит',
-        hook: { kind: 'hitByAttack' },
-        effect: { kind: 'applyEffect', modifiers: [{ target: 'ac', mode: 'add', value: 5 }], duration: { type: 'attack' } },
-      },
-    ]);
-  });
-
   it('реакции: хуки урона и крита, защита/сопротивление/временные HP, roundtrip', () => {
     const draft = blankArtifactDraft();
     draft.name = 'Щит стихий';
@@ -659,18 +629,18 @@ describe('конструктор кастомных предметов', () => {
       ...timed.reactions[0]!,
       conditions: [],
       modifiers: [{ target: 'ac', mode: 'add', value: '5' }],
-      durationKey: 'turnSourceStart',
+      durationKey: 'turnSource',
     };
     expect(validateArtifactDraft(timed)).toBeNull();
     const timedItem = draftToItem(timed);
     expect(timedItem.mechanics?.reactions?.[0]?.effect).toEqual({
       kind: 'applyEffect',
       modifiers: [{ target: 'ac', mode: 'add', value: 5 }],
-      duration: { type: 'endOfTurn', of: 'source', timing: 'start' },
+      duration: { type: 'endOfTurn', of: 'source' },
     });
     expect(itemToDraft(timedItem).reactions[0]).toMatchObject({
       effectKind: 'applyEffect',
-      durationKey: 'turnSourceStart',
+      durationKey: 'turnSource',
     });
 
     const badRadius = base();

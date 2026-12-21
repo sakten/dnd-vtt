@@ -285,7 +285,7 @@ describe('реакции предметов: хуки попадания (hitByA
         effect: {
           kind: 'applyEffect',
           modifiers: [{ target: 'ac', mode: 'add', value: 5 }],
-          duration: { type: 'endOfTurn', of: 'source', timing: 'start' },
+          duration: { type: 'endOfTurn', of: 'source' },
         },
       },
     ]);
@@ -299,7 +299,7 @@ describe('реакции предметов: хуки попадания (hitByA
     expect(victim.hpCurrent).toBe(50);
     const effect = victim.effects.find((e) => e.sourceKey === 'item-reaction:ring:shield');
     expect(effect?.modifiers.some((mod) => mod.target === 'ac' && mod.mode === 'add' && mod.value === 5)).toBe(true);
-    expect(effect?.duration).toEqual({ type: 'endOfTurn', of: 'source', timing: 'start' });
+    expect(effect?.duration).toEqual({ type: 'endOfTurn', of: 'source' });
     // Следующая атака в том же ходу тоже идёт по КЗ 15 — снова промах.
     attack();
     rand.mockRestore();

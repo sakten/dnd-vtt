@@ -1005,17 +1005,13 @@ function reactionToDraft(
       reaction.hook.ability
         ? reaction.hook.ability
         : '',
-    effectKind: effect.kind === 'acBonus' ? 'applyEffect' : effect.kind,
+    effectKind: effect.kind,
     usage: reaction.use ? 'use' : (reaction.chargeCost ?? 0) > 0 ? 'charges' : 'none',
     chargeCost: reaction.chargeCost && reaction.chargeCost > 0 ? reaction.chargeCost : 1,
     useMax: use?.max ?? 1,
     useReset: use?.reset ?? 'long',
   };
-  if (effect.kind === 'acBonus') {
-    // Старые предметы с отдельной «Защитой КЗ» открываются как эффект с модификатором КЗ на эту атаку.
-    out.modifiers = [{ target: 'ac', mode: 'add', value: String(effect.amount) }];
-    out.durationKey = 'attack';
-  } else if (effect.kind === 'reduceDamage') {
+  if (effect.kind === 'reduceDamage') {
     if (effect.zero) out.reduceMode = 'zero';
     else if (effect.halve) out.reduceMode = 'half';
     else {

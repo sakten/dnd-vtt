@@ -97,7 +97,11 @@ const REACTION_ARTIFACT_JSON = {
         id: 'reaction-1',
         name: 'Щит',
         hook: { kind: 'hitByAttack' },
-        effect: { kind: 'acBonus', amount: 5 },
+        effect: {
+          kind: 'applyEffect',
+          modifiers: [{ target: 'ac', mode: 'add', value: 5 }],
+          duration: { type: 'attack' },
+        },
         chargeCost: 1,
       },
       {
@@ -702,7 +706,7 @@ describe('кастомные предметы (артефакты): импорт
             effect: {
               kind: 'applyEffect',
               modifiers: [{ target: 'ac', mode: 'add', value: 2 }],
-              duration: { type: 'endOfTurn', of: 'source', timing: 'start' },
+              duration: { type: 'endOfTurn', of: 'source' },
             },
           },
         ],
@@ -743,6 +747,42 @@ describe('кастомные предметы (артефакты): импорт
       };
     });
     expect(room.customItems).toHaveLength(1);
+  });
+
+  it('старый acBonus нормализуется в модификатор КЗ на эту атаку (и отклоняется на чужих хуках)', () => {
+    const legacy = {
+      key: 'CUSTOM:Старый щит',
+      name: 'Старый щит',
+      source: 'CUSTOM',
+      rarity: 'rare',
+      slot: 'shield',
+      description: '',
+      charges: 2,
+      chargesReset: 'long',
+      mechanics: {
+        reactions: [
+          {
+            id: 'reaction-1',
+            name: 'Щит',
+            hook: { kind: 'hitByAttack' },
+            effect: { kind: 'acBonus', amount: 5 },
+            chargeCost: 1,
+          },
+        ],
+      },
+    };
+    const { room, f } = dmSetup();
+    f.invoke('customItem:import', { json: JSON.stringify(legacy) });
+    expect(room.customItems[0]?.mechanics.reactions?.[0]?.effect).toEqual({
+      kind: 'applyEffect',
+      modifiers: [{ target: 'ac', mode: 'add', value: 5 }],
+      duration: { type: 'attack' },
+    });
+
+    const wrongHook = structuredClone(legacy);
+    (wrongHook.mechanics.reactions[0]!.hook as { kind: string }) = { kind: 'damaged' };
+    f.invoke('customItem:import', { json: JSON.stringify(wrongHook) });
+    expect(lastError(f)).toBe('customInvalid');
   });
 
   it('DM импортирует реакции хуков 13–14 (каст, выход из зоны контроля)', () => {

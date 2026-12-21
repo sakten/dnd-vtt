@@ -429,9 +429,6 @@ export function applyHitHookReaction(
 
   const effect = reaction.effect;
   switch (effect.kind) {
-    case 'acBonus':
-      mods.extraAc = (mods.extraAc ?? 0) + effect.amount;
-      break;
     case 'reduceDamage':
       applyReductionMods(ctx, room, reactor, reaction.name, effect, mods);
       break;

@@ -91,8 +91,8 @@ const MAX_ARTIFACT_REACTIONS = 6;
 const MAX_ARTIFACT_USES = 8;
 const AREA_SHAPES = new Set(['sphere', 'cone', 'line']);
 const REACTION_EFFECTS_BY_HOOK: Record<ItemReactionHook['kind'], string[]> = {
-  hitByAttack: ['acBonus', 'reduceDamage', 'attackResponse', 'applyEffect', 'counterAttack'],
-  allyHitByAttack: ['acBonus', 'reduceDamage', 'takeHit', 'attackResponse', 'applyEffect', 'counterAttack'],
+  hitByAttack: ['reduceDamage', 'attackResponse', 'applyEffect', 'counterAttack'],
+  allyHitByAttack: ['reduceDamage', 'takeHit', 'attackResponse', 'applyEffect', 'counterAttack'],
   damaged: ['reduceDamage', 'resistDamage', 'attackResponse', 'applyEffect', 'counterAttack'],
   allyDamaged: ['reduceDamage', 'resistDamage', 'takeDamage', 'attackResponse', 'applyEffect', 'counterAttack', 'tempHp'],
   critReceived: ['negateCrit', 'critProtection', 'attackResponse', 'applyEffect', 'counterAttack'],
@@ -463,11 +463,12 @@ function reactionDuration(value: unknown, what: string, allowAttack = false): It
   if (type === 'endOfTurn') {
     const of = text(r.of, `${what}.of`, 10);
     if (of !== 'source' && of !== 'target') bad(`${what}.of: ${of}`);
-    let timing: 'start' | 'end' | undefined;
+    let timing: 'end' | undefined;
     if (r.timing !== undefined) {
       const t = text(r.timing, `${what}.timing`, 10);
       if (t !== 'start' && t !== 'end') bad(`${what}.timing: ${t}`);
-      timing = t;
+      // `start` — поведение по умолчанию (снятие в начале хода), не дублируем его в данных.
+      if (t === 'end') timing = 'end';
     }
     return { type: 'endOfTurn', of, ...(timing ? { timing } : {}) };
   }
@@ -556,10 +557,17 @@ function reactionEffect(
 ): ItemReactionEffect {
   const r = rec(raw, what);
   const kind = text(r.kind, `${what}.kind`, 30);
-  if (!REACTION_EFFECTS_BY_HOOK[hookKind].includes(kind)) bad(`${what}.kind: ${kind}`);
+  // Легаси-формат старой «Защиты КЗ»: сразу приводим к единому модификатору КЗ на эту атаку.
   if (kind === 'acBonus') {
-    return { kind: 'acBonus', amount: intIn(r.amount, `${what}.amount`, 1, 30) };
+    if (hookKind !== 'hitByAttack' && hookKind !== 'allyHitByAttack') bad(`${what}.kind: ${kind}`);
+    const amount = intIn(r.amount, `${what}.amount`, 1, 30);
+    return {
+      kind: 'applyEffect',
+      modifiers: [{ target: 'ac', mode: 'add', value: amount }],
+      duration: { type: 'attack' },
+    };
   }
+  if (!REACTION_EFFECTS_BY_HOOK[hookKind].includes(kind)) bad(`${what}.kind: ${kind}`);
   if (kind === 'reduceDamage') {
     let value: number | string | undefined;
     if (r.value !== undefined) {

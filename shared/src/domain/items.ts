@@ -162,11 +162,6 @@ export type ItemReactionMoveKind = 'push' | 'pull' | 'prone';
 
 /** Что делает реакция после срабатывания хука. */
 export type ItemReactionEffect =
-  /**
-   * Устаревшая отдельная «Защита КЗ»: +N к КЗ цели атаки против этой атаки.
-   * Новые предметы задают это как applyEffect с модификатором КЗ и duration { type: 'attack' }.
-   */
-  | { kind: 'acBonus'; amount: number }
   /** Снижение урона на число/формулу, вдвое или до нуля (опц. фильтр типа урона). */
   | { kind: 'reduceDamage'; value?: number | string; halve?: boolean; zero?: boolean; damageType?: string }
   /** Сопротивление/иммунитет к типу урона (пусто — ко всему урону) на длительность. */

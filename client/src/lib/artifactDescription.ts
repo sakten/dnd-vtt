@@ -311,11 +311,16 @@ function reactionStatusParts(status: {
   if (status.duration?.type === 'attack') {
     parts.push(t('ui.artifact.desc.reactionDurationAttack'));
   } else if (status.duration && ((status.conditions?.length ?? 0) > 0 || (status.modifiers?.length ?? 0) > 0)) {
-    parts.push(
-      t('ui.artifact.desc.reactionDuration', {
-        duration: effectDurationText(status.duration).replace(/\.$/, ''),
-      })
-    );
+    const duration = status.duration;
+    const text =
+      duration.type === 'endOfTurn' && duration.of === 'source'
+        ? t(
+            duration.timing === 'end'
+              ? 'ui.artifact.desc.reactionDurationUntilEnd'
+              : 'ui.artifact.desc.reactionDurationUntilStart'
+          )
+        : effectDurationText(duration).replace(/\.$/, '');
+    parts.push(t('ui.artifact.desc.reactionDuration', { duration: text }));
   }
   return parts;
 }
@@ -345,8 +350,6 @@ function reduceDamageText(effect: { value?: number | string; halve?: boolean; ze
 function reactionEffectText(reaction: ItemHookReactionDef, source: ArtifactDescriptionSource): string {
   const effect = reaction.effect;
   switch (effect.kind) {
-    case 'acBonus':
-      return t('ui.artifact.desc.reactionEffect.acBonus', { amount: effect.amount });
     case 'reduceDamage':
       return reduceDamageText(effect);
     case 'resistDamage': {

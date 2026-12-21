@@ -675,7 +675,6 @@ describe('снимок данных', () => {
           bad.push(`${item.key}: характеристика хука ${reaction.hook.ability}`);
         }
         const effects = [
-          'acBonus',
           'reduceDamage',
           'resistDamage',
           'takeHit',

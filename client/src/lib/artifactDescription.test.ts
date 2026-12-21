@@ -277,7 +277,11 @@ describe('авто-описание кастомного предмета', () =
             id: 'shield',
             name: 'Щит',
             hook: { kind: 'hitByAttack' },
-            effect: { kind: 'acBonus', amount: 5 },
+            effect: {
+              kind: 'applyEffect',
+              modifiers: [{ target: 'ac', mode: 'add', value: 5 }],
+              duration: { type: 'attack' },
+            },
             chargeCost: 1,
           },
           {
@@ -323,7 +327,7 @@ describe('авто-описание кастомного предмета', () =
       uses: [{ id: 'guard', name: 'Принять удар', max: 2, reset: 'short' }],
     });
     expect(artifactGeneratedDescription(item).split('\n').slice(4)).toEqual([
-      'Реакция «Щит» — попадание атакой по тебе: КЗ +5 против этой атаки, расход: 1 заряд.',
+      'Реакция «Щит» — попадание атакой по тебе: эффект на себя: КЗ +5, только против этой атаки, расход: 1 заряд.',
       'Реакция «Принять удар» — попадание атакой по союзнику в радиусе 5 фт: принять удар на себя, расход: 2 использования (короткий отдых).',
       'Реакция «Кара» — попадание атакой по тебе: ответ атакующему: урон 1к6 (огонь), состояние: Отравлен, КЗ -1, длительность: 1 раунд, спасбросок Ловкости СЛ 13 (половина урона при успехе).',
       'Реакция «Невидимость» — попадание атакой по тебе: эффект на себя: состояние: Невидим, длительность: до конца хода цели.',
@@ -333,7 +337,7 @@ describe('авто-описание кастомного предмета', () =
 
     setLocale('en');
     expect(artifactGeneratedDescription(item).split('\n').slice(4, 9)).toEqual([
-      'Reaction “Щит” — an attack hits you: AC +5 against this attack, cost: 1 charge.',
+      'Reaction “Щит” — an attack hits you: effect on self: AC +5, against this attack only, cost: 1 charge.',
       'Reaction “Принять удар” — an attack hits an ally within 5 ft: take the hit instead, cost: 2 uses (a short rest).',
       'Reaction “Кара” — an attack hits you: respond to the attacker: damage 1d6 (fire), condition: Poisoned, AC -1, duration: 1 rounds, Dexterity save DC 13 (half damage on success).',
       'Reaction “Невидимость” — an attack hits you: effect on self: condition: Invisible, duration: until end of target turn.',
@@ -381,14 +385,14 @@ describe('авто-описание кастомного предмета', () =
     });
     expect(artifactGeneratedDescription(item).split('\n').slice(4)).toEqual([
       'Реакция «Щит» — попадание атакой по тебе: эффект на себя: КЗ +5, только против этой атаки.',
-      'Реакция «Стойкость» — попадание атакой по тебе: эффект на себя: КЗ +2, длительность: до начала след. хода источника.',
-      'Реакция «Последний» — попадание атакой по тебе: эффект на себя: КЗ +2, длительность: до конца след. хода источника.',
+      'Реакция «Стойкость» — попадание атакой по тебе: эффект на себя: КЗ +2, длительность: до начала след. хода носителя.',
+      'Реакция «Последний» — попадание атакой по тебе: эффект на себя: КЗ +2, длительность: до конца след. хода носителя.',
     ]);
     setLocale('en');
     expect(artifactGeneratedDescription(item).split('\n').slice(4, 7)).toEqual([
       'Reaction “Щит” — an attack hits you: effect on self: AC +5, against this attack only.',
-      'Reaction “Стойкость” — an attack hits you: effect on self: AC +2, duration: until start of source’s next turn.',
-      'Reaction “Последний” — an attack hits you: effect on self: AC +2, duration: until end of source’s next turn.',
+      'Reaction “Стойкость” — an attack hits you: effect on self: AC +2, duration: until start of the source’s next turn.',
+      'Reaction “Последний” — an attack hits you: effect on self: AC +2, duration: until end of the source’s next turn.',
     ]);
   });
 
