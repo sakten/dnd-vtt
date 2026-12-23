@@ -379,6 +379,64 @@ describe('CharacterSheetModal', () => {
     expect(screen.getByTestId('save-badge-str').textContent).toBe('+0+2');
   });
 
+  it('предмет-оружие (quarterstaff) и щит надеваются одновременно, вытесняя выбранную в руке атаку', () => {
+    const rod = {
+      key: 'CUSTOM:Посох',
+      name: 'Посох',
+      source: 'CUSTOM',
+      rarity: 'rare' as const,
+      slot: 'held' as const,
+      description: '',
+      weapon: { weaponKey: 'XPHB:Quarterstaff' },
+      mechanics: {},
+    };
+    useGameStore.setState({
+      customItems: [rod as never],
+      scene: makeScene([]),
+      viewMapId: 'm1',
+      currentCharacterId: null,
+      sheet: {
+        ...defaultSheet(),
+        name: 'Тест',
+        attacks: [
+          {
+            id: 'rapier',
+            name: 'Рапира',
+            hit: 'd20+5',
+            damage: '1d8+3',
+            rangeType: 'melee',
+            rangeNormal: 5,
+            rangeLong: 0,
+            weaponKey: 'XPHB:Rapier',
+          },
+        ],
+        hands: { right: 'rapier' },
+        inventory: [
+          { id: 'rod', key: rod.key },
+          { id: 'shield', key: 'XPHB:Shield' },
+        ],
+      },
+      sheetDelta: null,
+    });
+    render(<CharacterSheetModal open onClose={vi.fn()} />);
+
+    fireEvent.click(document.querySelectorAll('.sheet-tabs button')[3]!);
+    fireEvent.click(document.querySelector('[data-testid="inventory-item"][data-key="CUSTOM:Посох"]')!);
+    fireEvent.click(document.querySelector('[data-testid="inventory-item"][data-key="XPHB:Shield"]')!);
+    fireEvent.click(screen.getByRole('button', { name: 'Сохранить' }));
+
+    const payload = emitted.find((e) => e.event === 'sheet:patch')!.payload as { sheet: CharacterSheet };
+    expect(payload.sheet.hands).toBeUndefined();
+    expect(payload.sheet.inventory?.find((item) => item.id === 'rod')).toMatchObject({
+      equipped: true,
+      hand: 'right',
+    });
+    expect(payload.sheet.inventory?.find((item) => item.id === 'shield')).toMatchObject({
+      equipped: true,
+      hand: 'left',
+    });
+  });
+
   it('пассивные эффекты предмета: скорость, макс. HP, проверки и защиты видны в карточке', () => {
     const boots = {
       key: 'CUSTOM:Сапоги странника',

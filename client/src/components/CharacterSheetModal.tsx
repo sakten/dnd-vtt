@@ -223,6 +223,22 @@ export default function CharacterSheetModal({
   const removeClassLevel = (index: number) =>
     setDraft((d) => (d ? { ...d, classes: d.classes.filter((_, i) => i !== index) } : d));
 
+  /** Черновик инвентаря: предмет в руке вытесняет выбранное оружие/легаси-метку щита из `hands`. */
+  const changeInventory = (inventory: InventoryItem[]) => {
+    setDraft((current) => {
+      if (!current) return current;
+      const hands = { ...(current.hands ?? {}) };
+      for (const hand of ['right', 'left'] as const) {
+        if (!inventory.some((item) => item.equipped && item.hand === hand)) continue;
+        delete hands[hand];
+      }
+      const next = { ...current, inventory };
+      if (hands.right || hands.left) next.hands = hands;
+      else delete next.hands;
+      return next;
+    });
+  };
+
   const heroClasses = draft.classes
     .filter((cl) => cl.className)
     .map((cl) => {
@@ -633,7 +649,7 @@ export default function CharacterSheetModal({
                 inventory={draft.inventory ?? []}
                 handContext={{ attacks: draft.attacks, hands: draft.hands }}
                 readOnly={readOnly}
-                onChange={(inventory) => setDraft((d) => (d ? { ...d, inventory } : d))}
+                onChange={changeInventory}
                 recipients={recipients}
                 onGive={canGive ? giveItem : undefined}
               />

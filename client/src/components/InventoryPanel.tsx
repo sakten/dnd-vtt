@@ -13,7 +13,6 @@ import {
 } from 'shared/domain';
 import {
   CUSTOM_ITEM_PREFIX,
-  HANDS_SHIELD,
   ITEMS,
   findItemDef,
   handAttackOf,
@@ -206,13 +205,12 @@ export default function InventoryPanel({
   const lookup: ItemLookup = (key) => findItemDef(key, customItems);
   const equipped = equippedBySlot(inventory, lookup);
   const backpack = inventory.filter((item) => !item.equipped && !item.beltSlot);
-  // Рука занята оружием (или двуручное в правой занимает обе) — предметы в неё не кладутся.
+  // Двуручное оружие в правой занимает обе руки — предметы инвентаря в них не кладутся.
+  // Одноручное оружие из листа можно заменить предметом в руке: вызывающий код снимает атаку из hands.
   const rightTwoHanded = isTwoHandedAttack(handAttackOf(handContext?.attacks, handContext?.hands, 'right'));
-  const rightWeapon = !!handContext?.hands?.right && handContext.hands.right !== HANDS_SHIELD;
-  const leftWeapon = !!handContext?.hands?.left && handContext.hands.left !== HANDS_SHIELD;
   const handBlocked = {
-    right: rightWeapon || rightTwoHanded,
-    left: leftWeapon || rightTwoHanded,
+    right: rightTwoHanded,
+    left: rightTwoHanded,
   };
   const menuItem = menu ? inventory.find((item) => item.id === menu.itemId) : undefined;
   const menuDef = menuItem ? lookup(menuItem.key) : undefined;
