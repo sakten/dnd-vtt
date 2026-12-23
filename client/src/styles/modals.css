@@ -181,6 +181,21 @@
   color: var(--danger);
 }
 
+.save-bias {
+  display: inline-block;
+  margin-left: 4px;
+  font-size: 12px;
+  font-weight: 700;
+  line-height: 1;
+  vertical-align: middle;
+}
+.save-bias.adv {
+  color: var(--ok);
+}
+.save-bias.dis {
+  color: var(--danger);
+}
+
 .save-grid {
   display: grid;
   grid-template-columns: repeat(2, 1fr);

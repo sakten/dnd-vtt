@@ -6,6 +6,7 @@ import { useImage } from '../../lib/useImage';
 import { tokenImageUrl } from '../../lib/imageVariants';
 import { isCellHidden, type WorldPoint } from '../../lib/fog';
 import { tokenHidden, tokenInvisible } from '../../lib/visibility';
+import { tokensInDrawOrder } from '../../lib/tokenOrder';
 import { t } from '../../i18n';
 
 /** Бледная копия токена на месте начала перетаскивания. */
@@ -72,17 +73,17 @@ export default function TokenLayer({
           if (!ghost) return null;
           return <TokenGhost token={ghost} x={dragGhost.x} y={dragGhost.y} />;
         })()}
-      {(allHidden ? [] : map?.tokens ?? [])
-        .filter(
+      {tokensInDrawOrder(
+        (allHidden ? [] : map?.tokens ?? []).filter(
           (tok) =>
             (isDm || !isCellHidden(fog, hidden, tok.x, tok.y)) &&
             !invisibleHidden.has(tok.id) &&
             !visionHidden.has(tok.id) &&
             !banishedHidden.has(tok.id)
         )
-        .map((tok) => (
-          <TokenView key={tok.id} token={tok} ghost={tokenInvisible(tok) || tokenHidden(tok) || isBanished(tok)} />
-        ))}
+      ).map((tok) => (
+        <TokenView key={tok.id} token={tok} ghost={tokenInvisible(tok) || tokenHidden(tok) || isBanished(tok)} />
+      ))}
       {dragPath && dragPath.points.length > 1 && (
         <>
           <Line

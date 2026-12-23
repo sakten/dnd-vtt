@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from 'react';
 import {
   DEFAULT_SPEED,
   statNumber,
+  type AbilityKey,
   type CharacterSheet,
   type ConditionInstance,
   type Faction,
@@ -19,8 +20,10 @@ import {
   hasMoonCircle,
   modifiedValue,
   rollParts,
+  saveRollParts,
   valuesEqual,
 } from 'shared/rules';
+import { ABILITIES } from 'shared';
 import { useGameStore } from '../store/useGameStore';
 import { acBreakdownOf, acTipOf } from '../lib/ac';
 import { t, type MessageKey } from '../i18n';
@@ -232,6 +235,11 @@ export default function TokenMenu() {
     (defense, index, list) =>
       list.findIndex((entry) => entry.type === defense.type && entry.damageType === defense.damageType) === index
   );
+  const saveBias: Partial<Record<AbilityKey, 'a' | 'd'>> = {};
+  for (const ability of ABILITIES) {
+    const mode = saveRollParts(token.effects, ability.key, tokenAbilities).mode;
+    if (mode) saveBias[ability.key] = mode;
+  }
 
   const visibleEffects = (token.effects ?? []).filter((e) => !e.hidden);
   const hiddenEffects = (token.effects ?? []).filter((e) => e.hidden);
@@ -680,6 +688,7 @@ export default function TokenMenu() {
                 value={isCharacter ? token.statblock : statblock}
                 onChange={setStatblock}
                 readOnly={isCharacter}
+                saveBias={saveBias}
               />
             </>
           )}

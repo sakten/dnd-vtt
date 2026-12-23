@@ -548,6 +548,16 @@ export default function CharacterSheetModal({
                           }
                         />
                         {abilityName(a.key)}{' '}
+                        {parts.mode && (
+                          <span
+                            className={`save-bias ${parts.mode === 'a' ? 'adv' : 'dis'}`}
+                            data-testid={`save-bias-${a.key}`}
+                            title={parts.mode === 'a' ? t('domain.effect.advSaves') : t('domain.effect.disSaves')}
+                            aria-label={parts.mode === 'a' ? t('domain.effect.advSaves') : t('domain.effect.disSaves')}
+                          >
+                            {parts.mode === 'a' ? '▲' : '▼'}
+                          </span>
+                        )}
                         <span className="mod-badge pos" data-testid={`save-badge-${a.key}`}>
                           {fmtMod(mod)}
                           {draft.saves[a.key] ? bonusPart(draft.proficiencyBonus, 1) : ''}

@@ -19,12 +19,14 @@ interface Props {
   onChange: (value: TokenStatblock) => void;
   /** Токен персонажа: данные из листа — только просмотр. */
   readOnly?: boolean;
+  /** Преимущество (`a`) / помеха (`d`) на спасброски от эффектов и предметов. */
+  saveBias?: Partial<Record<AbilityKey, 'a' | 'd'>>;
 }
 
 const fmt = (n: number) => (n >= 0 ? `+${n}` : `${n}`);
 
 /** Статблок монстра: характеристики, спасброски, мультиатака, заклинания, действия. */
-export default function StatblockForm({ value, onChange, readOnly }: Props) {
+export default function StatblockForm({ value, onChange, readOnly, saveBias }: Props) {
   const sb: TokenStatblock = value ?? { abilities: { ...DEFAULT_ABILITIES } };
   const actions = sb.actions ?? [];
   // Текст полей спасбросков: нужен, чтобы «-» по пути к «-1» не превращался в 0.
@@ -114,17 +116,37 @@ export default function StatblockForm({ value, onChange, readOnly }: Props) {
 
       <div className="sheet-section-title">{t('ui.statblock.saves')}</div>
       <div className="saves-grid">
-        {ABILITIES.map((a) => (
-          <Field key={a.key} label={abilityName(a.key)}>
-            <input
-              type="text"
-              placeholder="—"
-              value={saveValue(a.key)}
-              readOnly={readOnly}
-              onChange={(e) => setSave(a.key, e.target.value)}
-            />
-          </Field>
-        ))}
+        {ABILITIES.map((a) => {
+          const bias = saveBias?.[a.key];
+          return (
+            <Field
+              key={a.key}
+              label={
+                <>
+                  {abilityName(a.key)}
+                  {bias && (
+                    <span
+                      className={`save-bias ${bias === 'a' ? 'adv' : 'dis'}`}
+                      data-testid={`save-bias-${a.key}`}
+                      title={bias === 'a' ? t('domain.effect.advSaves') : t('domain.effect.disSaves')}
+                      aria-label={bias === 'a' ? t('domain.effect.advSaves') : t('domain.effect.disSaves')}
+                    >
+                      {bias === 'a' ? '▲' : '▼'}
+                    </span>
+                  )}
+                </>
+              }
+            >
+              <input
+                type="text"
+                placeholder="—"
+                value={saveValue(a.key)}
+                readOnly={readOnly}
+                onChange={(e) => setSave(a.key, e.target.value)}
+              />
+            </Field>
+          );
+        })}
       </div>
 
       <div className="sheet-section-title">{t('ui.statblock.conditionImmunities')}</div>

@@ -303,6 +303,50 @@ describe('TokenMenu', () => {
     expect(screen.getByTitle(/Сопротивление: Огонь/)).toBeInTheDocument();
   });
 
+  it('в статблоке токена видны стрелки преимущества и помехи на спасбросках', () => {
+    const { socket } = fakeSocket();
+    const map = makeMap('m1', [
+      makeToken('t1', {
+        name: 'Конан',
+        character: true,
+        libraryItemId: 'lib1',
+        isPlayerToken: true,
+        statblock: {
+          abilities: { str: 16, dex: 14, con: 12, int: 10, wis: 10, cha: 8 },
+          saves: { str: 5 },
+        },
+        effects: [
+          {
+            id: 'bias',
+            name: 'Амулет',
+            duration: { type: 'permanent' as const },
+            modifiers: [
+              { id: 'm1', target: 'save' as const, mode: 'advantage' as const, filter: { ability: 'str' } },
+              { id: 'm2', target: 'save' as const, mode: 'disadvantage' as const, filter: { ability: 'dex' } },
+            ],
+          },
+        ] as never,
+      }),
+    ]);
+    useGameStore.setState({
+      socket,
+      selfId: 'dm',
+      role: 'dm',
+      testMode: false,
+      scene: { maps: [map], activeMapId: 'm1', grid: { ...DEFAULT_GRID } },
+      viewMapId: 'm1',
+      tokenMenuId: 't1',
+      currentCharacterId: null,
+      sheet: null,
+    });
+    render(<TokenMenu />);
+    fireEvent.click(screen.getByRole('button', { name: 'Статблок' }));
+
+    expect(screen.getByTestId('save-bias-str').textContent).toBe('▲');
+    expect(screen.getByTestId('save-bias-dex').textContent).toBe('▼');
+    expect(screen.queryByTestId('save-bias-wis')).toBeNull();
+  });
+
   it('у токена персонажа статы read-only, статблок показывает данные листа', () => {
     const { socket, emitted: list } = fakeSocket();
     emitted = list;

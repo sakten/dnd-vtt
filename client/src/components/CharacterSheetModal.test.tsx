@@ -351,6 +351,8 @@ describe('CharacterSheetModal', () => {
           {
             modifiers: [
               { target: 'save' as const, mode: 'add' as const, value: 2 },
+              { target: 'save' as const, mode: 'advantage' as const, filter: { ability: 'wis' } },
+              { target: 'save' as const, mode: 'disadvantage' as const, filter: { ability: 'str' } },
             ],
           },
         ],
@@ -372,11 +374,15 @@ describe('CharacterSheetModal', () => {
     });
     render(<CharacterSheetModal open onClose={vi.fn()} />);
     expect(screen.getByTestId('save-badge-str').textContent).toBe('+0');
+    expect(screen.queryByTestId('save-bias-wis')).toBeNull();
 
     fireEvent.click(document.querySelectorAll('.sheet-tabs button')[3]!);
     fireEvent.click(screen.getByTestId('inventory-item'));
     fireEvent.click(document.querySelectorAll('.sheet-tabs button')[0]!);
     expect(screen.getByTestId('save-badge-str').textContent).toBe('+0+2');
+    expect(screen.getByTestId('save-bias-wis').textContent).toBe('▲');
+    expect(screen.getByTestId('save-bias-str').textContent).toBe('▼');
+    expect(screen.queryByTestId('save-bias-dex')).toBeNull();
   });
 
   it('предмет-оружие (quarterstaff) и щит надеваются одновременно, вытесняя выбранную в руке атаку', () => {
