@@ -5,7 +5,7 @@ import type { FeatureChoice, FeatureChoiceKind } from '../domain/feature';
 import type { RaceSelection } from '../domain/race';
 import type { CharacterSheet, ClassLevel, SheetSpell } from '../domain/sheet';
 import { normalizeAttacks, normalizeDamageDefenses } from './attacks';
-import { handAttackOf, isTwoHandedAttack, normalizeHands } from '../rules/hands';
+import { HANDS_SHIELD, handAttackOf, isTwoHandedAttack, normalizeHands } from '../rules/hands';
 import { findItemDef } from '../rules/items';
 import type { InventoryItem, ItemDef } from '../domain/items';
 import type { AttackEntry } from '../domain/token';
@@ -156,7 +156,16 @@ function reconcileHands(
   opts: InventoryNormalizeOptions
 ): { inventory: InventoryItem[]; hands: CharacterSheet['hands'] } {
   const defOf = (item: InventoryItem): ItemDef | undefined => findItemDef(item.key, opts.customItems);
-  const hands = handsInput;
+  let hands = handsInput;
+  // Легаси-метка `hands.left === HANDS_SHIELD` не должна конфликтовать со щитом-предметом
+  // в левой руке: иначе сохранение снимает только что надетый щит из инвентаря.
+  if (
+    hands?.left === HANDS_SHIELD &&
+    inventory.some((item) => item.equipped && item.hand === 'left' && defOf(item)?.slot === 'shield')
+  ) {
+    const { left: _legacyShield, ...rest } = hands;
+    hands = rest.right ? rest : undefined;
+  }
   const rightTwoHanded = isTwoHandedAttack(handAttackOf(attacks, hands, 'right'));
   let rightFree = !hands?.right && !rightTwoHanded;
   let leftFree = !hands?.left && !rightTwoHanded;

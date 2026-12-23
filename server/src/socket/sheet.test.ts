@@ -80,6 +80,29 @@ describe('sheet:patch: merge с базой', () => {
     expect(room.sheets.p1!.speed).toBe(40);
   });
 
+  it('сохраняет щит в левой руке, даже если в листе осталась легаси-метка hands.left=shield', () => {
+    const room = makeRoom({ controllers: { p1: 'lib1' } });
+    const base = normalizeSheet({
+      name: 'Иван',
+      hands: { left: 'shield' },
+      inventory: [{ id: 'sh', key: 'XPHB:Shield' }],
+    });
+    expect(base.hands).toEqual({ left: 'shield' });
+    room.sheets.p1 = base;
+    room.resources.p1 = makeResources();
+    const f = makeConnCtx(room, { playerId: 'p1' });
+    registerSheetHandlers(f.ctx);
+
+    const draft: CharacterSheet = {
+      ...base,
+      inventory: [{ id: 'sh', key: 'XPHB:Shield', equipped: true, hand: 'left' }],
+    };
+    f.invoke('sheet:patch', { base, sheet: draft });
+
+    expect(room.sheets.p1!.inventory).toEqual([{ id: 'sh', key: 'XPHB:Shield', equipped: true, hand: 'left' }]);
+    expect(room.sheets.p1!.hands).toBeUndefined();
+  });
+
   it('удаляет опциональное поле, если в черновике его нет', () => {
     const room = makeRoom({ controllers: { p1: 'lib1' } });
     room.sheets.p1 = normalizeSheet({ name: 'Иван', race: { key: 'XPHB:Goliath' } });

@@ -181,6 +181,28 @@ describe('руки инвентаря: щит только слева, held — 
     expect(leftWeapon.inventory?.find((i) => i.id === 'wand')).toMatchObject({ equipped: true, hand: 'right' });
   });
 
+  it('легаси-метка hands.left=shield не сбрасывает щит-предмет из левой руки при сохранении', () => {
+    const longsword = attack('ls', 'Longsword', 'XPHB:Longsword');
+    const saved = normalizeSheet({
+      attacks: [longsword],
+      hands: { right: 'ls', left: 'shield' },
+      inventory: [equipped('shield', 'XPHB:Shield', { hand: 'left' })],
+    });
+    expect(saved.inventory?.find((i) => i.id === 'shield')).toMatchObject({ equipped: true, hand: 'left' });
+    expect(saved.hands).toEqual({ right: 'ls' });
+
+    const onlyShield = normalizeSheet({
+      hands: { left: 'shield' },
+      inventory: [equipped('shield', 'XPHB:Shield', { hand: 'left' })],
+    });
+    expect(onlyShield.inventory?.find((i) => i.id === 'shield')).toMatchObject({ equipped: true, hand: 'left' });
+    expect(onlyShield.hands).toBeUndefined();
+
+    // Без щита-предмета старая метка сохраняется (совместимость старых листов).
+    const legacy = normalizeSheet({ attacks: [longsword], hands: { right: 'ls', left: 'shield' } });
+    expect(legacy.hands).toEqual({ right: 'ls', left: 'shield' });
+  });
+
   it('hand-правила: щит в левой занимает руку и блокирует двуручный хват универсального', () => {
     const longsword = attack('ls', 'Longsword', 'XPHB:Longsword');
     const sheet = normalizeSheet({
