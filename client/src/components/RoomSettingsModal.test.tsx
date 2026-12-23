@@ -1,4 +1,4 @@
-import { fireEvent, render, screen } from '@testing-library/react';
+import { act, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { beforeEach, describe, expect, it } from 'vitest';
 import type { ItemDef } from 'shared/domain';
 import { useGameStore } from '../store/useGameStore';
@@ -37,6 +37,7 @@ beforeEach(() => {
     testMode: false,
     customSpecs: [],
     customItems: [ARTIFACT, POTION],
+    chatError: null,
   });
 });
 
@@ -69,5 +70,52 @@ describe('RoomSettingsModal: кастомные предметы и зелья',
     fireEvent.click(screen.getAllByTestId('item-edit')[1]!);
     expect(screen.getByTestId('item-constructor')).toBeInTheDocument();
     expect((screen.getByTestId('item-kind') as HTMLSelectElement).value).toBe('potion');
+  });
+
+  it('импорт: битый JSON — ошибка в окне, успех — отметка и очистка поля', () => {
+    render(<RoomSettingsModal />);
+    fireEvent.change(screen.getByTestId('item-import-json'), { target: { value: 'C:\\items\\Blade.json' } });
+    fireEvent.click(screen.getByTestId('item-import'));
+    expect(screen.getByTestId('item-import-error')).toHaveTextContent('Не удалось разобрать JSON');
+    expect(emitted).toHaveLength(0);
+
+    fireEvent.change(screen.getByTestId('item-import-json'), {
+      target: { value: JSON.stringify(ARTIFACT) },
+    });
+    fireEvent.click(screen.getByTestId('item-import'));
+    expect(emitted.at(-1)).toEqual({
+      event: 'customItem:import',
+      payload: { json: JSON.stringify(ARTIFACT) },
+    });
+    act(() => {
+      useGameStore.setState({ customItems: [ARTIFACT, POTION, { ...ARTIFACT, key: 'CUSTOM:Новое', name: 'Новое' }] });
+    });
+    expect(screen.getByTestId('item-import-ok')).toHaveTextContent('Импортировано');
+    expect((screen.getByTestId('item-import-json') as HTMLTextAreaElement).value).toBe('');
+  });
+
+  it('импорт из файла: читает JSON и отправляет предмет', async () => {
+    render(<RoomSettingsModal />);
+    const file = new File([JSON.stringify(ARTIFACT)], 'CUSTOM_Blade of Depth.json', {
+      type: 'application/json',
+    });
+    const input = screen.getByTestId('item-import-file') as HTMLInputElement;
+    Object.defineProperty(input, 'files', { value: [file], configurable: true });
+    fireEvent.change(input);
+    await waitFor(() =>
+      expect(emitted.at(-1)).toEqual({
+        event: 'customItem:import',
+        payload: { json: JSON.stringify(ARTIFACT) },
+      })
+    );
+    expect((screen.getByTestId('item-import-json') as HTMLTextAreaElement).value).toBe(JSON.stringify(ARTIFACT));
+  });
+
+  it('ошибка сервера при импорте видна в окне настроек', () => {
+    render(<RoomSettingsModal />);
+    act(() => {
+      useGameStore.getState().onChatError({ code: 'customInvalid' });
+    });
+    expect(screen.getByTestId('room-custom-error')).toHaveTextContent('Кастомная запись не добавлена');
   });
 });
