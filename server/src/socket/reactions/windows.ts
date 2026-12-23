@@ -254,7 +254,9 @@ export function openAttackMissWindows(
   if (reactionSlotFree(ctx.manager, room, targetMapId, target)) {
     targetOptions.push(...features.map((def) => featureOption(def, room, target)));
     targetOptions.push(
-      ...collectMissedByAttackHookReactions(ctx, room, targetMapId, target, plan.attacker).map(hookReactionOption)
+      ...collectMissedByAttackHookReactions(ctx, room, targetMapId, target, plan.attacker, opts.fumble === true).map(
+        hookReactionOption
+      )
     );
   }
   if (targetOptions.length) {
@@ -266,7 +268,11 @@ export function openAttackMissWindows(
         const currentRoom = ctx.getRoom();
         if (!currentRoom || !choice.optionId) return true;
         if (choice.optionId.startsWith('item:reaction:')) {
-          applyMissedByAttackHookReaction(ctx, currentRoom, choice, { target, attacker: plan.attacker });
+          applyMissedByAttackHookReaction(ctx, currentRoom, choice, {
+            target,
+            attacker: plan.attacker,
+            fumble: opts.fumble === true,
+          });
         } else {
           applyCounterAttack(ctx, currentRoom, choice, plan.attacker);
         }

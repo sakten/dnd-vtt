@@ -6,6 +6,33 @@ const ITEM_ART: Record<string, string> = {
   'XDMG:Potion of Greater Healing': '/items/potions/potion-of-greater-healing.svg',
   'XDMG:Potion of Superior Healing': '/items/potions/potion-of-superior-healing.svg',
   'XDMG:Potion of Supreme Healing': '/items/potions/potion-of-supreme-healing.svg',
+  'XDMG:Potion of Acid Resistance': '/items/potions/potion-of-acid-resistance.svg',
+  'XDMG:Potion of Cold Resistance': '/items/potions/potion-of-cold-resistance.svg',
+  'XDMG:Potion of Fire Resistance': '/items/potions/potion-of-fire-resistance.svg',
+  'XDMG:Potion of Force Resistance': '/items/potions/potion-of-force-resistance.svg',
+  'XDMG:Potion of Lightning Resistance': '/items/potions/potion-of-lightning-resistance.svg',
+  'XDMG:Potion of Necrotic Resistance': '/items/potions/potion-of-necrotic-resistance.svg',
+  'XDMG:Potion of Poison Resistance': '/items/potions/potion-of-poison-resistance.svg',
+  'XDMG:Potion of Psychic Resistance': '/items/potions/potion-of-psychic-resistance.svg',
+  'XDMG:Potion of Radiant Resistance': '/items/potions/potion-of-radiant-resistance.svg',
+  'XDMG:Potion of Thunder Resistance': '/items/potions/potion-of-thunder-resistance.svg',
+  'XDMG:Potion of Hill Giant Strength': '/items/potions/potion-of-hill-giant-strength.svg',
+  'XDMG:Potion of Frost Giant Strength': '/items/potions/potion-of-frost-giant-strength.svg',
+  'XDMG:Potion of Stone Giant Strength': '/items/potions/potion-of-stone-giant-strength.svg',
+  'XDMG:Potion of Fire Giant Strength': '/items/potions/potion-of-fire-giant-strength.svg',
+  'XDMG:Potion of Cloud Giant Strength': '/items/potions/potion-of-cloud-giant-strength.svg',
+  'XDMG:Potion of Storm Giant Strength': '/items/potions/potion-of-storm-giant-strength.svg',
+  'XDMG:Potion of Speed': '/items/potions/potion-of-speed.svg',
+  'XDMG:Potion of Flying': '/items/potions/potion-of-flying.svg',
+  'XDMG:Potion of Invisibility': '/items/potions/potion-of-invisibility.svg',
+  'XDMG:Potion of Greater Invisibility': '/items/potions/potion-of-greater-invisibility.svg',
+  'XDMG:Potion of Heroism': '/items/potions/potion-of-heroism.svg',
+  'XDMG:Potion of Invulnerability': '/items/potions/potion-of-invulnerability.svg',
+  'XDMG:Potion of Pugilism': '/items/potions/potion-of-pugilism.svg',
+  'XDMG:Potion of Fire Breath': '/items/potions/potion-of-fire-breath.svg',
+  'XDMG:Elixir of Health': '/items/potions/elixir-of-health.svg',
+  'XDMG:Potion of Poison': '/items/potions/potion-of-poison.svg',
+  'XDMG:Potion of Vitality': '/items/potions/potion-of-vitality.svg',
   'XDMG:Fragmentation Grenade': '/items/grenades/fragmentation-grenade.svg',
   'XDMG:Smoke Grenade': '/items/grenades/smoke-grenade.svg',
   'XDMG:Cloak of Protection': '/items/magic/cloak-of-protection.svg',
@@ -116,8 +143,31 @@ const ITEM_ART: Record<string, string> = {
   'XPHB:Shield': '/items/magic/shield.svg',
 };
 
-export function itemArtUrl(item: Pick<ItemDef, 'key'>): string | undefined {
-  return ITEM_ART[item.key];
+/** Slug базового оружия для библиотеки иконок: `XPHB:War Pick` → `war-pick`. */
+export function weaponArtSlug(weaponKey: string): string {
+  return weaponKey
+    .split(':')
+    .pop()!
+    .toLowerCase()
+    .replace(/[^a-z0-9]+/g, '-')
+    .replace(/^-|-$/g, '');
+}
+
+/** Версия библиотеки иконок (сбрасывает кэш браузера после правок SVG). */
+const WEAPON_ART_VERSION = 2;
+
+/** Иконка оружия из библиотеки типа (3 варианта, разные модели): `/items/weapons/<slug>-<n>.svg`. */
+export function weaponArtUrl(weaponKey: string, icon?: number): string {
+  const variant = icon === 2 || icon === 3 ? icon : 1;
+  return `/items/weapons/${weaponArtSlug(weaponKey)}-${variant}.svg?v=${WEAPON_ART_VERSION}`;
+}
+
+export function itemArtUrl(item: Pick<ItemDef, 'key' | 'weapon'>): string | undefined {
+  const canon = ITEM_ART[item.key];
+  if (canon) return canon;
+  // Кастомное/каноническое оружие: иконка из библиотеки типа (канону без своего арта — вариант 1).
+  if (item.weapon?.weaponKey) return weaponArtUrl(item.weapon.weaponKey, item.weapon.icon);
+  return undefined;
 }
 
 const LIQUID_COLORS: Record<string, string> = {

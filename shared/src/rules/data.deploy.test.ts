@@ -41,8 +41,8 @@ const HASHES = {
   spellcasting: '142392258946ec63',
   subclassSpells: '0538db9846fc0bec',
   features: 'd78e880ad9f8c0c4',
-  weapons: '7910a91430bd729f',
-  items: 'aad5e11a8bfaf790',
+  weapons: '7d26ab6ef8ceff0b',
+  items: '83b5aba8abde3243',
   feats: 'cb87367a9f7e75e5',
   bestiary: 'b1692a1f409a3026',
   invocations: '7efff7e520cc92ad',
@@ -341,6 +341,9 @@ describe('снимок данных', () => {
             triggers?: { on: string; reduce?: { dice: string; types: string[] } }[];
             immuneToSpeedReduction?: boolean;
             ignoresDifficultTerrain?: boolean;
+            critThreshold?: number;
+            critThresholdWeapons?: string[];
+            light?: { bright: number; dim: number; sunlight?: boolean };
           }[];
           abilityBonus?: Record<string, { value: number; max?: number }>;
           reactions?: {
@@ -356,19 +359,37 @@ describe('снимок данных', () => {
         byDesign?: boolean;
         standard?: boolean;
         armor?: { category: string; baseAc: number; dexMax?: number; strength?: number; stealthDisadvantage?: boolean };
-        weapon?: { weaponKey: string; bonus?: number; magic?: boolean };
+        weapon?: {
+          weaponKey: string;
+          bonus?: number;
+          magic?: boolean;
+          thrown?: { normal: number; long: number };
+          returning?: boolean;
+          critThreshold?: number;
+          attackAbility?: string;
+          icon?: number;
+          extraDamage?: string;
+        };
         uses?: { id: string; name?: string; max?: number; reset?: string }[];
         onHit?: {
           id: string;
           name?: string;
           charges?: number[];
           use?: string;
+          condition?: {
+            crit?: string;
+            targetTypes?: string[];
+            excludeTargetTypes?: string[];
+            bloodied?: boolean;
+          };
           damage?: { dice: string; damageType: string; perCharge?: boolean };
           save?: {
             ability: string;
             dc: number;
             onFail: { duration?: { type: string; rounds?: number }; conditions?: string[] };
           };
+          heal?: string;
+          pushFeet?: number;
           bonusAction?: boolean;
         }[];
         activeActions?: {
@@ -461,7 +482,7 @@ describe('снимок данных', () => {
       }[];
     };
     expect(data.items.length).toBe(data.count);
-    expect(data.count).toBe(139);
+    expect(data.count).toBe(140);
     const slots = new Set(['head', 'eyes', 'neck', 'cloak', 'hands', 'feet', 'belt', 'ring', 'held', 'trinket', 'armor', 'shield']);
     const rarities = new Set(['common', 'uncommon', 'rare', 'very rare', 'legendary', 'artifact']);
     const targets = new Set(['attack', 'ac', 'save', 'check', 'damage', 'spellAttack', 'spellDc', 'initiative']);
@@ -593,6 +614,30 @@ describe('снимок данных', () => {
         if (item.weapon.magic !== undefined && typeof item.weapon.magic !== 'boolean') {
           bad.push(`${item.key}: магия оружия`);
         }
+        if (item.weapon.thrown !== undefined) {
+          const thrown = item.weapon.thrown;
+          if (!(thrown.normal > 0) || !(thrown.long >= thrown.normal)) {
+            bad.push(`${item.key}: дистанции броска оружия`);
+          }
+        }
+        if (item.weapon.returning !== undefined && item.weapon.returning !== true) {
+          bad.push(`${item.key}: возврат оружия`);
+        }
+        if (
+          item.weapon.critThreshold !== undefined &&
+          !(Number.isInteger(item.weapon.critThreshold) && item.weapon.critThreshold >= 2 && item.weapon.critThreshold <= 20)
+        ) {
+          bad.push(`${item.key}: порог крита оружия`);
+        }
+        if (item.weapon.attackAbility !== undefined && !ABILITIES.has(item.weapon.attackAbility)) {
+          bad.push(`${item.key}: характеристика атаки оружия ${item.weapon.attackAbility}`);
+        }
+        if (item.weapon.icon !== undefined && !(item.weapon.icon >= 1 && item.weapon.icon <= 3)) {
+          bad.push(`${item.key}: иконка оружия`);
+        }
+        if (item.weapon.extraDamage !== undefined && !item.weapon.extraDamage) {
+          bad.push(`${item.key}: доп. урон оружия`);
+        }
       }
       const onHitIds = new Set<string>();
       for (const rider of item.onHit ?? []) {
@@ -604,7 +649,15 @@ describe('снимок данных', () => {
           bad.push(`${item.key}: заряды райдера ${rider.id}`);
         }
         if (rider.use && !useIds.has(rider.use)) bad.push(`${item.key}: использование райдера ${rider.use}`);
-        if (!rider.damage && !rider.save) bad.push(`${item.key}: райдер ${rider.id} без эффекта`);
+        if (rider.condition?.crit !== undefined && rider.condition.crit !== 'any' && rider.condition.crit !== 'nat20') {
+          bad.push(`${item.key}: крит-условие райдера ${rider.id}`);
+        }
+        if (!rider.damage && !rider.save && !rider.heal && !rider.pushFeet) {
+          bad.push(`${item.key}: райдер ${rider.id} без эффекта`);
+        }
+        if (rider.pushFeet !== undefined && !(rider.pushFeet >= 5 && rider.pushFeet <= 120)) {
+          bad.push(`${item.key}: отталкивание райдера ${rider.id}`);
+        }
         if (rider.damage) {
           if (!rider.damage.dice) bad.push(`${item.key}: кости райдера ${rider.id}`);
           if (!DAMAGE_KEYS.has(rider.damage.damageType)) {
@@ -639,6 +692,18 @@ describe('снимок данных', () => {
         if (effect.ignoresDifficultTerrain !== undefined && effect.ignoresDifficultTerrain !== true) {
           bad.push(`${item.key}: ignoresDifficultTerrain`);
         }
+        if (
+          effect.critThreshold !== undefined &&
+          !(Number.isInteger(effect.critThreshold) && effect.critThreshold >= 2 && effect.critThreshold <= 20)
+        ) {
+          bad.push(`${item.key}: порог крита эффекта`);
+        }
+        for (const key of effect.critThresholdWeapons ?? []) {
+          if (typeof key !== 'string' || !key) bad.push(`${item.key}: оружие порога крита`);
+        }
+        if (effect.light !== undefined) {
+          if (!(effect.light.bright > 0) || !(effect.light.dim >= 0)) bad.push(`${item.key}: свет эффекта`);
+        }
         for (const mod of effect.modifiers ?? []) {
           if (!targets.has(mod.target)) bad.push(`${item.key}: цель ${mod.target}`);
           if (!modes.has(mod.mode)) bad.push(`${item.key}: режим ${mod.mode}`);
@@ -653,6 +718,7 @@ describe('снимок данных', () => {
           'hitWithAttack',
           'missWithAttack',
           'missedByAttack',
+          'enemyFumbled',
           'critDealt',
           'saveFailed',
           'enemyLeavesReach',
@@ -706,8 +772,20 @@ describe('снимок данных', () => {
           'stayAtOneHp',
           'moveAlly',
         ];
-        if (!effects.includes(reaction.effect.kind)) {
-          bad.push(`${item.key}: эффект реакции ${reaction.effect.kind}`);
+        const rawReaction = reaction as {
+          effects?: { kind: string }[];
+          effect?: { kind: string };
+        };
+        const reactionEffectList = rawReaction.effects?.length
+          ? rawReaction.effects
+          : rawReaction.effect
+            ? [rawReaction.effect]
+            : [];
+        if (!reactionEffectList.length) bad.push(`${item.key}: реакция без эффекта`);
+        for (const effect of reactionEffectList) {
+          if (!effects.includes(effect.kind)) {
+            bad.push(`${item.key}: эффект реакции ${effect.kind}`);
+          }
         }
         if (reaction.chargeCost !== undefined && !(Number.isInteger(reaction.chargeCost) && reaction.chargeCost >= 0)) {
           bad.push(`${item.key}: стоимость реакции`);

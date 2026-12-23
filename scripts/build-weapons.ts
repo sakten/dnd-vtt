@@ -56,6 +56,8 @@ interface WeaponDef {
   damageType: string;
   rangeNormal: number;
   rangeLong: number;
+  /** Дистанции броска метательного оружия ближнего боя (футы). */
+  thrown?: { normal: number; long: number };
   properties: string[];
   versatileDamage?: string;
   mastery: string[];
@@ -72,17 +74,31 @@ function codeList(value: unknown): string[] {
   return list.map(stripSource).filter(Boolean);
 }
 
-function parseRange(raw: RawWeapon): { normal: number; long: number } {
+/** Дистанции из строки `normal/long` (5e.tools). */
+function parseRangePair(value: string | undefined): { normal: number; long: number } | undefined {
+  const [normal, long] = (value ?? '').split('/').map((v) => Number(v));
+  if (!Number.isFinite(normal) || normal! <= 0) return undefined;
+  return {
+    normal: Math.round(normal!),
+    long: Number.isFinite(long) && long! > 0 ? Math.round(long!) : 0,
+  };
+}
+
+function parseRange(raw: RawWeapon): {
+  normal: number;
+  long: number;
+  thrown?: { normal: number; long: number };
+} {
   const type = stripSource(raw.type ?? '');
   if (type === 'M') {
-    const reach = codeList(raw.property).includes('R');
-    return { normal: reach ? 10 : 5, long: 0 };
+    const properties = codeList(raw.property);
+    const reach = properties.includes('R');
+    // Метательное ближнего боя: досягаемость остаётся 5/10, дистанции броска — из raw.range.
+    const thrown = properties.includes('T') ? parseRangePair(raw.range) : undefined;
+    return { normal: reach ? 10 : 5, long: 0, ...(thrown ? { thrown } : {}) };
   }
-  const [normal, long] = (raw.range ?? '').split('/').map((v) => Number(v));
-  return {
-    normal: Number.isFinite(normal) ? Math.max(0, Math.round(normal!)) : 0,
-    long: Number.isFinite(long) ? Math.max(0, Math.round(long!)) : 0,
-  };
+  const pair = parseRangePair(raw.range);
+  return { normal: pair?.normal ?? 0, long: pair?.long ?? 0 };
 }
 
 function normalizeWeapon(raw: RawWeapon): WeaponDef | null {
@@ -93,7 +109,7 @@ function normalizeWeapon(raw: RawWeapon): WeaponDef | null {
   const damageType = DAMAGE_TYPES[String(raw.dmgType ?? '').toUpperCase()];
   if (!damageType || !raw.dmg1) return null;
   const properties = codeList(raw.property).filter((p) => KNOWN_PROPERTIES.has(p));
-  const { normal, long } = parseRange(raw);
+  const { normal, long, thrown } = parseRange(raw);
   return {
     key: `${String(raw.source)}:${name}`,
     name,
@@ -104,6 +120,7 @@ function normalizeWeapon(raw: RawWeapon): WeaponDef | null {
     damageType,
     rangeNormal: normal,
     rangeLong: long,
+    ...(thrown ? { thrown } : {}),
     properties,
     ...(properties.includes('V') && raw.dmg2 ? { versatileDamage: String(raw.dmg2) } : {}),
     mastery: codeList(raw.mastery),

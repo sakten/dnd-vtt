@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { type AbilityKey } from 'shared/domain';
+import { type AbilityKey, type EffectInstance } from 'shared/domain';
 import { WEAPONS, hasTrigger } from 'shared/rules';
 import { makeCombatRoom, makeToken } from '../test/fixtures';
 import { makeConnCtx } from '../test/ctx';
@@ -738,5 +738,136 @@ describe('скрытый (hidden): adv/dis и отмена соседом/ист
       prep({ attackerX: 50, targetX: 150, targetHidden: true, attackerSenses: [{ type: 'truesight', range: 60 }] }).disCount
     ).toBe(0);
     expect(prep({ attackerX: 50, targetX: 100, targetHidden: true }).disCount).toBe(0);
+  });
+});
+
+describe('тип цели и критические механики оружия', () => {
+  const sword = {
+    name: 'Меч',
+    hit: 'd20+5',
+    damage: '1d8',
+    rangeType: 'melee' as const,
+    rangeNormal: 5,
+    rangeLong: 0,
+    damageType: 'slashing',
+    weaponKey: 'XPHB:Longsword',
+  };
+  const effect = (fields: Partial<EffectInstance>): EffectInstance => ({
+    id: 'e1',
+    name: 'Тест',
+    duration: { type: 'permanent' },
+    modifiers: [],
+    ...fields,
+  });
+  const setup = (effects: EffectInstance[], creatureType: string) => {
+    const attacker = makeToken('t1', { x: 50, y: 100, attacks: [sword], effects });
+    const target = makeToken('t2', {
+      x: 100,
+      y: 100,
+      ac: '15',
+      hpMax: '100',
+      hpCurrent: 100,
+      faction: 'enemy',
+      statblock: {
+        abilities: { str: 10, dex: 10, con: 10, int: 10, wis: 10, cha: 10 },
+        creatureType,
+      },
+    });
+    const room = makeCombatRoom([attacker, target]);
+    const f = makeConnCtx(room, { dm: true });
+    return { attacker, target, f };
+  };
+  const attack = (
+    f: ReturnType<typeof makeConnCtx>,
+    attacker: ReturnType<typeof makeToken>,
+    target: ReturnType<typeof makeToken>
+  ) =>
+    resolveWeaponAttack(f.ctx, {
+      attacker,
+      attackerMapId: 'm1',
+      target,
+      targetMapId: 'm1',
+      attack: sword,
+      author: 'A',
+    });
+
+  it('targetTypes / excludeTargetTypes: бонус атаки и урона только против нужного типа', () => {
+    const effects = [
+      effect({
+        modifiers: [
+          { id: 'a1', target: 'attack', mode: 'add', value: 2, filter: { weapon: true, targetTypes: ['giant'] } },
+          { id: 'd1', target: 'damage', mode: 'add', value: '1d8force', filter: { weapon: true, targetTypes: ['giant'] } },
+          {
+            id: 'd2',
+            target: 'damage',
+            mode: 'add',
+            value: '1d6fire',
+            filter: { weapon: true, excludeTargetTypes: ['giant'] },
+          },
+        ],
+      }),
+    ];
+    withRandom(0.5, () => {
+      const giant = setup(effects, 'giant');
+      const giantHit = attack(giant.f, giant.attacker, giant.target);
+      expect(giantHit.hitRoll?.total).toBe(18); // 11 + 5 + 2
+      expect(giantHit.damageRoll?.total).toBe(10); // 1d8 (5) + 1d8force (5)
+
+      const human = setup(effects, 'humanoid');
+      const humanHit = attack(human.f, human.attacker, human.target);
+      expect(humanHit.hitRoll?.total).toBe(16); // 11 + 5
+      expect(humanHit.damageRoll?.total).toBe(9); // 1d8 (5) + 1d6fire (4)
+    });
+  });
+
+  it('critThreshold эффекта: крит на 19 только своим оружием', () => {
+    const kas = effect({ critThreshold: 19, critThresholdWeapons: ['XPHB:Longsword'] });
+    withRandom(0.92, () => {
+      // d20 = 19, d8 = 8.
+      const withKas = setup([kas], 'humanoid');
+      const crit = attack(withKas.f, withKas.attacker, withKas.target);
+      expect(crit.crit).toBe(true);
+      expect(crit.damageRoll?.total).toBe(16); // 2d8
+
+      const otherWeapon = effect({ critThreshold: 19, critThresholdWeapons: ['XPHB:Greatsword'] });
+      const normal = setup([otherWeapon], 'humanoid');
+      const hit = attack(normal.f, normal.attacker, normal.target);
+      expect(hit.crit).toBe(false);
+      expect(hit.damageRoll?.total).toBe(8);
+    });
+  });
+
+  it('крит-бонус: filter.nat20 только на натуральной 20, filter.crit — на любом крите', () => {
+    const smiting = effect({
+      modifiers: [
+        { id: 'm1', target: 'damage', mode: 'add', value: '7bludgeoning', filter: { weapon: true, nat20: true } },
+        {
+          id: 'm2',
+          target: 'damage',
+          mode: 'add',
+          value: '14bludgeoning',
+          filter: { weapon: true, nat20: true, targetTypes: ['construct'] },
+        },
+        { id: 'm3', target: 'damage', mode: 'add', value: '3fire', filter: { weapon: true, crit: true } },
+      ],
+    });
+    withRandom(0.999, () => {
+      // d20 = 20, d8 = 8.
+      const human = setup([smiting], 'humanoid');
+      const r = attack(human.f, human.attacker, human.target);
+      expect(r.crit).toBe(true);
+      expect(r.damageRoll?.total).toBe(16 + 7 + 3);
+      const construct = setup([smiting], 'construct');
+      const rc = attack(construct.f, construct.attacker, construct.target);
+      expect(rc.damageRoll?.total).toBe(16 + 7 + 14 + 3);
+    });
+    withRandom(0.92, () => {
+      // d20 = 19: крит от эффекта, но не натуральная 20.
+      const champion = effect({ critThreshold: 19, critThresholdWeapons: ['XPHB:Longsword'] });
+      const human = setup([smiting, champion], 'humanoid');
+      const r = attack(human.f, human.attacker, human.target);
+      expect(r.crit).toBe(true);
+      expect(r.damageRoll?.total).toBe(16 + 3);
+    });
   });
 });

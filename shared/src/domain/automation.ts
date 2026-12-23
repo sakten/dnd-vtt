@@ -197,8 +197,14 @@ export interface AutomationEffect {
   attackAbility?: AbilityKey;
   /** Источник `attackAbility`: `spellcasting` — заклинательная характеристика кастера. */
   attackAbilitySource?: 'spellcasting';
+  /** Ключи оружия, к которым относится `attackAbility` (пусто — любые атаки). */
+  attackAbilityWeapons?: string[];
   /** Shillelagh: дубинка/посох в руке бьёт новой костью, типом и характеристикой. */
   weaponOverride?: WeaponOverride;
+  /** Порог критического попадания для атак носителя (крит на 19–20). */
+  critThreshold?: number;
+  /** Ключи оружия, к которым относится `critThreshold` (пусто — любые атаки). */
+  critThresholdWeapons?: string[];
   /**
    * Shadow Blade: синтетический клинок тени в руке — кость со скейлом круга
    * (2d8…5d8), психический, ловкость/сила; брошенный клинок возвращается
@@ -290,9 +296,12 @@ export function effectFieldsFromDef(def: AutomationEffect): Partial<EffectInstan
     magicWeapon: def.magicWeapon,
     magicWeaponKeys: def.magicWeaponKeys ? [...def.magicWeaponKeys] : undefined,
     attackAbility: def.attackAbility,
+    attackAbilityWeapons: def.attackAbilityWeapons ? [...def.attackAbilityWeapons] : undefined,
     weaponOverride: def.weaponOverride
       ? { ...def.weaponOverride, weapons: [...def.weaponOverride.weapons] }
       : undefined,
+    critThreshold: def.critThreshold,
+    critThresholdWeapons: def.critThresholdWeapons ? [...def.critThresholdWeapons] : undefined,
     shadowBlade: def.shadowBlade ? { ...def.shadowBlade } : undefined,
     immuneToSpeedReduction: def.immuneToSpeedReduction,
     ignoresDifficultTerrain: def.ignoresDifficultTerrain,

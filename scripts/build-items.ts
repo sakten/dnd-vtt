@@ -7,6 +7,7 @@ import type {
   ItemReactionDef,
   ItemUseDef,
   ItemUseSlotDef,
+  ItemWeaponDef,
 } from 'shared/domain';
 
 /**
@@ -52,8 +53,8 @@ interface CuratedItem {
   activeActions?: ActiveAction[];
   /** Именованные использования 1/отдых. */
   uses?: ItemUseSlotDef[];
-  /** Предмет как оружие (посох): база + бонус из raw.bonusWeapon. */
-  weapon?: { weaponKey: string; bonus?: number; magic?: boolean };
+  /** Предмет как оружие (посох): база + бонус из raw.bonusWeapon, бросок/возврат/крит. */
+  weapon?: ItemWeaponDef;
   /** Райдеры попадания оружием предмета. */
   onHit?: ItemOnHitDef[];
   byDesign?: boolean;
@@ -706,6 +707,33 @@ const CURATED: CuratedItem[] = [
     ],
   },
   {
+    name: 'Dwarven Thrower',
+    slot: 'held',
+    description:
+      'You gain a +3 bonus to attack rolls and damage rolls made with this magic weapon. It has the Thrown property ' +
+      'with a normal range of 20 feet and a long range of 60 feet. When you hit with a ranged attack using this ' +
+      'weapon, it deals an extra 1d8 Force damage, or an extra 2d8 Force damage if the target is a Giant. Immediately ' +
+      'after hitting or missing, the weapon flies back to your hand.',
+    // Бросковое 20/60 с возвратом, +3 и магия — из raw (range/Thrown, bonusWeapon, возврат в тексте).
+    weapon: { weaponKey: 'XPHB:Warhammer' },
+    extra: {
+      modifiers: [
+        {
+          target: 'damage',
+          mode: 'add',
+          value: '2d8force',
+          filter: { weapon: true, weaponKey: 'XPHB:Warhammer', attackType: 'ranged', targetTypes: ['giant'] },
+        },
+        {
+          target: 'damage',
+          mode: 'add',
+          value: '1d8force',
+          filter: { weapon: true, weaponKey: 'XPHB:Warhammer', attackType: 'ranged', excludeTargetTypes: ['giant'] },
+        },
+      ],
+    },
+  },
+  {
     name: 'Staff of Striking',
     slot: 'held',
     weapon: { weaponKey: 'XPHB:Quarterstaff', magic: true },
@@ -1210,6 +1238,10 @@ interface RawItem {
   immune?: string[];
   conditionImmune?: string[];
   charges?: number;
+  bonusWeapon?: string;
+  range?: string;
+  property?: unknown;
+  critThreshold?: number;
   ability?: { static?: Record<string, number> };
   entries?: unknown[];
 }
@@ -1245,6 +1277,36 @@ function entriesText(entries: unknown[] | undefined): string {
     .filter(Boolean)
     .join(' ');
 }
+
+/** Все строки записей 5e.tools, включая вложенные `entries`/`items` (для поиска свойств в тексте). */
+function collectEntryStrings(entries: unknown[] | undefined, out: string[] = []): string[] {
+  for (const entry of entries ?? []) {
+    if (typeof entry === 'string') {
+      const text = stripTags(entry);
+      if (text) out.push(text);
+    } else if (Array.isArray(entry)) {
+      collectEntryStrings(entry, out);
+    } else if (entry && typeof entry === 'object') {
+      const obj = entry as { entries?: unknown[]; items?: unknown[] };
+      if (Array.isArray(obj.entries)) collectEntryStrings(obj.entries, out);
+      if (Array.isArray(obj.items)) collectEntryStrings(obj.items, out);
+    }
+  }
+  return out;
+}
+
+/** Дистанции из строки `normal/long` (5e.tools). */
+function parseRangePair(value: string | undefined): { normal: number; long: number } | undefined {
+  const [normal, long] = (value ?? '').split('/').map((v) => Number(v));
+  if (!Number.isFinite(normal) || normal! <= 0) return undefined;
+  return {
+    normal: Math.round(normal!),
+    long: Number.isFinite(long) && long! > 0 ? Math.round(long!) : 0,
+  };
+}
+
+/** Возврат в руку после броска (Dwarven Thrower, Whelm, Quarterstaff of the Acrobat, …). */
+const RETURNING_RE = /\b(?:flies|reappears|returns?)\b[^.]{0,40}\b(?:to|in) your hand/i;
 
 function bonus(value: unknown): number | undefined {
   const match = /^([+-]?\d+)$/.exec(String(value ?? '').trim());
@@ -1311,11 +1373,20 @@ function buildItem(raw: RawItem, curated: CuratedItem) {
   const charges = raw.charges ?? curated.charges;
   const armor = armorFromRaw(raw);
   const weaponBonus = curated.weapon ? (curated.weapon.bonus ?? bonus(raw.bonusWeapon)) : undefined;
+  const thrownRange = curated.weapon ? (curated.weapon.thrown ?? parseRangePair(raw.range)) : undefined;
+  const returning =
+    curated.weapon?.returning ?? (curated.weapon ? RETURNING_RE.test(collectEntryStrings(raw.entries).join(' ')) : false);
+  const critThreshold =
+    curated.weapon?.critThreshold ??
+    (curated.weapon && typeof raw.critThreshold === 'number' ? raw.critThreshold : undefined);
   const weapon = curated.weapon
     ? {
         weaponKey: curated.weapon.weaponKey,
         ...(weaponBonus !== undefined ? { bonus: weaponBonus } : {}),
         ...(curated.weapon.magic !== false ? { magic: true } : {}),
+        ...(thrownRange ? { thrown: thrownRange } : {}),
+        ...(returning ? { returning: true } : {}),
+        ...(critThreshold !== undefined ? { critThreshold } : {}),
       }
     : undefined;
   return {

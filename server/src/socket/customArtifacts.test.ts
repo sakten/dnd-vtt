@@ -8,6 +8,9 @@ import { makeCombatRoom, makeResources, makeRoom, makeToken } from '../test/fixt
 import { combatOf } from '../test/handlers';
 import { registerActionHandlers } from './actions';
 import { registerCustomHandlers } from './custom';
+import { applyItemOnHitRiders, availableItemOnHitOptions } from './itemOnHit';
+import { collectMissedByAttackHookReactions } from './itemHookReactions';
+import { registerReactionHandlers } from './reactions';
 import { registerResourceHandlers } from './resources';
 import { registerSheetHandlers } from './sheet';
 
@@ -307,6 +310,90 @@ describe('кастомные предметы (артефакты): импорт
     expect(hydrateRoom(toPersistedRoom(room)).customItems).toEqual(room.customItems);
   });
 
+  it('действие-спасбросок с эффектом: состояние при провале сейва и нормализация длительности', () => {
+    const effect = {
+      name: 'Яд',
+      duration: { type: 'untilSave', ability: 'con', dc: 0, timing: 'end' },
+      to: 'targets',
+      modifiers: [],
+      conditions: ['poisoned'],
+    };
+    const patched = {
+      ...ACTIVE_ARTIFACT_JSON,
+      activeActions: [
+        {
+          ...ACTIVE_ARTIFACT_JSON.activeActions[0]!,
+          automation: { ...ACTIVE_ARTIFACT_JSON.activeActions[0]!.automation!, effects: [effect] },
+        },
+      ],
+    };
+    const { room: importedRoom, f: imported } = dmSetup();
+    imported.invoke('customItem:import', { json: JSON.stringify(patched) });
+    expect(importedRoom.customItems[0]?.activeActions?.[0]?.automation?.effects?.[0]?.duration).toEqual({
+      type: 'untilSave',
+      ability: 'dex',
+      dc: 0,
+      timing: 'end',
+    });
+    expect(importedRoom.customItems[0]?.activeActions?.[0]?.automation?.effects?.[0]).toMatchObject({
+      to: 'targets',
+      conditions: ['poisoned'],
+    });
+
+    const { dm, f, target } = activeSetup();
+    dm.invoke('customItem:import', {
+      json: JSON.stringify({
+        ...patched,
+        activeActions: [
+          {
+            ...ACTIVE_ARTIFACT_JSON.activeActions[0]!,
+            automation: {
+              ...ACTIVE_ARTIFACT_JSON.activeActions[0]!.automation!,
+              effects: [{ ...effect, duration: { type: 'rounds', rounds: 1 } }],
+            },
+          },
+        ],
+      }),
+    });
+    const rand = vi.spyOn(Math, 'random').mockReturnValue(0.05);
+    f.invoke('action:use', {
+      mapId: 'm1',
+      tokenId: 't1',
+      actionId: 'item:w:flame',
+      targetIds: ['t2'],
+    });
+    rand.mockRestore();
+    expect(lastError(f)).toBeUndefined();
+    expect(target.conditions.some((condition) => condition.key === 'poisoned')).toBe(true);
+    expect(target.effects.some((entry) => entry.conditions?.includes('poisoned'))).toBe(true);
+
+    const success = activeSetup();
+    success.dm.invoke('customItem:import', {
+      json: JSON.stringify({
+        ...patched,
+        activeActions: [
+          {
+            ...ACTIVE_ARTIFACT_JSON.activeActions[0]!,
+            automation: {
+              ...ACTIVE_ARTIFACT_JSON.activeActions[0]!.automation!,
+              effects: [{ ...effect, duration: { type: 'rounds', rounds: 1 } }],
+            },
+          },
+        ],
+      }),
+    });
+    const rand2 = vi.spyOn(Math, 'random').mockReturnValue(0.99);
+    success.f.invoke('action:use', {
+      mapId: 'm1',
+      tokenId: 't1',
+      actionId: 'item:w:flame',
+      targetIds: ['t2'],
+    });
+    rand2.mockRestore();
+    expect(lastError(success.f)).toBeUndefined();
+    expect(success.target.conditions.some((condition) => condition.key === 'poisoned')).toBe(false);
+  });
+
   it('DM импортирует предмет с реакциями: хуки, эффекты, стоимость и использования сохраняются', () => {
     const { room, f } = dmSetup();
     f.invoke('customItem:import', { json: JSON.stringify(REACTION_ARTIFACT_JSON) });
@@ -320,6 +407,65 @@ describe('кастомные предметы (артефакты): импорт
     });
     expect(item.mechanics.reactions).toEqual(REACTION_ARTIFACT_JSON.mechanics.reactions);
     expect(hydrateRoom(toPersistedRoom(room)).customItems).toEqual(room.customItems);
+  });
+
+  it('DM импортирует реакцию с несколькими эффектами (effects)', () => {
+    const { room, f } = dmSetup();
+    const data = {
+      key: 'CUSTOM:Комбо-шляпа',
+      name: 'Комбо-шляпа',
+      source: 'CUSTOM',
+      rarity: 'uncommon',
+      slot: 'head',
+      description: '',
+      mechanics: {
+        reactions: [
+          {
+            id: 'combo',
+            name: 'Комбо',
+            hook: { kind: 'hitByAttack' },
+            effects: [
+              {
+                kind: 'applyEffect',
+                modifiers: [{ target: 'ac', mode: 'add', value: 5 }],
+                duration: { type: 'attack' },
+              },
+              {
+                kind: 'attackResponse',
+                damage: { dice: '1d6', damageType: 'fire' },
+                conditions: ['blinded'],
+                duration: { type: 'rounds', rounds: 1 },
+              },
+            ],
+          },
+        ],
+      },
+    };
+    f.invoke('customItem:import', { json: JSON.stringify(data) });
+    expect(lastError(f)).toBeUndefined();
+    const reaction = room.customItems[0]?.mechanics.reactions?.[0];
+    expect(reaction?.effects).toEqual(data.mechanics.reactions[0]!.effects);
+    expect(reaction?.effect).toBeUndefined();
+    expect(hydrateRoom(toPersistedRoom(room)).customItems).toEqual(room.customItems);
+
+    const bad = (patch: (d: typeof data) => void) => {
+      const clone = structuredClone(data);
+      patch(clone);
+      f.invoke('customItem:import', { json: JSON.stringify(clone) });
+      expect(lastError(f)).toBe('customInvalid');
+    };
+    bad((d) => ((d.mechanics.reactions[0] as unknown as { effect?: unknown }).effect = { kind: 'takeHit' }));
+    bad((d) => {
+      d.mechanics.reactions[0]!.effects.length = 0;
+    });
+    bad((d) => {
+      (d.mechanics.reactions[0]!.effects as unknown[]).push(
+        ...Array.from({ length: 4 }, () => ({ kind: 'takeHit' }))
+      );
+    });
+    bad((d) => {
+      (d.mechanics.reactions[0]!.effects[0] as unknown as { kind: string }).kind = 'moveTarget';
+    });
   });
 
   it('битые реакции предмета отклоняются', () => {
@@ -1051,6 +1197,30 @@ describe('кастомные предметы (артефакты): импорт
       ],
     });
     bad({ chargesReset: 'short', charges: undefined });
+    const validEffect = {
+      name: 'Пламя',
+      duration: { type: 'rounds', rounds: 1 },
+      to: 'targets',
+      modifiers: [],
+      conditions: ['poisoned'],
+    };
+    const actionWithEffect = (effect: unknown) => ({
+      ...ACTIVE_ARTIFACT_JSON.activeActions[0],
+      automation: {
+        ...ACTIVE_ARTIFACT_JSON.activeActions[0]!.automation,
+        effects: [effect],
+      },
+    });
+    bad({ activeActions: [actionWithEffect({ ...validEffect, conditions: [] })] });
+    bad({ activeActions: [actionWithEffect({ ...validEffect, duration: { type: 'attack' } })] });
+    bad({ activeActions: [actionWithEffect({ ...validEffect, to: 'self' })] });
+    bad({ activeActions: [actionWithEffect({ ...validEffect, conditions: ['dead'] })] });
+    bad({
+      activeActions: [
+        actionWithEffect({ ...validEffect, modifiers: [{ target: 'ac', mode: 'add', value: 1 }] }),
+      ],
+    });
+    bad({ activeActions: [actionWithEffect({ ...validEffect, trigger: {} })] });
     expect(room.customItems).toHaveLength(0);
   });
 
@@ -1171,5 +1341,269 @@ describe('кастомные предметы (артефакты): импорт
 
     f.invoke('sheet:update', sheetWith(false));
     expect(token.effects.some((effect) => effect.sourceKey?.startsWith('item:'))).toBe(false);
+  });
+});
+
+const WEAPON_ARTIFACT_JSON = {
+  key: 'CUSTOM:Меч +2',
+  name: 'Меч +2',
+  source: 'CUSTOM',
+  rarity: 'rare',
+  slot: 'held',
+  description: '',
+  weapon: { weaponKey: 'XPHB:Longsword', bonus: 2, magic: true },
+  mechanics: {},
+};
+
+describe('кастомное оружие', () => {
+  it('импортирует оружие с бонусом/магией и отклоняет битые параметры', () => {
+    const { room, f } = dmSetup();
+    f.invoke('customItem:import', { json: JSON.stringify(WEAPON_ARTIFACT_JSON) });
+    expect(room.customItems).toHaveLength(1);
+    expect(room.customItems[0]?.weapon).toEqual({ weaponKey: 'XPHB:Longsword', bonus: 2, magic: true });
+
+    const bad = (patch: Record<string, unknown>) => {
+      f.invoke('customItem:import', { json: JSON.stringify({ ...WEAPON_ARTIFACT_JSON, ...patch }) });
+      expect(lastError(f)).toBe('customInvalid');
+    };
+    bad({ slot: 'ring' });
+    bad({ weapon: { weaponKey: 'XPHB:Unarmed Strike' } });
+    bad({ weapon: { weaponKey: 'XPHB:Nope' } });
+    bad({ weapon: { weaponKey: 'XPHB:Longsword', bonus: 6 } });
+    bad({ weapon: { weaponKey: 'XPHB:Longsword', returning: true } });
+    bad({ weapon: { weaponKey: 'XPHB:Longsword', thrown: { normal: 60, long: 20 } } });
+    bad({
+      weapon: { weaponKey: 'XPHB:Longsword' },
+      mechanics: {
+        effects: [
+          {
+            modifiers: [
+              {
+                target: 'damage',
+                mode: 'add',
+                value: '1d6fire',
+                filter: { weapon: true, weaponKey: 'XPHB:Longsword', nat20: true },
+              },
+            ],
+          },
+        ],
+      },
+    });
+    expect(room.customItems).toHaveLength(1);
+  });
+
+  it('кастомный меч +2: синтетическая атака, бонус к атаке/урону и магические атаки', () => {
+    const caster = makeToken('t1', { libraryItemId: 'lib1', x: 100, y: 100, hpMax: '40', hpCurrent: 40 });
+    const target = makeToken('t2', {
+      x: 150,
+      y: 100,
+      ac: '9',
+      hpMax: '100',
+      hpCurrent: 100,
+      faction: 'enemy',
+    });
+    const room = makeCombatRoom([caster, target], { p1: 'lib1' });
+    const map = room.scene.maps[0]!;
+    map.width = 1200;
+    map.height = 1000;
+    const dm = makeConnCtx(room, { dm: true });
+    registerCustomHandlers(dm.ctx);
+    dm.invoke('customItem:import', { json: JSON.stringify(WEAPON_ARTIFACT_JSON) });
+    const key = room.customItems[0]!.key;
+    room.sheets.p1 = normalizeSheet(
+      {
+        name: 'Иван',
+        abilities: { str: 16, dex: 10, con: 12, int: 10, wis: 10, cha: 10 },
+        classes: [{ className: 'fighter', level: 5 }],
+        inventory: [{ id: 'w', key, equipped: true, hand: 'right' }],
+      } as Partial<CharacterSheet>,
+      { customItems: room.customItems }
+    );
+    room.resources.p1 = makeResources();
+    const f = makeConnCtx(room, { playerId: 'p1' });
+    registerSheetHandlers(f.ctx);
+    registerActionHandlers(f.ctx);
+    registerReactionHandlers(f.ctx);
+    f.invoke('sheet:update', room.sheets.p1!);
+
+    expect(caster.effects.find((effect) => effect.sourceKey === 'item:w#0')?.magicWeaponKeys).toEqual([
+      'XPHB:Longsword',
+    ]);
+
+    // normalizeSheet добавляет пустую атаку (0), синтетическая атака кастомного меча — 1.
+    // d20=2 (+PB 2 + Сила 3 + бонус меча 2 = 9 ≥ AC 9), d10=1; урон 1 + 3 + 2 = 6.
+    const rand = vi.spyOn(Math, 'random').mockReturnValue(0.05);
+    f.invoke('action:use', {
+      mapId: 'm1',
+      tokenId: 't1',
+      actionId: 'attack',
+      attackIndex: 1,
+      targetIds: ['t2'],
+    });
+    rand.mockRestore();
+    expect(lastError(f)).toBeUndefined();
+    expect(room.chat.some((message) => 'roll' in message && message.roll?.expression === 'd20+5+2')).toBe(true);
+    expect(target.hpCurrent).toBe(94);
+    // Чекбокс «Магические атаки»: физический урон уходит как magicalSlashing.
+    const damageMessage = room.chat.find(
+      (message) => 'rollKind' in message && message.rollKind === 'damage'
+    ) as { labelParams?: { damageType?: string } } | undefined;
+    expect(damageMessage?.labelParams?.damageType).toBe('magicalSlashing');
+  });
+
+  it('кастомное оружие: замена характеристики и свет; битые значения отклоняются', () => {
+    const { room, f } = dmSetup();
+    f.invoke('customItem:import', {
+      json: JSON.stringify({
+        ...WEAPON_ARTIFACT_JSON,
+        key: 'CUSTOM:Меч мудреца',
+        name: 'Меч мудреца',
+        weapon: {
+          weaponKey: 'XPHB:Longsword',
+          attackAbility: 'int',
+          icon: 2,
+          extraDamage: '1d8thunder',
+        },
+        mechanics: { effects: [{ light: { bright: 20, dim: 20, sunlight: true } }] },
+      }),
+    });
+    expect(room.customItems).toHaveLength(1);
+    expect(room.customItems[0]?.weapon?.attackAbility).toBe('int');
+    expect(room.customItems[0]?.weapon?.icon).toBe(2);
+    expect(room.customItems[0]?.weapon?.extraDamage).toBe('1d8thunder');
+    expect(room.customItems[0]?.mechanics.effects?.[0]?.light).toEqual({ bright: 20, dim: 20, sunlight: true });
+
+    const bad = (patch: Record<string, unknown>) => {
+      f.invoke('customItem:import', { json: JSON.stringify({ ...WEAPON_ARTIFACT_JSON, ...patch }) });
+      expect(lastError(f)).toBe('customInvalid');
+    };
+    bad({ weapon: { weaponKey: 'XPHB:Longsword', attackAbility: 'nope' } });
+    bad({ weapon: { weaponKey: 'XPHB:Longsword', icon: 4 } });
+    bad({ weapon: { weaponKey: 'XPHB:Longsword', extraDamage: 'bad' } });
+
+    bad({ mechanics: { effects: [{ light: { bright: 0, dim: 20 } }] } });
+    bad({ mechanics: { effects: [{ light: { bright: 20, dim: 20, sunlight: 'yes' } }] } });
+    expect(room.customItems).toHaveLength(1);
+
+    // «Магические атаки» — по чекбоксу: без magic тип урона обычный.
+    f.invoke('customItem:import', {
+      json: JSON.stringify({
+        ...WEAPON_ARTIFACT_JSON,
+        key: 'CUSTOM:Меч силы',
+        name: 'Меч силы',
+        weapon: { weaponKey: 'XPHB:Longsword', bonus: 2, magic: false },
+      }),
+    });
+    expect(room.customItems.at(-1)?.weapon?.magic).toBeUndefined();
+    expect(room.customItems).toHaveLength(2);
+  });
+
+  it('on-hit райдер с условием крита: доступен только на крите, лечит и отталкивает', () => {
+    const attacker = makeToken('a1', {
+      x: 100,
+      y: 100,
+      hpMax: '40',
+      hpCurrent: 30,
+      faction: 'ally',
+      inventory: [{ id: 'w', key: 'CUSTOM:Клинок крита', equipped: true, hand: 'right' }],
+      itemResources: { 'item:w': 3 },
+    });
+    const target = makeToken('t1', { x: 150, y: 100, hpMax: '100', hpCurrent: 40, faction: 'enemy' });
+    const room = makeCombatRoom([attacker, target]);
+    const map = room.scene.maps[0]!;
+    map.width = 1200;
+    map.height = 1000;
+    const dm = makeConnCtx(room, { dm: true });
+    registerCustomHandlers(dm.ctx);
+    dm.invoke('customItem:import', {
+      json: JSON.stringify({
+        key: 'CUSTOM:Клинок крита',
+        name: 'Клинок крита',
+        source: 'CUSTOM',
+        rarity: 'rare',
+        slot: 'held',
+        description: '',
+        charges: 3,
+        weapon: { weaponKey: 'XPHB:Longsword' },
+        onHit: [
+          {
+            id: 'crit',
+            name: 'Кровавый крит',
+            charges: [1],
+            condition: { crit: 'nat20' },
+            heal: '2d6',
+            pushFeet: 10,
+            damage: { dice: '1d8', damageType: 'thunder' },
+          },
+        ],
+        mechanics: {},
+      }),
+    });
+    const attack = {
+      name: 'Меч',
+      hit: 'd20+5',
+      damage: '1d8',
+      rangeType: 'melee' as const,
+      rangeNormal: 5,
+      rangeLong: 0,
+      damageType: 'slashing',
+      weaponKey: 'XPHB:Longsword',
+    };
+    expect(availableItemOnHitOptions(dm.ctx, room, attacker, attack, { target, crit: false, nat20: false })).toEqual(
+      []
+    );
+    const options = availableItemOnHitOptions(dm.ctx, room, attacker, attack, {
+      target,
+      crit: true,
+      nat20: true,
+    });
+    expect(options).toHaveLength(1);
+    expect(options[0]?.id).toBe('irider:w:crit@1');
+
+    const rand = vi.spyOn(Math, 'random').mockReturnValue(0.5);
+    const applied = applyItemOnHitRiders(dm.ctx, room, 'm1', attacker, target, [options[0]!.id], {
+      target,
+      crit: true,
+      nat20: true,
+    });
+    rand.mockRestore();
+    expect(applied.parts).toEqual(['1d8thunder']);
+    expect(attacker.hpCurrent).toBe(38);
+    expect(target.x).toBeGreaterThan(150);
+    expect(attacker.itemResources?.['item:w']).toBe(2);
+  });
+
+  it('реакция enemyFumbled: предлагается только при натуральной 1 у атакующего', () => {
+    const attacker = makeToken('a1', { x: 100, y: 100, faction: 'enemy' });
+    const target = makeToken('t1', {
+      x: 150,
+      y: 100,
+      faction: 'ally',
+      inventory: [{ id: 'r', key: 'CUSTOM:Ответчик', equipped: true, hand: 'right' }],
+    });
+    const room = makeCombatRoom([attacker, target]);
+    const map = room.scene.maps[0]!;
+    map.width = 1200;
+    map.height = 1000;
+    const dm = makeConnCtx(room, { dm: true });
+    registerCustomHandlers(dm.ctx);
+    dm.invoke('customItem:import', {
+      json: JSON.stringify({
+        key: 'CUSTOM:Ответчик',
+        name: 'Ответчик',
+        source: 'CUSTOM',
+        rarity: 'rare',
+        slot: 'held',
+        description: '',
+        weapon: { weaponKey: 'XPHB:Longsword' },
+        mechanics: {
+          reactions: [
+            { id: 'fumble', name: 'На 1', hook: { kind: 'enemyFumbled' }, effect: { kind: 'counterAttack' } },
+          ],
+        },
+      }),
+    });
+    expect(collectMissedByAttackHookReactions(dm.ctx, room, 'm1', target, attacker, false)).toHaveLength(0);
+    expect(collectMissedByAttackHookReactions(dm.ctx, room, 'm1', target, attacker, true)).toHaveLength(1);
   });
 });

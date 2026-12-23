@@ -369,7 +369,7 @@ describe('действия расходников (зелий)', () => {
     expect(heal.getAttribute('data-tip')).toContain('Зелье лечения (2)');
     expect(heal.getAttribute('data-tip')).toContain('восстанавливаете 2к4 + 2 хитов');
     const resist = screen.getByRole('button', { name: 'Зелье сопротивления огню (1)' });
-    expect(resist.querySelector('svg.ap-icon')).toBeTruthy();
+    expect(resist.querySelector('img')?.getAttribute('src')).toContain('potion-of-fire-resistance.svg');
     expect(resist.querySelector('.ap-consumable-badge')).toBeTruthy();
 
     fireEvent.click(heal);

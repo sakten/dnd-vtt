@@ -201,6 +201,7 @@ function normalizeModifierFilter(raw: unknown): ModifierFilter | undefined {
   if (typeof f.otherThanSource === 'boolean') out.otherThanSource = f.otherThanSource;
   if (typeof f.sourceOnly === 'boolean') out.sourceOnly = f.sourceOnly;
   if (typeof f.weapon === 'boolean') out.weapon = f.weapon;
+  if (typeof f.weaponKey === 'string' && f.weaponKey.trim()) out.weaponKey = f.weaponKey.trim().slice(0, 80);
   if (typeof f.unarmed === 'boolean') out.unarmed = f.unarmed;
   const rawConditions = Array.isArray(f.conditions) ? f.conditions : [];
   const conditions = rawConditions.filter(
@@ -210,12 +211,21 @@ function normalizeModifierFilter(raw: unknown): ModifierFilter | undefined {
   if (typeof f.magical === 'boolean') out.magical = f.magical;
   if (typeof f.concentration === 'boolean') out.concentration = f.concentration;
   if (typeof f.kenseiWeapon === 'boolean') out.kenseiWeapon = f.kenseiWeapon;
-  if (Array.isArray(f.creatureTypes)) {
-    const types = f.creatureTypes.filter(
-      (t): t is string => typeof t === 'string' && CREATURE_TYPES.some((c) => c.key === t)
-    );
-    if (types.length) out.creatureTypes = [...new Set(types)];
-  }
+  if (f.crit === true) out.crit = true;
+  else if (f.crit === false) out.crit = false;
+  if (f.nat20 === true) out.nat20 = true;
+  else if (f.nat20 === false) out.nat20 = false;
+  const creatureTypeList = (value: unknown): string[] | undefined => {
+    if (!Array.isArray(value)) return undefined;
+    const types = value.filter((t): t is string => typeof t === 'string' && CREATURE_TYPES.some((c) => c.key === t));
+    return types.length ? [...new Set(types)] : undefined;
+  };
+  const creatureTypes = creatureTypeList(f.creatureTypes);
+  if (creatureTypes) out.creatureTypes = creatureTypes;
+  const targetTypes = creatureTypeList(f.targetTypes);
+  if (targetTypes) out.targetTypes = targetTypes;
+  const excludeTargetTypes = creatureTypeList(f.excludeTargetTypes);
+  if (excludeTargetTypes) out.excludeTargetTypes = excludeTargetTypes;
   return Object.keys(out).length ? out : undefined;
 }
 
@@ -389,6 +399,29 @@ export function normalizeEffects(raw: unknown): EffectInstance[] {
       if (keys.length) effect.magicWeaponKeys = keys;
     }
     if (isAbilityKey(e.attackAbility)) effect.attackAbility = e.attackAbility;
+    if (Array.isArray(e.attackAbilityWeapons)) {
+      const keys = [
+        ...new Set(
+          e.attackAbilityWeapons
+            .filter((key): key is string => typeof key === 'string' && !!key.trim())
+            .map((key) => key.trim())
+        ),
+      ].slice(0, 8);
+      if (keys.length) effect.attackAbilityWeapons = keys;
+    }
+    if (typeof e.critThreshold === 'number' && Number.isFinite(e.critThreshold)) {
+      effect.critThreshold = clampInt(e.critThreshold, 2, 20, 20);
+    }
+    if (Array.isArray(e.critThresholdWeapons)) {
+      const keys = [
+        ...new Set(
+          e.critThresholdWeapons
+            .filter((key): key is string => typeof key === 'string' && !!key.trim())
+            .map((key) => key.trim())
+        ),
+      ].slice(0, 8);
+      if (keys.length) effect.critThresholdWeapons = keys;
+    }
     if (e.weaponOverride && typeof e.weaponOverride === 'object') {
       const o = e.weaponOverride as { weapons?: unknown; dice?: unknown; damageType?: unknown; abilityMod?: unknown };
       const weapons = Array.isArray(o.weapons)

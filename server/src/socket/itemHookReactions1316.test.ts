@@ -10,6 +10,7 @@ import { registerSpellHandlers } from './spells';
 import { registerCombatHandlers } from './combat';
 import { applyDamage } from './damage';
 import { resolveWeaponAttackWithReactions } from './reactions/attack';
+import { registerTokenHandlers } from './token';
 
 const ABILITIES = { str: 10, dex: 10, con: 10, int: 10, wis: 10, cha: 10 };
 const longsword: AttackEntry = {
@@ -524,7 +525,79 @@ function setupAllyDown(item: ItemDef, opts: { allyX?: number; allyHp?: number; b
   return { room, bearer, ally, dm, p1, hit };
 }
 
+function setupAllyDownMonster(item: ItemDef, opts: { allyHp?: number } = {}) {
+  const bearer = makeToken('t1', {
+    name: 'Гоблин-жрец',
+    x: 150,
+    y: 100,
+    hpMax: '30',
+    hpCurrent: 30,
+    faction: 'enemy',
+  });
+  const ally = makeToken('t2', {
+    name: 'Гоблин',
+    x: 100,
+    y: 100,
+    hpMax: '20',
+    hpCurrent: opts.allyHp ?? 5,
+    faction: 'enemy',
+  });
+  const room = makeRoom([bearer, ally], {});
+  const map = room.scene.maps[0]!;
+  map.width = 1000;
+  map.height = 1000;
+  room.customItems = [item];
+  const dm = makeCtx(room, { dm: true });
+  registerTokenHandlers(dm.ctx);
+  registerReactionHandlers(dm.ctx);
+  dm.invoke('token:inventory', {
+    mapId: 'm1',
+    id: 't1',
+    inventory: [{ id: 'ring', key: item.key, equipped: true }],
+  });
+  const hit = (amount = 10) => applyDamage(dm.ctx, { target: ally, mapId: 'm1', amount, damageType: 'slashing' });
+  return { room, bearer, ally, dm, hit };
+}
+
 describe('хук 16: союзник падает до 0 HP в радиусе', () => {
+  it('монстр-носитель предмета спасает другого монстра', () => {
+    const item = customItem([
+      {
+        id: 'last',
+        name: 'Последний шанс',
+        hook: { kind: 'allyDowned', radiusFeet: 30 },
+        effect: { kind: 'stayAtOneHp' },
+      },
+    ]);
+    const { ally, dm, hit } = setupAllyDownMonster(item);
+    hit(10);
+    const offer = reactionOffer('item:reaction:ring:last')!;
+    expect(offer).toBeDefined();
+    expect(ally.hpCurrent).toBe(5);
+    dm.invoke('reaction:respond', { id: offer.id, optionId: 'item:reaction:ring:last' });
+
+    expect(ally.hpCurrent).toBe(1);
+    expect(ally.conditions.some((c) => c.key === 'unconscious' || c.key === 'dead')).toBe(false);
+  });
+
+  it('срабатывает при уроне ровно в текущие HP союзника', () => {
+    const item = customItem([
+      {
+        id: 'last',
+        name: 'Последний шанс',
+        hook: { kind: 'allyDowned', radiusFeet: 30 },
+        effect: { kind: 'stayAtOneHp' },
+      },
+    ]);
+    const { ally, dm, hit } = setupAllyDownMonster(item);
+    hit(5);
+    const offer = reactionOffer('item:reaction:ring:last')!;
+    expect(offer).toBeDefined();
+    dm.invoke('reaction:respond', { id: offer.id, optionId: 'item:reaction:ring:last' });
+
+    expect(ally.hpCurrent).toBe(1);
+  });
+
   it('остаться на 1 HP в сознании', () => {
     const item = customItem([
       {

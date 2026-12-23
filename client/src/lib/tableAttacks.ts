@@ -6,6 +6,7 @@ import {
 } from 'shared/domain';
 import { BASE_ACTIONS, loadoutOf, weaponContextOf } from 'shared/rules';
 import type { TargetingState } from '../domain/interaction';
+import { useGameStore } from '../store/useGameStore';
 
 /** Атаки актора для подписей прицеливания: лист контролёра или сам токен (производный лоадаут). */
 export function attacksOf(
@@ -19,6 +20,7 @@ export function attacksOf(
     attacks: fromSheet ? fromSheet.attacks : attacker.attacks,
     hands: fromSheet?.hands,
     inventory: fromSheet?.inventory,
+    customItems: useGameStore.getState().customItems,
     effects: attacker.effects,
     ...weaponContextOf(fromSheet),
   }).attacks;

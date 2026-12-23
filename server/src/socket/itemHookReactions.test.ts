@@ -356,6 +356,44 @@ describe('реакции предметов: хуки попадания (hitByA
     expect(room.resources.p1!.hp.current).toBe(50);
   });
 
+  it('hitByAttack: комбинация эффектов — КЗ на себя и ответ атакующему', () => {
+    const item = customItem([
+      {
+        id: 'combo',
+        name: 'Комбо',
+        hook: { kind: 'hitByAttack' },
+        effects: [
+          {
+            kind: 'applyEffect',
+            modifiers: [{ target: 'ac', mode: 'add', value: 5 }],
+            duration: { type: 'attack' },
+          },
+          {
+            kind: 'attackResponse',
+            damage: { dice: '1d6', damageType: 'fire' },
+            conditions: ['blinded'],
+            duration: { type: 'rounds', rounds: 1 },
+          },
+        ],
+      },
+    ]);
+    const { attacker, victim, room, attack, p1 } = setupSolo(item);
+    // Атака: 7+5=12 (попадание по КЗ 10); +5 КЗ превращает в промах; ответ 1d6=1 огнём и ослепление.
+    const rand = seqRandom([0.3, 0]);
+    attack();
+    const offer = reactionOffer('item:reaction:ring:combo')!;
+    expect(offer).toBeDefined();
+    p1.invoke('reaction:respond', { id: offer.id, optionId: 'item:reaction:ring:combo' });
+    rand.mockRestore();
+
+    expect(room.resources.p1!.hp.current).toBe(50);
+    expect(victim.hpCurrent).toBe(50);
+    expect(attacker.hpCurrent).toBe(49);
+    const response = attacker.effects.find((e) => e.sourceKey === 'item-reaction:ring:combo:target');
+    expect(response?.conditions).toContain('blinded');
+    expect(victim.effects.some((e) => e.sourceKey === 'item-reaction:ring:combo')).toBe(false);
+  });
+
   it('hitByAttack: ответ атакующему — урон, состояние/модификатор и спасбросок', () => {
     const item = customItem([
       {

@@ -52,6 +52,7 @@ export default function LoadoutPanel({ token, sheet, resources, readOnly, onOpen
     attacks: sheet.attacks,
     hands: sheet.hands,
     inventory: sheet.inventory,
+    customItems,
     effects: token.effects,
     ...weaponContextOf(sheet),
   });

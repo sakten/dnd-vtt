@@ -205,7 +205,7 @@ export function applyDamage(ctx: ConnCtx, input: ApplyDamageInput): DamageApplic
   ) {
     const attacker = input.attacker ?? null;
     const hpNow = actorStats(room, target).hp;
-    const wouldDropToZero = hpNow.current > 0 && event.amount > hpNow.temp + hpNow.current;
+    const wouldDropToZero = hpNow.current > 0 && event.amount >= hpNow.temp + hpNow.current;
     const sources = collectDamageHookReactions(ctx, room, mapId, target, attacker, event.groupTypes, wouldDropToZero);
     if (sources.length) {
       const state: DamageReactionState = { amount: event.amount };

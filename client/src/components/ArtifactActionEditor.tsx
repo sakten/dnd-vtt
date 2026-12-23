@@ -1,13 +1,14 @@
 import { useMemo } from 'react';
-import type { Spell } from 'shared/domain';
+import type { ConditionKey, Spell } from 'shared/domain';
 import { t, type MessageKey } from '../i18n';
-import { abilityName, damageLabel } from '../i18n/domain';
+import { abilityName, conditionLabel, damageLabel } from '../i18n/domain';
 import { spellDisplayName } from '../i18n/names';
 import {
   ARTIFACT_ACTION_COSTS,
   ARTIFACT_ACTION_KINDS,
   ARTIFACT_ACTION_USAGES,
   ARTIFACT_AREA_SHAPES,
+  ARTIFACT_CONDITIONS,
   ARTIFACT_DAMAGE_TYPES,
   ARTIFACT_TARGET_MODES,
   type ArtifactActionDraft,
@@ -15,6 +16,7 @@ import {
   type ArtifactAreaShape,
   type ArtifactTargetMode,
 } from '../lib/artifactConstructor';
+import { EFFECT_DURATION_OPTIONS } from '../lib/effectDurations';
 import { POTION_ABILITIES } from '../lib/potionConstructor';
 import { CheckboxRow, Field } from './Field';
 
@@ -337,6 +339,67 @@ export default function ArtifactActionEditor({ action, index, chargesMax, spells
               {t('ui.potion.halfOnSave')}
             </CheckboxRow>
           </div>
+
+          <div className="field-row">
+            <Field label={t('ui.artifact.saveConditions')}>
+              <div className="reaction-conditions">
+                {action.saveConditions.map((condition) => (
+                  <span key={condition} className="reaction-condition-chip">
+                    {conditionLabel(condition)}
+                    <button
+                      type="button"
+                      data-testid="artifact-action-condition-remove"
+                      aria-label={`${t('ui.common.delete')} ${conditionLabel(condition)}`}
+                      onClick={() =>
+                        onChange({ saveConditions: action.saveConditions.filter((entry) => entry !== condition) })
+                      }
+                    >
+                      ×
+                    </button>
+                  </span>
+                ))}
+                <select
+                  data-testid="artifact-action-condition-add"
+                  aria-label={t('ui.artifact.saveConditionAdd')}
+                  value=""
+                  onChange={(e) => {
+                    const condition = e.target.value as ConditionKey;
+                    if (condition && !action.saveConditions.includes(condition)) {
+                      onChange({ saveConditions: [...action.saveConditions, condition] });
+                    }
+                    e.target.value = '';
+                  }}
+                >
+                  <option value="">{t('ui.artifact.saveConditionAdd')}</option>
+                  {ARTIFACT_CONDITIONS.filter((condition) => !action.saveConditions.includes(condition)).map(
+                    (condition) => (
+                      <option key={condition} value={condition}>
+                        {conditionLabel(condition)}
+                      </option>
+                    )
+                  )}
+                </select>
+              </div>
+            </Field>
+          </div>
+          {action.saveConditions.length > 0 && (
+            <div className="field-row">
+              <Field label={t('ui.artifact.saveConditionDuration')}>
+                <select
+                  data-testid="artifact-action-condition-duration"
+                  aria-label={t('ui.artifact.saveConditionDuration')}
+                  value={action.saveConditionDurationKey}
+                  onChange={(e) => onChange({ saveConditionDurationKey: e.target.value })}
+                >
+                  {EFFECT_DURATION_OPTIONS.map((option) => (
+                    <option key={option.key} value={option.key}>
+                      {t(option.label)}
+                    </option>
+                  ))}
+                </select>
+              </Field>
+            </div>
+          )}
         </>
       )}
     </div>

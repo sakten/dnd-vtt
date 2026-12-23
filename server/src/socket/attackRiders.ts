@@ -22,7 +22,7 @@ import type { ConnCtx } from './context';
 import { applyMasteryChoice, MASTERY_RU, masteryFor } from './masteries';
 import { resolveSaveWithReactions } from './saveReactions';
 import { markUsedThisTurn, usedThisTurn } from './turnMarks';
-import { applyItemOnHitRiders, availableItemOnHitOptions } from './itemOnHit';
+import { applyItemOnHitRiders, availableItemOnHitOptions, type ItemOnHitContext } from './itemOnHit';
 
 const RAGE_KEY = 'class:barbarian:rage';
 const RECKLESS_KEY = 'class:barbarian:recklessAttack';
@@ -50,7 +50,8 @@ export function applyAttackRiders(
   mapId: string,
   target?: Token | null,
   activated?: string[],
-  attack?: AttackEntry
+  attack?: AttackEntry,
+  hitCtx?: ItemOnHitContext
 ): AppliedRiders {
   const cid = controllerIdOfToken(room, attacker);
   const sheet = cid ? room.sheets[cid] : undefined;
@@ -119,7 +120,7 @@ export function applyAttackRiders(
     }
   }
   // Райдеры попадания предметов в руке (Staff of Striking/Withering/Thunder and Lightning).
-  const items = applyItemOnHitRiders(ctx, room, mapId, attacker, target, activated);
+  const items = applyItemOnHitRiders(ctx, room, mapId, attacker, target, activated, hitCtx);
   if (items.parts.length) parts.push(...items.parts);
   notes.push(...items.notes);
   return { expr: parts.join('+'), notes };
@@ -184,7 +185,13 @@ export interface ChoiceRider {
   iconKey?: string;
 }
 
-export function availableChoiceRiders(ctx: ConnCtx, room: Room, attacker: Token, attack?: AttackEntry): ChoiceRider[] {
+export function availableChoiceRiders(
+  ctx: ConnCtx,
+  room: Room,
+  attacker: Token,
+  attack?: AttackEntry,
+  hitCtx?: ItemOnHitContext
+): ChoiceRider[] {
   const cid = controllerIdOfToken(room, attacker);
   const sheet = cid ? room.sheets[cid] : undefined;
   const out: ChoiceRider[] = [];
@@ -213,7 +220,7 @@ export function availableChoiceRiders(ctx: ConnCtx, room: Room, attacker: Token,
       }
     }
   }
-  out.push(...availableItemOnHitOptions(ctx, room, attacker, attack));
+  out.push(...availableItemOnHitOptions(ctx, room, attacker, attack, hitCtx));
   return out;
 }
 

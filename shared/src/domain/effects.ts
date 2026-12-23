@@ -97,6 +97,14 @@ export interface ModifierFilter {
   kenseiWeapon?: boolean;
   /** Тип существа атакующего (Protection from Evil and Good: помеха от шести типов). */
   creatureTypes?: string[];
+  /** Тип существа цели (Mace of Smiting: бонус против Construct; Sun Blade: урон по Undead). */
+  targetTypes?: string[];
+  /** Исключить существ этих типов (Dwarven Thrower: 2d8 по Giant вместо 1d8). */
+  excludeTargetTypes?: string[];
+  /** Только при критическом попадании (любом). */
+  crit?: boolean;
+  /** Только при натуральной 20 на d20 (не любой крит). */
+  nat20?: boolean;
 }
 
 export interface Modifier {
@@ -367,8 +375,14 @@ export interface EffectInstance {
    * Силы/Ловкости (Пение клинка: заклинательная характеристика).
    */
   attackAbility?: AbilityKey;
+  /** Ключи оружия, к которым относится `attackAbility` (пусто — любые атаки). */
+  attackAbilityWeapons?: string[];
   /** Shillelagh: дубинка/посох в руке бьёт новой костью, типом и характеристикой. */
   weaponOverride?: WeaponOverride;
+  /** Порог критического попадания для атак носителя (Sword of Kas: 19 — крит на 19–20). */
+  critThreshold?: number;
+  /** Ключи оружия, к которым относится `critThreshold` (пусто — любые атаки). */
+  critThresholdWeapons?: string[];
   /** Shadow Blade: синтетический клинок тени (кость, в руке/брошен). */
   shadowBlade?: { dice: string; inHand: boolean };
   /** Eyebite: скрытая метка «спасся против этого каста» (повторно не цель). */

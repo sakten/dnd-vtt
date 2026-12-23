@@ -498,6 +498,36 @@
   height: 100%;
   color: var(--text-bright);
 }
+.artifact-preview-icon {
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+  border-radius: 12px;
+  display: block;
+}
+.weapon-icon-picker {
+  display: flex;
+  gap: 8px;
+}
+.weapon-icon-choice {
+  width: 56px;
+  height: 56px;
+  padding: 0;
+  border-radius: 10px;
+  border: 2px solid transparent;
+  background: rgba(255, 255, 255, 0.05);
+  cursor: pointer;
+  overflow: hidden;
+}
+.weapon-icon-choice img {
+  width: 100%;
+  height: 100%;
+  display: block;
+}
+.weapon-icon-choice.active {
+  border-color: var(--accent, #7c9cff);
+  box-shadow: 0 0 0 2px rgba(124, 156, 255, 0.25);
+}
 .artifact-preview-list {
   margin: 8px 0 0;
   padding-left: 18px;
@@ -508,6 +538,31 @@
 }
 .artifact-modifier .field-row {
   flex-wrap: wrap;
+}
+.reaction-effects {
+  display: grid;
+  gap: 8px;
+}
+.reaction-effect-block {
+  border: 1px solid var(--panel-border);
+  border-radius: 6px;
+  padding: 8px;
+  display: grid;
+  gap: 6px;
+}
+.reaction-effect-head {
+  align-items: center;
+  justify-content: space-between;
+}
+.reaction-target-badge {
+  display: inline-block;
+  padding: 1px 8px;
+  border-radius: 10px;
+  border: 1px solid var(--panel-border);
+  background: rgba(255, 255, 255, 0.06);
+  color: var(--text-bright);
+  font-size: 12px;
+  font-weight: 600;
 }
 .inv-slot-ghost {
   width: 100%;

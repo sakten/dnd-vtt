@@ -4,6 +4,7 @@ import {
   type ReactionOption,
   type Token,
 } from 'shared/domain';
+import { reactionEffects } from 'shared/domain';
 import {
   applyAttackAbilityOverride,
   gridDistanceFeet,
@@ -61,6 +62,7 @@ function meleeWeapons(room: Room, token: Token): AttackEntry[] {
     : loadoutOf({
         attacks: stats.attacks,
         inventory: token.inventory,
+        customItems: room.customItems,
         effects: token.effects,
         ...context,
       }).attacks;
@@ -259,7 +261,9 @@ export function triggerOpportunityAttacks(
     }
     const sources = opportunitySources(ctx, room, reactor);
     const itemMatches = hookReactionMatchesFor(room, reactor, 'enemyLeavesReach', mover).filter(
-      (match) => match.reaction.effect.kind !== 'counterAttack' || sources.length > 0
+      (match) =>
+        sources.length > 0 ||
+        reactionEffects(match.reaction).some((effect) => effect.kind !== 'counterAttack')
     );
     if (!sources.length && !itemMatches.length) continue;
     // Авто-OA без окна: единственный вариант и нет оплачиваемых спец-реакций.

@@ -6,6 +6,7 @@ import {
   type ReactionTriggerKind,
   type Token,
 } from 'shared/domain';
+import { reactionEffects } from 'shared/domain';
 import { hostileTokens, isIncapacitated, sideMatches } from 'shared/rules';
 import { rollDice, type DiceRollResult } from 'shared';
 import type { Room } from '../roomTypes';
@@ -177,15 +178,18 @@ function applySaveHookReaction(
   ) {
     return false;
   }
-  const effect = reaction.effect;
   const allowed =
     hook.kind === 'saveFailed'
       ? ['rerollSave', 'saveBonus', 'saveSuccess']
       : hook.kind === 'allySaveFailed'
         ? ['rerollSave', 'saveBonus', 'saveSuccess', 'takeDamage']
         : ['rerollSave', 'savePenalty', 'saveFailure'];
-  if (!allowed.includes(effect.kind)) return false;
-  if (effect.kind === 'takeDamage' && state.damageBearer) return false;
+  const applicable = reactionEffects(reaction).filter((effect) => {
+    if (!allowed.includes(effect.kind)) return false;
+    if (effect.kind === 'takeDamage' && (state.damageBearer || state.damageExpected === false)) return false;
+    return true;
+  });
+  if (!applicable.length) return false;
   if (!reactionSlotFree(ctx.manager, room, choice.mapId, reactor)) return false;
   const info = reactionResourceInfo(room, reactor, item.id, reaction);
   if (!info.affordable) return false;
@@ -193,44 +197,46 @@ function applySaveHookReaction(
   spendReactionResource(ctx, room, choice.mapId, reactor, info);
   logSaveReaction(ctx, room, reactor, def, reaction);
 
-  switch (effect.kind) {
-    case 'rerollSave':
-      state.forced = undefined;
-      state.roll = rollDice(state.expression);
-      recomputeSaveSuccess(state);
-      pushUpdatedSaveMessage(ctx, room, state, reactor.name, 'переброс');
-      break;
-    case 'saveBonus': {
-      state.forced = undefined;
-      const amount = effectValue(ctx, room, reactor, reaction.name, effect.value, 1);
-      state.delta += amount;
-      recomputeSaveSuccess(state);
-      pushUpdatedSaveMessage(ctx, room, state, reactor.name, `${reaction.name} (+${amount})`);
-      break;
+  for (const effect of applicable) {
+    switch (effect.kind) {
+      case 'rerollSave':
+        state.forced = undefined;
+        state.roll = rollDice(state.expression);
+        recomputeSaveSuccess(state);
+        pushUpdatedSaveMessage(ctx, room, state, reactor.name, 'переброс');
+        break;
+      case 'saveBonus': {
+        state.forced = undefined;
+        const amount = effectValue(ctx, room, reactor, reaction.name, effect.value, 1);
+        state.delta += amount;
+        recomputeSaveSuccess(state);
+        pushUpdatedSaveMessage(ctx, room, state, reactor.name, `${reaction.name} (+${amount})`);
+        break;
+      }
+      case 'savePenalty': {
+        state.forced = undefined;
+        const amount = effectValue(ctx, room, reactor, reaction.name, effect.value, -1);
+        state.delta -= amount;
+        recomputeSaveSuccess(state);
+        pushUpdatedSaveMessage(ctx, room, state, reactor.name, `${reaction.name} (−${amount})`);
+        break;
+      }
+      case 'saveSuccess':
+        state.forced = 'success';
+        recomputeSaveSuccess(state);
+        pushUpdatedSaveMessage(ctx, room, state, reactor.name, reaction.name);
+        break;
+      case 'saveFailure':
+        state.forced = 'failure';
+        recomputeSaveSuccess(state);
+        pushUpdatedSaveMessage(ctx, room, state, reactor.name, reaction.name);
+        break;
+      case 'takeDamage':
+        state.damageBearer = { token: reactor, mapId: choice.mapId };
+        break;
+      default:
+        break;
     }
-    case 'savePenalty': {
-      state.forced = undefined;
-      const amount = effectValue(ctx, room, reactor, reaction.name, effect.value, -1);
-      state.delta -= amount;
-      recomputeSaveSuccess(state);
-      pushUpdatedSaveMessage(ctx, room, state, reactor.name, `${reaction.name} (−${amount})`);
-      break;
-    }
-    case 'saveSuccess':
-      state.forced = 'success';
-      recomputeSaveSuccess(state);
-      pushUpdatedSaveMessage(ctx, room, state, reactor.name, reaction.name);
-      break;
-    case 'saveFailure':
-      state.forced = 'failure';
-      recomputeSaveSuccess(state);
-      pushUpdatedSaveMessage(ctx, room, state, reactor.name, reaction.name);
-      break;
-    case 'takeDamage':
-      state.damageBearer = { token: reactor, mapId: choice.mapId };
-      break;
-    default:
-      break;
   }
   ctx.syncCombat(room, choice.mapId);
   return true;
@@ -335,7 +341,12 @@ export function openSaveReactionWindow(
             state.target,
             state.ability
           )) {
-            if (match.reaction.effect.kind === 'takeDamage' && state.damageExpected === false) continue;
+            if (
+              state.damageExpected === false &&
+              reactionEffects(match.reaction).every((effect) => effect.kind === 'takeDamage')
+            ) {
+              continue;
+            }
             const base = hookReactionOption(match);
             const baseId = base.id;
             addOption(helper, { ...base, id: suffix(baseId) }, (current, choice) => {

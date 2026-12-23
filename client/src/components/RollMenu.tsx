@@ -54,6 +54,7 @@ export default function RollMenu() {
         attacks: sheet.attacks,
         hands: sheet.hands,
         inventory: sheet.inventory,
+        customItems: state.customItems,
         effects: charToken?.effects,
         ...weaponContextOf(sheet),
       }).attacks;
@@ -62,7 +63,11 @@ export default function RollMenu() {
     for (const token of map?.tokens ?? []) {
       if (token.libraryItemId === currentCharacterId) continue;
       if (!canControlWith(state, token)) continue;
-      const attacks = loadoutOf({ attacks: token.attacks, effects: token.effects }).attacks;
+      const attacks = loadoutOf({
+        attacks: token.attacks,
+        effects: token.effects,
+        customItems: state.customItems,
+      }).attacks;
       if (attacks.filter(attackIsActive).length === 0) continue;
       out.push({ key: token.id, label: token.name || t('ui.roll.token'), tokenId: token.id, attacks });
     }

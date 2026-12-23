@@ -1,5 +1,5 @@
 import { type ReactionOption, type Token } from 'shared/domain';
-import { isCriticalFail } from 'shared';
+import { isCriticalFail, isCriticalHit } from 'shared';
 import type { Room } from '../../roomTypes';
 import type { ConnCtx } from '../context';
 import { availableChoiceRiders } from '../attackRiders';
@@ -115,7 +115,15 @@ function continueAfterRoll(
     const targetMapNow = planNow.targetMapId;
     const riders =
       currentRoom && planNow.attacker
-        ? availableChoiceRiders(ctx, currentRoom, planNow.attacker, planNow.attack)
+        ? availableChoiceRiders(ctx, currentRoom, planNow.attacker, planNow.attack, {
+            target: targetNow,
+            crit: planNow.crit && !mods.negateCrit,
+            nat20:
+              planNow.crit &&
+              !mods.negateCrit &&
+              !!planNow.hitRoll &&
+              isCriticalHit(planNow.hitRoll, 20),
+          })
         : [];
     const smites =
       currentRoom && planNow.attacker

@@ -11,10 +11,18 @@ import {
   ARTIFACT_REACTION_MODIFIER_TARGETS,
   ARTIFACT_REACTION_MOVE_KINDS,
   ARTIFACT_RESTORE_RESOURCES,
-  canAttackOnlyAcReaction,
+  MAX_ARTIFACT_REACTION_EFFECTS,
+  blankArtifactReactionEffect,
+  canAttackOnlyAcEffect,
+  nextArtifactReactionEffectKind,
+  reactionDraftEffects,
+  reactionEffectTarget,
   reactionModifierModes,
+  withReactionEffects,
   type ArtifactReactionDraft,
+  type ArtifactReactionEffectDraft,
   type ArtifactReactionHookKind,
+  type ArtifactReactionTarget,
 } from '../lib/artifactConstructor';
 import { EFFECT_DURATION_OPTIONS } from '../lib/effectDurations';
 import { CheckboxRow, Field } from './Field';
@@ -64,6 +72,34 @@ function clampInt(raw: string, min: number, max: number, fallback: number): numb
 }
 
 /** Редактор реакции кастомного предмета: хук + эффект + стоимость. */
+const TARGET_LABEL: Record<ArtifactReactionTarget, MessageKey> = {
+  self: 'ui.artifact.reactionTarget.self',
+  ally: 'ui.artifact.reactionTarget.ally',
+  attacker: 'ui.artifact.reactionTarget.attacker',
+  caster: 'ui.artifact.reactionTarget.caster',
+  target: 'ui.artifact.reactionTarget.target',
+  enemy: 'ui.artifact.reactionTarget.enemy',
+  area: 'ui.artifact.reactionTarget.area',
+  spell: 'ui.artifact.reactionTarget.spell',
+  summon: 'ui.artifact.reactionTarget.summon',
+};
+
+function effectLabel(hook: ArtifactReactionHookKind, effectKind: ArtifactReactionEffectDraft['effectKind']) {
+  if (effectKind === 'tempHp' && (hook === 'critDealt' || hook === 'enemyDied')) {
+    return t('ui.artifact.reactionEffect.tempHpSelf');
+  }
+  if (effectKind === 'heal' && hook === 'allyDowned') {
+    return t('ui.artifact.reactionEffect.healAlly');
+  }
+  if (effectKind === 'attackResponse' && hook === 'enemySpellCast') {
+    return t('ui.artifact.reactionEffect.spellResponse');
+  }
+  if (effectKind === 'counterAttack' && hook === 'enemyLeavesReach') {
+    return t('ui.artifact.reactionEffect.opportunityAttack');
+  }
+  return t(`ui.artifact.reactionEffect.${effectKind}` as MessageKey);
+}
+
 export default function ArtifactReactionEditor({
   reaction,
   index,
@@ -74,203 +110,61 @@ export default function ArtifactReactionEditor({
   onRemove,
 }: Props) {
   const allowedEffects = ARTIFACT_REACTION_EFFECTS_BY_HOOK[reaction.hook];
-  const moveKinds = ARTIFACT_REACTION_MOVE_KINDS.filter(
-    (move) => !(reaction.hook === 'hitWithAttack' && move === 'pull')
-  );
-  const pullToBearer = reaction.hook === 'enemyLeavesReach' && reaction.moveKind === 'pull';
-  const effectLabel = (effectKind: ArtifactReactionDraft['effectKind']) => {
-    if (effectKind === 'tempHp' && (reaction.hook === 'critDealt' || reaction.hook === 'enemyDied')) {
-      return t('ui.artifact.reactionEffect.tempHpSelf');
-    }
-    if (effectKind === 'heal' && reaction.hook === 'allyDowned') {
-      return t('ui.artifact.reactionEffect.healAlly');
-    }
-    if (effectKind === 'attackResponse' && reaction.hook === 'enemySpellCast') {
-      return t('ui.artifact.reactionEffect.spellResponse');
-    }
-    if (effectKind === 'counterAttack' && reaction.hook === 'enemyLeavesReach') {
-      return t('ui.artifact.reactionEffect.opportunityAttack');
-    }
-    return t(`ui.artifact.reactionEffect.${effectKind}` as MessageKey);
-  };
+  const effects = reactionDraftEffects(reaction);
 
-  const changeReaction = (patch: Partial<ArtifactReactionDraft>) => {
-    const next = { ...reaction, ...patch };
-    if (next.durationKey === 'attack' && !canAttackOnlyAcReaction(next)) {
-      onChange({ ...patch, durationKey: 'round1' });
-      return;
+  const patchEffect = (effectIndex: number, patch: Partial<ArtifactReactionEffectDraft>) => {
+    const nextEffects = effects.map((effect, i) => (i === effectIndex ? { ...effect, ...patch } : effect));
+    const changed = nextEffects[effectIndex]!;
+    if (changed.durationKey === 'attack' && !canAttackOnlyAcEffect(reaction.hook, changed)) {
+      nextEffects[effectIndex] = { ...changed, durationKey: 'round1' };
     }
-    onChange(patch);
+    onChange(withReactionEffects(nextEffects));
   };
 
   const changeHook = (hook: ArtifactReactionHookKind) => {
     const nextAllowed = ARTIFACT_REACTION_EFFECTS_BY_HOOK[hook];
-    changeReaction({
-      hook,
-      ...(nextAllowed.includes(reaction.effectKind) ? {} : { effectKind: nextAllowed[0]! }),
+    const nextEffects = effects.map((effect) => {
+      let next = nextAllowed.includes(effect.effectKind)
+        ? effect
+        : { ...effect, effectKind: nextAllowed[0]! };
+      if (next.durationKey === 'attack' && !canAttackOnlyAcEffect(hook, next)) {
+        next = { ...next, durationKey: 'round1' };
+      }
+      return next;
     });
+    onChange({ hook, ...withReactionEffects(nextEffects) });
   };
 
-  const changeEffect = (effectKind: ArtifactReactionDraft['effectKind']) => {
-    const next: Partial<ArtifactReactionDraft> = { effectKind };
+  const changeEffect = (
+    effectIndex: number,
+    effectKind: ArtifactReactionEffectDraft['effectKind']
+  ) => {
+    const next: Partial<ArtifactReactionEffectDraft> = { effectKind };
     if (effectKind === 'restoreResource') {
+      const current = effects[effectIndex]!;
       if (chargesMax <= 0 && availableUses[0]) {
         next.restoreResource = 'use';
-        if (!reaction.restoreUse) next.restoreUse = availableUses[0].id;
-      } else if (reaction.restoreResource === 'use' && !reaction.restoreUse && availableUses[0]) {
+        if (!current.restoreUse) next.restoreUse = availableUses[0].id;
+      } else if (current.restoreResource === 'use' && !current.restoreUse && availableUses[0]) {
         next.restoreUse = availableUses[0].id;
       }
     }
-    changeReaction(next);
+    patchEffect(effectIndex, next);
   };
 
-  const addCondition = (condition: string) => {
-    if (!condition || reaction.conditions.includes(condition as ConditionKey)) return;
-    changeReaction({ conditions: [...reaction.conditions, condition as ConditionKey] });
+  const addEffect = () => {
+    if (effects.length >= MAX_ARTIFACT_REACTION_EFFECTS) return;
+    const kind = nextArtifactReactionEffectKind(
+      reaction.hook,
+      effects.map((effect) => effect.effectKind)
+    );
+    onChange(withReactionEffects([...effects, blankArtifactReactionEffect(reaction.hook, kind)]));
   };
 
-  const patchModifier = (modIndex: number, next: Partial<ArtifactReactionDraft['modifiers'][number]>) => {
-    changeReaction({
-      modifiers: reaction.modifiers.map((mod, i) => (i === modIndex ? { ...mod, ...next } : mod)),
-    });
+  const removeEffect = (effectIndex: number) => {
+    if (effects.length <= 1) return;
+    onChange(withReactionEffects(effects.filter((_, i) => i !== effectIndex)));
   };
-
-  const addModifier = () => {
-    changeReaction({
-      modifiers: [...reaction.modifiers, { target: 'ac', mode: 'add', value: '1' }],
-    });
-  };
-
-  const removeModifier = (modIndex: number) => {
-    changeReaction({ modifiers: reaction.modifiers.filter((_, i) => i !== modIndex) });
-  };
-
-  const conditionsEditor = (
-    <div className="field-row">
-      <Field label={t('ui.artifact.reactionConditions')}>
-        <div className="reaction-conditions">
-          {reaction.conditions.map((condition) => (
-            <span key={condition} className="reaction-condition-chip">
-              {conditionLabel(condition)}
-              <button
-                type="button"
-                data-testid="artifact-reaction-condition-remove"
-                aria-label={`${t('ui.common.delete')} ${conditionLabel(condition)}`}
-                onClick={() => changeReaction({ conditions: reaction.conditions.filter((entry) => entry !== condition) })}
-              >
-                ×
-              </button>
-            </span>
-          ))}
-          <select
-            data-testid="artifact-reaction-condition-add"
-            aria-label={t('ui.artifact.reactionAddCondition')}
-            value=""
-            onChange={(e) => {
-              addCondition(e.target.value);
-              e.target.value = '';
-            }}
-          >
-            <option value="">{t('ui.artifact.reactionAddCondition')}</option>
-            {ARTIFACT_CONDITIONS.filter((condition) => !reaction.conditions.includes(condition)).map(
-              (condition) => (
-                <option key={condition} value={condition}>
-                  {conditionLabel(condition)}
-                </option>
-              )
-            )}
-          </select>
-        </div>
-      </Field>
-    </div>
-  );
-
-  const modifiersEditor = (
-    <div className="field-row">
-      <Field label={t('ui.artifact.reactionModifiers')}>
-        <div className="reaction-modifiers">
-          {reaction.modifiers.map((mod, modIndex) => (
-            <div className="field-row" key={modIndex} data-testid="artifact-reaction-modifier">
-              <select
-                data-testid="artifact-reaction-mod-target"
-                aria-label={t('ui.artifact.target')}
-                value={mod.target}
-                onChange={(e) => {
-                  const target = e.target.value as ModifierTarget;
-                  const modes = reactionModifierModes(target);
-                  patchModifier(modIndex, {
-                    target,
-                    mode: modes.includes(mod.mode) ? mod.mode : modes[0]!,
-                  });
-                }}
-              >
-                {ARTIFACT_REACTION_MODIFIER_TARGETS.map((target) => (
-                  <option key={target} value={target}>
-                    {t(MOD_TARGET_LABEL[target])}
-                  </option>
-                ))}
-              </select>
-              <select
-                data-testid="artifact-reaction-mod-mode"
-                aria-label={t('ui.artifact.mode')}
-                value={mod.mode}
-                onChange={(e) => patchModifier(modIndex, { mode: e.target.value as ModifierMode })}
-              >
-                {reactionModifierModes(mod.target).map((mode) => (
-                  <option key={mode} value={mode}>
-                    {t(MODE_KEYS[mode] ?? 'ui.constructor.mmode.add')}
-                  </option>
-                ))}
-              </select>
-              <input
-                value={mod.value}
-                placeholder={t('ui.artifact.valuePlaceholder')}
-                data-testid="artifact-reaction-mod-value"
-                aria-label={t('ui.potion.value')}
-                onChange={(e) => patchModifier(modIndex, { value: e.target.value })}
-              />
-              <button
-                type="button"
-                data-testid="artifact-reaction-mod-remove"
-                onClick={() => removeModifier(modIndex)}
-              >
-                {t('ui.artifact.removeModifier')}
-              </button>
-            </div>
-          ))}
-          <button type="button" data-testid="artifact-reaction-add-modifier" onClick={addModifier}>
-            {t('ui.artifact.reactionAddModifier')}
-          </button>
-        </div>
-      </Field>
-    </div>
-  );
-
-  const attackOnlyAllowed = canAttackOnlyAcReaction(reaction);
-  const durationOptions = [
-    ...(attackOnlyAllowed
-      ? [{ key: 'attack', label: 'ui.artifact.reactionDurationAttack' as MessageKey }]
-      : []),
-    ...EFFECT_DURATION_OPTIONS,
-  ];
-  const durationEditor = (
-    <div className="field-row">
-      <Field label={t('ui.artifact.reactionDuration')}>
-        <select
-          data-testid="artifact-reaction-duration"
-          aria-label={t('ui.artifact.reactionDuration')}
-          value={reaction.durationKey}
-          onChange={(e) => onChange({ durationKey: e.target.value })}
-        >
-          {durationOptions.map((option) => (
-            <option key={option.key} value={option.key}>
-              {t(option.label)}
-            </option>
-          ))}
-        </select>
-      </Field>
-    </div>
-  );
 
   return (
     <div className="potion-component artifact-reaction" data-testid="artifact-reaction">
@@ -348,23 +242,6 @@ export default function ArtifactReactionEditor({
       </div>
 
       <div className="field-row">
-        <Field label={t('ui.artifact.reactionEffect')}>
-          <select
-            data-testid="artifact-reaction-effect"
-            aria-label={t('ui.artifact.reactionEffect')}
-            value={reaction.effectKind}
-            onChange={(e) => changeEffect(e.target.value as ArtifactReactionDraft['effectKind'])}
-          >
-            {allowedEffects.map((effectKind) => (
-              <option key={effectKind} value={effectKind}>
-                {effectLabel(effectKind)}
-              </option>
-            ))}
-          </select>
-        </Field>
-      </div>
-
-      <div className="field-row">
         <Field label={t('ui.artifact.actionUsage')}>
           <select
             data-testid="artifact-reaction-usage"
@@ -422,24 +299,263 @@ export default function ArtifactReactionEditor({
         )}
       </div>
 
-      {reaction.effectKind === 'reduceDamage' && (
+
+      <div className="reaction-effects">
+        {effects.map((effect, effectIndex) => {
+          const target = reactionEffectTarget(reaction.hook, effect.effectKind);
+          return (
+            <div
+              className="reaction-effect-block"
+              data-testid="artifact-reaction-effect-block"
+              key={effectIndex}
+            >
+              <div className="field-row reaction-effect-head">
+                <span className="reaction-target-badge" data-testid="artifact-reaction-effect-target">
+                  {t(TARGET_LABEL[target])}
+                </span>
+                {effects.length > 1 && (
+                  <button
+                    type="button"
+                    data-testid="artifact-reaction-remove-effect"
+                    onClick={() => removeEffect(effectIndex)}
+                  >
+                    {t('ui.artifact.reactionRemoveEffect')}
+                  </button>
+                )}
+              </div>
+              <div className="field-row">
+                <Field label={t('ui.artifact.reactionEffect')}>
+                  <select
+                    data-testid="artifact-reaction-effect"
+                    aria-label={t('ui.artifact.reactionEffect')}
+                    value={effect.effectKind}
+                    onChange={(e) =>
+                      changeEffect(
+                        effectIndex,
+                        e.target.value as ArtifactReactionEffectDraft['effectKind']
+                      )
+                    }
+                  >
+                    {allowedEffects.map((effectKind) => (
+                      <option key={effectKind} value={effectKind}>
+                        {effectLabel(reaction.hook, effectKind)}
+                      </option>
+                    ))}
+                  </select>
+                </Field>
+              </div>
+              <ReactionEffectFields
+                hook={reaction.hook}
+                effect={effect}
+                onChange={(patch) => patchEffect(effectIndex, patch)}
+                chargesMax={chargesMax}
+                availableUses={availableUses}
+                library={library}
+              />
+            </div>
+          );
+        })}
+        {effects.length < MAX_ARTIFACT_REACTION_EFFECTS && (
+          <button type="button" data-testid="artifact-reaction-add-effect" onClick={addEffect}>
+            {t('ui.artifact.reactionAddEffect')}
+          </button>
+        )}
+      </div>
+    </div>
+  );
+}
+
+interface EffectFieldsProps {
+  hook: ArtifactReactionHookKind;
+  effect: ArtifactReactionEffectDraft;
+  onChange: (patch: Partial<ArtifactReactionEffectDraft>) => void;
+  chargesMax: number;
+  availableUses: { id: string; name: string }[];
+  library: { id: string; name: string; isPlayerToken?: boolean }[];
+}
+
+function ReactionEffectFields({
+  hook,
+  effect,
+  onChange,
+  chargesMax,
+  availableUses,
+  library,
+}: EffectFieldsProps) {
+  const targetLabel = t(TARGET_LABEL[reactionEffectTarget(hook, effect.effectKind)]);
+  const moveKinds = ARTIFACT_REACTION_MOVE_KINDS.filter(
+    (move) => !(hook === 'hitWithAttack' && move === 'pull')
+  );
+  const pullToBearer = hook === 'enemyLeavesReach' && effect.moveKind === 'pull';
+  const addCondition = (condition: string) => {
+    if (!condition || effect.conditions.includes(condition as ConditionKey)) return;
+    onChange({ conditions: [...effect.conditions, condition as ConditionKey] });
+  };
+
+  const patchModifier = (modIndex: number, next: Partial<ArtifactReactionEffectDraft['modifiers'][number]>) => {
+    onChange({
+      modifiers: effect.modifiers.map((mod, i) => (i === modIndex ? { ...mod, ...next } : mod)),
+    });
+  };
+
+  const addModifier = () => {
+    onChange({
+      modifiers: [...effect.modifiers, { target: 'ac', mode: 'add', value: '1' }],
+    });
+  };
+
+  const removeModifier = (modIndex: number) => {
+    onChange({ modifiers: effect.modifiers.filter((_, i) => i !== modIndex) });
+  };
+
+  const conditionsEditor = (
+    <div className="field-row">
+      <Field label={t('ui.artifact.reactionConditionsFor', { target: targetLabel })}>
+        <div className="reaction-conditions">
+          {effect.conditions.map((condition) => (
+            <span key={condition} className="reaction-condition-chip">
+              {conditionLabel(condition)}
+              <button
+                type="button"
+                data-testid="artifact-reaction-condition-remove"
+                aria-label={`${t('ui.common.delete')} ${conditionLabel(condition)}`}
+                onClick={() => onChange({ conditions: effect.conditions.filter((entry) => entry !== condition) })}
+              >
+                ×
+              </button>
+            </span>
+          ))}
+          <select
+            data-testid="artifact-reaction-condition-add"
+            aria-label={t('ui.artifact.reactionAddCondition')}
+            value=""
+            onChange={(e) => {
+              addCondition(e.target.value);
+              e.target.value = '';
+            }}
+          >
+            <option value="">{t('ui.artifact.reactionAddCondition')}</option>
+            {ARTIFACT_CONDITIONS.filter((condition) => !effect.conditions.includes(condition)).map(
+              (condition) => (
+                <option key={condition} value={condition}>
+                  {conditionLabel(condition)}
+                </option>
+              )
+            )}
+          </select>
+        </div>
+      </Field>
+    </div>
+  );
+
+  const modifiersEditor = (
+    <div className="field-row">
+      <Field label={t('ui.artifact.reactionModifiersFor', { target: targetLabel })}>
+        <div className="reaction-modifiers">
+          {effect.modifiers.map((mod, modIndex) => (
+            <div className="field-row" key={modIndex} data-testid="artifact-reaction-modifier">
+              <select
+                data-testid="artifact-reaction-mod-target"
+                aria-label={t('ui.artifact.target')}
+                value={mod.target}
+                onChange={(e) => {
+                  const target = e.target.value as ModifierTarget;
+                  const modes = reactionModifierModes(target);
+                  patchModifier(modIndex, {
+                    target,
+                    mode: modes.includes(mod.mode) ? mod.mode : modes[0]!,
+                  });
+                }}
+              >
+                {ARTIFACT_REACTION_MODIFIER_TARGETS.map((target) => (
+                  <option key={target} value={target}>
+                    {t(MOD_TARGET_LABEL[target])}
+                  </option>
+                ))}
+              </select>
+              <select
+                data-testid="artifact-reaction-mod-mode"
+                aria-label={t('ui.artifact.mode')}
+                value={mod.mode}
+                onChange={(e) => patchModifier(modIndex, { mode: e.target.value as ModifierMode })}
+              >
+                {reactionModifierModes(mod.target).map((mode) => (
+                  <option key={mode} value={mode}>
+                    {t(MODE_KEYS[mode] ?? 'ui.constructor.mmode.add')}
+                  </option>
+                ))}
+              </select>
+              <input
+                value={mod.value}
+                placeholder={t('ui.artifact.valuePlaceholder')}
+                data-testid="artifact-reaction-mod-value"
+                aria-label={t('ui.potion.value')}
+                onChange={(e) => patchModifier(modIndex, { value: e.target.value })}
+              />
+              <button
+                type="button"
+                data-testid="artifact-reaction-mod-remove"
+                onClick={() => removeModifier(modIndex)}
+              >
+                {t('ui.artifact.removeModifier')}
+              </button>
+            </div>
+          ))}
+          <button type="button" data-testid="artifact-reaction-add-modifier" onClick={addModifier}>
+            {t('ui.artifact.reactionAddModifier')}
+          </button>
+        </div>
+      </Field>
+    </div>
+  );
+
+  const attackOnlyAllowed = canAttackOnlyAcEffect(hook, effect);
+  const durationOptions = [
+    ...(attackOnlyAllowed
+      ? [{ key: 'attack', label: 'ui.artifact.reactionDurationAttack' as MessageKey }]
+      : []),
+    ...EFFECT_DURATION_OPTIONS,
+  ];
+  const durationEditor = (
+    <div className="field-row">
+      <Field label={t('ui.artifact.reactionDuration')}>
+        <select
+          data-testid="artifact-reaction-duration"
+          aria-label={t('ui.artifact.reactionDuration')}
+          value={effect.durationKey}
+          onChange={(e) => onChange({ durationKey: e.target.value })}
+        >
+          {durationOptions.map((option) => (
+            <option key={option.key} value={option.key}>
+              {t(option.label)}
+            </option>
+          ))}
+        </select>
+      </Field>
+    </div>
+  );
+
+
+  return (
+    <>
+      {effect.effectKind === 'reduceDamage' && (
         <div className="field-row">
           <Field label={t('ui.artifact.reactionReduceMode')}>
             <select
               data-testid="artifact-reaction-reduce-mode"
               aria-label={t('ui.artifact.reactionReduceMode')}
-              value={reaction.reduceMode}
-              onChange={(e) => onChange({ reduceMode: e.target.value as ArtifactReactionDraft['reduceMode'] })}
+              value={effect.reduceMode}
+              onChange={(e) => onChange({ reduceMode: e.target.value as ArtifactReactionEffectDraft['reduceMode'] })}
             >
               <option value="formula">{t('ui.artifact.reactionReduceFormula')}</option>
               <option value="half">{t('ui.artifact.reactionReduceHalf')}</option>
               <option value="zero">{t('ui.artifact.reactionReduceZero')}</option>
             </select>
           </Field>
-          {reaction.reduceMode === 'formula' && (
+          {effect.reduceMode === 'formula' && (
             <Field label={t('ui.artifact.reactionReduceValue')}>
               <input
-                value={reaction.reduceValue}
+                value={effect.reduceValue}
                 placeholder="1d10+2"
                 data-testid="artifact-reaction-reduce-value"
                 aria-label={t('ui.artifact.reactionReduceValue')}
@@ -451,7 +567,7 @@ export default function ArtifactReactionEditor({
             <select
               data-testid="artifact-reaction-reduce-damage-type"
               aria-label={t('ui.artifact.reactionReduceDamageType')}
-              value={reaction.reduceDamageType}
+              value={effect.reduceDamageType}
               onChange={(e) => onChange({ reduceDamageType: e.target.value })}
             >
               <option value="">{t('ui.artifact.reactionAllDamage')}</option>
@@ -465,15 +581,15 @@ export default function ArtifactReactionEditor({
         </div>
       )}
 
-      {reaction.effectKind === 'resistDamage' && (
+      {effect.effectKind === 'resistDamage' && (
         <>
           <div className="field-row">
             <Field label={t('ui.artifact.reactionResistMode')}>
               <select
                 data-testid="artifact-reaction-resist-mode"
                 aria-label={t('ui.artifact.reactionResistMode')}
-                value={reaction.resistMode}
-                onChange={(e) => onChange({ resistMode: e.target.value as ArtifactReactionDraft['resistMode'] })}
+                value={effect.resistMode}
+                onChange={(e) => onChange({ resistMode: e.target.value as ArtifactReactionEffectDraft['resistMode'] })}
               >
                 <option value="resistance">{t('ui.artifact.reactionResist.resistance')}</option>
                 <option value="immunity">{t('ui.artifact.reactionResist.immunity')}</option>
@@ -483,7 +599,7 @@ export default function ArtifactReactionEditor({
               <select
                 data-testid="artifact-reaction-resist-damage-type"
                 aria-label={t('ui.artifact.reactionResistDamageType')}
-                value={reaction.resistDamageType}
+                value={effect.resistDamageType}
                 onChange={(e) => onChange({ resistDamageType: e.target.value })}
               >
                 <option value="">{t('ui.artifact.reactionAllDamage')}</option>
@@ -499,14 +615,14 @@ export default function ArtifactReactionEditor({
         </>
       )}
 
-      {reaction.effectKind === 'tempHp' && (
+      {effect.effectKind === 'tempHp' && (
         <div className="field-row">
           <Field label={t('ui.artifact.reactionTempHp')}>
             <input
               type="number"
               min={1}
               max={999}
-              value={reaction.tempHp}
+              value={effect.tempHp}
               data-testid="artifact-reaction-temp-hp"
               aria-label={t('ui.artifact.reactionTempHp')}
               onChange={(e) => onChange({ tempHp: clampInt(e.target.value, 1, 999, 1) })}
@@ -515,33 +631,33 @@ export default function ArtifactReactionEditor({
         </div>
       )}
 
-      {reaction.effectKind === 'critProtection' && (
+      {effect.effectKind === 'critProtection' && (
         <>
           <div className="field-row">
             <CheckboxRow
               className="inline"
-              checked={reaction.critReduceEnabled}
+              checked={effect.critReduceEnabled}
               onChange={(critReduceEnabled) => onChange({ critReduceEnabled })}
             >
               {t('ui.artifact.reactionCritReduce')}
             </CheckboxRow>
             <CheckboxRow
               className="inline"
-              checked={reaction.critResistEnabled}
+              checked={effect.critResistEnabled}
               onChange={(critResistEnabled) => onChange({ critResistEnabled })}
             >
               {t('ui.artifact.reactionCritResist')}
             </CheckboxRow>
           </div>
-          {reaction.critReduceEnabled && (
+          {effect.critReduceEnabled && (
             <div className="field-row">
               <Field label={t('ui.artifact.reactionReduceMode')}>
                 <select
                   data-testid="artifact-reaction-crit-reduce-mode"
                   aria-label={t('ui.artifact.reactionReduceMode')}
-                  value={reaction.critReduceMode}
+                  value={effect.critReduceMode}
                   onChange={(e) =>
-                    onChange({ critReduceMode: e.target.value as ArtifactReactionDraft['critReduceMode'] })
+                    onChange({ critReduceMode: e.target.value as ArtifactReactionEffectDraft['critReduceMode'] })
                   }
                 >
                   <option value="formula">{t('ui.artifact.reactionReduceFormula')}</option>
@@ -549,10 +665,10 @@ export default function ArtifactReactionEditor({
                   <option value="zero">{t('ui.artifact.reactionReduceZero')}</option>
                 </select>
               </Field>
-              {reaction.critReduceMode === 'formula' && (
+              {effect.critReduceMode === 'formula' && (
                 <Field label={t('ui.artifact.reactionReduceValue')}>
                   <input
-                    value={reaction.critReduceValue}
+                    value={effect.critReduceValue}
                     placeholder="1d10+2"
                     data-testid="artifact-reaction-crit-reduce-value"
                     aria-label={t('ui.artifact.reactionReduceValue')}
@@ -562,16 +678,16 @@ export default function ArtifactReactionEditor({
               )}
             </div>
           )}
-          {reaction.critResistEnabled && (
+          {effect.critResistEnabled && (
             <>
               <div className="field-row">
                 <Field label={t('ui.artifact.reactionResistMode')}>
                   <select
                     data-testid="artifact-reaction-crit-resist-mode"
                     aria-label={t('ui.artifact.reactionResistMode')}
-                    value={reaction.critResistMode}
+                    value={effect.critResistMode}
                     onChange={(e) =>
-                      onChange({ critResistMode: e.target.value as ArtifactReactionDraft['critResistMode'] })
+                      onChange({ critResistMode: e.target.value as ArtifactReactionEffectDraft['critResistMode'] })
                     }
                   >
                     <option value="resistance">{t('ui.artifact.reactionResist.resistance')}</option>
@@ -582,7 +698,7 @@ export default function ArtifactReactionEditor({
                   <select
                     data-testid="artifact-reaction-crit-resist-damage-type"
                     aria-label={t('ui.artifact.reactionResistDamageType')}
-                    value={reaction.critResistDamageType}
+                    value={effect.critResistDamageType}
                     onChange={(e) => onChange({ critResistDamageType: e.target.value })}
                   >
                     <option value="">{t('ui.artifact.reactionAllDamage')}</option>
@@ -600,43 +716,43 @@ export default function ArtifactReactionEditor({
         </>
       )}
 
-      {(reaction.effectKind === 'attackResponse' || reaction.effectKind === 'targetEffect') && (
+      {(effect.effectKind === 'attackResponse' || effect.effectKind === 'targetEffect') && (
         <>
           <div className="field-row">
             <CheckboxRow
               className="inline"
-              checked={reaction.hasDamage}
+              checked={effect.hasDamage}
               onChange={(hasDamage) => onChange({ hasDamage })}
             >
               {t('ui.artifact.reactionHasDamage')}
             </CheckboxRow>
             <CheckboxRow
               className="inline"
-              checked={reaction.saveEnabled}
+              checked={effect.saveEnabled}
               onChange={(saveEnabled) => onChange({ saveEnabled })}
             >
               {t('ui.artifact.reactionSaveEnabled')}
             </CheckboxRow>
-            {reaction.effectKind === 'targetEffect' && reaction.hook === 'hitWithAttack' && (
+            {effect.effectKind === 'targetEffect' && hook === 'hitWithAttack' && (
               <CheckboxRow
                 className="inline"
-                checked={reaction.pullEnabled}
+                checked={effect.pullEnabled}
                 onChange={(pullEnabled) => onChange({ pullEnabled })}
               >
                 {t('ui.artifact.reactionHasPull')}
               </CheckboxRow>
             )}
           </div>
-          {reaction.effectKind === 'targetEffect' &&
-            reaction.hook === 'hitWithAttack' &&
-            reaction.pullEnabled && (
+          {effect.effectKind === 'targetEffect' &&
+            hook === 'hitWithAttack' &&
+            effect.pullEnabled && (
               <div className="field-row">
                 <Field label={t('ui.artifact.reactionPullFeet')}>
                   <input
                     type="number"
                     min={5}
                     max={300}
-                    value={reaction.pullFeet}
+                    value={effect.pullFeet}
                     data-testid="artifact-reaction-pull-feet"
                     aria-label={t('ui.artifact.reactionPullFeet')}
                     onChange={(e) => onChange({ pullFeet: clampInt(e.target.value, 5, 300, 10) })}
@@ -644,11 +760,11 @@ export default function ArtifactReactionEditor({
                 </Field>
               </div>
             )}
-          {reaction.hasDamage && (
+          {effect.hasDamage && (
             <div className="field-row">
               <Field label={t('ui.potion.dice')}>
                 <input
-                  value={reaction.damageDice}
+                  value={effect.damageDice}
                   placeholder="1d6"
                   data-testid="artifact-reaction-damage-dice"
                   aria-label={t('ui.potion.dice')}
@@ -659,7 +775,7 @@ export default function ArtifactReactionEditor({
                 <select
                   data-testid="artifact-reaction-damage-type"
                   aria-label={t('ui.potion.damageType')}
-                  value={reaction.damageType}
+                  value={effect.damageType}
                   onChange={(e) => onChange({ damageType: e.target.value })}
                 >
                   {ARTIFACT_DAMAGE_TYPES.map((type) => (
@@ -671,15 +787,15 @@ export default function ArtifactReactionEditor({
               </Field>
             </div>
           )}
-          {reaction.saveEnabled && (
+          {effect.saveEnabled && (
             <div className="field-row">
               <Field label={t('ui.potion.save')}>
                 <select
                   data-testid="artifact-reaction-save-ability"
                   aria-label={t('ui.potion.save')}
-                  value={reaction.saveAbility}
+                  value={effect.saveAbility}
                   onChange={(e) =>
-                    onChange({ saveAbility: e.target.value as ArtifactReactionDraft['saveAbility'] })
+                    onChange({ saveAbility: e.target.value as ArtifactReactionEffectDraft['saveAbility'] })
                   }
                 >
                   {ARTIFACT_ABILITIES.map((ability) => (
@@ -694,7 +810,7 @@ export default function ArtifactReactionEditor({
                   type="number"
                   min={1}
                   max={30}
-                  value={reaction.saveDc}
+                  value={effect.saveDc}
                   data-testid="artifact-reaction-save-dc"
                   aria-label={t('ui.potion.dc')}
                   onChange={(e) => onChange({ saveDc: e.target.value })}
@@ -702,7 +818,7 @@ export default function ArtifactReactionEditor({
               </Field>
               <CheckboxRow
                 className="inline"
-                checked={reaction.saveHalf}
+                checked={effect.saveHalf}
                 onChange={(saveHalf) => onChange({ saveHalf })}
               >
                 {t('ui.potion.halfOnSave')}
@@ -715,7 +831,7 @@ export default function ArtifactReactionEditor({
         </>
       )}
 
-      {reaction.effectKind === 'applyEffect' && (
+      {effect.effectKind === 'applyEffect' && (
         <>
           {conditionsEditor}
           {modifiersEditor}
@@ -723,26 +839,26 @@ export default function ArtifactReactionEditor({
         </>
       )}
 
-      {reaction.effectKind === 'stopMovement' && (
+      {effect.effectKind === 'stopMovement' && (
         <>
           <div className="field-row">
             <CheckboxRow
               className="inline"
-              checked={reaction.saveEnabled}
+              checked={effect.saveEnabled}
               onChange={(saveEnabled) => onChange({ saveEnabled })}
             >
               {t('ui.artifact.reactionSaveEnabled')}
             </CheckboxRow>
           </div>
-          {reaction.saveEnabled && (
+          {effect.saveEnabled && (
             <div className="field-row">
               <Field label={t('ui.potion.save')}>
                 <select
                   data-testid="artifact-reaction-save-ability"
                   aria-label={t('ui.potion.save')}
-                  value={reaction.saveAbility}
+                  value={effect.saveAbility}
                   onChange={(e) =>
-                    onChange({ saveAbility: e.target.value as ArtifactReactionDraft['saveAbility'] })
+                    onChange({ saveAbility: e.target.value as ArtifactReactionEffectDraft['saveAbility'] })
                   }
                 >
                   {ARTIFACT_ABILITIES.map((ability) => (
@@ -757,7 +873,7 @@ export default function ArtifactReactionEditor({
                   type="number"
                   min={1}
                   max={30}
-                  value={reaction.saveDc}
+                  value={effect.saveDc}
                   data-testid="artifact-reaction-save-dc"
                   aria-label={t('ui.potion.dc')}
                   onChange={(e) => onChange({ saveDc: e.target.value })}
@@ -768,34 +884,34 @@ export default function ArtifactReactionEditor({
         </>
       )}
 
-      {reaction.effectKind === 'moveTarget' && (
+      {effect.effectKind === 'moveTarget' && (
         <>
           <div className="field-row">
             <Field label={t('ui.artifact.reactionMoveKind')}>
               <select
                 data-testid="artifact-reaction-move-kind"
                 aria-label={t('ui.artifact.reactionMoveKind')}
-                value={reaction.moveKind}
+                value={effect.moveKind}
                 onChange={(e) =>
-                  onChange({ moveKind: e.target.value as ArtifactReactionDraft['moveKind'] })
+                  onChange({ moveKind: e.target.value as ArtifactReactionEffectDraft['moveKind'] })
                 }
               >
                 {moveKinds.map((move) => (
                   <option key={move} value={move}>
                     {t(
-                      `ui.artifact.reactionMove.${move === 'pull' && reaction.hook === 'enemyLeavesReach' ? 'pullToBearer' : move}` as MessageKey
+                      `ui.artifact.reactionMove.${move === 'pull' && hook === 'enemyLeavesReach' ? 'pullToBearer' : move}` as MessageKey
                     )}
                   </option>
                 ))}
               </select>
             </Field>
-            {reaction.moveKind !== 'prone' && !pullToBearer && (
+            {effect.moveKind !== 'prone' && !pullToBearer && (
               <Field label={t('ui.artifact.reactionMoveFeet')}>
                 <input
                   type="number"
                   min={5}
                   max={300}
-                  value={reaction.moveFeet}
+                  value={effect.moveFeet}
                   data-testid="artifact-reaction-move-feet"
                   aria-label={t('ui.artifact.reactionMoveFeet')}
                   onChange={(e) => onChange({ moveFeet: clampInt(e.target.value, 5, 300, 10) })}
@@ -805,22 +921,22 @@ export default function ArtifactReactionEditor({
             {!pullToBearer && (
               <CheckboxRow
                 className="inline"
-                checked={reaction.saveEnabled}
+                checked={effect.saveEnabled}
                 onChange={(saveEnabled) => onChange({ saveEnabled })}
               >
                 {t('ui.artifact.reactionSaveEnabled')}
               </CheckboxRow>
             )}
           </div>
-          {reaction.saveEnabled && !pullToBearer && (
+          {effect.saveEnabled && !pullToBearer && (
             <div className="field-row">
               <Field label={t('ui.potion.save')}>
                 <select
                   data-testid="artifact-reaction-save-ability"
                   aria-label={t('ui.potion.save')}
-                  value={reaction.saveAbility}
+                  value={effect.saveAbility}
                   onChange={(e) =>
-                    onChange({ saveAbility: e.target.value as ArtifactReactionDraft['saveAbility'] })
+                    onChange({ saveAbility: e.target.value as ArtifactReactionEffectDraft['saveAbility'] })
                   }
                 >
                   {ARTIFACT_ABILITIES.map((ability) => (
@@ -835,7 +951,7 @@ export default function ArtifactReactionEditor({
                   type="number"
                   min={1}
                   max={30}
-                  value={reaction.saveDc}
+                  value={effect.saveDc}
                   data-testid="artifact-reaction-save-dc"
                   aria-label={t('ui.potion.dc')}
                   onChange={(e) => onChange({ saveDc: e.target.value })}
@@ -846,14 +962,14 @@ export default function ArtifactReactionEditor({
         </>
       )}
 
-      {reaction.effectKind === 'rerollAttack' && (
+      {effect.effectKind === 'rerollAttack' && (
         <div className="field-row">
           <Field label={t('ui.artifact.reactionRerollBonus')}>
             <input
               type="number"
               min={0}
               max={30}
-              value={reaction.rerollBonus}
+              value={effect.rerollBonus}
               data-testid="artifact-reaction-reroll-bonus"
               aria-label={t('ui.artifact.reactionRerollBonus')}
               onChange={(e) => onChange({ rerollBonus: clampInt(e.target.value, 0, 30, 0) })}
@@ -861,7 +977,7 @@ export default function ArtifactReactionEditor({
           </Field>
           <CheckboxRow
             className="inline"
-            checked={reaction.rerollAdvantage}
+            checked={effect.rerollAdvantage}
             onChange={(rerollAdvantage) => onChange({ rerollAdvantage })}
           >
             {t('ui.artifact.reactionRerollAdvantage')}
@@ -869,11 +985,11 @@ export default function ArtifactReactionEditor({
         </div>
       )}
 
-      {reaction.effectKind === 'addAttackBonus' && (
+      {effect.effectKind === 'addAttackBonus' && (
         <div className="field-row">
           <Field label={t('ui.artifact.reactionAttackBonus')}>
             <input
-              value={reaction.attackBonus}
+              value={effect.attackBonus}
               placeholder="+2 или 1d6"
               data-testid="artifact-reaction-attack-bonus"
               aria-label={t('ui.artifact.reactionAttackBonus')}
@@ -883,14 +999,14 @@ export default function ArtifactReactionEditor({
         </div>
       )}
 
-      {reaction.effectKind === 'redirectAttack' && (
+      {effect.effectKind === 'redirectAttack' && (
         <div className="field-row">
           <Field label={t('ui.artifact.reactionRedirectRadius')}>
             <input
               type="number"
               min={5}
               max={300}
-              value={reaction.redirectRadius}
+              value={effect.redirectRadius}
               data-testid="artifact-reaction-redirect-radius"
               aria-label={t('ui.artifact.reactionRedirectRadius')}
               onChange={(e) => onChange({ redirectRadius: clampInt(e.target.value, 5, 300, 10) })}
@@ -899,11 +1015,11 @@ export default function ArtifactReactionEditor({
         </div>
       )}
 
-      {reaction.effectKind === 'heal' && (
+      {effect.effectKind === 'heal' && (
         <div className="field-row">
           <Field label={t('ui.artifact.reactionHealAmount')}>
             <input
-              value={reaction.healAmount}
+              value={effect.healAmount}
               placeholder="2d8+3 или 10"
               data-testid="artifact-reaction-heal-amount"
               aria-label={t('ui.artifact.reactionHealAmount')}
@@ -913,19 +1029,19 @@ export default function ArtifactReactionEditor({
         </div>
       )}
 
-      {reaction.effectKind === 'restoreResource' && (
+      {effect.effectKind === 'restoreResource' && (
         <div className="field-row">
           <Field label={t('ui.artifact.reactionRestoreResource')}>
             <select
               data-testid="artifact-reaction-restore-resource"
               aria-label={t('ui.artifact.reactionRestoreResource')}
-              value={reaction.restoreResource}
+              value={effect.restoreResource}
               onChange={(e) => {
-                const restoreResource = e.target.value as ArtifactReactionDraft['restoreResource'];
+                const restoreResource = e.target.value as ArtifactReactionEffectDraft['restoreResource'];
                 onChange({
                   restoreResource,
                   ...(restoreResource === 'use' &&
-                  !reaction.restoreUse &&
+                  !effect.restoreUse &&
                   availableUses[0]
                     ? { restoreUse: availableUses[0].id }
                     : {}),
@@ -941,12 +1057,12 @@ export default function ArtifactReactionEditor({
               ))}
             </select>
           </Field>
-          {reaction.restoreResource === 'use' && (
+          {effect.restoreResource === 'use' && (
             <Field label={t('ui.artifact.reactionRestoreUse')}>
               <select
                 data-testid="artifact-reaction-restore-use"
                 aria-label={t('ui.artifact.reactionRestoreUse')}
-                value={reaction.restoreUse}
+                value={effect.restoreUse}
                 onChange={(e) => onChange({ restoreUse: e.target.value })}
               >
                 <option value="">—</option>
@@ -961,11 +1077,11 @@ export default function ArtifactReactionEditor({
         </div>
       )}
 
-      {(reaction.effectKind === 'saveBonus' || reaction.effectKind === 'savePenalty') && (
+      {(effect.effectKind === 'saveBonus' || effect.effectKind === 'savePenalty') && (
         <div className="field-row">
           <Field label={t('ui.artifact.reactionSaveModifier')}>
             <input
-              value={reaction.saveModifier}
+              value={effect.saveModifier}
               placeholder="2 или 1d4"
               data-testid="artifact-reaction-save-modifier"
               aria-label={t('ui.artifact.reactionSaveModifier')}
@@ -975,14 +1091,14 @@ export default function ArtifactReactionEditor({
         </div>
       )}
 
-      {reaction.effectKind === 'interruptSpell' && (
+      {effect.effectKind === 'interruptSpell' && (
         <div className="field-row">
           <Field label={t('ui.artifact.reactionInterruptDc')}>
             <input
               type="number"
               min={1}
               max={30}
-              value={reaction.saveDc}
+              value={effect.saveDc}
               data-testid="artifact-reaction-interrupt-dc"
               aria-label={t('ui.artifact.reactionInterruptDc')}
               onChange={(e) => onChange({ saveDc: e.target.value })}
@@ -991,16 +1107,16 @@ export default function ArtifactReactionEditor({
         </div>
       )}
 
-      {reaction.effectKind === 'absorbSpell' && (
+      {effect.effectKind === 'absorbSpell' && (
         <>
           <div className="field-row">
             <Field label={t('ui.artifact.reactionAbsorbMode')}>
               <select
                 data-testid="artifact-reaction-absorb-mode"
                 aria-label={t('ui.artifact.reactionAbsorbMode')}
-                value={reaction.absorbMode}
+                value={effect.absorbMode}
                 onChange={(e) =>
-                  onChange({ absorbMode: e.target.value as ArtifactReactionDraft['absorbMode'] })
+                  onChange({ absorbMode: e.target.value as ArtifactReactionEffectDraft['absorbMode'] })
                 }
               >
                 {ARTIFACT_ABSORB_MODES.map((mode) => (
@@ -1011,14 +1127,14 @@ export default function ArtifactReactionEditor({
               </select>
             </Field>
           </div>
-          {reaction.absorbMode === 'tempHp' ? (
+          {effect.absorbMode === 'tempHp' ? (
             <div className="field-row">
               <Field label={t('ui.artifact.reactionTempHp')}>
                 <input
                   type="number"
                   min={1}
                   max={999}
-                  value={reaction.tempHp}
+                  value={effect.tempHp}
                   data-testid="artifact-reaction-absorb-temp-hp"
                   aria-label={t('ui.artifact.reactionTempHp')}
                   onChange={(e) => onChange({ tempHp: clampInt(e.target.value, 1, 999, 1) })}
@@ -1031,14 +1147,14 @@ export default function ArtifactReactionEditor({
                 <select
                   data-testid="artifact-reaction-absorb-resource"
                   aria-label={t('ui.artifact.reactionRestoreResource')}
-                  value={reaction.restoreResource}
+                  value={effect.restoreResource}
                   onChange={(e) => {
                     const restoreResource = e.target
-                      .value as ArtifactReactionDraft['restoreResource'];
+                      .value as ArtifactReactionEffectDraft['restoreResource'];
                     onChange({
                       restoreResource,
                       ...(restoreResource === 'use' &&
-                      !reaction.restoreUse &&
+                      !effect.restoreUse &&
                       availableUses[0]
                         ? { restoreUse: availableUses[0].id }
                         : {}),
@@ -1054,12 +1170,12 @@ export default function ArtifactReactionEditor({
                   ))}
                 </select>
               </Field>
-              {reaction.restoreResource === 'use' && (
+              {effect.restoreResource === 'use' && (
                 <Field label={t('ui.artifact.reactionRestoreUse')}>
                   <select
                     data-testid="artifact-reaction-absorb-use"
                     aria-label={t('ui.artifact.reactionRestoreUse')}
-                    value={reaction.restoreUse}
+                    value={effect.restoreUse}
                     onChange={(e) => onChange({ restoreUse: e.target.value })}
                   >
                     <option value="">—</option>
@@ -1076,7 +1192,7 @@ export default function ArtifactReactionEditor({
         </>
       )}
 
-      {reaction.effectKind === 'burst' && (
+      {effect.effectKind === 'burst' && (
         <>
           <div className="field-row">
             <Field label={t('ui.artifact.reactionBurstRadius')}>
@@ -1084,7 +1200,7 @@ export default function ArtifactReactionEditor({
                 type="number"
                 min={5}
                 max={300}
-                value={reaction.burstRadius}
+                value={effect.burstRadius}
                 data-testid="artifact-reaction-burst-radius"
                 aria-label={t('ui.artifact.reactionBurstRadius')}
                 onChange={(e) => onChange({ burstRadius: clampInt(e.target.value, 5, 300, 10) })}
@@ -1092,7 +1208,7 @@ export default function ArtifactReactionEditor({
             </Field>
             <Field label={t('ui.potion.dice')}>
               <input
-                value={reaction.damageDice}
+                value={effect.damageDice}
                 placeholder="2d6"
                 data-testid="artifact-reaction-burst-dice"
                 aria-label={t('ui.potion.dice')}
@@ -1103,7 +1219,7 @@ export default function ArtifactReactionEditor({
               <select
                 data-testid="artifact-reaction-burst-damage-type"
                 aria-label={t('ui.potion.damageType')}
-                value={reaction.damageType}
+                value={effect.damageType}
                 onChange={(e) => onChange({ damageType: e.target.value })}
               >
                 {ARTIFACT_DAMAGE_TYPES.map((type) => (
@@ -1117,21 +1233,21 @@ export default function ArtifactReactionEditor({
           <div className="field-row">
             <CheckboxRow
               className="inline"
-              checked={reaction.saveEnabled}
+              checked={effect.saveEnabled}
               onChange={(saveEnabled) => onChange({ saveEnabled })}
             >
               {t('ui.artifact.reactionSaveEnabled')}
             </CheckboxRow>
           </div>
-          {reaction.saveEnabled && (
+          {effect.saveEnabled && (
             <div className="field-row">
               <Field label={t('ui.potion.save')}>
                 <select
                   data-testid="artifact-reaction-burst-save-ability"
                   aria-label={t('ui.potion.save')}
-                  value={reaction.saveAbility}
+                  value={effect.saveAbility}
                   onChange={(e) =>
-                    onChange({ saveAbility: e.target.value as ArtifactReactionDraft['saveAbility'] })
+                    onChange({ saveAbility: e.target.value as ArtifactReactionEffectDraft['saveAbility'] })
                   }
                 >
                   {ARTIFACT_ABILITIES.map((ability) => (
@@ -1146,7 +1262,7 @@ export default function ArtifactReactionEditor({
                   type="number"
                   min={1}
                   max={30}
-                  value={reaction.saveDc}
+                  value={effect.saveDc}
                   data-testid="artifact-reaction-burst-save-dc"
                   aria-label={t('ui.potion.dc')}
                   onChange={(e) => onChange({ saveDc: e.target.value })}
@@ -1154,7 +1270,7 @@ export default function ArtifactReactionEditor({
               </Field>
               <CheckboxRow
                 className="inline"
-                checked={reaction.saveHalf}
+                checked={effect.saveHalf}
                 onChange={(saveHalf) => onChange({ saveHalf })}
               >
                 {t('ui.potion.halfOnSave')}
@@ -1166,13 +1282,13 @@ export default function ArtifactReactionEditor({
         </>
       )}
 
-      {reaction.effectKind === 'summon' && (
+      {effect.effectKind === 'summon' && (
         <div className="field-row">
           <Field label={t('ui.artifact.reactionSummonCreature')}>
             <select
               data-testid="artifact-reaction-summon-creature"
               aria-label={t('ui.artifact.reactionSummonCreature')}
-              value={reaction.summonLibraryItemId}
+              value={effect.summonLibraryItemId}
               onChange={(e) => onChange({ summonLibraryItemId: e.target.value })}
             >
               <option value="">{t('ui.artifact.reactionSummonPick')}</option>
@@ -1183,11 +1299,11 @@ export default function ArtifactReactionEditor({
                     {item.name}
                   </option>
                 ))}
-              {reaction.summonLibraryItemId &&
+              {effect.summonLibraryItemId &&
                 !library.some(
-                  (item) => item.id === reaction.summonLibraryItemId && !item.isPlayerToken
+                  (item) => item.id === effect.summonLibraryItemId && !item.isPlayerToken
                 ) && (
-                  <option value={reaction.summonLibraryItemId}>
+                  <option value={effect.summonLibraryItemId}>
                     {t('ui.artifact.reactionSummonMissing')}
                   </option>
                 )}
@@ -1196,29 +1312,29 @@ export default function ArtifactReactionEditor({
         </div>
       )}
 
-      {reaction.effectKind === 'empowerNextAttack' && (
+      {effect.effectKind === 'empowerNextAttack' && (
         <>
           <div className="field-row">
             <CheckboxRow
               className="inline"
-              checked={reaction.hasDamage}
+              checked={effect.hasDamage}
               onChange={(hasDamage) => onChange({ hasDamage })}
             >
               {t('ui.artifact.reactionEmpowerDamage')}
             </CheckboxRow>
             <CheckboxRow
               className="inline"
-              checked={reaction.powerAdvantage}
+              checked={effect.powerAdvantage}
               onChange={(powerAdvantage) => onChange({ powerAdvantage })}
             >
               {t('ui.artifact.reactionPowerAdvantage')}
             </CheckboxRow>
           </div>
-          {reaction.hasDamage && (
+          {effect.hasDamage && (
             <div className="field-row">
               <Field label={t('ui.potion.dice')}>
                 <input
-                  value={reaction.damageDice}
+                  value={effect.damageDice}
                   placeholder="1d6"
                   data-testid="artifact-reaction-empower-dice"
                   aria-label={t('ui.potion.dice')}
@@ -1229,7 +1345,7 @@ export default function ArtifactReactionEditor({
                 <select
                   data-testid="artifact-reaction-empower-damage-type"
                   aria-label={t('ui.potion.damageType')}
-                  value={reaction.damageType}
+                  value={effect.damageType}
                   onChange={(e) => onChange({ damageType: e.target.value })}
                 >
                   {ARTIFACT_DAMAGE_TYPES.map((type) => (
@@ -1244,7 +1360,7 @@ export default function ArtifactReactionEditor({
           <div className="field-row">
             <Field label={t('ui.artifact.reactionPowerAttackBonus')}>
               <input
-                value={reaction.powerAttackBonus}
+                value={effect.powerAttackBonus}
                 placeholder="+2 или 1d4"
                 data-testid="artifact-reaction-power-attack-bonus"
                 aria-label={t('ui.artifact.reactionPowerAttackBonus')}
@@ -1254,6 +1370,7 @@ export default function ArtifactReactionEditor({
           </div>
         </>
       )}
-    </div>
+
+    </>
   );
 }

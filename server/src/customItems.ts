@@ -4,6 +4,7 @@ import type {
   AreaSpec,
   ArmorCategory,
   AutomationDef,
+  AutomationEffect,
   ConditionKey,
   EffectDuration,
   GrantedAction,
@@ -12,6 +13,8 @@ import type {
   ItemArmorDef,
   ItemDef,
   ItemHookReactionDef,
+  ItemOnHitConditionDef,
+  ItemOnHitDef,
   ItemRarity,
   ItemReactionDuration,
   ItemReactionEffect,
@@ -22,6 +25,8 @@ import type {
   ItemUseDef,
   ItemUseEffectDef,
   ItemUseSlotDef,
+  ItemWeaponDef,
+  ItemEffectDef,
   Modifier,
   ModifierFilter,
   ModifierMode,
@@ -30,13 +35,14 @@ import type {
 } from 'shared/domain';
 import { modifierModeAllowed } from 'shared/domain';
 import spellData from 'shared/spellsData';
-import { DAMAGE_TYPES, parseDiceExpression } from 'shared';
+import { CREATURE_TYPES, DAMAGE_TYPES, parseDiceExpression } from 'shared';
 import {
   CONDITION_KEYS,
   CUSTOM_ITEM_DESCRIPTION_MAX,
   CUSTOM_ITEM_PREFIX,
   POTION_SPELL_EFFECTS,
   potionSpellEffectOption,
+  weaponByKey,
 } from 'shared/rules';
 
 /**
@@ -88,6 +94,7 @@ const CANON_SPELL_KEYS = new Set<string>(spellData.spells.map((spell) => spell.k
 const ACTION_ID_RE = /^[a-z0-9_-]+$/i;
 const MAX_ARTIFACT_ACTIONS = 6;
 const MAX_ARTIFACT_REACTIONS = 6;
+const MAX_ARTIFACT_REACTION_EFFECTS = 4;
 const MAX_ARTIFACT_USES = 8;
 const AREA_SHAPES = new Set(['sphere', 'cone', 'line']);
 const REACTION_EFFECTS_BY_HOOK: Record<ItemReactionHook['kind'], string[]> = {
@@ -99,6 +106,7 @@ const REACTION_EFFECTS_BY_HOOK: Record<ItemReactionHook['kind'], string[]> = {
   hitWithAttack: ['targetEffect', 'moveTarget'],
   missWithAttack: ['rerollAttack', 'addAttackBonus', 'targetEffect', 'redirectAttack'],
   missedByAttack: ['counterAttack', 'attackResponse'],
+  enemyFumbled: ['counterAttack', 'attackResponse'],
   critDealt: ['targetEffect', 'moveTarget', 'heal', 'tempHp', 'restoreResource'],
   saveFailed: ['rerollSave', 'saveBonus', 'saveSuccess'],
   allySaveFailed: ['rerollSave', 'saveBonus', 'saveSuccess', 'takeDamage'],
@@ -177,6 +185,26 @@ function filter(value: unknown, what: string): ModifierFilter | undefined {
   if (r.unarmed !== undefined) out.unarmed = r.unarmed === true;
   if (r.weapon !== undefined) out.weapon = r.weapon === true;
   if (r.magical !== undefined) out.magical = r.magical === true;
+  if (r.weaponKey !== undefined) {
+    const key = text(r.weaponKey, `${what}.weaponKey`, 80);
+    if (!weaponByKey(key)) bad(`${what}.weaponKey: неизвестное оружие ${key}`);
+    out.weaponKey = key;
+  }
+  const creatureTypeList = (value: unknown, field: string): string[] | undefined => {
+    if (value === undefined) return undefined;
+    if (!Array.isArray(value) || value.length === 0 || value.length > 14) bad(`${what}.${field} — массив 1..14`);
+    const outTypes = value.map((entry) => text(entry, `${what}.${field}[]`, 30));
+    if (outTypes.some((type) => !CREATURE_TYPES.some((c) => c.key === type))) {
+      bad(`${what}.${field}: неизвестный тип существа`);
+    }
+    return [...new Set(outTypes)];
+  };
+  const targetTypes = creatureTypeList(r.targetTypes, 'targetTypes');
+  if (targetTypes) out.targetTypes = targetTypes;
+  const excludeTargetTypes = creatureTypeList(r.excludeTargetTypes, 'excludeTargetTypes');
+  if (excludeTargetTypes) out.excludeTargetTypes = excludeTargetTypes;
+  if (r.crit !== undefined) out.crit = r.crit === true;
+  if (r.nat20 !== undefined) out.nat20 = r.nat20 === true;
   return Object.keys(out).length ? out : undefined;
 }
 
@@ -346,7 +374,34 @@ function artifactUses(value: unknown): ItemUseSlotDef[] | undefined {
   });
 }
 
-function artifactActionAutomation(raw: unknown, what: string): ItemActionAutomationDef {
+const ACTION_EFFECT_KEYS = new Set(['name', 'duration', 'conditions', 'to', 'modifiers']);
+
+function artifactActionSaveEffect(
+  raw: unknown,
+  what: string,
+  fallbackName: string,
+  saveAbility: AbilityKey
+): AutomationEffect {
+  const e = rec(raw, what);
+  for (const key of Object.keys(e)) {
+    if (!ACTION_EFFECT_KEYS.has(key)) bad(`${what}.${key}: лишнее поле`);
+  }
+  const rawDuration = reactionDuration(e.duration, `${what}.duration`);
+  if (!rawDuration) bad(`${what}.duration — обязательна`);
+  const duration: EffectDuration =
+    rawDuration.type === 'untilSave' ? { ...rawDuration, ability: saveAbility } : rawDuration;
+  const conditions = conditionList(e.conditions, `${what}.conditions`);
+  if (!conditions?.length) bad(`${what}.conditions — нужно хотя бы одно состояние`);
+  if (e.to !== undefined && e.to !== 'targets') bad(`${what}.to — только targets`);
+  if (e.modifiers !== undefined) {
+    if (!Array.isArray(e.modifiers) || e.modifiers.length > 0) bad(`${what}.modifiers — только пустой массив`);
+  }
+  const name =
+    typeof e.name === 'string' && e.name.trim() ? e.name.trim().slice(0, 80) : fallbackName;
+  return { name, duration, to: 'targets', modifiers: [], conditions };
+}
+
+function artifactActionAutomation(raw: unknown, what: string, actionName: string): ItemActionAutomationDef {
   const r = rec(raw, what);
   if (r.resolution !== 'save') bad(`${what}.resolution — только save`);
   const saveRaw = rec(r.save, `${what}.save`);
@@ -380,11 +435,19 @@ function artifactActionAutomation(raw: unknown, what: string): ItemActionAutomat
   } else {
     bad(`${what}.targeting.kind — creature или area`);
   }
+  let effects: AutomationEffect[] | undefined;
+  if (r.effects !== undefined) {
+    if (!Array.isArray(r.effects) || r.effects.length !== 1) {
+      bad(`${what}.effects — массив из одного эффекта`);
+    }
+    effects = [artifactActionSaveEffect(r.effects[0], `${what}.effects[0]`, actionName, saveAbility)];
+  }
   return {
     resolution: 'save',
     save: { ability: saveAbility, ...(saveRaw.half === true ? { half: true } : {}) },
     damage: { dice: damageDice, types: [damageType] },
     targeting,
+    ...(effects ? { effects } : {}),
   };
 }
 
@@ -416,7 +479,7 @@ function artifactActiveActions(
       if (!known && !custom) bad(`${what}.spellKey: ${spellKey}`);
       out.spellKey = spellKey;
     } else if (r.automation !== undefined) {
-      out.automation = artifactActionAutomation(r.automation, `${what}.automation`);
+      out.automation = artifactActionAutomation(r.automation, `${what}.automation`, name);
     } else {
       bad(`${what}: нужен spellKey или automation`);
     }
@@ -970,6 +1033,8 @@ function artifactReactions(
       hook = { kind: 'missWithAttack' };
     } else if (hookRaw.kind === 'missedByAttack') {
       hook = { kind: 'missedByAttack' };
+    } else if (hookRaw.kind === 'enemyFumbled') {
+      hook = { kind: 'enemyFumbled' };
     } else if (hookRaw.kind === 'critDealt') {
       hook = { kind: 'critDealt' };
     } else if (hookRaw.kind === 'saveFailed') {
@@ -1018,8 +1083,28 @@ function artifactReactions(
     } else {
       bad(`${what}.hook.kind: ${String(hookRaw.kind)}`);
     }
-    const effect = reactionEffect(r.effect, hook.kind, `${what}.effect`, charges, uses);
-    const out: ItemHookReactionDef = { id, name, hook, effect };
+    let effects: ItemReactionEffect[];
+    if (r.effects !== undefined) {
+      if (r.effect !== undefined) bad(`${what}: укажите effect или effects, а не оба`);
+      if (
+        !Array.isArray(r.effects) ||
+        r.effects.length === 0 ||
+        r.effects.length > MAX_ARTIFACT_REACTION_EFFECTS
+      ) {
+        bad(`${what}.effects — массив 1..${MAX_ARTIFACT_REACTION_EFFECTS}`);
+      }
+      effects = r.effects.map((entry, effectIndex) =>
+        reactionEffect(entry, hook.kind, `${what}.effects[${effectIndex}]`, charges, uses)
+      );
+    } else {
+      effects = [reactionEffect(r.effect, hook.kind, `${what}.effect`, charges, uses)];
+    }
+    const out: ItemHookReactionDef = {
+      id,
+      name,
+      hook,
+      ...(effects.length === 1 ? { effect: effects[0]! } : { effects }),
+    };
     if (r.chargeCost !== undefined) {
       const cost = intIn(r.chargeCost, `${what}.chargeCost`, 0, 20);
       if (cost > 0) {
@@ -1062,7 +1147,146 @@ function customArmor(value: unknown, slot: 'armor' | 'shield'): ItemArmorDef {
   return out;
 }
 
-/** Кастомный предмет (пассивные модификаторы, действия, реакции, заряды/использования). */
+/** Оружие кастомного предмета (слот held): базовое оружие справочника + бонус/магия/бросок/крит. */
+function customWeapon(value: unknown, slot: ItemSlot): ItemWeaponDef {
+  if (slot !== 'held') bad('weapon — только для слота held');
+  const w = rec(value, 'weapon');
+  const weaponKey = text(w.weaponKey, 'weapon.weaponKey', 80);
+  const base = weaponByKey(weaponKey);
+  if (!base || base.unarmed) bad(`weapon.weaponKey: неизвестное оружие ${weaponKey}`);
+  const out: ItemWeaponDef = { weaponKey };
+  if (w.bonus !== undefined) {
+    const bonus = intIn(w.bonus, 'weapon.bonus', 0, 5);
+    if (bonus > 0) out.bonus = bonus;
+  }
+  if (w.magic !== undefined && typeof w.magic !== 'boolean') bad('weapon.magic — boolean');
+  if (w.magic === true) out.magic = true;
+  if (w.thrown !== undefined) {
+    const thrown = rec(w.thrown, 'weapon.thrown');
+    const normal = intIn(thrown.normal, 'weapon.thrown.normal', 1, 600);
+    const long = intIn(thrown.long, 'weapon.thrown.long', normal, 1200);
+    out.thrown = { normal, long };
+  }
+  if (w.returning !== undefined) {
+    if (typeof w.returning !== 'boolean') bad('weapon.returning — boolean');
+    if (w.returning) {
+      if (!out.thrown) bad('weapon.returning без weapon.thrown');
+      out.returning = true;
+    }
+  }
+  if (w.critThreshold !== undefined) {
+    const threshold = intIn(w.critThreshold, 'weapon.critThreshold', 2, 20);
+    if (threshold < 20) out.critThreshold = threshold;
+  }
+  if (w.attackAbility !== undefined) {
+    const abilityKey = text(w.attackAbility, 'weapon.attackAbility', 10);
+    if (!ABILITY_KEYS.includes(abilityKey as AbilityKey)) bad(`weapon.attackAbility: ${abilityKey}`);
+    out.attackAbility = abilityKey as AbilityKey;
+  }
+  if (w.icon !== undefined) out.icon = intIn(w.icon, 'weapon.icon', 1, 3) as 1 | 2 | 3;
+  if (w.extraDamage !== undefined) out.extraDamage = dice(w.extraDamage, 'weapon.extraDamage');
+  return out;
+}
+
+/** Свет предмета (LightSource эффекта): яркий/тусклый радиус и солнечный. */
+function customLight(value: unknown): { bright: number; dim: number; sunlight?: boolean } {
+  const l = rec(value, 'light');
+  const bright = intIn(l.bright, 'light.bright', 1, 600);
+  const dim = intIn(l.dim, 'light.dim', 0, 600);
+  if (l.sunlight !== undefined && typeof l.sunlight !== 'boolean') bad('light.sunlight — boolean');
+  return { bright, dim, ...(l.sunlight === true ? { sunlight: true } : {}) };
+}
+
+function customOnHitCondition(value: unknown, what: string): ItemOnHitConditionDef | undefined {
+  const c = rec(value, what);
+  const out: ItemOnHitConditionDef = {};
+  if (c.crit !== undefined) {
+    if (c.crit !== 'any' && c.crit !== 'nat20') bad(`${what}.crit: any | nat20`);
+    out.crit = c.crit;
+  }
+  const typeList = (raw: unknown, field: string): string[] | undefined => {
+    if (raw === undefined) return undefined;
+    if (!Array.isArray(raw) || raw.length === 0 || raw.length > 14) bad(`${what}.${field} — массив 1..14`);
+    const types = raw.map((entry) => text(entry, `${what}.${field}[]`, 30));
+    if (types.some((type) => !CREATURE_TYPES.some((item) => item.key === type))) {
+      bad(`${what}.${field}: неизвестный тип существа`);
+    }
+    return [...new Set(types)];
+  };
+  const targetTypes = typeList(c.targetTypes, 'targetTypes');
+  if (targetTypes) out.targetTypes = targetTypes;
+  const excludeTargetTypes = typeList(c.excludeTargetTypes, 'excludeTargetTypes');
+  if (excludeTargetTypes) out.excludeTargetTypes = excludeTargetTypes;
+  if (c.bloodied !== undefined) {
+    if (typeof c.bloodied !== 'boolean') bad(`${what}.bloodied — boolean`);
+    if (c.bloodied) out.bloodied = true;
+  }
+  return Object.keys(out).length ? out : undefined;
+}
+
+/** Райдеры попадания кастомного оружия (условия крит/тип цели/bloodied, урон, лечение, толчок, спас). */
+function customOnHit(value: unknown): ItemOnHitDef[] | undefined {
+  if (value === undefined) return undefined;
+  if (!Array.isArray(value) || value.length === 0 || value.length > 6) bad('onHit — массив 1..6');
+  const out = value.map((entry, index): ItemOnHitDef => {
+    const what = `onHit[${index}]`;
+    const r = rec(entry, what);
+    const id = text(r.id, `${what}.id`, 40);
+    if (!/^[a-z0-9_-]+$/i.test(id)) bad(`${what}.id`);
+    const rider: ItemOnHitDef = { id };
+    if (r.name !== undefined) rider.name = text(r.name, `${what}.name`, 80);
+    if (r.charges !== undefined) {
+      if (!Array.isArray(r.charges) || r.charges.length === 0 || r.charges.length > 4) bad(`${what}.charges`);
+      rider.charges = r.charges.map((n) => intIn(n, `${what}.charges[]`, 1, 20));
+    }
+    if (r.bonusAction !== undefined) {
+      if (typeof r.bonusAction !== 'boolean') bad(`${what}.bonusAction — boolean`);
+      if (r.bonusAction) rider.bonusAction = true;
+    }
+    if (r.condition !== undefined) {
+      const condition = customOnHitCondition(r.condition, `${what}.condition`);
+      if (condition) rider.condition = condition;
+    }
+    if (r.damage !== undefined) {
+      const d = rec(r.damage, `${what}.damage`);
+      const damageType = text(d.damageType, `${what}.damage.damageType`, 30);
+      if (!DAMAGE_SET.has(damageType)) bad(`${what}.damage.damageType: ${damageType}`);
+      if (d.perCharge !== undefined && typeof d.perCharge !== 'boolean') bad(`${what}.damage.perCharge — boolean`);
+      rider.damage = {
+        dice: dice(d.dice, `${what}.damage.dice`),
+        damageType,
+        ...(d.perCharge === true ? { perCharge: true } : {}),
+      };
+    }
+    if (r.heal !== undefined) rider.heal = dice(r.heal, `${what}.heal`);
+    if (r.pushFeet !== undefined) rider.pushFeet = intIn(r.pushFeet, `${what}.pushFeet`, 5, 120);
+    if (r.save !== undefined) {
+      const s = rec(r.save, `${what}.save`);
+      const onFailRaw = rec(s.onFail, `${what}.save.onFail`);
+      const duration = rec(onFailRaw.duration, `${what}.save.onFail.duration`);
+      if (duration.type !== 'rounds') bad(`${what}.save.onFail.duration: нужен rounds`);
+      const conditions = conditionList(onFailRaw.conditions, `${what}.save.onFail.conditions`);
+      if (!conditions?.length) bad(`${what}.save.onFail.conditions: нужно состояние`);
+      rider.save = {
+        ability: ability(s.ability, `${what}.save.ability`),
+        dc: intIn(s.dc, `${what}.save.dc`, 1, 40),
+        onFail: {
+          ...(onFailRaw.name !== undefined ? { name: text(onFailRaw.name, `${what}.save.onFail.name`, 80) } : {}),
+          duration: { type: 'rounds', rounds: intIn(duration.rounds, `${what}.save.onFail.duration.rounds`, 1, 600) },
+          conditions,
+        },
+      };
+    }
+    if (!rider.damage && !rider.save && !rider.heal && !rider.pushFeet) {
+      bad(`${what}: нужен хотя бы один эффект`);
+    }
+    return rider;
+  });
+  if (new Set(out.map((rider) => rider.id)).size !== out.length) bad('onHit: id должны быть уникальны');
+  return out;
+}
+
+/** Кастомный предмет (пассивные модификаторы, оружие, действия, реакции, заряды/использования). */
 function buildCustomArtifact(r: Record<string, unknown>): ItemDef {
   const name = text(r.name, 'name', 80);
   const rawKey = typeof r.key === 'string' && r.key.trim() ? r.key.trim() : `${CUSTOM_ITEM_PREFIX}${name}`;
@@ -1080,8 +1304,13 @@ function buildCustomArtifact(r: Record<string, unknown>): ItemDef {
     if (slotText !== 'armor' && slotText !== 'shield') bad('armor — только для слотов armor и shield');
     armor = customArmor(r.armor, slotText as 'armor' | 'shield');
   }
+  let weapon: ItemWeaponDef | undefined;
+  if (r.weapon !== undefined) {
+    if (armor) bad('weapon и armor несовместимы');
+    weapon = customWeapon(r.weapon, slotText as ItemSlot);
+  }
   const mechanicsRaw = r.mechanics === undefined ? {} : rec(r.mechanics, 'mechanics');
-  let effects: { modifiers: Omit<Modifier, 'id'>[] }[] = [];
+  let effects: ItemEffectDef[] = [];
   if (mechanicsRaw.effects !== undefined) {
     const effectsRaw = mechanicsRaw.effects;
     if (!Array.isArray(effectsRaw) || effectsRaw.length === 0 || effectsRaw.length > 8) {
@@ -1093,11 +1322,29 @@ function buildCustomArtifact(r: Record<string, unknown>): ItemDef {
         bad(`mechanics.effects[${index}]: слишком много модификаторов (максимум 8)`);
       }
       const mods = modifiers(effectRaw.modifiers);
-      if (!mods?.length) bad(`mechanics.effects[${index}]: нужен хотя бы один модификатор`);
-      if (mods.some((mod) => !MOD_TARGETS_ARTIFACT.includes(mod.target))) {
+      const light = effectRaw.light !== undefined ? customLight(effectRaw.light) : undefined;
+      if (!mods?.length && !light) bad(`mechanics.effects[${index}]: нужен хотя бы один модификатор или свет`);
+      if (mods?.some((mod) => !MOD_TARGETS_ARTIFACT.includes(mod.target))) {
         bad(`mechanics.effects[${index}]: цель модификатора не поддерживается предметом`);
       }
-      return { modifiers: mods };
+      // Оружейные фильтры (привязка к оружию, тип цели, крит-бонус) — только у предмета-оружия.
+      if (
+        !weapon &&
+        mods?.some(
+          (mod) =>
+            mod.filter?.weaponKey ||
+            mod.filter?.targetTypes?.length ||
+            mod.filter?.excludeTargetTypes?.length ||
+            mod.filter?.crit !== undefined ||
+            mod.filter?.nat20 !== undefined
+        )
+      ) {
+        bad(`mechanics.effects[${index}]: оружейные фильтры доступны только предмету-оружию`);
+      }
+      return {
+        ...(mods?.length ? { modifiers: mods } : {}),
+        ...(light ? { light } : {}),
+      };
     });
   }
   let charges: number | undefined;
@@ -1110,11 +1357,15 @@ function buildCustomArtifact(r: Record<string, unknown>): ItemDef {
     chargesReset = resetText;
   }
   const uses = artifactUses(r.uses);
+  const onHit = customOnHit(r.onHit);
+  if (onHit?.some((rider) => rider.charges?.some((n) => n > (charges ?? 0)))) {
+    bad('onHit: стоимость в зарядах больше пула charges предмета');
+  }
   const activeActions = artifactActiveActions(r.activeActions, charges, uses);
   const actionIds = new Set((activeActions ?? []).map((action) => action.id));
   const reactions = artifactReactions(mechanicsRaw.reactions, charges, uses, actionIds);
-  if (!effects.length && !activeActions?.length && !reactions?.length && !armor) {
-    bad('нужен хотя бы один модификатор, активное действие или реакция');
+  if (!effects.length && !activeActions?.length && !reactions?.length && !armor && !weapon && !onHit?.length) {
+    bad('нужен хотя бы один модификатор, свет, активное действие, реакция, райдер или оружие');
   }
   return {
     key,
@@ -1124,9 +1375,11 @@ function buildCustomArtifact(r: Record<string, unknown>): ItemDef {
     slot: slotText as ItemSlot,
     description,
     ...(armor ? { armor } : {}),
+    ...(weapon ? { weapon } : {}),
     ...(charges !== undefined ? { charges } : {}),
     ...(chargesReset !== undefined ? { chargesReset } : {}),
     ...(uses ? { uses } : {}),
+    ...(onHit ? { onHit } : {}),
     ...(activeActions ? { activeActions } : {}),
     mechanics: {
       ...(effects.length ? { effects } : {}),

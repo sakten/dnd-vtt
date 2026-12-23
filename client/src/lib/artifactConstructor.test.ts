@@ -6,13 +6,18 @@ import {
   blankArtifactAction,
   blankArtifactDraft,
   blankArtifactModifier,
+  blankArtifactOnHit,
   blankArtifactReaction,
+  blankArtifactReactionEffect,
   draftToItem,
   draftToModifier,
   itemToDraft,
   nextArtifactActionId,
   nextArtifactReactionId,
+  reactionDraftEffects,
+  reactionEffectTarget,
   validateArtifactDraft,
+  withReactionEffects,
 } from './artifactConstructor';
 
 describe('конструктор кастомных предметов', () => {
@@ -215,6 +220,8 @@ describe('конструктор кастомных предметов', () => {
         dice: '3d6',
         damageType: 'thunder',
         half: true,
+        saveConditions: ['poisoned'],
+        saveConditionDurationKey: 'round1',
       },
       {
         ...blankArtifactAction('line'),
@@ -258,6 +265,15 @@ describe('конструктор кастомных предметов', () => {
           save: { ability: 'con', half: true },
           damage: { dice: '3d6', types: ['thunder'] },
           targeting: { kind: 'area', area: { shape: 'cone', size: 30 } },
+          effects: [
+            {
+              name: 'Нова',
+              duration: { type: 'rounds', rounds: 1 },
+              to: 'targets',
+              modifiers: [],
+              conditions: ['poisoned'],
+            },
+          ],
         },
       },
       {
@@ -277,8 +293,48 @@ describe('конструктор кастомных предметов', () => {
     expect(back.charges).toBe(3);
     expect(back.chargesReset).toBe('short');
     expect(back.actions[0]).toMatchObject({ usage: 'charges', chargesCost: 1, spellKey: 'XPHB:Fireball', dc: '15' });
-    expect(back.actions[1]).toMatchObject({ usage: 'use', useMax: 2, useReset: 'short', targetMode: 'area', areaShape: 'cone' });
+    expect(back.actions[1]).toMatchObject({
+      usage: 'use',
+      useMax: 2,
+      useReset: 'short',
+      targetMode: 'area',
+      areaShape: 'cone',
+      saveConditions: ['poisoned'],
+      saveConditionDurationKey: 'round1',
+    });
     expect(back.actions[2]).toMatchObject({ targetMode: 'area', areaShape: 'line', areaSize: 60, areaWidth: 5, half: false });
+    expect(draftToItem(back)).toEqual(item);
+  });
+
+  it('действие-спасбросок: состояния при провале, длительность до спасброска с нужной характеристикой', () => {
+    const draft = blankArtifactDraft();
+    draft.name = 'Жезл яда';
+    draft.actions = [
+      {
+        ...blankArtifactAction('venom'),
+        name: 'Яд',
+        saveAbility: 'dex',
+        dc: '14',
+        saveConditions: ['poisoned', 'blinded'],
+        saveConditionDurationKey: 'untilSaveEnd',
+      },
+    ];
+    expect(validateArtifactDraft(draft)).toBeNull();
+    const item = draftToItem(draft);
+    expect(item.activeActions?.[0]?.automation?.effects).toEqual([
+      {
+        name: 'Яд',
+        duration: { type: 'untilSave', ability: 'dex', dc: 0, timing: 'end' },
+        to: 'targets',
+        modifiers: [],
+        conditions: ['poisoned', 'blinded'],
+      },
+    ]);
+    const back = itemToDraft(item);
+    expect(back.actions[0]).toMatchObject({
+      saveConditions: ['poisoned', 'blinded'],
+      saveConditionDurationKey: 'untilSaveEnd',
+    });
     expect(draftToItem(back)).toEqual(item);
   });
 
@@ -320,6 +376,17 @@ describe('конструктор кастомных предметов', () => {
     const badDice = base();
     badDice.actions[0]!.dice = 'xyz';
     expect(validateArtifactDraft(badDice)).toBe('action');
+
+    const badCondition = base();
+    badCondition.actions[0]!.saveConditions = ['dead'];
+    expect(validateArtifactDraft(badCondition)).toBe('action');
+    badCondition.actions[0]!.saveConditions = ['poisoned', 'poisoned'];
+    expect(validateArtifactDraft(badCondition)).toBe('action');
+    badCondition.actions[0]!.saveConditions = ['poisoned'];
+    badCondition.actions[0]!.saveConditionDurationKey = 'attack';
+    expect(validateArtifactDraft(badCondition)).toBe('action');
+    badCondition.actions[0]!.saveConditionDurationKey = 'untilSaveStart';
+    expect(validateArtifactDraft(badCondition)).toBeNull();
 
     const badArea = base();
     badArea.actions[0]!.targetMode = 'area';
@@ -1462,5 +1529,340 @@ describe('конструктор кастомных предметов', () => {
     });
     expect(draft.modifiers[6]).toMatchObject({ target: 'damageBonus', mode: 'add', value: '1d4', damageType: '' });
     expect(draftToItem(draft)).toEqual(item);
+  });
+
+  it('реакция комбинирует несколько эффектов: на себя и на атакующего', () => {
+    const draft = blankArtifactDraft();
+    draft.name = 'Шляпа-комбо';
+    const selfEffect = {
+      ...blankArtifactReactionEffect('hitByAttack', 'applyEffect'),
+      modifiers: [{ target: 'ac' as const, mode: 'add' as const, value: '5' }],
+      durationKey: 'attack',
+    };
+    const attackerEffect = {
+      ...blankArtifactReactionEffect('hitByAttack', 'attackResponse'),
+      hasDamage: true,
+      damageDice: '1d6',
+      damageType: 'fire',
+      conditions: ['blinded' as const],
+      durationKey: 'round1',
+    };
+    draft.reactions = [
+      {
+        ...blankArtifactReaction('reaction-1'),
+        name: 'Комбо',
+        ...withReactionEffects([selfEffect, attackerEffect]),
+      },
+    ];
+    expect(reactionEffectTarget('hitByAttack', 'applyEffect')).toBe('self');
+    expect(reactionEffectTarget('hitByAttack', 'attackResponse')).toBe('attacker');
+    expect(validateArtifactDraft(draft)).toBeNull();
+    const item = draftToItem(draft);
+    expect(item.mechanics.reactions?.[0]?.effects).toEqual([
+      {
+        kind: 'applyEffect',
+        modifiers: [{ target: 'ac', mode: 'add', value: 5 }],
+        duration: { type: 'attack' },
+      },
+      {
+        kind: 'attackResponse',
+        damage: { dice: '1d6', damageType: 'fire' },
+        conditions: ['blinded'],
+        duration: { type: 'rounds', rounds: 1 },
+      },
+    ]);
+    expect(item.mechanics.reactions?.[0]?.effect).toBeUndefined();
+    const back = itemToDraft(item);
+    expect(reactionDraftEffects(back.reactions[0]!).map((effect) => effect.effectKind)).toEqual([
+      'applyEffect',
+      'attackResponse',
+    ]);
+    expect(draftToItem(back)).toEqual(item);
+
+    const tooMany = {
+      ...blankArtifactReaction('reaction-1'),
+      name: 'Много',
+      ...withReactionEffects([selfEffect, attackerEffect, selfEffect, attackerEffect, attackerEffect]),
+    };
+    expect(validateArtifactDraft({ ...draft, reactions: [tooMany] })).toBe('reaction');
+  });
+});
+
+describe('кастомное оружие в конструкторе', () => {
+  it('меч +2: оружие, бонус, магия и порог крита переживают draft ↔ item', () => {
+    const draft = blankArtifactDraft();
+    draft.name = 'Меч +2';
+    draft.slot = 'held';
+    draft.weaponKey = 'XPHB:Longsword';
+    draft.weaponBonus = 2;
+    draft.weaponMagic = true;
+    draft.weaponCritThreshold = 19;
+    expect(validateArtifactDraft(draft)).toBeNull();
+    const item = draftToItem(draft);
+    expect(item.slot).toBe('held');
+    expect(item.weapon).toEqual({ weaponKey: 'XPHB:Longsword', bonus: 2, magic: true, critThreshold: 19 });
+    const back = itemToDraft(item);
+    expect(back.weaponKey).toBe('XPHB:Longsword');
+    expect(back.weaponBonus).toBe(2);
+    expect(back.weaponMagic).toBe(true);
+    expect(back.weaponCritThreshold).toBe(19);
+  });
+
+  it('бросковый режим/возврат и оружейные фильтры модификаторов (тип цели, крит)', () => {
+    const draft = blankArtifactDraft();
+    draft.name = 'Молот гигантов';
+    draft.slot = 'held';
+    draft.weaponKey = 'XPHB:Warhammer';
+    draft.weaponBonus = 3;
+    draft.weaponThrownNormal = 20;
+    draft.weaponThrownLong = 60;
+    draft.weaponReturning = true;
+    draft.modifiers = [
+      {
+        ...blankArtifactModifier(),
+        target: 'damageBonus',
+        mode: 'add',
+        value: '2d8',
+        damageType: 'force',
+        attackKind: 'weapon',
+        attackRange: 'ranged',
+        targetTypeMode: 'only',
+        targetTypes: ['giant'],
+      },
+      {
+        ...blankArtifactModifier(),
+        target: 'damageBonus',
+        mode: 'add',
+        value: '14',
+        damageType: 'bludgeoning',
+        critMode: 'nat20',
+        targetTypeMode: 'only',
+        targetTypes: ['construct'],
+      },
+    ];
+    expect(validateArtifactDraft(draft)).toBeNull();
+    const item = draftToItem(draft);
+    expect(item.weapon).toEqual({
+      weaponKey: 'XPHB:Warhammer',
+      bonus: 3,
+      magic: true,
+      thrown: { normal: 20, long: 60 },
+      returning: true,
+    });
+    expect(item.mechanics.effects?.[0]?.modifiers).toEqual([
+      {
+        target: 'damage',
+        mode: 'add',
+        value: '2d8force',
+        filter: { weapon: true, weaponKey: 'XPHB:Warhammer', attackType: 'ranged', targetTypes: ['giant'] },
+      },
+      {
+        target: 'damage',
+        mode: 'add',
+        value: '14bludgeoning',
+        filter: { weapon: true, weaponKey: 'XPHB:Warhammer', targetTypes: ['construct'], nat20: true },
+      },
+    ]);
+    const back = itemToDraft(item);
+    expect(back.modifiers[0]?.targetTypeMode).toBe('only');
+    expect(back.modifiers[0]?.targetTypes).toEqual(['giant']);
+    expect(back.modifiers[1]?.critMode).toBe('nat20');
+    expect(back.weaponThrownNormal).toBe(20);
+    expect(back.weaponReturning).toBe(true);
+    expect(draftToItem(back)).toEqual(item);
+  });
+
+  it('оружие требует слот held, а оружейные фильтры без оружия запрещены', () => {
+    const ring = blankArtifactDraft();
+    ring.name = 'Кольцо';
+    ring.slot = 'ring';
+    ring.weaponKey = 'XPHB:Longsword';
+    expect(validateArtifactDraft(ring)).toBe('weapon');
+
+    const critRing = blankArtifactDraft();
+    critRing.name = 'Кольцо';
+    critRing.slot = 'ring';
+    critRing.modifiers = [
+      { ...blankArtifactModifier(), target: 'damageBonus', mode: 'add', value: '1', critMode: 'crit' },
+    ];
+    expect(validateArtifactDraft(critRing)).toBe('modifier');
+
+    const returningWithoutThrown = blankArtifactDraft();
+    returningWithoutThrown.name = 'Молот';
+    returningWithoutThrown.slot = 'held';
+    returningWithoutThrown.weaponKey = 'XPHB:Warhammer';
+    returningWithoutThrown.weaponReturning = true;
+    expect(validateArtifactDraft(returningWithoutThrown)).toBe('weapon');
+  });
+
+  it('пустой черновик с одним оружием валиден', () => {
+    const draft = blankArtifactDraft();
+    draft.name = 'Меч';
+    draft.slot = 'held';
+    draft.weaponKey = 'XPHB:Longsword';
+    expect(validateArtifactDraft(draft)).toBeNull();
+  });
+
+  it('свет и характеристика оружия переживают draft ↔ item; валидация света', () => {
+    const draft = blankArtifactDraft();
+    draft.name = 'Меч мудреца';
+    draft.slot = 'held';
+    draft.weaponKey = 'XPHB:Longsword';
+    draft.weaponAttackAbility = 'int';
+    draft.lightBright = 20;
+    draft.lightDim = 20;
+    draft.lightSunlight = true;
+    expect(validateArtifactDraft(draft)).toBeNull();
+    const item = draftToItem(draft);
+    expect(item.weapon?.attackAbility).toBe('int');
+    expect(item.mechanics.effects?.[0]?.light).toEqual({ bright: 20, dim: 20, sunlight: true });
+    const back = itemToDraft(item);
+    expect(back.weaponAttackAbility).toBe('int');
+    expect(back.lightBright).toBe(20);
+    expect(back.lightDim).toBe(20);
+    expect(back.lightSunlight).toBe(true);
+    expect(draftToItem(back)).toEqual(item);
+
+    // Тусклый свет без яркого радиуса — ошибка; предмет только со светом не пустой.
+    expect(validateArtifactDraft({ ...draft, lightBright: 0, lightDim: 10 })).toBe('light');
+    const lamp = blankArtifactDraft();
+    lamp.name = 'Фонарь';
+    lamp.lightBright = 20;
+    lamp.lightDim = 20;
+    expect(validateArtifactDraft(lamp)).toBeNull();
+    expect(draftToItem(lamp).mechanics.effects?.[0]?.light).toEqual({ bright: 20, dim: 20 });
+  });
+
+  it('иконка оружия и доп. урон формулой переживают draft ↔ item; битые значения отклоняются', () => {
+    const draft = blankArtifactDraft();
+    draft.name = 'Громовой меч';
+    draft.slot = 'held';
+    draft.weaponKey = 'XPHB:Longsword';
+    draft.weaponIcon = 2;
+    draft.weaponExtraDamage = '1d8thunder';
+    expect(validateArtifactDraft(draft)).toBeNull();
+    const item = draftToItem(draft);
+    expect(item.weapon?.icon).toBe(2);
+    expect(item.weapon?.extraDamage).toBe('1d8thunder');
+    const back = itemToDraft(item);
+    expect(back.weaponIcon).toBe(2);
+    expect(back.weaponExtraDamage).toBe('1d8thunder');
+    expect(draftToItem(back)).toEqual(item);
+
+    expect(validateArtifactDraft({ ...draft, weaponExtraDamage: 'bad' })).toBe('weapon');
+    expect(validateArtifactDraft({ ...draft, weaponIcon: 4 as 1 | 2 | 3 })).toBe('weapon');
+  });
+
+  it('магические атаки включаются чекбоксом (magic) и не зависят от бонуса +N', () => {
+    const draft = blankArtifactDraft();
+    draft.name = 'Меч +2';
+    draft.slot = 'held';
+    draft.weaponKey = 'XPHB:Longsword';
+    draft.weaponBonus = 2;
+    draft.weaponMagic = false;
+    const plain = draftToItem(draft);
+    expect(plain.weapon?.bonus).toBe(2);
+    expect(plain.weapon?.magic).toBeUndefined();
+    expect(itemToDraft(plain).weaponMagic).toBe(false);
+
+    draft.weaponMagic = true;
+    const magic = draftToItem(draft);
+    expect(magic.weapon?.magic).toBe(true);
+    expect(itemToDraft(magic).weaponMagic).toBe(true);
+  });
+
+  it('on-hit райдеры: условия крит/тип цели/bloodied и эффекты переживают draft ↔ item', () => {
+    const draft = blankArtifactDraft();
+    draft.name = 'Клинок охотника';
+    draft.slot = 'held';
+    draft.weaponKey = 'XPHB:Longsword';
+    draft.charges = 3;
+    draft.onHit = [
+      {
+        ...blankArtifactOnHit('onhit-1'),
+        name: 'Кровавый крит',
+        critMode: 'nat20',
+        bloodied: true,
+        charges: 1,
+        heal: '2d6',
+        pushFeet: 10,
+        damageDice: '1d8',
+        damageType: 'thunder',
+      },
+      {
+        ...blankArtifactOnHit('onhit-2'),
+        name: 'Кара нежити',
+        targetTypeMode: 'only',
+        targetTypes: ['undead'],
+        saveEnabled: true,
+        saveAbility: 'wis',
+        saveDc: 15,
+        saveConditions: ['frightened'],
+        saveDurationRounds: 10,
+      },
+    ];
+    expect(validateArtifactDraft(draft)).toBeNull();
+    const item = draftToItem(draft);
+    expect(item.onHit?.[0]).toMatchObject({
+      id: 'onhit-1',
+      name: 'Кровавый крит',
+      charges: [1],
+      condition: { crit: 'nat20', bloodied: true },
+      heal: '2d6',
+      pushFeet: 10,
+      damage: { dice: '1d8', damageType: 'thunder' },
+    });
+    expect(item.onHit?.[1]).toMatchObject({
+      id: 'onhit-2',
+      condition: { targetTypes: ['undead'] },
+      save: {
+        ability: 'wis',
+        dc: 15,
+        onFail: { duration: { type: 'rounds', rounds: 10 }, conditions: ['frightened'] },
+      },
+    });
+    const back = itemToDraft(item);
+    expect(back.onHit[0]).toMatchObject({
+      name: 'Кровавый крит',
+      critMode: 'nat20',
+      bloodied: true,
+      charges: 1,
+      heal: '2d6',
+      pushFeet: 10,
+      damageDice: '1d8',
+      damageType: 'thunder',
+    });
+    expect(back.onHit[1]).toMatchObject({
+      targetTypeMode: 'only',
+      targetTypes: ['undead'],
+      saveEnabled: true,
+      saveAbility: 'wis',
+      saveDc: 15,
+      saveConditions: ['frightened'],
+      saveDurationRounds: 10,
+    });
+    expect(draftToItem(back)).toEqual(item);
+  });
+
+  it('on-hit райдеры требуют оружие; заряды — не больше пула; эффект обязателен', () => {
+    const ring = blankArtifactDraft();
+    ring.name = 'Кольцо';
+    ring.slot = 'ring';
+    ring.onHit = [{ ...blankArtifactOnHit('onhit-1'), heal: '1d6' }];
+    expect(validateArtifactDraft(ring)).toBe('onHit');
+
+    const sword = blankArtifactDraft();
+    sword.name = 'Меч';
+    sword.slot = 'held';
+    sword.weaponKey = 'XPHB:Longsword';
+    sword.onHit = [{ ...blankArtifactOnHit('onhit-1'), heal: '1d6', charges: 1 }];
+    expect(validateArtifactDraft(sword)).toBe('onHit');
+    sword.charges = 1;
+    expect(validateArtifactDraft(sword)).toBeNull();
+
+    sword.onHit = [{ ...blankArtifactOnHit('onhit-1'), damageDice: '' }];
+    expect(validateArtifactDraft(sword)).toBe('onHit');
+    sword.onHit = [{ ...blankArtifactOnHit('onhit-1'), heal: 'bad' }];
+    expect(validateArtifactDraft(sword)).toBe('onHit');
   });
 });

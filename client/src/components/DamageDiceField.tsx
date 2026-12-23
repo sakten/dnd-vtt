@@ -11,10 +11,15 @@ export default function DamageDiceField({
   value,
   onChange,
   placeholder,
+  label,
+  testId,
 }: {
   value: DamageDiceValue;
   onChange: (value: DamageDiceValue) => void;
   placeholder?: string;
+  /** Подпись поля (по умолчанию — «Кости урона» конструктора). */
+  label?: string;
+  testId?: string;
 }) {
   const [text, setText] = useState(() => damageDiceText(value));
   const [caret, setCaret] = useState(0);
@@ -48,11 +53,12 @@ export default function DamageDiceField({
   };
 
   return (
-    <Field label={t('ui.constructor.damageDice')}>
+    <Field label={label ?? t('ui.constructor.damageDice')}>
       <span className="damage-dice-field">
         <input
           ref={inputRef}
           type="text"
+          data-testid={testId}
           value={text}
           placeholder={placeholder}
           title={t('ui.chat.damageHint')}

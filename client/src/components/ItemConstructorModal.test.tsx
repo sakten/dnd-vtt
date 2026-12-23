@@ -101,6 +101,8 @@ describe('ItemConstructorModal: предметы', () => {
     fireEvent.change(screen.getAllByTestId('artifact-action-area-size')[0]!, { target: { value: '30' } });
     fireEvent.change(screen.getAllByTestId('artifact-action-dice')[0]!, { target: { value: '3d6' } });
     fireEvent.change(screen.getAllByTestId('artifact-action-damage-type')[0]!, { target: { value: 'thunder' } });
+    fireEvent.change(screen.getAllByTestId('artifact-action-condition-add')[0]!, { target: { value: 'poisoned' } });
+    fireEvent.change(screen.getAllByTestId('artifact-action-condition-duration')[0]!, { target: { value: 'minute' } });
 
     fireEvent.click(screen.getByTestId('artifact-add-action'));
     fireEvent.change(screen.getAllByTestId('artifact-action-name')[1]!, { target: { value: 'Огненный шар' } });
@@ -131,6 +133,15 @@ describe('ItemConstructorModal: предметы', () => {
           save: { ability: 'con', half: true },
           damage: { dice: '3d6', types: ['thunder'] },
           targeting: { kind: 'area', area: { shape: 'cone', size: 30 } },
+          effects: [
+            {
+              name: 'Нова',
+              duration: { type: 'rounds', rounds: 10 },
+              to: 'targets',
+              modifiers: [],
+              conditions: ['poisoned'],
+            },
+          ],
         },
       },
       {
@@ -218,6 +229,46 @@ describe('ItemConstructorModal: предметы', () => {
     ]);
     expect(item.uses).toEqual([{ id: 'reaction-2', name: 'Принять удар', max: 2, reset: 'short' }]);
     expect(onClose).toHaveBeenCalled();
+  });
+
+  it('реакция комбинирует эффекты на себя и на атакующего с подписями цели', () => {
+    render(<ItemConstructorModal initial={null} onClose={vi.fn()} />);
+    fireEvent.change(screen.getByTestId('item-name'), { target: { value: 'Шляпа-комбо' } });
+    fireEvent.click(screen.getByTestId('artifact-add-reaction'));
+    fireEvent.change(screen.getAllByTestId('artifact-reaction-name')[0]!, { target: { value: 'Комбо' } });
+
+    fireEvent.click(screen.getAllByTestId('artifact-reaction-add-modifier')[0]!);
+    fireEvent.change(screen.getAllByTestId('artifact-reaction-mod-value')[0]!, { target: { value: '5' } });
+    fireEvent.change(screen.getAllByTestId('artifact-reaction-duration')[0]!, { target: { value: 'attack' } });
+
+    fireEvent.click(screen.getByTestId('artifact-reaction-add-effect'));
+    expect(
+      screen.getAllByTestId('artifact-reaction-effect-target').map((el) => el.textContent)
+    ).toEqual(['На себя', 'На атакующего']);
+    fireEvent.click(screen.getByLabelText('Наносит урон'));
+    fireEvent.change(screen.getAllByTestId('artifact-reaction-damage-dice')[0]!, { target: { value: '1d6' } });
+    fireEvent.change(screen.getAllByTestId('artifact-reaction-damage-type')[0]!, { target: { value: 'fire' } });
+    fireEvent.click(screen.getByTestId('item-save'));
+
+    const item = importedItem();
+    expect(item.mechanics.reactions).toEqual([
+      {
+        id: 'reaction-1',
+        name: 'Комбо',
+        hook: { kind: 'hitByAttack' },
+        effects: [
+          {
+            kind: 'applyEffect',
+            modifiers: [{ target: 'ac', mode: 'add', value: 5 }],
+            duration: { type: 'attack' },
+          },
+          {
+            kind: 'attackResponse',
+            damage: { dice: '1d6', damageType: 'fire' },
+          },
+        ],
+      },
+    ]);
   });
 
   it('создаёт реакцию на критический удар (защита: снижение + иммунитет к типу)', () => {

@@ -15,6 +15,46 @@ describe('normalizeEffects: длительность', () => {
   });
 });
 
+describe('normalizeEffects: фильтры цели и крита, порог крита', () => {
+  it('сохраняет targetTypes/excludeTargetTypes/crit/nat20/weaponKey и critThreshold', () => {
+    const [effect] = normalizeEffects([
+      {
+        id: 'w',
+        name: 'Оружие',
+        duration: { type: 'permanent' },
+        critThreshold: 19,
+        critThresholdWeapons: ['XPHB:Longsword'],
+        modifiers: [
+          {
+            id: 'm1',
+            target: 'damage',
+            mode: 'add',
+            value: '2d8force',
+            filter: {
+              weapon: true,
+              weaponKey: 'XPHB:Longsword',
+              targetTypes: ['giant', 'bogus'],
+              excludeTargetTypes: ['undead'],
+              crit: true,
+              nat20: false,
+            },
+          },
+        ],
+      },
+    ]);
+    expect(effect?.critThreshold).toBe(19);
+    expect(effect?.critThresholdWeapons).toEqual(['XPHB:Longsword']);
+    expect(effect?.modifiers[0]?.filter).toEqual({
+      weapon: true,
+      weaponKey: 'XPHB:Longsword',
+      targetTypes: ['giant'],
+      excludeTargetTypes: ['undead'],
+      crit: true,
+      nat20: false,
+    });
+  });
+});
+
 describe('normalizeEffects: hitByAttack', () => {
   it('сохраняет урон проклятия и отбрасывает старую метку хода', () => {
     const [effect] = normalizeEffects([

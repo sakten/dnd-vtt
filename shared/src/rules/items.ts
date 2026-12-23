@@ -416,10 +416,37 @@ export function equippedItemEffects(
         mods.push({ target: 'attack', mode: 'add', value: def.weapon.bonus, filter });
         mods.push({ target: 'damage', mode: 'add', value: def.weapon.bonus, filter });
       }
+      if (def.weapon.extraDamage) {
+        mods.push({
+          target: 'damage',
+          mode: 'add',
+          value: def.weapon.extraDamage,
+          filter: { weapon: true, weaponKey: def.weapon.weaponKey },
+        });
+      }
+      // Магический тип урона — по чекбоксу «Магические атаки» (`weapon.magic`).
       const keys = def.weapon.magic
         ? [...new Set([...(first.magicWeaponKeys ?? []), def.weapon.weaponKey])]
         : first.magicWeaponKeys;
-      effectDefs[0] = { ...first, modifiers: mods, ...(keys?.length ? { magicWeaponKeys: keys } : {}) };
+      // Sword of Kas и подобные: крит на 19–20 только атаками этим оружием.
+      const critThreshold = def.weapon.critThreshold;
+      const critKeys = critThreshold
+        ? [...new Set([...(first.critThresholdWeapons ?? []), def.weapon.weaponKey])]
+        : first.critThresholdWeapons;
+      // Замена характеристики атаки/урона (Lute/кастомное оружие) — только этим оружием.
+      const attackAbility = def.weapon.attackAbility;
+      const abilityKeys = attackAbility
+        ? [...new Set([...(first.attackAbilityWeapons ?? []), def.weapon.weaponKey])]
+        : first.attackAbilityWeapons;
+      effectDefs[0] = {
+        ...first,
+        modifiers: mods,
+        ...(keys?.length ? { magicWeaponKeys: keys } : {}),
+        ...(critThreshold ? { critThreshold } : {}),
+        ...(critKeys?.length && critThreshold ? { critThresholdWeapons: critKeys } : {}),
+        ...(attackAbility ? { attackAbility } : {}),
+        ...(abilityKeys?.length && attackAbility ? { attackAbilityWeapons: abilityKeys } : {}),
+      };
     }
     // Броня с пометкой stealth: помеха Ловкости (Скрытность), пока надета.
     if (def.armor?.stealthDisadvantage === true) {

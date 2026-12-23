@@ -12,6 +12,7 @@ import type {
   ReactionOption,
   Token,
 } from 'shared/domain';
+import { reactionEffects } from 'shared/domain';
 import {
   d20Expr,
   findItemDef,
@@ -151,6 +152,7 @@ export function hookReactionMatchesFor(
     for (const reaction of def.mechanics.reactions ?? []) {
       const hook = reaction.hook;
       if (hook.kind !== hookKind) continue;
+      if (!reactionEffects(reaction).length) continue;
       if (
         hook.kind === 'allyHitByAttack' ||
         hook.kind === 'allyDamaged' ||
@@ -413,13 +415,18 @@ export function applyHitHookReaction(
   } else {
     return false;
   }
-  if (
-    reaction.effect.kind !== 'negateCrit' &&
-    !reactionEffectMatchesDamageType(reaction.effect, context.damageType ? [context.damageType] : [])
-  ) {
-    return false;
-  }
-  if (reaction.effect.kind === 'takeHit' && mods.takeHit) return false;
+  const applicable = reactionEffects(reaction).filter((effect) => {
+    if (
+      effect.kind !== 'negateCrit' &&
+      !reactionEffectMatchesDamageType(effect, context.damageType ? [context.damageType] : [])
+    ) {
+      return false;
+    }
+    if (needsDamageSource(effect) && !context.attacker) return false;
+    if (effect.kind === 'takeHit' && mods.takeHit) return false;
+    return true;
+  });
+  if (!applicable.length) return false;
   if (!reactionSlotFree(ctx.manager, room, choice.mapId, reactor)) return false;
   const info = reactionResourceInfo(room, reactor, item.id, reaction);
   if (!info.affordable) return false;
@@ -427,75 +434,76 @@ export function applyHitHookReaction(
   spendReactionResource(ctx, room, choice.mapId, reactor, info);
   logReaction(ctx, room, reactor, def, reaction);
 
-  const effect = reaction.effect;
-  switch (effect.kind) {
-    case 'reduceDamage':
-      applyReductionMods(ctx, room, reactor, reaction.name, effect, mods);
-      break;
-    case 'takeHit':
-      mods.takeHit = { tokenId: reactor.id, mapId: choice.mapId };
-      break;
-    case 'negateCrit':
-      mods.negateCrit = true;
-      break;
-    case 'critProtection':
-      if (effect.reduce) applyReductionMods(ctx, room, reactor, reaction.name, effect.reduce, mods);
-      if (effect.resist) {
+  for (const effect of applicable) {
+    switch (effect.kind) {
+      case 'reduceDamage':
+        applyReductionMods(ctx, room, reactor, reaction.name, effect, mods);
+        break;
+      case 'takeHit':
+        mods.takeHit = { tokenId: reactor.id, mapId: choice.mapId };
+        break;
+      case 'negateCrit':
+        mods.negateCrit = true;
+        break;
+      case 'critProtection':
+        if (effect.reduce) applyReductionMods(ctx, room, reactor, reaction.name, effect.reduce, mods);
+        if (effect.resist) {
+          applyStatus(
+            ctx,
+            room,
+            choice.mapId,
+            reactor,
+            `item-reaction:${item.id}:${reaction.id}:resist`,
+            reactor.id,
+            reaction.name,
+            {
+              modifiers: [
+                {
+                  target: 'damage',
+                  mode: effect.resist.mode,
+                  ...(effect.resist.damageType ? { filter: { damageType: effect.resist.damageType } } : {}),
+                },
+              ],
+              duration: effect.resist.duration ?? { type: 'rounds', rounds: 10 },
+            }
+          );
+        }
+        break;
+      case 'attackResponse':
+        if (context.attacker) {
+          applyAttackResponse(ctx, room, choice.mapId, reactor, item.id, reaction, context.attacker, effect);
+        }
+        break;
+      case 'applyEffect': {
+        const selfHook = reaction.hook.kind === 'hitByAttack' || reaction.hook.kind === 'critReceived';
+        const recipient = selfHook ? reactor : context.protectedToken;
+        const recipientMapId = selfHook ? choice.mapId : context.targetMapId;
+        // Модификатор КЗ из эффекта работает и против текущей атаки (как Щит/Защита КЗ).
+        const acBonus = (effect.modifiers ?? []).reduce((sum, mod) => {
+          if (mod.target !== 'ac' || mod.mode !== 'add') return sum;
+          const value = typeof mod.value === 'number' ? mod.value : Number(mod.value);
+          return Number.isFinite(value) ? sum + value : sum;
+        }, 0);
+        if (acBonus) mods.extraAc = (mods.extraAc ?? 0) + acBonus;
+        if (effect.duration?.type === 'attack') break;
         applyStatus(
           ctx,
           room,
-          choice.mapId,
-          reactor,
-          `item-reaction:${item.id}:${reaction.id}:resist`,
+          recipientMapId,
+          recipient,
+          `item-reaction:${item.id}:${reaction.id}`,
           reactor.id,
           reaction.name,
-          {
-            modifiers: [
-              {
-                target: 'damage',
-                mode: effect.resist.mode,
-                ...(effect.resist.damageType ? { filter: { damageType: effect.resist.damageType } } : {}),
-              },
-            ],
-            duration: effect.resist.duration ?? { type: 'rounds', rounds: 10 },
-          }
+          effect
         );
+        break;
       }
-      break;
-    case 'attackResponse':
-      if (context.attacker) {
-        applyAttackResponse(ctx, room, choice.mapId, reactor, item.id, reaction, context.attacker, effect);
-      }
-      break;
-    case 'applyEffect': {
-      const selfHook = reaction.hook.kind === 'hitByAttack' || reaction.hook.kind === 'critReceived';
-      const recipient = selfHook ? reactor : context.protectedToken;
-      const recipientMapId = selfHook ? choice.mapId : context.targetMapId;
-      // Модификатор КЗ из эффекта работает и против текущей атаки (как Щит/Защита КЗ).
-      const acBonus = (effect.modifiers ?? []).reduce((sum, mod) => {
-        if (mod.target !== 'ac' || mod.mode !== 'add') return sum;
-        const value = typeof mod.value === 'number' ? mod.value : Number(mod.value);
-        return Number.isFinite(value) ? sum + value : sum;
-      }, 0);
-      if (acBonus) mods.extraAc = (mods.extraAc ?? 0) + acBonus;
-      if (effect.duration?.type === 'attack') break;
-      applyStatus(
-        ctx,
-        room,
-        recipientMapId,
-        recipient,
-        `item-reaction:${item.id}:${reaction.id}`,
-        reactor.id,
-        reaction.name,
-        effect
-      );
-      break;
+      case 'counterAttack':
+        if (context.attacker) performCounterAttack(ctx, room, choice.mapId, reactor, context.attacker);
+        break;
+      default:
+        break;
     }
-    case 'counterAttack':
-      if (context.attacker) performCounterAttack(ctx, room, choice.mapId, reactor, context.attacker);
-      break;
-    default:
-      break;
   }
   ctx.syncCombat(room, choice.mapId);
   return true;
@@ -536,12 +544,15 @@ export function collectDamageHookReactions(
 ): HitHookReactionSource[] {
   const out: HitHookReactionSource[] = [];
   const eligible = (match: HookReactionMatch) =>
-    reactionEffectMatchesDamageType(match.reaction.effect, damageTypes) &&
-    (!!attacker || !needsDamageSource(match.reaction.effect));
+    reactionEffects(match.reaction).some(
+      (effect) =>
+        reactionEffectMatchesDamageType(effect, damageTypes) &&
+        (!!attacker || !needsDamageSource(effect))
+    );
   const helperEligible = (match: HookReactionMatch) =>
     eligible(match) &&
     (match.reaction.hook.kind !== 'allyDowned' ||
-      ALLY_DOWNED_EFFECTS.includes(match.reaction.effect.kind));
+      reactionEffects(match.reaction).every((effect) => ALLY_DOWNED_EFFECTS.includes(effect.kind)));
   if (
     !isIncapacitated(target.conditions) &&
     !hasCondition(target.conditions, 'dead') &&
@@ -598,16 +609,22 @@ export function applyDamageHookReaction(
     if (reactor.id === context.target.id) return false;
     if (!sideMatches(reactor, context.target, 'ally')) return false;
     if (!withinFeet(room, reactor, context.target, reaction.hook.radiusFeet)) return false;
-    if (!ALLY_DOWNED_EFFECTS.includes(reaction.effect.kind)) return false;
   } else {
     return false;
   }
-  if (reaction.hook.kind === 'allyDowned') {
-    if (reaction.effect.kind === 'stayAtOneHp' && state.stayAtOne) return false;
+  const effects = reactionEffects(reaction);
+  if (!effects.length) return false;
+  if (reaction.hook.kind === 'allyDowned' && effects.some((effect) => !ALLY_DOWNED_EFFECTS.includes(effect.kind))) {
+    return false;
   }
-  if (!reactionEffectMatchesDamageType(reaction.effect, context.damageTypes)) return false;
-  if (needsDamageSource(reaction.effect) && !context.attacker) return false;
-  if (reaction.effect.kind === 'takeDamage' && state.takeDamage) return false;
+  const applicable = effects.filter((effect) => {
+    if (!reactionEffectMatchesDamageType(effect, context.damageTypes)) return false;
+    if (needsDamageSource(effect) && !context.attacker) return false;
+    if (effect.kind === 'stayAtOneHp' && state.stayAtOne) return false;
+    if (effect.kind === 'takeDamage' && state.takeDamage) return false;
+    return true;
+  });
+  if (!applicable.length) return false;
   if (!reactionSlotFree(ctx.manager, room, choice.mapId, reactor)) return false;
   const info = reactionResourceInfo(room, reactor, item.id, reaction);
   if (!info.affordable) return false;
@@ -615,106 +632,107 @@ export function applyDamageHookReaction(
   spendReactionResource(ctx, room, choice.mapId, reactor, info);
   logReaction(ctx, room, reactor, def, reaction);
 
-  const effect = reaction.effect;
-  switch (effect.kind) {
-    case 'reduceDamage': {
-      if (effect.damageType && !context.damageTypes.includes(effect.damageType)) break;
-      if (effect.zero) {
-        state.amount = 0;
+  for (const effect of applicable) {
+    switch (effect.kind) {
+      case 'reduceDamage': {
+        if (effect.damageType && !context.damageTypes.includes(effect.damageType)) break;
+        if (effect.zero) {
+          state.amount = 0;
+          break;
+        }
+        if (effect.halve) state.amount = Math.floor(state.amount / 2);
+        if (effect.value !== undefined) {
+          const reduction =
+            typeof effect.value === 'number'
+              ? Math.max(0, Math.round(effect.value))
+              : (() => {
+                  const roll = rollDice(effect.value);
+                  pushRollMessage(ctx, room, {
+                    author: reactor.name,
+                    roll,
+                    kind: 'plain',
+                    params: { subject: `${reaction.name} (−${Math.max(0, roll.total)} урона)` },
+                  });
+                  return Math.max(0, roll.total);
+                })();
+          state.amount = Math.max(0, state.amount - reduction);
+        }
         break;
       }
-      if (effect.halve) state.amount = Math.floor(state.amount / 2);
-      if (effect.value !== undefined) {
-        const reduction =
-          typeof effect.value === 'number'
-            ? Math.max(0, Math.round(effect.value))
-            : (() => {
-                const roll = rollDice(effect.value);
-                pushRollMessage(ctx, room, {
-                  author: reactor.name,
-                  roll,
-                  kind: 'plain',
-                  params: { subject: `${reaction.name} (−${Math.max(0, roll.total)} урона)` },
-                });
-                return Math.max(0, roll.total);
-              })();
-        state.amount = Math.max(0, state.amount - reduction);
-      }
-      break;
-    }
-    case 'resistDamage': {
-      const matchingTypes = effect.damageType ? [effect.damageType] : context.damageTypes;
-      if (effect.damageType && !context.damageTypes.includes(effect.damageType)) break;
-      applyStatus(
-        ctx,
-        room,
-        context.mapId,
-        context.target,
-        `item-reaction:${item.id}:${reaction.id}:resist`,
-        reactor.id,
-        reaction.name,
-        {
-          modifiers: [
-            {
-              target: 'damage',
-              mode: effect.mode,
-              ...(effect.damageType ? { filter: { damageType: effect.damageType } } : {}),
-            },
-          ],
-          duration: effect.duration ?? { type: 'rounds', rounds: 10 },
-        }
-      );
-      const affectsCurrent = matchingTypes.some((type) => context.damageTypes.includes(type));
-      if (affectsCurrent) {
-        const already = context.existingDefenses.some(
-          (defense) =>
-            (defense.type === 'resistance' || defense.type === 'immunity') &&
-            (defense.damageType === '*' || matchingTypes.includes(defense.damageType))
+      case 'resistDamage': {
+        const matchingTypes = effect.damageType ? [effect.damageType] : context.damageTypes;
+        if (effect.damageType && !context.damageTypes.includes(effect.damageType)) break;
+        applyStatus(
+          ctx,
+          room,
+          context.mapId,
+          context.target,
+          `item-reaction:${item.id}:${reaction.id}:resist`,
+          reactor.id,
+          reaction.name,
+          {
+            modifiers: [
+              {
+                target: 'damage',
+                mode: effect.mode,
+                ...(effect.damageType ? { filter: { damageType: effect.damageType } } : {}),
+              },
+            ],
+            duration: effect.duration ?? { type: 'rounds', rounds: 10 },
+          }
         );
-        if (effect.mode === 'immunity') state.amount = 0;
-        else if (!already) state.amount = Math.floor(state.amount / 2);
+        const affectsCurrent = matchingTypes.some((type) => context.damageTypes.includes(type));
+        if (affectsCurrent) {
+          const already = context.existingDefenses.some(
+            (defense) =>
+              (defense.type === 'resistance' || defense.type === 'immunity') &&
+              (defense.damageType === '*' || matchingTypes.includes(defense.damageType))
+          );
+          if (effect.mode === 'immunity') state.amount = 0;
+          else if (!already) state.amount = Math.floor(state.amount / 2);
+        }
+        break;
       }
-      break;
+      case 'takeDamage':
+        state.takeDamage = { tokenId: reactor.id, mapId: choice.mapId };
+        break;
+      case 'tempHp':
+        if (ctx.manager.grantTempHp(room, context.target, Math.max(1, Math.round(effect.amount)))) {
+          ctx.emitToken(room, 'token:update', context.mapId, context.target);
+        }
+        break;
+      case 'attackResponse':
+        if (context.attacker) {
+          applyAttackResponse(ctx, room, choice.mapId, reactor, item.id, reaction, context.attacker, effect);
+        }
+        break;
+      case 'counterAttack':
+        if (context.attacker) performCounterAttack(ctx, room, choice.mapId, reactor, context.attacker);
+        break;
+      case 'applyEffect':
+        applyStatus(
+          ctx,
+          room,
+          context.mapId,
+          context.target,
+          `item-reaction:${item.id}:${reaction.id}`,
+          reactor.id,
+          reaction.name,
+          effect
+        );
+        break;
+      case 'heal':
+        applyHealTo(ctx, room, context.mapId, context.target, reaction.name, effect);
+        break;
+      case 'stayAtOneHp':
+        state.stayAtOne = true;
+        break;
+      case 'moveAlly':
+        applyForcedMovement(ctx, room, context.mapId, reactor, context.target, { kind: 'pull', feet: 300 });
+        break;
+      default:
+        break;
     }
-    case 'takeDamage':
-      state.takeDamage = { tokenId: reactor.id, mapId: choice.mapId };
-      break;
-    case 'tempHp':
-      if (ctx.manager.grantTempHp(room, context.target, Math.max(1, Math.round(effect.amount)))) {
-        ctx.emitToken(room, 'token:update', context.mapId, context.target);
-      }
-      break;
-    case 'attackResponse':
-      if (context.attacker) {
-        applyAttackResponse(ctx, room, choice.mapId, reactor, item.id, reaction, context.attacker, effect);
-      }
-      break;
-    case 'counterAttack':
-      if (context.attacker) performCounterAttack(ctx, room, choice.mapId, reactor, context.attacker);
-      break;
-    case 'applyEffect':
-      applyStatus(
-        ctx,
-        room,
-        context.mapId,
-        context.target,
-        `item-reaction:${item.id}:${reaction.id}`,
-        reactor.id,
-        reaction.name,
-        effect
-      );
-      break;
-    case 'heal':
-      applyHealTo(ctx, room, context.mapId, context.target, reaction.name, effect);
-      break;
-    case 'stayAtOneHp':
-      state.stayAtOne = true;
-      break;
-    case 'moveAlly':
-      applyForcedMovement(ctx, room, context.mapId, reactor, context.target, { kind: 'pull', feet: 300 });
-      break;
-    default:
-      break;
   }
   ctx.syncCombat(room, choice.mapId);
   return true;
@@ -950,15 +968,12 @@ export function applyOffensiveHitHookReaction(
   } else if (hookKind !== 'hitWithAttack') {
     return false;
   }
-  const allowed =
+  const allowedKinds =
     hookKind === 'hitWithAttack'
-      ? reaction.effect.kind === 'targetEffect' || reaction.effect.kind === 'moveTarget'
-      : reaction.effect.kind === 'targetEffect' ||
-        reaction.effect.kind === 'moveTarget' ||
-        reaction.effect.kind === 'heal' ||
-        reaction.effect.kind === 'tempHp' ||
-        reaction.effect.kind === 'restoreResource';
-  if (!allowed) return false;
+      ? ['targetEffect', 'moveTarget']
+      : ['targetEffect', 'moveTarget', 'heal', 'tempHp', 'restoreResource'];
+  const applicable = reactionEffects(reaction).filter((effect) => allowedKinds.includes(effect.kind));
+  if (!applicable.length) return false;
   if (!reactionSlotFree(ctx.manager, room, choice.mapId, reactor)) return false;
   const info = reactionResourceInfo(room, reactor, item.id, reaction);
   if (!info.affordable) return false;
@@ -966,27 +981,28 @@ export function applyOffensiveHitHookReaction(
   spendReactionResource(ctx, room, choice.mapId, reactor, info);
   logReaction(ctx, room, reactor, def, reaction);
 
-  const effect = reaction.effect;
-  switch (effect.kind) {
-    case 'targetEffect':
-      applyTargetEffect(ctx, room, context.mapId, reactor, context.target, item.id, reaction, effect);
-      break;
-    case 'moveTarget':
-      applyMoveTarget(ctx, room, context.mapId, reactor, context.target, reaction, effect);
-      break;
-    case 'heal':
-      applyHealTo(ctx, room, choice.mapId, reactor, reaction.name, effect);
-      break;
-    case 'tempHp':
-      if (ctx.manager.grantTempHp(room, reactor, Math.max(1, Math.round(effect.amount)))) {
-        ctx.emitToken(room, 'token:update', choice.mapId, reactor);
-      }
-      break;
-    case 'restoreResource':
-      restoreItemResource(ctx, room, choice.mapId, reactor, item.id, def, effect);
-      break;
-    default:
-      break;
+  for (const effect of applicable) {
+    switch (effect.kind) {
+      case 'targetEffect':
+        applyTargetEffect(ctx, room, context.mapId, reactor, context.target, item.id, reaction, effect);
+        break;
+      case 'moveTarget':
+        applyMoveTarget(ctx, room, context.mapId, reactor, context.target, reaction, effect);
+        break;
+      case 'heal':
+        applyHealTo(ctx, room, choice.mapId, reactor, reaction.name, effect);
+        break;
+      case 'tempHp':
+        if (ctx.manager.grantTempHp(room, reactor, Math.max(1, Math.round(effect.amount)))) {
+          ctx.emitToken(room, 'token:update', choice.mapId, reactor);
+        }
+        break;
+      case 'restoreResource':
+        restoreItemResource(ctx, room, choice.mapId, reactor, item.id, def, effect);
+        break;
+      default:
+        break;
+    }
   }
   ctx.syncCombat(room, choice.mapId);
   return true;
@@ -998,12 +1014,17 @@ export function collectMissedByAttackHookReactions(
   room: Room,
   mapId: string,
   target: Token,
-  attacker: Token | null
+  attacker: Token | null,
+  fumble = false
 ): HookReactionMatch[] {
   if (!attacker) return [];
   if (!reactionSlotFree(ctx.manager, room, mapId, target)) return [];
-  return hookReactionMatchesFor(room, target, 'missedByAttack').filter(
-    (match) => match.reaction.effect.kind === 'counterAttack' || match.reaction.effect.kind === 'attackResponse'
+  const matches = hookReactionMatchesFor(room, target, 'missedByAttack');
+  if (fumble) matches.push(...hookReactionMatchesFor(room, target, 'enemyFumbled'));
+  return matches.filter((match) =>
+    reactionEffects(match.reaction).some(
+      (effect) => effect.kind === 'counterAttack' || effect.kind === 'attackResponse'
+    )
   );
 }
 
@@ -1011,7 +1032,7 @@ export function applyMissedByAttackHookReaction(
   ctx: ConnCtx,
   room: Room,
   choice: ReactionChoice,
-  context: { target: Token; attacker: Token | null }
+  context: { target: Token; attacker: Token | null; fumble?: boolean }
 ): boolean {
   if (!context.attacker) return false;
   const parsed = parseHookReactionOptionId(choice.optionId ?? undefined);
@@ -1025,8 +1046,15 @@ export function applyMissedByAttackHookReaction(
     (entry) => entry.id === parsed.reactionId
   );
   if (!reaction) return false;
-  if (reaction.hook.kind !== 'missedByAttack') return false;
-  if (reaction.effect.kind !== 'counterAttack' && reaction.effect.kind !== 'attackResponse') return false;
+  if (reaction.hook.kind === 'enemyFumbled') {
+    if (!context.fumble) return false;
+  } else if (reaction.hook.kind !== 'missedByAttack') {
+    return false;
+  }
+  const applicable = reactionEffects(reaction).filter(
+    (effect) => effect.kind === 'counterAttack' || effect.kind === 'attackResponse'
+  );
+  if (!applicable.length) return false;
   if (!reactionSlotFree(ctx.manager, room, choice.mapId, reactor)) return false;
   const info = reactionResourceInfo(room, reactor, item.id, reaction);
   if (!info.affordable) return false;
@@ -1034,19 +1062,12 @@ export function applyMissedByAttackHookReaction(
   spendReactionResource(ctx, room, choice.mapId, reactor, info);
   logReaction(ctx, room, reactor, def, reaction);
 
-  if (reaction.effect.kind === 'attackResponse') {
-    applyAttackResponse(
-      ctx,
-      room,
-      choice.mapId,
-      reactor,
-      item.id,
-      reaction,
-      context.attacker,
-      reaction.effect
-    );
-  } else {
-    performCounterAttack(ctx, room, choice.mapId, reactor, context.attacker);
+  for (const effect of applicable) {
+    if (effect.kind === 'attackResponse') {
+      applyAttackResponse(ctx, room, choice.mapId, reactor, item.id, reaction, context.attacker, effect);
+    } else {
+      performCounterAttack(ctx, room, choice.mapId, reactor, context.attacker);
+    }
   }
   ctx.syncCombat(room, choice.mapId);
   return true;
@@ -1073,9 +1094,23 @@ export function collectMissWithAttackHookReactions(
   fumble: boolean
 ): HookReactionMatch[] {
   if (!reactionSlotFree(ctx.manager, room, mapId, attacker)) return [];
-  return hookReactionMatchesFor(room, attacker, 'missWithAttack').filter((match) => {
-    const effect = match.reaction.effect;
-    if (!['rerollAttack', 'addAttackBonus', 'targetEffect', 'redirectAttack'].includes(effect.kind)) return false;
+  return hookReactionMatchesFor(room, attacker, 'missWithAttack').filter(
+    (match) => usableMissAttackEffects(room, mapId, attacker, target, match.reaction, fumble).length > 0
+  );
+}
+
+const MISS_ATTACK_EFFECT_KINDS = ['rerollAttack', 'addAttackBonus', 'targetEffect', 'redirectAttack'];
+
+function usableMissAttackEffects(
+  room: Room,
+  mapId: string,
+  attacker: Token,
+  target: Token,
+  reaction: ItemHookReactionDef,
+  fumble: boolean
+): ItemReactionEffect[] {
+  return reactionEffects(reaction).filter((effect) => {
+    if (!MISS_ATTACK_EFFECT_KINDS.includes(effect.kind)) return false;
     if (fumble && effect.kind === 'addAttackBonus') return false;
     if (effect.kind === 'redirectAttack') {
       return missRedirectCandidates(room, mapId, attacker, target, effect.radiusFeet).length > 0;
@@ -1109,12 +1144,15 @@ export function applyMissWithAttackHookReaction(
   );
   if (!reaction) return null;
   if (reaction.hook.kind !== 'missWithAttack') return null;
-  const effect = reaction.effect;
-  if (!['rerollAttack', 'addAttackBonus', 'targetEffect', 'redirectAttack'].includes(effect.kind)) return null;
-  if (effect.kind === 'redirectAttack') {
-    const candidates = missRedirectCandidates(room, choice.mapId, reactor, context.target, effect.radiusFeet);
-    if (!candidates.length) return null;
-  }
+  const applicable = usableMissAttackEffects(
+    room,
+    choice.mapId,
+    reactor,
+    context.target,
+    reaction,
+    false
+  );
+  if (!applicable.length) return null;
   if (!reactionSlotFree(ctx.manager, room, choice.mapId, reactor)) return null;
   const info = reactionResourceInfo(room, reactor, item.id, reaction);
   if (!info.affordable) return null;
@@ -1122,12 +1160,13 @@ export function applyMissWithAttackHookReaction(
   spendReactionResource(ctx, room, choice.mapId, reactor, info);
   logReaction(ctx, room, reactor, def, reaction);
 
-  switch (effect.kind) {
-    case 'targetEffect':
+  let bonusTotal = 0;
+  let reroll: { bonus: number; advantage: boolean } | undefined;
+  let redirect: Extract<ItemReactionEffect, { kind: 'redirectAttack' }> | undefined;
+  for (const effect of applicable) {
+    if (effect.kind === 'targetEffect') {
       applyTargetEffect(ctx, room, choice.mapId, reactor, context.target, item.id, reaction, effect);
-      ctx.syncCombat(room, choice.mapId);
-      return { kind: 'targetEffect' };
-    case 'addAttackBonus': {
+    } else if (effect.kind === 'addAttackBonus') {
       let amount: number;
       if (typeof effect.value === 'number') {
         amount = Math.max(1, Math.round(effect.value));
@@ -1141,22 +1180,28 @@ export function applyMissWithAttackHookReaction(
           params: { subject: `${reaction.name} (+${amount} к атаке)` },
         });
       }
-      ctx.syncCombat(room, choice.mapId);
-      return { kind: 'bonus', amount };
-    }
-    case 'rerollAttack':
-      ctx.syncCombat(room, choice.mapId);
-      return {
-        kind: 'reroll',
-        ...(effect.bonus ? { bonus: effect.bonus } : {}),
-        ...(effect.advantage ? { advantage: true } : {}),
+      bonusTotal += amount;
+    } else if (effect.kind === 'rerollAttack') {
+      reroll = {
+        bonus: (reroll?.bonus ?? 0) + (effect.bonus ?? 0),
+        advantage: (reroll?.advantage ?? false) || effect.advantage === true,
       };
-    case 'redirectAttack':
-      ctx.syncCombat(room, choice.mapId);
-      return { kind: 'redirect', radiusFeet: effect.radiusFeet, reactionName: reaction.name };
-    default:
-      return null;
+    } else if (effect.kind === 'redirectAttack' && !redirect) {
+      redirect = effect;
+    }
   }
+  ctx.syncCombat(room, choice.mapId);
+  if (reroll) {
+    const bonus = reroll.bonus + bonusTotal;
+    return {
+      kind: 'reroll',
+      ...(bonus ? { bonus } : {}),
+      ...(reroll.advantage ? { advantage: true } : {}),
+    };
+  }
+  if (redirect) return { kind: 'redirect', radiusFeet: redirect.radiusFeet, reactionName: reaction.name };
+  if (bonusTotal > 0) return { kind: 'bonus', amount: bonusTotal };
+  return { kind: 'targetEffect' };
 }
 
 /** Хук 13: реакторы-противники в радиусе, видящие кастера. */
@@ -1211,8 +1256,9 @@ export function applySpellCastHookReaction(
   const reaction = def.mechanics.reactions?.find((entry) => entry.id === parsed.reactionId);
   if (!reaction) return null;
   if (reaction.hook.kind !== 'enemySpellCast') return null;
-  const effect = reaction.effect;
-  if (effect.kind !== 'interruptSpell' && effect.kind !== 'absorbSpell' && effect.kind !== 'attackResponse') {
+  const spellEffects = reactionEffects(reaction);
+  const allowedKinds = ['interruptSpell', 'absorbSpell', 'attackResponse'];
+  if (!spellEffects.length || spellEffects.some((effect) => !allowedKinds.includes(effect.kind))) {
     return null;
   }
   const caster = ctx.manager.findToken(room, context.mapId, context.caster.id) ?? context.caster;
@@ -1232,35 +1278,30 @@ export function applySpellCastHookReaction(
   spendReactionResource(ctx, room, choice.mapId, reactor, info);
   logReaction(ctx, room, reactor, def, reaction);
 
-  if (effect.kind === 'interruptSpell') {
-    const mod = casterStatsFor(room, caster, context.spellKey)?.mod ?? 0;
-    const roll = rollDice(d20Expr(mod));
-    pushRollMessage(ctx, room, {
-      author: caster.name,
-      roll,
-      kind: 'check',
-      params: { subject: `${reaction.name}: ${caster.name} (СЛ ${effect.dc})` },
-    });
-    ctx.syncCombat(room, choice.mapId);
-    if (roll.total >= effect.dc) return { kind: 'proceed' };
-    ctx.systemMessage(room, {
-      code: 'reactions.itemSpellInterrupted',
-      params: { name: reactor.name, caster: caster.name, spell: context.spellName },
-    });
-    return { kind: 'cancelled' };
-  }
-
-  if (effect.kind === 'absorbSpell') {
-    if (effect.tempHp !== undefined) {
-      if (ctx.manager.grantTempHp(room, reactor, Math.max(1, Math.round(effect.tempHp)))) {
-        ctx.emitToken(room, 'token:update', choice.mapId, reactor);
+  const absorb = spellEffects.filter(
+    (effect): effect is Extract<ItemReactionEffect, { kind: 'absorbSpell' }> => effect.kind === 'absorbSpell'
+  );
+  const interrupts = spellEffects.filter(
+    (effect): effect is Extract<ItemReactionEffect, { kind: 'interruptSpell' }> =>
+      effect.kind === 'interruptSpell'
+  );
+  const responses = spellEffects.filter(
+    (effect): effect is Extract<ItemReactionEffect, { kind: 'attackResponse' }> =>
+      effect.kind === 'attackResponse'
+  );
+  if (absorb.length) {
+    for (const effect of absorb) {
+      if (effect.tempHp !== undefined) {
+        if (ctx.manager.grantTempHp(room, reactor, Math.max(1, Math.round(effect.tempHp)))) {
+          ctx.emitToken(room, 'token:update', choice.mapId, reactor);
+        }
+      } else if (effect.restore) {
+        restoreItemResource(ctx, room, choice.mapId, reactor, item.id, def, {
+          kind: 'restoreResource',
+          resource: effect.restore,
+          ...(effect.use ? { use: effect.use } : {}),
+        });
       }
-    } else if (effect.restore) {
-      restoreItemResource(ctx, room, choice.mapId, reactor, item.id, def, {
-        kind: 'restoreResource',
-        resource: effect.restore,
-        ...(effect.use ? { use: effect.use } : {}),
-      });
     }
     ctx.systemMessage(room, {
       code: 'reactions.itemSpellAbsorbed',
@@ -1270,24 +1311,48 @@ export function applySpellCastHookReaction(
     return { kind: 'cancelled' };
   }
 
-  // Ответ кастеру — после разрешения заклинания.
-  const itemId = item.id;
-  const casterId = caster.id;
-  const reactorId = reactor.id;
-  const targetMapId = context.mapId;
-  const responseEffect = effect;
-  return {
-    kind: 'after',
-    run: () => {
-      const currentRoom = ctx.getRoom();
-      if (!currentRoom) return;
-      const r = ctx.manager.findToken(currentRoom, choice.mapId, reactorId);
-      const c = ctx.manager.findToken(currentRoom, targetMapId, casterId);
-      if (!r || !c) return;
-      applyAttackResponse(ctx, currentRoom, targetMapId, r, itemId, reaction, c, responseEffect);
-      ctx.syncCombat(currentRoom, targetMapId);
-    },
-  };
+  for (const effect of interrupts) {
+    const mod = casterStatsFor(room, caster, context.spellKey)?.mod ?? 0;
+    const roll = rollDice(d20Expr(mod));
+    pushRollMessage(ctx, room, {
+      author: caster.name,
+      roll,
+      kind: 'check',
+      params: { subject: `${reaction.name}: ${caster.name} (СЛ ${effect.dc})` },
+    });
+    if (roll.total < effect.dc) {
+      ctx.systemMessage(room, {
+        code: 'reactions.itemSpellInterrupted',
+        params: { name: reactor.name, caster: caster.name, spell: context.spellName },
+      });
+      ctx.syncCombat(room, choice.mapId);
+      return { kind: 'cancelled' };
+    }
+  }
+
+  if (responses.length) {
+    // Ответ кастеру — после разрешения заклинания.
+    const itemId = item.id;
+    const casterId = caster.id;
+    const reactorId = reactor.id;
+    const targetMapId = context.mapId;
+    return {
+      kind: 'after',
+      run: () => {
+        const currentRoom = ctx.getRoom();
+        if (!currentRoom) return;
+        const r = ctx.manager.findToken(currentRoom, choice.mapId, reactorId);
+        const c = ctx.manager.findToken(currentRoom, targetMapId, casterId);
+        if (!r || !c) return;
+        for (const responseEffect of responses) {
+          applyAttackResponse(ctx, currentRoom, targetMapId, r, itemId, reaction, c, responseEffect);
+        }
+        ctx.syncCombat(currentRoom, targetMapId);
+      },
+    };
+  }
+  ctx.syncCombat(room, choice.mapId);
+  return { kind: 'proceed' };
 }
 
 /** Хук 14: применяет выбранную реакцию на выход противника из зоны контроля. */
@@ -1307,10 +1372,11 @@ export function applyLeaveReachHookReaction(
   const reaction = def.mechanics.reactions?.find((entry) => entry.id === parsed.reactionId);
   if (!reaction) return false;
   if (reaction.hook.kind !== 'enemyLeavesReach') return false;
-  const effect = reaction.effect;
-  if (effect.kind !== 'counterAttack' && effect.kind !== 'stopMovement' && effect.kind !== 'moveTarget') {
-    return false;
-  }
+  const applicable = reactionEffects(reaction).filter(
+    (effect) =>
+      effect.kind === 'counterAttack' || effect.kind === 'stopMovement' || effect.kind === 'moveTarget'
+  );
+  if (!applicable.length) return false;
   const mover = ctx.manager.findToken(room, context.mapId, context.mover.id) ?? context.mover;
   if (mover.id === reactor.id || !hostileTokens(reactor, mover)) return false;
   if (
@@ -1326,79 +1392,78 @@ export function applyLeaveReachHookReaction(
   spendReactionResource(ctx, room, choice.mapId, reactor, info);
   logReaction(ctx, room, reactor, def, reaction);
 
-  if (effect.kind === 'counterAttack') {
-    performCounterAttack(ctx, room, choice.mapId, reactor, mover);
-    ctx.syncCombat(room, choice.mapId);
-    return true;
-  }
-
-  if (effect.kind === 'moveTarget') {
-    applyMoveTarget(ctx, room, context.mapId, reactor, mover, reaction, effect, {
-      pullToBearer: effect.move === 'pull',
-    });
-    ctx.syncCombat(room, choice.mapId);
-    return true;
-  }
-
-  const stop = (): void => {
-    const map = ctx.manager.findMap(room, context.mapId);
-    if (!map) return;
-    const size = gridSizeOfMap(map);
-    let stopPoint: { x: number; y: number } | undefined;
-    for (let i = 0; i < context.path.length - 1; i++) {
-      const before = gridDistanceFeet(
-        { ...context.path[i]!, w: mover.w, h: mover.h },
-        reactor,
-        size
-      );
-      const after = gridDistanceFeet(
-        { ...context.path[i + 1]!, w: mover.w, h: mover.h },
-        reactor,
-        size
-      );
-      if (before <= 5 && after > 5) {
-        stopPoint = context.path[i]!;
-        break;
-      }
+  for (const effect of applicable) {
+    if (effect.kind === 'counterAttack') {
+      performCounterAttack(ctx, room, choice.mapId, reactor, mover);
+      ctx.syncCombat(room, choice.mapId);
+      continue;
     }
-    if (stopPoint) {
-      mover.x = stopPoint.x;
-      mover.y = stopPoint.y;
+    if (effect.kind === 'moveTarget') {
+      applyMoveTarget(ctx, room, context.mapId, reactor, mover, reaction, effect, {
+        pullToBearer: effect.move === 'pull',
+      });
+      ctx.syncCombat(room, choice.mapId);
+      continue;
     }
-    const id = randomUUID();
-    const duration: EffectDuration = { type: 'endOfTurn', of: 'target' };
-    ctx.manager.applyEffect(room, mover, {
-      id,
-      name: reaction.name,
-      sourceKey: `item-reaction:${item.id}:${reaction.id}:stop`,
-      sourceId: reactor.id,
-      duration,
-      modifiers: [{ id: `${id}:m0`, target: 'speed', mode: 'multiply', value: 0 }],
-    });
-    ctx.emitToken(room, 'token:update', context.mapId, mover);
-    ctx.syncCombat(room, choice.mapId);
-  };
-
-  if (effect.save) {
-    resolveSaveWithReactions(
-      ctx,
-      room,
-      context.mapId,
-      {
-        target: mover,
-        ability: effect.save.ability,
-        dc: effect.save.dc,
-        author: reactor.name,
-        subject: `${reaction.name} · ${mover.name}`,
-        damageExpected: false,
-      },
-      (save) => {
-        if (!save.success) stop();
+    const stop = (): void => {
+      const map = ctx.manager.findMap(room, context.mapId);
+      if (!map) return;
+      const size = gridSizeOfMap(map);
+      let stopPoint: { x: number; y: number } | undefined;
+      for (let i = 0; i < context.path.length - 1; i++) {
+        const before = gridDistanceFeet(
+          { ...context.path[i]!, w: mover.w, h: mover.h },
+          reactor,
+          size
+        );
+        const after = gridDistanceFeet(
+          { ...context.path[i + 1]!, w: mover.w, h: mover.h },
+          reactor,
+          size
+        );
+        if (before <= 5 && after > 5) {
+          stopPoint = context.path[i]!;
+          break;
+        }
       }
-    );
-    return true;
+      if (stopPoint) {
+        mover.x = stopPoint.x;
+        mover.y = stopPoint.y;
+      }
+      const id = randomUUID();
+      const duration: EffectDuration = { type: 'endOfTurn', of: 'target' };
+      ctx.manager.applyEffect(room, mover, {
+        id,
+        name: reaction.name,
+        sourceKey: `item-reaction:${item.id}:${reaction.id}:stop`,
+        sourceId: reactor.id,
+        duration,
+        modifiers: [{ id: `${id}:m0`, target: 'speed', mode: 'multiply', value: 0 }],
+      });
+      ctx.emitToken(room, 'token:update', context.mapId, mover);
+      ctx.syncCombat(room, choice.mapId);
+    };
+    if (effect.save) {
+      resolveSaveWithReactions(
+        ctx,
+        room,
+        context.mapId,
+        {
+          target: mover,
+          ability: effect.save.ability,
+          dc: effect.save.dc,
+          author: reactor.name,
+          subject: `${reaction.name} · ${mover.name}`,
+          damageExpected: false,
+        },
+        (save) => {
+          if (!save.success) stop();
+        }
+      );
+    } else {
+      stop();
+    }
   }
-  stop();
   return true;
 }
 
@@ -1473,9 +1538,9 @@ function applyEnemyDiedHookReaction(
   const reaction = def.mechanics.reactions?.find((entry) => entry.id === parsed.reactionId);
   if (!reaction) return false;
   if (reaction.hook.kind !== 'enemyDied') return false;
-  const effect = reaction.effect;
   const allowed = ['heal', 'tempHp', 'burst', 'applyEffect', 'summon', 'empowerNextAttack'];
-  if (!allowed.includes(effect.kind)) return false;
+  const applicable = reactionEffects(reaction).filter((effect) => allowed.includes(effect.kind));
+  if (!applicable.length) return false;
   const deadToken = ctx.manager.findToken(room, context.mapId, context.deadToken.id);
   if (!deadToken) return false;
   if (reactor.id === deadToken.id || !hostileTokens(reactor, deadToken)) return false;
@@ -1493,77 +1558,79 @@ function applyEnemyDiedHookReaction(
   spendReactionResource(ctx, room, choice.mapId, reactor, info);
   logReaction(ctx, room, reactor, def, reaction);
 
-  switch (effect.kind) {
-    case 'heal':
-      applyHealTo(ctx, room, context.mapId, reactor, reaction.name, effect);
-      break;
-    case 'tempHp':
-      if (ctx.manager.grantTempHp(room, reactor, Math.max(1, Math.round(effect.amount)))) {
-        ctx.emitToken(room, 'token:update', context.mapId, reactor);
+  for (const effect of applicable) {
+    switch (effect.kind) {
+      case 'heal':
+        applyHealTo(ctx, room, context.mapId, reactor, reaction.name, effect);
+        break;
+      case 'tempHp':
+        if (ctx.manager.grantTempHp(room, reactor, Math.max(1, Math.round(effect.amount)))) {
+          ctx.emitToken(room, 'token:update', context.mapId, reactor);
+        }
+        break;
+      case 'applyEffect':
+        applyStatus(
+          ctx,
+          room,
+          context.mapId,
+          reactor,
+          `item-reaction:${item.id}:${reaction.id}`,
+          reactor.id,
+          reaction.name,
+          effect
+        );
+        break;
+      case 'burst':
+        applyDeathBurst(ctx, room, context.mapId, reactor, deadToken, item.id, reaction, effect);
+        break;
+      case 'summon': {
+        const libraryItem = room.library.find((entry) => entry.id === effect.libraryItemId);
+        if (libraryItem && !libraryItem.isPlayerToken) {
+          runSummon(ctx, {
+            caster: reactor,
+            mapId: context.mapId,
+            level: 1,
+            def: { libraryItemId: effect.libraryItemId, duration: { type: 'permanent' }, initiative: 'own' },
+            stats: null,
+            origin: { x: deadToken.x, y: deadToken.y },
+          });
+        }
+        break;
       }
-      break;
-    case 'applyEffect':
-      applyStatus(
-        ctx,
-        room,
-        context.mapId,
-        reactor,
-        `item-reaction:${item.id}:${reaction.id}`,
-        reactor.id,
-        reaction.name,
-        effect
-      );
-      break;
-    case 'burst':
-      applyDeathBurst(ctx, room, context.mapId, reactor, deadToken, item.id, reaction, effect);
-      break;
-    case 'summon': {
-      const libraryItem = room.library.find((entry) => entry.id === effect.libraryItemId);
-      if (libraryItem && !libraryItem.isPlayerToken) {
-        runSummon(ctx, {
-          caster: reactor,
-          mapId: context.mapId,
-          level: 1,
-          def: { libraryItemId: effect.libraryItemId, duration: { type: 'permanent' }, initiative: 'own' },
-          stats: null,
-          origin: { x: deadToken.x, y: deadToken.y },
-        });
+      case 'empowerNextAttack': {
+        const id = randomUUID();
+        const modifiers: EffectInstance['modifiers'] = [];
+        if (effect.damage) {
+          modifiers.push({
+            id: `${id}:dmg`,
+            target: 'damage',
+            mode: 'add',
+            value: `${effect.damage.dice}${effect.damage.damageType}`,
+          });
+        }
+        if (effect.attackBonus !== undefined) {
+          modifiers.push({ id: `${id}:atk`, target: 'attack', mode: 'add', value: effect.attackBonus });
+        }
+        if (effect.advantage) {
+          modifiers.push({ id: `${id}:adv`, target: 'attack', mode: 'advantage' });
+        }
+        if (modifiers.length) {
+          ctx.manager.applyEffect(room, reactor, {
+            id,
+            name: reaction.name,
+            sourceKey: `item-reaction:${item.id}:${reaction.id}`,
+            sourceId: reactor.id,
+            duration: { type: 'permanent' },
+            modifiers,
+            consumeOnAttackRoll: true,
+          });
+          ctx.emitToken(room, 'token:update', context.mapId, reactor);
+        }
+        break;
       }
-      break;
+      default:
+        break;
     }
-    case 'empowerNextAttack': {
-      const id = randomUUID();
-      const modifiers: EffectInstance['modifiers'] = [];
-      if (effect.damage) {
-        modifiers.push({
-          id: `${id}:dmg`,
-          target: 'damage',
-          mode: 'add',
-          value: `${effect.damage.dice}${effect.damage.damageType}`,
-        });
-      }
-      if (effect.attackBonus !== undefined) {
-        modifiers.push({ id: `${id}:atk`, target: 'attack', mode: 'add', value: effect.attackBonus });
-      }
-      if (effect.advantage) {
-        modifiers.push({ id: `${id}:adv`, target: 'attack', mode: 'advantage' });
-      }
-      if (modifiers.length) {
-        ctx.manager.applyEffect(room, reactor, {
-          id,
-          name: reaction.name,
-          sourceKey: `item-reaction:${item.id}:${reaction.id}`,
-          sourceId: reactor.id,
-          duration: { type: 'permanent' },
-          modifiers,
-          consumeOnAttackRoll: true,
-        });
-        ctx.emitToken(room, 'token:update', context.mapId, reactor);
-      }
-      break;
-    }
-    default:
-      break;
   }
   ctx.syncCombat(room, context.mapId);
   return true;

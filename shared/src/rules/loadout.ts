@@ -2,18 +2,19 @@ import type { AbilityKey } from '../domain/core';
 import { abilityMod } from '../domain/core';
 import type { EffectInstance } from '../domain/effects';
 import type { FeatureChoice } from '../domain/feature';
-import type { InventoryItem } from '../domain/items';
+import type { InventoryItem, ItemDef } from '../domain/items';
 import type { CharacterSheet, ClassLevel, SheetHands } from '../domain/sheet';
 import type { AttackEntry } from '../domain/token';
 import { proficiencyBonus } from './classes';
 import { handAttackOf, handOccupied, isTwoHandedAttack, rightGrip, type HandKey } from './hands';
-import { effectiveAbilities, itemByKey } from './items';
+import { effectiveAbilities, findItemDef } from './items';
 import { kenseiWeaponKeyOf } from './kensei';
 import { d20Expr, d20WithBonus } from './sheet';
 import { sheetProficiencyExpr } from './spellLimits';
 import {
   damageExpression,
   isMonkWeapon,
+  thrownRange,
   weaponAbilityMod,
   weaponAttackEntry,
   weaponByKey,
@@ -52,6 +53,8 @@ export interface LoadoutInput {
   choices?: FeatureChoice[];
   /** Бонус владения из листа: число или кость (`d6`); нет — по уровням классов. */
   proficiency?: string;
+  /** Кастомные предметы комнаты: у них тоже бывают `weapon` (кастомное оружие). */
+  customItems?: readonly ItemDef[] | null;
 }
 
 /** Префикс синтетических id атак Shadow Blade (`shadow:<effectId>[:thrown]`). */
@@ -159,9 +162,47 @@ export function loadoutOf(input: LoadoutInput): ActorLoadout {
 }
 
 /**
+ * Синтетические атаки предмета-оружия: ближняя запись и, если предмет можно метнуть
+ * (`ItemWeaponDef.thrown` или свойство Thrown базового оружия), — бросковая запись
+ * с теми же формулами (характеристика броскового ближнего боя — Сила/finesse) и
+ * пометкой `returning`, если оружие возвращается в руку.
+ */
+export function itemWeaponAttacks(
+  def: Pick<ItemDef, 'name' | 'weapon'>,
+  itemId: string,
+  context: WeaponContext,
+  opts: { grip?: '1h' | '2h'; includeMelee?: boolean; includeThrown?: boolean } = {}
+): AttackEntry[] {
+  const spec = def.weapon;
+  if (!spec) return [];
+  const weapon = weaponByKey(spec.weaponKey);
+  if (!weapon) return [];
+  const out: AttackEntry[] = [];
+  if (opts.includeMelee !== false) {
+    const base = weaponAttackEntry(weapon, context, opts.grip ? { grip: opts.grip } : {});
+    out.push({ ...base, id: `item-weapon:${itemId}`, name: def.name });
+  }
+  const thrown = opts.includeThrown !== false ? (spec.thrown ?? thrownRange(weapon)) : undefined;
+  if (thrown && thrown.normal > 0 && opts.includeThrown !== false) {
+    const base = weaponAttackEntry(weapon, context);
+    out.push({
+      ...base,
+      id: `item-weapon:${itemId}:thrown`,
+      name: `${def.name} (метание)`,
+      rangeType: 'ranged',
+      rangeNormal: thrown.normal,
+      rangeLong: thrown.long,
+      ...(spec.returning ? { returning: true } : {}),
+    });
+  }
+  return out;
+}
+
+/**
  * Синтетические атаки предметов-оружий в руке (посох как Quarterstaff). Если в листе
  * уже есть атака с тем же `weaponKey`, она усиливается пассивными модификаторами
- * предмета (атака/урон с `filter.weaponKey`) — отдельная запись не нужна.
+ * предмета (атака/урон с `filter.weaponKey`) — отдельная запись не нужна; бросковая
+ * запись добавляется, если у предмета есть бросок, а в листе его ещё нет.
  */
 function itemWeaponEntries(
   input: LoadoutInput,
@@ -172,19 +213,30 @@ function itemWeaponEntries(
   const out: AttackEntry[] = [];
   for (const item of input.inventory ?? []) {
     if (!item.equipped || !item.hand) continue;
-    const def = itemByKey(item.key);
+    const def = findItemDef(item.key, input.customItems);
     const spec = def?.weapon;
     if (!def || !spec) continue;
-    if (attacks.some((attack) => attack.weaponKey === spec.weaponKey)) continue;
     const weapon = weaponByKey(spec.weaponKey);
     if (!weapon) continue;
+    const hasBase = attacks.some((attack) => attack.weaponKey === spec.weaponKey);
+    const hasRanged = attacks.some(
+      (attack) => attack.weaponKey === spec.weaponKey && attack.rangeType === 'ranged'
+    );
+    const thrown = spec.thrown ?? thrownRange(weapon);
+    if (hasBase && (hasRanged || !thrown)) continue;
     const other: HandKey = item.hand === 'right' ? 'left' : 'right';
     const otherOccupied =
       handOccupied(attacks, input.hands, other, input.inventory, effects) ||
       (other === 'left' && isTwoHandedAttack(handAttackOf(attacks, input.hands, 'right')));
     const versatile = weapon.properties.includes('V');
-    const base = weaponAttackEntry(weapon, context, versatile ? { grip: otherOccupied ? '1h' : '2h' } : {});
-    out.push({ ...base, id: `item-weapon:${item.id}`, name: def.name });
+    const grip = versatile ? (otherOccupied ? '1h' : '2h') : undefined;
+    out.push(
+      ...itemWeaponAttacks(def, item.id, context, {
+        ...(grip ? { grip } : {}),
+        includeMelee: !hasBase,
+        includeThrown: !!thrown && !hasRanged,
+      })
+    );
   }
   return out;
 }
@@ -274,6 +326,24 @@ export function applyWeaponOverrides(
   return result;
 }
 
+/** Характеристика подмены для конкретной атаки: эффект с `attackAbilityWeapons` — только своё оружие. */
+function attackAbilityFor(
+  effects: EffectInstance[] | undefined,
+  attack: AttackEntry
+): EffectInstance['attackAbility'] {
+  for (const effect of effects ?? []) {
+    if (!effect.attackAbility) continue;
+    if (
+      effect.attackAbilityWeapons?.length &&
+      (!attack.weaponKey || !effect.attackAbilityWeapons.includes(attack.weaponKey))
+    ) {
+      continue;
+    }
+    return effect.attackAbility;
+  }
+  return undefined;
+}
+
 /** Характеристика, которой сейчас считается попадание этим оружием (без подмены эффектом). */
 function hitAbilityMod(attack: AttackEntry, context: WeaponContext): number | undefined {
   const str = abilityMod(context.abilities.str ?? 10);
@@ -313,7 +383,7 @@ export function applyAttackAbilityOverride(
   context: WeaponContext,
   opts: { offhand?: boolean } = {}
 ): AttackEntry {
-  const ability = effects?.find((e) => e.attackAbility)?.attackAbility;
+  const ability = attackAbilityFor(effects, attack);
   if (!ability) return attack;
   const oldMod = hitAbilityMod(attack, context);
   if (oldMod === undefined) return attack;

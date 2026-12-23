@@ -60,6 +60,7 @@ export function useAttackAction(ctx: ConnCtx, input: AttackActionInput): void {
     attacks: fromSheet ? fromSheet.attacks : shapeAttacks(token),
     hands: fromSheet?.hands,
     inventory: fromSheet ? fromSheet.inventory : token.inventory,
+    customItems: room.customItems,
     effects: token.effects,
     ...(fromSheet
       ? weaponContextOf(fromSheet, token.effects)

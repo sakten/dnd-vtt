@@ -2,14 +2,24 @@ import type {
   ConditionKey,
   ItemActiveActionDef,
   ItemDef,
+  ItemEffectDef,
   ItemHookReactionDef,
   ItemModifierDef,
   ItemReactionDuration,
+  ItemReactionEffect,
   ItemSlot,
 } from 'shared/domain';
+import { reactionEffects } from 'shared/domain';
 import { getLocale, t, type MessageKey } from '../i18n';
-import { abilityName, conditionLabel, damageLabel, effectDurationText, skillName } from '../i18n/domain';
-import { spellDisplayName } from '../i18n/names';
+import {
+  abilityName,
+  conditionLabel,
+  creatureTypeLabel,
+  damageLabel,
+  effectDurationText,
+  skillName,
+} from '../i18n/domain';
+import { spellDisplayName, weaponDisplayName } from '../i18n/names';
 import { splitTypedDamageValue } from './artifactConstructor';
 
 const DEFAULT_SLOT: ItemSlot = 'trinket';
@@ -161,22 +171,75 @@ function damageBonusLine(mod: ItemModifierDef): string | undefined {
   return modeLine(label, { ...mod, value: typed.value });
 }
 
+/** Оружейные фильтры модификатора (тип цели, крит-бонус, конкретное оружие) — суффиксом к строке. */
+function weaponFilterSuffix(mod: ItemModifierDef): string {
+  const f = mod.filter;
+  if (!f) return '';
+  const parts: string[] = [];
+  if (f.targetTypes?.length) {
+    parts.push(
+      t('ui.artifact.desc.targetTypesOnly', {
+        types: f.targetTypes.map((type) => creatureTypeLabel(type)).join(', '),
+      })
+    );
+  }
+  if (f.excludeTargetTypes?.length) {
+    parts.push(
+      t('ui.artifact.desc.targetTypesExcept', {
+        types: f.excludeTargetTypes.map((type) => creatureTypeLabel(type)).join(', '),
+      })
+    );
+  }
+  if (f.nat20) parts.push(t('ui.artifact.desc.onNat20'));
+  else if (f.crit) parts.push(t('ui.artifact.desc.onCrit'));
+  if (f.weaponKey) {
+    parts.push(t('ui.artifact.desc.weaponFilter', { weapon: weaponDisplayName(f.weaponKey, f.weaponKey) }));
+  }
+  return parts.length ? ` (${parts.join('; ')})` : '';
+}
+
 function artifactModifierLine(mod: ItemModifierDef): string {
   const defense = defenseLine(mod);
   if (defense) return defense;
   const bonus = damageBonusLine(mod);
-  if (bonus) return bonus;
+  if (bonus) return bonus + weaponFilterSuffix(mod);
   if (mod.target === 'save') return saveLine(mod);
-  if (mod.target === 'attack') return attackLine(mod);
+  if (mod.target === 'attack') return attackLine(mod) + weaponFilterSuffix(mod);
   if (mod.target === 'check') return checkLine(mod);
   return modeLine(targetLabel(mod.target), mod);
 }
 
 type ArtifactDescriptionSource = Pick<ItemDef, 'name' | 'rarity' | 'slot' | 'mechanics'> &
-  Partial<Pick<ItemDef, 'activeActions' | 'charges' | 'chargesReset' | 'uses' | 'armor'>>;
+  Partial<Pick<ItemDef, 'activeActions' | 'charges' | 'chargesReset' | 'uses' | 'armor' | 'weapon'>>;
 
 function restLabel(reset: 'short' | 'long' | undefined): string {
   return t(reset === 'short' ? 'ui.artifact.rest.short' : 'ui.artifact.rest.long');
+}
+
+function weaponLines(weapon: NonNullable<ItemDef['weapon']>): string[] {
+  const lines: string[] = [];
+  lines.push(t('ui.artifact.desc.weapon', { weapon: weaponDisplayName(weapon.weaponKey, weapon.weaponKey) }));
+  if (weapon.bonus) lines.push(t('ui.artifact.desc.weaponBonus', { bonus: weapon.bonus }));
+  if (weapon.magic) lines.push(t('ui.artifact.desc.weaponMagic'));
+  if (weapon.thrown) {
+    lines.push(t('ui.artifact.desc.weaponThrown', { normal: weapon.thrown.normal, long: weapon.thrown.long }));
+  }
+  if (weapon.returning) lines.push(t('ui.artifact.desc.weaponReturning'));
+  if (weapon.critThreshold && weapon.critThreshold < 20) {
+    lines.push(t('ui.artifact.desc.weaponCrit', { min: weapon.critThreshold }));
+  }
+  if (weapon.attackAbility) {
+    lines.push(t('ui.artifact.desc.weaponAbility', { ability: abilityName(weapon.attackAbility) }));
+  }
+  if (weapon.extraDamage) {
+    lines.push(t('ui.artifact.desc.weaponExtraDamage', { formula: localizeDice(weapon.extraDamage) }));
+  }
+  return lines;
+}
+
+function lightLine(light: NonNullable<ItemEffectDef['light']>): string {
+  const base = t('ui.artifact.desc.light', { bright: light.bright, dim: light.dim });
+  return light.sunlight ? `${base} (${t('ui.artifact.lightSunlight')})` : base;
 }
 
 function armorLines(armor: NonNullable<ItemDef['armor']>): string[] {
@@ -291,6 +354,12 @@ function activeActionLines(action: ItemActiveActionDef, source: ArtifactDescript
       lines.push(t('ui.potion.desc.actionDamage', { dice: localizeDice(dice), damageType: types.join(', ') }));
     }
   }
+  const saveEffect = automation.effects?.find((effect) => effect.conditions?.length);
+  if (saveEffect?.conditions?.length) {
+    const conditions = saveEffect.conditions.map((condition) => conditionLabel(condition)).join(', ');
+    const duration = effectDurationText(saveEffect.duration).replace(/\.$/, '');
+    lines.push(t('ui.artifact.desc.actionSaveCondition', { conditions, duration }));
+  }
   return lines;
 }
 
@@ -347,8 +416,11 @@ function reduceDamageText(effect: { value?: number | string; halve?: boolean; ze
   return `${t('ui.artifact.desc.reactionEffect.reduceFormula', { value: rawValueText(effect.value) })}${typeSuffix}`;
 }
 
-function reactionEffectText(reaction: ItemHookReactionDef, source: ArtifactDescriptionSource): string {
-  const effect = reaction.effect;
+function reactionEffectText(
+  reaction: ItemHookReactionDef,
+  effect: ItemReactionEffect,
+  source: ArtifactDescriptionSource
+): string {
   switch (effect.kind) {
     case 'reduceDamage':
       return reduceDamageText(effect);
@@ -626,6 +698,9 @@ function reactionLine(reaction: ItemHookReactionDef, source: ArtifactDescription
     case 'missedByAttack':
       trigger = t('ui.artifact.desc.reactionHook.missedByAttack');
       break;
+    case 'enemyFumbled':
+      trigger = t('ui.artifact.desc.reactionHook.enemyFumbled');
+      break;
     case 'critDealt':
       trigger = t('ui.artifact.desc.reactionHook.critDealt');
       break;
@@ -662,7 +737,9 @@ function reactionLine(reaction: ItemHookReactionDef, source: ArtifactDescription
       trigger = t('ui.artifact.desc.reactionHook.hitByAttack');
       break;
   }
-  const effect = reactionEffectText(reaction, source);
+  const effect = reactionEffects(reaction)
+    .map((entry) => reactionEffectText(reaction, entry, source))
+    .join('; ');
   const costText = reactionCostText(reaction, source);
   const cost = costText ? t('ui.artifact.desc.reactionCost', { cost: costText }) : '';
   return t('ui.artifact.desc.reaction', { name: reaction.name, trigger, effect, cost });
@@ -685,7 +762,9 @@ export function artifactGeneratedParts(
   }
   const body: string[] = [];
   if (item.armor) body.push(...armorLines(item.armor));
+  if (item.weapon) body.push(...weaponLines(item.weapon));
   for (const effect of item.mechanics?.effects ?? []) {
+    if (effect.light) body.push(lightLine(effect.light));
     for (const mod of effect.modifiers ?? []) body.push(artifactModifierLine(mod));
   }
   for (const action of item.activeActions ?? []) body.push(...activeActionLines(action, item));

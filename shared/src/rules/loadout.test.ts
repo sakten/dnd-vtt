@@ -1,9 +1,17 @@
 import { describe, expect, it } from 'vitest';
 import type { CharacterSheet } from '../domain/sheet';
 import type { EffectInstance } from '../domain/effects';
+import type { ItemDef } from '../domain/items';
 import type { AttackEntry } from '../domain/token';
 import { HANDS_SHIELD } from './hands';
-import { applyAttackAbilityOverride, applyWeaponOverrides, handOf, loadoutOf, weaponContextOf } from './loadout';
+import {
+  applyAttackAbilityOverride,
+  applyWeaponOverrides,
+  handOf,
+  itemWeaponAttacks,
+  loadoutOf,
+  weaponContextOf,
+} from './loadout';
 
 const sword: AttackEntry = {
   id: 'sw',
@@ -83,6 +91,47 @@ describe('Shillelagh (weaponOverride)', () => {
   });
 });
 
+describe('itemWeaponAttacks: бросковое оружие предмета', () => {
+  const ctx = { abilities: { str: 16, dex: 12 }, classes: [{ className: 'fighter' as const, level: 5 }] };
+
+  it('создаёт ближнюю и бросковую записи, возврат помечен', () => {
+    const item = {
+      name: 'Dwarven Thrower',
+      weapon: {
+        weaponKey: 'XPHB:Warhammer',
+        bonus: 3,
+        magic: true,
+        thrown: { normal: 20, long: 60 },
+        returning: true,
+      },
+    };
+    const [melee, thrown] = itemWeaponAttacks(item, 'it1', ctx);
+    expect(melee).toMatchObject({ id: 'item-weapon:it1', rangeType: 'melee', weaponKey: 'XPHB:Warhammer' });
+    expect(thrown).toMatchObject({
+      id: 'item-weapon:it1:thrown',
+      name: 'Dwarven Thrower (метание)',
+      rangeType: 'ranged',
+      rangeNormal: 20,
+      rangeLong: 60,
+      returning: true,
+      weaponKey: 'XPHB:Warhammer',
+    });
+    expect(thrown?.damage).toBe(melee?.damage);
+  });
+
+  it('без броска — одна запись; метательная база даёт бросок из справочника', () => {
+    expect(itemWeaponAttacks({ name: 'Меч', weapon: { weaponKey: 'XPHB:Longsword' } }, 'x', ctx)).toHaveLength(1);
+    const javelin = itemWeaponAttacks(
+      { name: 'Javelin of Lightning', weapon: { weaponKey: 'XPHB:Javelin' } },
+      'j',
+      ctx
+    );
+    expect(javelin.map((a) => a.rangeType)).toEqual(['melee', 'ranged']);
+    expect(javelin[1]).toMatchObject({ rangeNormal: 30, rangeLong: 120 });
+    expect(javelin[1]?.returning).toBeUndefined();
+  });
+});
+
 describe('Пение клинка (attackAbility)', () => {
   const bladesong: EffectInstance = {
     id: 'bs',
@@ -118,6 +167,15 @@ describe('Пение клинка (attackAbility)', () => {
     const attack = loadoutOf({ attacks: [custom], effects: [bladesong], ...ctx }).attacks[0]!;
     expect(attack.hit).toBe('d20+4+pb');
     expect(attack.damage).toBe('1d8+4');
+  });
+
+  it('attackAbilityWeapons ограничивает подмену своим оружием', () => {
+    const scoped: EffectInstance = { ...bladesong, attackAbilityWeapons: ['XPHB:Rapier'] };
+    const longsword: AttackEntry = { ...rapier, id: 'ls', weaponKey: 'XPHB:Longsword' };
+    const loadout = loadoutOf({ attacks: [rapier, longsword], effects: [scoped], ...ctx });
+    expect(loadout.attacks[0]!.hit).toBe('d20+7');
+    expect(loadout.attacks[1]!.hit).toBe('d20+6');
+    expect(loadout.attacks[1]!.damage).toBe('1d8+3');
   });
 
   it('вторая рука: попадание от Интеллекта, урон без положительного модификатора', () => {
@@ -306,5 +364,49 @@ describe('оружие монаха (Martial Arts)', () => {
       loadoutOf({ attacks: [dagger], hands: { right: 'dg' }, abilities: { str: 16 }, classes: [{ className: 'fighter', level: 5 }] })
         .attacks[0]!.damage
     ).toBe('1d4+3');
+  });
+});
+
+describe('кастомное оружие в loadoutOf', () => {
+  const custom: ItemDef = {
+    key: 'CUSTOM:Меч +2',
+    name: 'Меч +2',
+    source: 'CUSTOM',
+    rarity: 'rare',
+    slot: 'held',
+    description: '',
+    mechanics: {},
+    weapon: { weaponKey: 'XPHB:Longsword', bonus: 2, magic: true },
+  };
+  const inventory = [{ id: 'w', key: custom.key, equipped: true, hand: 'right' as const }];
+  const ctx = { abilities: { str: 16 }, classes: [{ className: 'fighter' as const, level: 5 }] };
+
+  it('находит оружие в customItems комнаты и добавляет синтетическую атаку', () => {
+    const withCustom = loadoutOf({ inventory, customItems: [custom], ...ctx });
+    expect(withCustom.attacks).toHaveLength(1);
+    expect(withCustom.attacks[0]).toMatchObject({
+      id: 'item-weapon:w',
+      name: 'Меч +2',
+      weaponKey: 'XPHB:Longsword',
+      rangeType: 'melee',
+    });
+    // Без customItems ключ не из каталога — атаки нет.
+    expect(loadoutOf({ inventory, ...ctx }).attacks).toEqual([]);
+  });
+
+  it('бросковый режим кастомного оружия даёт вторую ranged-атаку', () => {
+    const javelin: ItemDef = {
+      ...custom,
+      key: 'CUSTOM:Копьё',
+      name: 'Копьё',
+      weapon: { weaponKey: 'XPHB:Javelin' },
+    };
+    const loadout = loadoutOf({
+      inventory: [{ id: 'j', key: javelin.key, equipped: true, hand: 'right' }],
+      customItems: [javelin],
+      ...ctx,
+    });
+    expect(loadout.attacks.map((attack) => attack.id)).toEqual(['item-weapon:j', 'item-weapon:j:thrown']);
+    expect(loadout.attacks[1]).toMatchObject({ rangeType: 'ranged', rangeNormal: 30, rangeLong: 120 });
   });
 });

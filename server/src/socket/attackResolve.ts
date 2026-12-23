@@ -17,6 +17,7 @@ import {
   isHigh,
   combineRollParts,
   critRangeFor,
+  critThresholdFor,
   damageRollParts,
   exhaustionRollPenalty,
   gridDistanceFeet,
@@ -46,7 +47,7 @@ import {
   withRollParts,
   type ModifierContext,
 } from 'shared/rules';
-import { DiceParseError, parseDiceExpression, type DiceRollResult } from 'shared';
+import { DiceParseError, isCriticalHit, parseDiceExpression, type DiceRollResult } from 'shared';
 import type { ConnCtx } from './context';
 import type { Room } from '../roomTypes';
 import { actorStats, creatureTypeOf } from '../room/actor';
@@ -169,7 +170,11 @@ export function prepareWeaponAttack(
   }
   const attackerControllerId = attacker ? controllerIdOfToken(room, attacker) : undefined;
   const attackerSheet = attackerControllerId ? room.sheets[attackerControllerId] : undefined;
-  const critMin = attackerSheet ? critRangeFor(attackerSheet.classes) : 20;
+  const classCritMin = attackerSheet ? critRangeFor(attackerSheet.classes) : 20;
+  // Sword of Kas и подобные: эффект/предмет снижает порог крита для своего оружия (19–20).
+  const critMin = Math.min(classCritMin, critThresholdFor(attacker?.effects, attack.weaponKey));
+  const attackerType = creatureTypeOf(room, attacker);
+  const targetType = creatureTypeOf(room, target);
   // Бонус владения — из листа (число или кость), иначе по уровням классов.
   const proficiency = attackerSheet ? sheetProficiencyExpr(attackerSheet) : String(proficiencyBonus(1));
   // Кэнсэй-оружие: атака оружием основной руки кэнсэя-монаха.
@@ -282,7 +287,11 @@ export function prepareWeaponAttack(
     weaponKey: attack.weaponKey,
     unarmed: isUnarmedAttack(attack),
     kenseiWeapon,
-    attackerType: creatureTypeOf(room, attacker),
+    attackerType,
+    targetType,
+    // Бросок атаки ещё не сделан: крит-модификаторы (`filter.crit`/`nat20`) не применяются.
+    crit: false,
+    nat20: false,
     // Vex и подобные эффекты «против этой цели» (filter.targetId).
     targetId: target?.id,
     // Отвлекающий удар: преимущество только от атак не-источника.
@@ -323,16 +332,24 @@ export function prepareWeaponAttack(
   const { advantage: advCount, disadvantage: disCount } = sourcesCounts(sources);
 
   const penalty = exhaustionRollPenalty(attacker?.conditions);
+  // Магические атаки (Magic Weapon / предмет с «Магические атаки» / кэнсэй 6+): физический тип
+  // урона в сообщениях и защитах — `magicalSlashing`/`magicalPiercing`/`magicalBludgeoning`.
+  const magicWeapon =
+    magicWeaponAttacks(attacker?.effects, attack.weaponKey) ||
+    (kenseiWeapon && kenseiMonkLevel(attackerSheet?.classes) >= 6);
+  const baseDamageType = magicWeapon ? magicalDamageType(attack.damageType) : attack.damageType;
   const baseParams: RollLabelParams = {
     subject: attackSubject(attack, input.prefix),
     distanceFeet: hasTarget ? Math.round(distanceFeet) : undefined,
     disadvantage: forcedDisadvantageCode,
-    damageType: attack.damageType,
+    damageType: baseDamageType,
     penalty: penalty || undefined,
     sources: sources.length ? sources : undefined,
   };
 
-  const targetAc = target ? manager.acForToken(room, target, weaponAttackContext(attack)) : (input.targetAcOverride ?? 0);
+  const targetAc = target
+    ? manager.acForToken(room, target, weaponAttackContext(attack, { attackerType, targetType }))
+    : (input.targetAcOverride ?? 0);
   const attackExpr = hit ? withRollParts(attackRollExpression(hit), { flat: effectParts.flat, dice: effectParts.dice }) : '';
   const damageParts = combineRollParts([
     damageRollParts(
@@ -347,6 +364,11 @@ export function prepareWeaponAttack(
         weaponKey: attack.weaponKey,
         unarmed: isUnarmedAttack(attack),
         kenseiWeapon,
+        attackerType,
+        targetType,
+        // Базовый урон: крит-модификаторы (`filter.crit`/`nat20`) добавит applyWeaponAttackDamage.
+        crit: false,
+        nat20: false,
       },
       abilities
     ),
@@ -515,13 +537,31 @@ function savageAttackerRoll(
 }
 
 /** Контекст оружейной атаки для условных AC и защит от урона (Shield of Missile Attraction). */
-export function weaponAttackContext(attack: AttackEntry): ModifierContext {
+export function weaponAttackContext(
+  attack: AttackEntry,
+  extra: Pick<ModifierContext, 'attackerType' | 'targetType'> = {}
+): ModifierContext {
   const rangeType = attack.rangeType;
   return {
     rangeType,
     ...(rangeType === 'melee' || rangeType === 'ranged' ? { attackType: rangeType } : {}),
     weapon: true,
+    ...(attack.weaponKey ? { weaponKey: attack.weaponKey } : {}),
     unarmed: isUnarmedAttack(attack),
+    ...extra,
+  };
+}
+
+/** Объединяет основной бросок урона с отдельным броском крит-бонуса (не удваивается критом). */
+function mergeBonusDamageRoll(base: DiceRollResult, bonus: DiceRollResult, expr: string): DiceRollResult {
+  return {
+    ...base,
+    expression: `${base.expression} + ${expr}`,
+    dice: [...base.dice, ...bonus.dice],
+    modifier: base.modifier + bonus.modifier,
+    total: base.total + bonus.total,
+    breakdown: [base.breakdown, bonus.breakdown].filter(Boolean).join(' + '),
+    damageParts: [...base.damageParts, ...bonus.damageParts],
   };
 }
 
@@ -552,12 +592,14 @@ export function applyWeaponAttackDamage(
     );
   const magicWeapon = magicWeaponAttacks(plan.attacker?.effects, attack.weaponKey) || kenseiMagic;
   const damageTypeOf = (type: string | undefined) => (magicWeapon ? magicalDamageType(type) : type);
-  const attackCtx = weaponAttackContext(attack);
+  const attackerType = creatureTypeOf(room, plan.attacker);
+  const targetType = creatureTypeOf(room, target);
+  const attackCtx = weaponAttackContext(attack, { attackerType, targetType });
   const damageAttack: ModifierContext = {
     ...attackCtx,
-    attackerType: creatureTypeOf(room, plan.attacker),
     ...(plan.attacker ? { attackerId: plan.attacker.id } : {}),
   };
+  const abilities = plan.attacker ? manager.abilitiesForToken(room, plan.attacker) : undefined;
 
   let hitSuccess = plan.hitSuccess;
   if (hitSuccess !== false && plan.hitRoll && target && !mods.skipHitRecheck) {
@@ -577,7 +619,7 @@ export function applyWeaponAttackDamage(
           amount: graze,
           damageType: damageTypeOf(attack.damageType),
           author: plan.author,
-          params: baseParams,
+          params: { ...baseParams, damageType: damageTypeOf(attack.damageType) },
           attack: damageAttack,
         });
       }
@@ -599,12 +641,31 @@ export function applyWeaponAttackDamage(
   try {
     const ride =
       hit && plan.attacker && plan.attackerMapId
-        ? applyAttackRiders(ctx, room, plan.attacker, plan.attackerMapId, plan.target, mods.riders, plan.attack)
+        ? applyAttackRiders(ctx, room, plan.attacker, plan.attackerMapId, plan.target, mods.riders, plan.attack, {
+            target: plan.target,
+            crit: crit && !mods.negateCrit,
+            nat20: crit && !mods.negateCrit && !!plan.hitRoll && isCriticalHit(plan.hitRoll, 20),
+            targetType,
+          })
         : { expr: '', notes: [] };
     for (const note of ride.notes) ctx.systemMessage(room, { code: 'attack.riderNote', params: { note } });
     const fullDamageExpr = [mods.replaceExpr ?? damageExpr, ride.expr, mods.smiteDice].filter(Boolean).join(' + ');
     const effectiveCrit = crit && !mods.negateCrit;
-    const damageRoll = savageAttackerRoll(ctx, room, plan, fullDamageExpr, effectiveCrit);
+    // Крит-бонусы предмета (`filter.crit` / `filter.nat20`): только при активном крите и
+    // отдельным броском — крит не удваивает уже критовый бонус (Mace of Smiting и подобные).
+    const natural20 = effectiveCrit && !!plan.hitRoll && isCriticalHit(plan.hitRoll, 20);
+    const critParts =
+      effectiveCrit && plan.attacker
+        ? damageRollParts(plan.attacker.effects, { ...damageAttack, crit: true, nat20: natural20 }, abilities)
+        : undefined;
+    const critExpr =
+      critParts && (critParts.flat || critParts.dice.length)
+        ? withRollParts('', critParts).replace(/^\+/, '')
+        : '';
+    const baseRoll = savageAttackerRoll(ctx, room, plan, fullDamageExpr, effectiveCrit);
+    const damageRoll = critExpr
+      ? mergeBonusDamageRoll(baseRoll, attackDamageRoll(critExpr, undefined, false), critExpr)
+      : baseRoll;
     // Составной урон: части броска по типам; реакции (+/-) идут в основной тип.
     const parts = damageRoll.damageParts.map((part) => ({ ...part }));
     const bonus = (mods.extraDamage ?? 0) - (mods.flatReduction ?? 0);
@@ -628,7 +689,7 @@ export function applyWeaponAttackDamage(
       halve: mods.halveDamage,
       roll: damageRoll,
       author: plan.author,
-      params: mods.replaceDamageType ? { ...baseParams, damageType: mods.replaceDamageType } : baseParams,
+      params: { ...baseParams, damageType: damageTypeOf(mods.replaceDamageType ?? mainType) },
       crit: effectiveCrit,
       ...(plan.attacker ? { attacker: plan.attacker, melee: attack.rangeType === 'melee' } : {}),
       attack: damageAttack,

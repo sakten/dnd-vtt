@@ -140,6 +140,7 @@ export function useActionContext(): ActionContext | null {
       attacks: fromSheet ? fromSheet.attacks : token.attacks,
       hands: fromSheet?.hands,
       inventory: fromSheet ? fromSheet.inventory : !isCharacter ? token.inventory : undefined,
+      customItems,
       effects: token.effects,
       ...(fromSheet
         ? weaponContextOf(fromSheet, token.effects)

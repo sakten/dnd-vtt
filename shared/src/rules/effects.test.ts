@@ -5,6 +5,7 @@ import {
   combineRollMode,
   combineRollParts,
   concentrationDc,
+  critThresholdFor,
   concentratingEffects,
   conditionImmunities,
   damageLinks,
@@ -165,6 +166,38 @@ describe('атака: эффекты атакующего и защитника'
     expect(attackRollParts(undefined, [prot], { attackerType: 'fiend' }).mode).toBe('d');
     expect(attackRollParts(undefined, [prot], { attackerType: 'dragon' }).mode).toBeUndefined();
     expect(attackRollParts(undefined, [prot], {}).mode).toBeUndefined();
+  });
+
+  it('targetTypes / excludeTargetTypes: бонус против типа цели', () => {
+    const giantSlayer = effect({
+      modifiers: [
+        mod({ target: 'damage', mode: 'add', value: '2d8force', filter: { targetTypes: ['giant'] } }),
+        mod({ target: 'damage', mode: 'add', value: '1d8force', filter: { excludeTargetTypes: ['giant'] } }),
+      ],
+    });
+    expect(damageRollParts([giantSlayer], { targetType: 'giant' }).dice).toEqual(['2d8force']);
+    expect(damageRollParts([giantSlayer], { targetType: 'humanoid' }).dice).toEqual(['1d8force']);
+    expect(damageRollParts([giantSlayer], {}).dice).toEqual(['1d8force']);
+  });
+
+  it('crit / nat20: крит-бонус только на крите или только на натуральной 20', () => {
+    const mace = effect({
+      modifiers: [mod({ target: 'damage', mode: 'add', value: '14bludgeoning', filter: { crit: true, nat20: true } })],
+    });
+    expect(damageRollParts([mace], { crit: false, nat20: false }).dice).toEqual([]);
+    expect(damageRollParts([mace], { crit: true, nat20: false }).dice).toEqual([]);
+    expect(damageRollParts([mace], { crit: true, nat20: true }).dice).toEqual(['14bludgeoning']);
+  });
+});
+
+describe('critThresholdFor', () => {
+  it('берёт минимальный порог крита для своего оружия', () => {
+    const kas = effect({ critThreshold: 19, critThresholdWeapons: ['XPHB:Longsword'] });
+    expect(critThresholdFor([kas], 'XPHB:Longsword')).toBe(19);
+    expect(critThresholdFor([kas], 'XPHB:Greatsword')).toBe(20);
+    expect(critThresholdFor([kas], undefined)).toBe(20);
+    expect(critThresholdFor([effect({ critThreshold: 18 }), kas], 'XPHB:Longsword')).toBe(18);
+    expect(critThresholdFor(undefined)).toBe(20);
   });
 });
 
@@ -665,7 +698,10 @@ describe('effectFieldsFromDef ↔ normalizeEffects (замок от потери
       magicWeapon: true,
       magicWeaponKeys: ['XPHB:Quarterstaff'],
       attackAbility: 'int',
+      attackAbilityWeapons: ['XPHB:Rapier'],
       weaponOverride: { weapons: ['XPHB:Club'], dice: '1d10', damageType: 'force', abilityMod: 4 },
+      critThreshold: 19,
+      critThresholdWeapons: ['XPHB:Longsword'],
       shadowBlade: { dice: '3d8', inHand: false },
       immuneToSpeedReduction: true,
       ignoresDifficultTerrain: true,

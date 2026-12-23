@@ -63,8 +63,20 @@ export interface ItemWeaponDef {
   weaponKey: string;
   /** Бонус к броскам атаки и урона этим оружием. */
   bonus?: number;
-  /** Атаки этим оружием считаются магическими. */
+  /** Атаки этим оружием считаются магическими (магический тип урона: `magicalSlashing` и т.п.). */
   magic?: boolean;
+  /** Дистанции броска (футы): обычная/дальняя; есть — оружие можно метнуть. */
+  thrown?: { normal: number; long: number };
+  /** После броска оружие возвращается в руку. */
+  returning?: boolean;
+  /** Порог критического попадания этим оружием (19 — крит на 19–20). */
+  critThreshold?: number;
+  /** Атака и урон этим оружием считаются от этой характеристики (вместо Силы/Ловкости). */
+  attackAbility?: AbilityKey;
+  /** Вариант иконки оружия из библиотеки типа (1–3). */
+  icon?: 1 | 2 | 3;
+  /** Дополнительный урон при попадании этим оружием (формула с типом, `1d8thunder`). */
+  extraDamage?: string;
 }
 
 /** Именованное использование предмета с восстановлением на отдыхе (`1/рассвет`). */
@@ -85,6 +97,18 @@ export interface ItemOnHitSaveDef {
   onFail: ItemEffectDef;
 }
 
+/** Условия срабатывания райдера попадания предмета (пусто — на любом попадании). */
+export interface ItemOnHitConditionDef {
+  /** Только при крите: `any` — любой крит, `nat20` — только натуральная 20. */
+  crit?: 'any' | 'nat20';
+  /** Только по целям указанных типов существ (undead, fiend, giant…). */
+  targetTypes?: string[];
+  /** Не срабатывает на целях указанных типов существ. */
+  excludeTargetTypes?: string[];
+  /** Только по цели с HP не выше половины максимума (bloodied). */
+  bloodied?: boolean;
+}
+
 /** Райдер попадания предметом (Staff of Striking/Withering/Thunder and Lightning). */
 export interface ItemOnHitDef {
   id: string;
@@ -94,10 +118,16 @@ export interface ItemOnHitDef {
   charges?: number[];
   /** Ссылка на использование из `ItemDef.uses` (1/рассвет). */
   use?: string;
+  /** Условия срабатывания (крит, тип цели, bloodied); пусто — всегда. */
+  condition?: ItemOnHitConditionDef;
   /** Доп. урон; `perCharge` — за каждый потраченный заряд. */
   damage?: { dice: string; damageType: string; perCharge?: boolean };
   /** Спасбросок после попадания. */
   save?: ItemOnHitSaveDef;
+  /** Лечение носителя (формула, `2d6`). */
+  heal?: string;
+  /** Оттолкнуть цель на `pushFeet` футов. */
+  pushFeet?: number;
   /** Требует бонусное действие (Thunder and Lightning). */
   bonusAction?: boolean;
 }
@@ -130,6 +160,8 @@ export type ItemReactionHook =
   | { kind: 'enemySavePassed'; radiusFeet: number; ability?: AbilityKey }
   /** Противник в радиусе `radiusFeet` (видимый) накладывает заклинание. */
   | { kind: 'enemySpellCast'; radiusFeet: number }
+  /** Противник выкинул 1 на d20 при атаке по носителю (натуральный промах). */
+  | { kind: 'enemyFumbled' }
   /** Противник выходит из зоны контроля носителя (досягаемость ближних атак). */
   | { kind: 'enemyLeavesReach' }
   /** Противник умирает в радиусе `radiusFeet` от носителя. */
@@ -244,16 +276,27 @@ export type ItemReactionEffect =
   /** Притянуть союзника к носителю (без спасброска). */
   | { kind: 'moveAlly' };
 
-/** Новая декларативная реакция предмета: хук + эффект + стоимость. */
+/** Новая декларативная реакция предмета: хук + эффект(ы) + стоимость. */
 export interface ItemHookReactionDef {
   id: string;
   name: string;
   hook: ItemReactionHook;
-  effect: ItemReactionEffect;
+  /** Одиночный эффект (каноническая форма старых реакций и реакций с одним эффектом). */
+  effect?: ItemReactionEffect;
+  /** Несколько эффектов одной реакции (комбинируются, стоимость одна). */
+  effects?: ItemReactionEffect[];
   /** Стоимость в зарядах пула предмета (0/пусто — бесплатно). */
   chargeCost?: number;
   /** Ссылка на именованное использование из `ItemDef.uses` вместо зарядов. */
   use?: string;
+}
+
+/** Эффекты реакции (новый список `effects` или легаси-одиночный `effect`). */
+export function reactionEffects(
+  reaction: Pick<ItemHookReactionDef, 'effect' | 'effects'>
+): ItemReactionEffect[] {
+  if (reaction.effects?.length) return reaction.effects;
+  return reaction.effect ? [reaction.effect] : [];
 }
 
 export interface ItemMechanicsDef {

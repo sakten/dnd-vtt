@@ -1,4 +1,5 @@
-import type { AttackEntry, ItemDef, ItemOnHitDef, Token } from 'shared/domain';
+import { rollDice } from 'shared';
+import type { AttackEntry, ItemDef, ItemOnHitConditionDef, ItemOnHitDef, Token } from 'shared/domain';
 import {
   findItemDef,
   hasTokenItemResource,
@@ -14,7 +15,39 @@ import type { Room } from '../roomTypes';
 import type { ConnCtx } from './context';
 import { applyEffectTo } from './effectsApply';
 import { resolveSaveWithReactions } from './saveReactions';
+import { applyDamage } from './damage';
+import { applyForcedMovement } from './force';
+import { creatureTypeOf } from '../room/actor';
 import type { ChoiceRider } from './attackRiders';
+
+/** Контекст попадания для условий on-hit (крит, тип цели, bloodied). */
+export interface ItemOnHitContext {
+  target?: Token | null;
+  crit?: boolean;
+  nat20?: boolean;
+  targetType?: string;
+}
+
+/** Выполнены ли условия райдера (крит/нат. 20, тип цели, bloodied). */
+export function itemOnHitConditionMatches(
+  condition: ItemOnHitConditionDef | undefined,
+  ctx: ItemOnHitContext,
+  room: Room
+): boolean {
+  if (!condition) return true;
+  if (condition.crit === 'any' && !ctx.crit) return false;
+  if (condition.crit === 'nat20' && !ctx.nat20) return false;
+  const target = ctx.target;
+  const type = ctx.targetType ?? (target ? creatureTypeOf(room, target) : undefined);
+  if (condition.targetTypes?.length && (!type || !condition.targetTypes.includes(type))) return false;
+  if (condition.excludeTargetTypes?.length && type && condition.excludeTargetTypes.includes(type)) return false;
+  if (condition.bloodied) {
+    if (!target) return false;
+    const max = Number(target.hpMax);
+    if (!(max > 0) || (target.hpCurrent ?? 0) * 2 > max) return false;
+  }
+  return true;
+}
 
 const ON_HIT_PREFIX = 'irider:';
 
@@ -46,6 +79,8 @@ function optionName(base: string, rider: ItemOnHitDef, n: number): string {
     parts.push(`+${dice} ${rider.damage.damageType}`);
   }
   if (rider.save) parts.push(`${rider.save.ability.toUpperCase()} ${rider.save.dc}`);
+  if (rider.heal) parts.push(`heal ${rider.heal}`);
+  if (rider.pushFeet) parts.push(`push ${rider.pushFeet} ft`);
   if (rider.bonusAction) parts.push('bonus action');
   return parts.length ? `${base} (${parts.join(', ')})` : base;
 }
@@ -76,7 +111,8 @@ export function availableItemOnHitOptions(
   ctx: ConnCtx,
   room: Room,
   attacker: Token,
-  attack?: AttackEntry
+  attack?: AttackEntry,
+  hitCtx: ItemOnHitContext = {}
 ): ChoiceRider[] {
   if (!attack?.weaponKey) return [];
   const { controllerId: cid, sheet } = sheetOfToken(room, attacker);
@@ -91,6 +127,7 @@ export function availableItemOnHitOptions(
     const def = itemDefOnHit(room, item.key);
     if (!def?.weapon || def.weapon.weaponKey !== attack.weaponKey || !def.onHit?.length) continue;
     for (const rider of def.onHit) {
+      if (!itemOnHitConditionMatches(rider.condition, hitCtx, room)) continue;
       const base = rider.name ?? def.name;
       if (rider.charges?.length) {
         for (const n of rider.charges) {
@@ -124,7 +161,8 @@ export function applyItemOnHitRiders(
   mapId: string,
   attacker: Token,
   target: Token | null | undefined,
-  activated: string[] | undefined
+  activated: string[] | undefined,
+  hitCtx: ItemOnHitContext = {}
 ): { parts: string[]; notes: string[] } {
   const parts: string[] = [];
   const notes: string[] = [];
@@ -150,6 +188,7 @@ export function applyItemOnHitRiders(
     const def = item ? itemDefOnHit(room, item.key) : undefined;
     const rider = def?.onHit?.find((entry) => entry.id === parsed.riderId);
     if (!item || !def || !rider) continue;
+    if (!itemOnHitConditionMatches(rider.condition, { ...hitCtx, target: target ?? hitCtx.target }, room)) continue;
     const n = rider.charges?.length ? parsed.charges : 1;
     if (rider.charges?.length && (!n || !rider.charges.includes(n))) continue;
     const base = rider.name ?? def.name;
@@ -169,6 +208,24 @@ export function applyItemOnHitRiders(
     if (rider.damage) {
       const dice = rider.damage.perCharge ? scaleItemDiceByCharges(rider.damage.dice, n) : rider.damage.dice;
       parts.push(`${dice}${rider.damage.damageType}`);
+    }
+    if (rider.heal) {
+      const roll = rollDice(rider.heal);
+      applyDamage(ctx, {
+        target: attacker,
+        mapId,
+        amount: roll.total,
+        kind: 'heal',
+        roll,
+        author: attacker.name,
+        params: { subject: base },
+      });
+    }
+    if (rider.pushFeet && rider.pushFeet > 0 && target) {
+      applyForcedMovement(ctx, room, mapId, attacker, target, {
+        kind: 'push',
+        feet: Math.max(5, Math.round(rider.pushFeet)),
+      });
     }
     notes.push(`${attacker.name}: ${note}`);
     const riderSave = rider.save;

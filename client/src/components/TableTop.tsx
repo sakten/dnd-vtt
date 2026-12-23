@@ -407,6 +407,11 @@ export default function TableTop() {
         rangeType,
         attackType: rangeType === 'melee' || rangeType === 'ranged' ? rangeType : undefined,
         weapon: !!attack,
+        // Тип цели для модификаторов с filter.targetTypes (как creatureTypeOf на сервере).
+        targetType: to.shape
+          ? 'beast'
+          : to.statblock?.creatureType ??
+            (to.character || to.libraryItemId === currentCharacterId ? 'humanoid' : undefined),
         // Эффекты «против этой цели» (Vex): преимущество следующей атаки.
         targetId: to.id,
         // Отвлекающий удар: преимущество только от атак не-источника.

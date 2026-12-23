@@ -322,6 +322,7 @@ function runWeaponAttacks(run: AutomationRun, stats: SpellStats): boolean {
       rangeType,
       attackType: rangeType,
       attackerType: creatureTypeOf(room, caster),
+      targetType: creatureTypeOf(room, target),
       // Эффекты с filter.targetId (Vex и подобные) — против конкретной цели.
       targetId: target.id,
       // Отвлекающий удар: преимущество только от атак не-источника.
@@ -474,7 +475,15 @@ function runWeaponAttacks(run: AutomationRun, stats: SpellStats): boolean {
             damageRollParts(
               // Потраченные на этот бросок одноразовые эффекты ещё участвуют в уроне этой атаки.
               [...caster.effects, ...consumedEffects],
-              { rangeType, attackType: rangeType, damageType, targetId: hitTarget.id, weapon: false },
+              {
+                rangeType,
+                attackType: rangeType,
+                damageType,
+                targetId: hitTarget.id,
+                weapon: false,
+                attackerType: creatureTypeOf(room, caster),
+                targetType: creatureTypeOf(room, hitTarget),
+              },
               abilities
             ),
             // Доп. урон по цели от атак кастера (Spirit Shroud: цель под аурой).

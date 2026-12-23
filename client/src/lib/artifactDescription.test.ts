@@ -268,6 +268,49 @@ describe('авто-описание кастомного предмета', () =
     ]);
   });
 
+  it('действие-спасбросок: состояние при провале сейва в описании (RU/EN)', () => {
+    setLocale('ru');
+    const item = sample({
+      mechanics: {},
+      activeActions: [
+        {
+          id: 'venom',
+          name: 'Ядовитый залп',
+          cost: 'action',
+          dc: 14,
+          automation: {
+            resolution: 'save',
+            save: { ability: 'con', half: true },
+            damage: { dice: '3d6', types: ['poison'] },
+            targeting: { kind: 'creature', range: 30 },
+            effects: [
+              {
+                name: 'Ядовитый залп',
+                duration: { type: 'rounds', rounds: 1 },
+                to: 'targets',
+                modifiers: [],
+                conditions: ['poisoned'],
+              },
+            ],
+          },
+        },
+      ],
+    });
+    expect(artifactGeneratedDescription(item).split('\n').slice(4)).toEqual([
+      '«Ядовитый залп» — действие.',
+      'Дистанция 30 фт, спасбросок Телосложения СЛ 14 (половина урона при успехе).',
+      'Урон: 3к6 яда.',
+      'При провале спасброска: Отравлен, длительность: 1 раунд.',
+    ]);
+    setLocale('en');
+    expect(artifactGeneratedDescription(item).split('\n').slice(4)).toEqual([
+      '“Ядовитый залп” — action.',
+      'Range 30 ft, Constitution saving throw DC 14 (half damage on success).',
+      'Damage: 3d6 poison damage.',
+      'On a failed save: Poisoned, duration: 1 rounds.',
+    ]);
+  });
+
   it('реакции: хук, эффекты, стоимость и длительности (RU/EN)', () => {
     setLocale('ru');
     const item = sample({
@@ -781,6 +824,35 @@ describe('авто-описание кастомного предмета', () =
     ]);
   });
 
+  it('описание перечисляет все эффекты реакции с целями', () => {
+    setLocale('ru');
+    const item = sample({
+      mechanics: {
+        reactions: [
+          {
+            id: 'combo',
+            name: 'Комбо',
+            hook: { kind: 'hitByAttack' },
+            effects: [
+              {
+                kind: 'applyEffect',
+                modifiers: [{ target: 'ac', mode: 'add', value: 5 }],
+                duration: { type: 'attack' },
+              },
+              {
+                kind: 'attackResponse',
+                damage: { dice: '1d6', damageType: 'fire' },
+              },
+            ],
+          },
+        ],
+      },
+    });
+    expect(artifactGeneratedDescription(item)).toContain(
+      'Реакция «Комбо» — попадание атакой по тебе: эффект на себя: КЗ +5, только против этой атаки; ответ атакующему: урон 1к6 (огонь).'
+    );
+  });
+
   it('itemDisplayDescription и структурированные части подмешивают описание DM', () => {
     setLocale('ru');
     const item = sample();
@@ -802,5 +874,53 @@ describe('авто-описание кастомного предмета', () =
 
     const long = sample({ description: 'а'.repeat(1000) });
     expect(customItemDisplayParts(long)).toBeUndefined();
+  });
+
+  it('кастомное оружие: строки оружия и оружейные фильтры модификаторов в описании', () => {
+    setLocale('ru');
+    const item = sample({
+      key: 'CUSTOM:Молот гигантов',
+      name: 'Молот гигантов',
+      slot: 'held',
+      weapon: {
+        weaponKey: 'XPHB:Warhammer',
+        bonus: 3,
+        magic: true,
+        thrown: { normal: 20, long: 60 },
+        returning: true,
+        critThreshold: 19,
+        attackAbility: 'cha',
+        icon: 2,
+        extraDamage: '1d8thunder',
+      },
+      mechanics: {
+        effects: [
+          {
+            light: { bright: 20, dim: 20 },
+            modifiers: [
+              {
+                target: 'damage',
+                mode: 'add',
+                value: '2d8force',
+                filter: { weapon: true, weaponKey: 'XPHB:Warhammer', targetTypes: ['giant'], nat20: true },
+              },
+            ],
+          },
+        ],
+      },
+    });
+    const text = artifactGeneratedDescription(item);
+    expect(text).toContain('Оружие:');
+    expect(text).toContain('+3 к броскам атаки и урона этим оружием.');
+    expect(text).toContain('Атаки этим оружием считаются магическими.');
+    expect(text).toContain('Метательное: 20/60 фт.');
+    expect(text).toContain('Возвращается в руку после броска.');
+    expect(text).toContain('Критическое попадание на 19–20.');
+    expect(text).toContain('только: Великан');
+    expect(text).toContain('только на натуральной 20');
+    expect(text).toContain('оружие:');
+    expect(text).toContain('Атака и урон — от характеристики: Харизма.');
+    expect(text).toContain('Дополнительный урон при попадании: 1к8thunder.');
+    expect(text).toContain('Свет: 20/20 фт.');
   });
 });

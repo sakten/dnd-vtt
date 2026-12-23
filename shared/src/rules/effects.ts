@@ -41,6 +41,12 @@ export interface ModifierContext {
   concentration?: boolean;
   /** Тип существа атакующего (Protection from Evil and Good). */
   attackerType?: string;
+  /** Тип существа цели (модификаторы с `filter.targetTypes`). */
+  targetType?: string;
+  /** Бросок при критическом попадании (модификаторы с `filter.crit`). */
+  crit?: boolean;
+  /** Натуральная 20 на d20 (модификаторы с `filter.nat20`). */
+  nat20?: boolean;
   /** id атакующего (для `filter.otherThanSource` — преимущество от чужих атак). */
   attackerId?: string;
   /** Атака кэнсэй-оружием основной руки (XGE, Kensei). */
@@ -107,6 +113,10 @@ export function modifierMatches(mod: Modifier, ctx: ModifierContext = {}): boole
   if (f.concentration !== undefined && f.concentration !== ctx.concentration) return false;
   if (f.kenseiWeapon !== undefined && f.kenseiWeapon !== ctx.kenseiWeapon) return false;
   if (f.creatureTypes && (!ctx.attackerType || !f.creatureTypes.includes(ctx.attackerType))) return false;
+  if (f.targetTypes && (!ctx.targetType || !f.targetTypes.includes(ctx.targetType))) return false;
+  if (f.excludeTargetTypes && ctx.targetType && f.excludeTargetTypes.includes(ctx.targetType)) return false;
+  if (f.crit !== undefined && f.crit !== ctx.crit) return false;
+  if (f.nat20 !== undefined && f.nat20 !== ctx.nat20) return false;
   return true;
 }
 
@@ -503,6 +513,18 @@ export function magicWeaponAttacks(effects: EffectInstance[] | undefined, weapon
   return (effects ?? []).some(
     (e) => e.magicWeapon === true || (!!weaponKey && e.magicWeaponKeys?.includes(weaponKey) === true)
   );
+}
+
+/** Наименьший порог критического попадания от эффектов (Sword of Kas: 19); 20 — обычный. */
+export function critThresholdFor(effects: EffectInstance[] | undefined, weaponKey?: string): number {
+  let min = 20;
+  for (const effect of effects ?? []) {
+    const threshold = effect.critThreshold;
+    if (typeof threshold !== 'number' || !Number.isFinite(threshold)) continue;
+    if (effect.critThresholdWeapons?.length && (!weaponKey || !effect.critThresholdWeapons.includes(weaponKey))) continue;
+    min = Math.min(min, Math.max(2, Math.round(threshold)));
+  }
+  return Math.min(20, min);
 }
 
 const MAGICAL_PHYSICAL: Record<string, string> = {

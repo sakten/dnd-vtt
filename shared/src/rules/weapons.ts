@@ -20,6 +20,8 @@ export interface WeaponDef {
   damageType: string;
   rangeNormal: number;
   rangeLong: number;
+  /** Дистанции броска метательного оружия ближнего боя (футы). */
+  thrown?: { normal: number; long: number };
   properties: string[];
   versatileDamage?: string;
   mastery: string[];
@@ -76,7 +78,7 @@ export function weaponMastery(attack: AttackEntry, classes: ClassLevel[] | undef
 /** Дистанции броска для метательного оружия ближнего боя; undefined — не метательное. */
 export function thrownRange(weapon: WeaponDef): { normal: number; long: number } | undefined {
   if (weapon.rangeType !== 'melee' || !weapon.properties.includes('T')) return undefined;
-  return THROWN_RANGES[weapon.key];
+  return weapon.thrown ?? THROWN_RANGES[weapon.key];
 }
 
 /** Оружие монаха (2024): простое рукопашное или рукопашное воинское со свойством «Лёгкое». */

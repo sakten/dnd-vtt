@@ -1,34 +1,42 @@
 import { useState } from 'react';
 import type { AbilityKey, ConditionKey, ItemDef, ItemRarity } from 'shared/domain';
-import { POTION_SPELL_EFFECTS } from 'shared/rules';
+import { POTION_SPELL_EFFECTS, WEAPONS, thrownRange } from 'shared/rules';
 import { t, type MessageKey } from '../i18n';
-import { abilityName, conditionLabel, damageLabel, defenseLabel, skillName } from '../i18n/domain';
-import { spellDisplayName } from '../i18n/names';
+import { abilityName, conditionLabel, creatureTypeLabel, damageLabel, defenseLabel, skillName } from '../i18n/domain';
+import { spellDisplayName, weaponDisplayName } from '../i18n/names';
 import { artifactSlotLabel } from '../lib/artifactDescription';
+import { weaponArtUrl } from '../lib/itemVisual';
 import {
   ARTIFACT_ABILITIES,
   ARTIFACT_ARMOR_CATEGORIES,
+  ARTIFACT_CONDITIONS,
+  ARTIFACT_CREATURE_TYPES,
   ARTIFACT_DAMAGE_TYPES,
   ARTIFACT_MODIFIER_TARGETS,
   ARTIFACT_RARITIES,
   ARTIFACT_SKILLS,
   ARTIFACT_SLOTS,
   MAX_ARTIFACT_ACTIONS,
+  MAX_ARTIFACT_ONHIT,
   MAX_ARTIFACT_REACTIONS,
   artifactModesFor,
   blankArtifactAction,
   blankArtifactDraft,
   blankArtifactModifier,
+  blankArtifactOnHit,
   blankArtifactReaction,
   draftToItem as artifactDraftToItem,
   itemToDraft as artifactItemToDraft,
   nextArtifactActionId,
+  nextArtifactOnHitId,
   nextArtifactReactionId,
+  splitTypedDamageValue,
   validateArtifactDraft,
   type ArtifactActionDraft,
   type ArtifactArmorCategory,
   type ArtifactDraft,
   type ArtifactModifierDraft,
+  type ArtifactOnHitDraft,
   type ArtifactReactionDraft,
   type ArtifactValidationError,
 } from '../lib/artifactConstructor';
@@ -57,6 +65,7 @@ import { useSpells } from '../lib/useSpells';
 import { useGameStore } from '../store/useGameStore';
 import ArtifactActionEditor from './ArtifactActionEditor';
 import ArtifactReactionEditor from './ArtifactReactionEditor';
+import DamageDiceField from './DamageDiceField';
 import { CheckboxRow, Field } from './Field';
 import ItemGlyph from './ItemGlyph';
 import Modal from './Modal';
@@ -144,9 +153,23 @@ export default function ItemConstructorModal({ initial, onClose }: Props) {
   const [artifactArmorDexMax, setArtifactArmorDexMax] = useState(initialArtifact.armorDexMax);
   const [artifactArmorStealth, setArtifactArmorStealth] = useState(initialArtifact.armorStealthDisadvantage);
   const [artifactShieldBaseAc, setArtifactShieldBaseAc] = useState(initialArtifact.shieldBaseAc);
+  const [artifactWeaponKey, setArtifactWeaponKey] = useState(initialArtifact.weaponKey);
+  const [artifactWeaponBonus, setArtifactWeaponBonus] = useState(initialArtifact.weaponBonus);
+  const [artifactWeaponMagic, setArtifactWeaponMagic] = useState(initialArtifact.weaponMagic);
+  const [artifactWeaponThrownNormal, setArtifactWeaponThrownNormal] = useState(initialArtifact.weaponThrownNormal);
+  const [artifactWeaponThrownLong, setArtifactWeaponThrownLong] = useState(initialArtifact.weaponThrownLong);
+  const [artifactWeaponReturning, setArtifactWeaponReturning] = useState(initialArtifact.weaponReturning);
+  const [artifactWeaponCritThreshold, setArtifactWeaponCritThreshold] = useState(initialArtifact.weaponCritThreshold);
+  const [artifactWeaponAttackAbility, setArtifactWeaponAttackAbility] = useState(initialArtifact.weaponAttackAbility);
+  const [artifactWeaponIcon, setArtifactWeaponIcon] = useState<1 | 2 | 3>(initialArtifact.weaponIcon);
+  const [artifactWeaponExtraDamage, setArtifactWeaponExtraDamage] = useState(initialArtifact.weaponExtraDamage);
+  const [artifactLightBright, setArtifactLightBright] = useState(initialArtifact.lightBright);
+  const [artifactLightDim, setArtifactLightDim] = useState(initialArtifact.lightDim);
+  const [artifactLightSunlight, setArtifactLightSunlight] = useState(initialArtifact.lightSunlight);
   const [artifactCharges, setArtifactCharges] = useState(initialArtifact.charges);
   const [artifactChargesReset, setArtifactChargesReset] = useState(initialArtifact.chargesReset);
   const [artifactModifiers, setArtifactModifiers] = useState<ArtifactModifierDraft[]>(initialArtifact.modifiers);
+  const [artifactOnHit, setArtifactOnHit] = useState<ArtifactOnHitDraft[]>(initialArtifact.onHit);
   const [artifactActions, setArtifactActions] = useState<ArtifactActionDraft[]>(initialArtifact.actions);
   const [artifactReactions, setArtifactReactions] = useState<ArtifactReactionDraft[]>(initialArtifact.reactions);
   const [potionColor, setPotionColor] = useState(initialPotion.color);
@@ -161,6 +184,37 @@ export default function ItemConstructorModal({ initial, onClose }: Props) {
   const addModifier = () => setArtifactModifiers((current) => [...current, blankArtifactModifier()]);
   const removeModifier = (index: number) =>
     setArtifactModifiers((current) => current.filter((_, i) => i !== index));
+  const patchOnHit = (index: number, next: Partial<ArtifactOnHitDraft>) =>
+    setArtifactOnHit((current) => current.map((rider, i) => (i === index ? { ...rider, ...next } : rider)));
+  const addOnHit = () =>
+    setArtifactOnHit((current) => [...current, blankArtifactOnHit(nextArtifactOnHitId(current))]);
+  const removeOnHit = (index: number) =>
+    setArtifactOnHit((current) => current.filter((_, i) => i !== index));
+  const changeArtifactSlot = (next: ArtifactDraft['slot']) => {
+    setArtifactSlot(next);
+    // Оружие живёт только в слоте held: при смене слота оружейные поля сбрасываются.
+    if (next !== 'held') {
+      setArtifactWeaponKey('');
+      setArtifactWeaponThrownNormal(0);
+      setArtifactWeaponThrownLong(0);
+      setArtifactWeaponReturning(false);
+    }
+  };
+  const changeArtifactWeapon = (key: string) => {
+    setArtifactWeaponKey(key);
+    if (!key) {
+      setArtifactWeaponThrownNormal(0);
+      setArtifactWeaponThrownLong(0);
+      setArtifactWeaponReturning(false);
+      return;
+    }
+    setArtifactSlot('held');
+    const weapon = WEAPONS.find((entry) => entry.key === key);
+    const thrown = weapon ? thrownRange(weapon) : undefined;
+    setArtifactWeaponThrownNormal(thrown?.normal ?? 0);
+    setArtifactWeaponThrownLong(thrown?.long ?? 0);
+    if (!thrown) setArtifactWeaponReturning(false);
+  };
   const changeTarget = (index: number, target: ArtifactModifierDraft['target']) => {
     const modes = artifactModesFor(target);
     setArtifactModifiers((current) =>
@@ -242,9 +296,23 @@ export default function ItemConstructorModal({ initial, onClose }: Props) {
     armorDexMax: artifactArmorDexMax,
     armorStealthDisadvantage: artifactArmorStealth,
     shieldBaseAc: artifactShieldBaseAc,
+    weaponKey: artifactWeaponKey,
+    weaponBonus: artifactWeaponBonus,
+    weaponMagic: artifactWeaponMagic,
+    weaponThrownNormal: artifactWeaponThrownNormal,
+    weaponThrownLong: artifactWeaponThrownLong,
+    weaponReturning: artifactWeaponReturning,
+    weaponCritThreshold: artifactWeaponCritThreshold,
+    weaponAttackAbility: artifactWeaponAttackAbility,
+    weaponIcon: artifactWeaponIcon,
+    weaponExtraDamage: artifactWeaponExtraDamage,
+    lightBright: artifactLightBright,
+    lightDim: artifactLightDim,
+    lightSunlight: artifactLightSunlight,
     charges: artifactCharges,
     chargesReset: artifactChargesReset,
     modifiers: artifactModifiers,
+    onHit: artifactOnHit,
     actions: artifactActions,
     reactions: artifactReactions,
   });
@@ -279,6 +347,12 @@ export default function ItemConstructorModal({ initial, onClose }: Props) {
       importCustomItem(JSON.stringify(potionDraftToItem(draft)));
     }
     onClose();
+  };
+
+  const weaponExtra = splitTypedDamageValue(artifactWeaponExtraDamage);
+  const weaponExtraDamageValue = {
+    dice: weaponExtra.value ? [weaponExtra.value] : [],
+    types: weaponExtra.damageType ? [weaponExtra.damageType] : [],
   };
 
   const errorText = error
@@ -336,7 +410,7 @@ export default function ItemConstructorModal({ initial, onClose }: Props) {
                 <select
                   data-testid="artifact-slot"
                   value={artifactSlot}
-                  onChange={(e) => setArtifactSlot(e.target.value as ArtifactDraft['slot'])}
+                  onChange={(e) => changeArtifactSlot(e.target.value as ArtifactDraft['slot'])}
                 >
                   {ARTIFACT_SLOTS.map((slot) => (
                     <option key={slot} value={slot}>
@@ -439,6 +513,177 @@ export default function ItemConstructorModal({ initial, onClose }: Props) {
                 />
               </Field>
             </div>
+          )}
+
+          {kind === 'artifact' && (
+            <>
+              <Field label={t('ui.artifact.weapon')}>
+                <select
+                  data-testid="artifact-weapon"
+                  value={artifactWeaponKey}
+                  onChange={(e) => changeArtifactWeapon(e.target.value)}
+                >
+                  <option value="">{t('ui.artifact.weaponNone')}</option>
+                  {WEAPONS.filter((weapon) => !weapon.unarmed).map((weapon) => (
+                    <option key={weapon.key} value={weapon.key}>
+                      {weaponDisplayName(weapon.key, weapon.name)}
+                    </option>
+                  ))}
+                </select>
+              </Field>
+              {artifactWeaponKey && (
+                <div className="weapon-block" data-testid="artifact-weapon-fields">
+                  <div className="field-row">
+                    <Field label={t('ui.artifact.weaponBonus')}>
+                      <input
+                        type="number"
+                        min={0}
+                        max={5}
+                        value={artifactWeaponBonus}
+                        data-testid="artifact-weapon-bonus"
+                        onChange={(e) =>
+                          setArtifactWeaponBonus(Math.min(5, Math.max(0, Math.round(Number(e.target.value) || 0))))
+                        }
+                      />
+                    </Field>
+                    <Field label={t('ui.artifact.weaponCrit')}>
+                      <input
+                        type="number"
+                        min={2}
+                        max={20}
+                        value={artifactWeaponCritThreshold}
+                        data-testid="artifact-weapon-crit"
+                        title={t('ui.artifact.weaponCritHint')}
+                        onChange={(e) =>
+                          setArtifactWeaponCritThreshold(
+                            Math.min(20, Math.max(2, Math.round(Number(e.target.value) || 20)))
+                          )
+                        }
+                      />
+                    </Field>
+                  </div>
+                  <CheckboxRow
+                    className="inline"
+                    checked={artifactWeaponMagic}
+                    onChange={setArtifactWeaponMagic}
+                  >
+                    {t('ui.artifact.weaponMagic')}
+                  </CheckboxRow>
+                  <div className="field-row">
+                    <Field label={t('ui.artifact.weaponThrownNormal')}>
+                      <input
+                        type="number"
+                        min={0}
+                        max={600}
+                        value={artifactWeaponThrownNormal}
+                        data-testid="artifact-weapon-thrown-normal"
+                        onChange={(e) => {
+                          const value = Math.min(600, Math.max(0, Math.round(Number(e.target.value) || 0)));
+                          setArtifactWeaponThrownNormal(value);
+                          if (value === 0) setArtifactWeaponReturning(false);
+                          else if (artifactWeaponThrownLong < value) setArtifactWeaponThrownLong(value);
+                        }}
+                      />
+                    </Field>
+                    <Field label={t('ui.artifact.weaponThrownLong')}>
+                      <input
+                        type="number"
+                        min={0}
+                        max={1200}
+                        value={artifactWeaponThrownLong}
+                        data-testid="artifact-weapon-thrown-long"
+                        onChange={(e) =>
+                          setArtifactWeaponThrownLong(Math.min(1200, Math.max(0, Math.round(Number(e.target.value) || 0))))
+                        }
+                      />
+                    </Field>
+                  </div>
+                  <CheckboxRow
+                    className="inline"
+                    checked={artifactWeaponReturning}
+                    onChange={setArtifactWeaponReturning}
+                  >
+                    {t('ui.artifact.weaponReturning')}
+                  </CheckboxRow>
+                  <Field label={t('ui.artifact.weaponAbility')}>
+                    <select
+                      data-testid="artifact-weapon-ability"
+                      value={artifactWeaponAttackAbility}
+                      onChange={(e) =>
+                        setArtifactWeaponAttackAbility(e.target.value as ArtifactDraft['weaponAttackAbility'])
+                      }
+                    >
+                      <option value="">{t('ui.artifact.weaponAbilityDefault')}</option>
+                      {ARTIFACT_ABILITIES.map((ability) => (
+                        <option key={ability} value={ability}>
+                          {abilityName(ability)}
+                        </option>
+                      ))}
+                    </select>
+                  </Field>
+                  <Field label={t('ui.artifact.weaponIcon')}>
+                    <div className="weapon-icon-picker" data-testid="artifact-weapon-icons">
+                      {([1, 2, 3] as const).map((icon) => (
+                        <button
+                          key={icon}
+                          type="button"
+                          className={`weapon-icon-choice${artifactWeaponIcon === icon ? ' active' : ''}`}
+                          data-testid={`artifact-weapon-icon-${icon}`}
+                          title={t('ui.artifact.weaponIconN', { n: icon })}
+                          onClick={() => setArtifactWeaponIcon(icon)}
+                        >
+                          <img src={weaponArtUrl(artifactWeaponKey, icon)} alt="" />
+                        </button>
+                      ))}
+                    </div>
+                  </Field>
+                  <DamageDiceField
+                    label={t('ui.artifact.weaponExtraDamage')}
+                    testId="artifact-weapon-extra-damage"
+                    value={weaponExtraDamageValue}
+                    onChange={(next) => {
+                      const dice = next.dice.join(' + ');
+                      const type = next.types[0] ?? '';
+                      setArtifactWeaponExtraDamage(dice ? `${dice}${type}` : '');
+                    }}
+                  />
+                </div>
+              )}
+            </>
+          )}
+
+          {kind === 'artifact' && (
+            <>
+              <div className="field-row">
+                <Field label={t('ui.artifact.lightBright')}>
+                  <input
+                    type="number"
+                    min={0}
+                    max={600}
+                    value={artifactLightBright}
+                    data-testid="artifact-light-bright"
+                    onChange={(e) =>
+                      setArtifactLightBright(Math.min(600, Math.max(0, Math.round(Number(e.target.value) || 0))))
+                    }
+                  />
+                </Field>
+                <Field label={t('ui.artifact.lightDim')}>
+                  <input
+                    type="number"
+                    min={0}
+                    max={600}
+                    value={artifactLightDim}
+                    data-testid="artifact-light-dim"
+                    onChange={(e) =>
+                      setArtifactLightDim(Math.min(600, Math.max(0, Math.round(Number(e.target.value) || 0))))
+                    }
+                  />
+                </Field>
+              </div>
+              <CheckboxRow className="inline" checked={artifactLightSunlight} onChange={setArtifactLightSunlight}>
+                {t('ui.artifact.lightSunlight')}
+              </CheckboxRow>
+            </>
           )}
 
           {kind === 'artifact' && (
@@ -859,17 +1104,33 @@ export default function ItemConstructorModal({ initial, onClose }: Props) {
                         ))}
                       </select>
                     </Field>
-                    {hasValue(mod.mode) && (
-                      <Field label={t('ui.potion.value')}>
-                        <input
-                          value={mod.value}
-                          placeholder={t('ui.artifact.valuePlaceholder')}
-                          data-testid="artifact-value"
-                          aria-label={t('ui.potion.value')}
-                          onChange={(e) => patchModifier(index, { value: e.target.value })}
+                    {hasValue(mod.mode) &&
+                      (mod.target === 'damageBonus' && mod.mode === 'add' ? (
+                        <DamageDiceField
+                          label={t('ui.artifact.damageFormula')}
+                          testId="artifact-value"
+                          value={{
+                            dice: mod.value ? [mod.value] : [],
+                            types: mod.damageType ? [mod.damageType] : [],
+                          }}
+                          onChange={(next) =>
+                            patchModifier(index, {
+                              value: next.dice.join(' + '),
+                              damageType: next.types[0] ?? mod.damageType,
+                            })
+                          }
                         />
-                      </Field>
-                    )}
+                      ) : (
+                        <Field label={t('ui.potion.value')}>
+                          <input
+                            value={mod.value}
+                            placeholder={t('ui.artifact.valuePlaceholder')}
+                            data-testid="artifact-value"
+                            aria-label={t('ui.potion.value')}
+                            onChange={(e) => patchModifier(index, { value: e.target.value })}
+                          />
+                        </Field>
+                      ))}
                   </div>
 
                   {mod.target === 'save' && (
@@ -1009,6 +1270,70 @@ export default function ItemConstructorModal({ initial, onClose }: Props) {
                     </div>
                   )}
 
+                  {artifactWeaponKey &&
+                    mod.attackKind !== 'spell' &&
+                    (mod.target === 'attack' || mod.target === 'damageBonus') && (
+                      <div className="field-row">
+                        <Field label={t('ui.artifact.targetType')}>
+                          <select
+                            data-testid="artifact-target-type-mode"
+                            aria-label={t('ui.artifact.targetType')}
+                            value={mod.targetTypeMode}
+                            onChange={(e) =>
+                              patchModifier(index, {
+                                targetTypeMode: e.target.value as ArtifactModifierDraft['targetTypeMode'],
+                                targetTypes: e.target.value ? mod.targetTypes : [],
+                              })
+                            }
+                          >
+                            <option value="">{t('ui.artifact.targetTypeAny')}</option>
+                            <option value="only">{t('ui.artifact.targetTypeOnly')}</option>
+                            <option value="except">{t('ui.artifact.targetTypeExcept')}</option>
+                          </select>
+                        </Field>
+                        {mod.targetTypeMode && (
+                          <Field label={t('ui.artifact.targetTypes')}>
+                            <select
+                              multiple
+                              size={4}
+                              data-testid="artifact-target-types"
+                              aria-label={t('ui.artifact.targetTypes')}
+                              value={mod.targetTypes}
+                              onChange={(e) =>
+                                patchModifier(index, {
+                                  targetTypes: Array.from(e.target.selectedOptions, (option) => option.value),
+                                })
+                              }
+                            >
+                              {ARTIFACT_CREATURE_TYPES.map((type) => (
+                                <option key={type} value={type}>
+                                  {creatureTypeLabel(type)}
+                                </option>
+                              ))}
+                            </select>
+                          </Field>
+                        )}
+                        {mod.target === 'damageBonus' && (
+                          <Field label={t('ui.artifact.critMode')}>
+                            <select
+                              data-testid="artifact-crit-mode"
+                              aria-label={t('ui.artifact.critMode')}
+                              value={mod.critMode}
+                              onChange={(e) =>
+                                patchModifier(index, {
+                                  critMode: e.target.value as ArtifactModifierDraft['critMode'],
+                                })
+                              }
+                            >
+                              <option value="">{t('ui.artifact.critModeAny')}</option>
+                              <option value="crit">{t('ui.artifact.critModeCrit')}</option>
+                              <option value="nat20">{t('ui.artifact.critModeNat20')}</option>
+                            </select>
+                          </Field>
+                        )}
+                      </div>
+                    )}
+
                   {mod.target === 'damageBonus' && (
                     <div className="field-row">
                       <Field label={t('ui.artifact.attackKind')}>
@@ -1050,6 +1375,260 @@ export default function ItemConstructorModal({ initial, onClose }: Props) {
               ))}
               <button type="button" data-testid="artifact-add-modifier" onClick={addModifier}>
                 {t('ui.artifact.addModifier')}
+              </button>
+
+              <div className="sheet-section-title">{t('ui.artifact.onHit')}</div>
+              {!artifactWeaponKey && <div className="hint">{t('ui.artifact.onHitWeaponOnly')}</div>}
+              {artifactOnHit.map((rider, index) => (
+                <div className="weapon-block" data-testid="artifact-onhit" key={rider.id}>
+                  <div className="weapon-head">
+                    <span>{t('ui.artifact.onHitTitle', { n: index + 1 })}</span>
+                    <button type="button" className="weapon-remove" onClick={() => removeOnHit(index)}>
+                      {t('ui.common.delete')}
+                    </button>
+                  </div>
+                  <div className="field-row">
+                    <Field label={t('ui.artifact.onHitName')}>
+                      <input
+                        value={rider.name}
+                        maxLength={80}
+                        data-testid="artifact-onhit-name"
+                        onChange={(e) => patchOnHit(index, { name: e.target.value })}
+                      />
+                    </Field>
+                    <Field label={t('ui.artifact.onHitCharges')}>
+                      <input
+                        type="number"
+                        min={0}
+                        max={Math.max(0, artifactCharges)}
+                        value={rider.charges}
+                        data-testid="artifact-onhit-charges"
+                        onChange={(e) =>
+                          patchOnHit(index, {
+                            charges: Math.min(
+                              Math.max(0, artifactCharges),
+                              Math.max(0, Math.round(Number(e.target.value) || 0))
+                            ),
+                          })
+                        }
+                      />
+                    </Field>
+                  </div>
+                  <CheckboxRow
+                    className="inline"
+                    checked={rider.bonusAction}
+                    onChange={(checked) => patchOnHit(index, { bonusAction: checked })}
+                  >
+                    {t('ui.artifact.onHitBonusAction')}
+                  </CheckboxRow>
+                  <div className="sheet-section-title">{t('ui.artifact.onHitCondition')}</div>
+                  <div className="field-row">
+                    <Field label={t('ui.artifact.onHitCrit')}>
+                      <select
+                        data-testid="artifact-onhit-crit"
+                        value={rider.critMode}
+                        onChange={(e) =>
+                          patchOnHit(index, { critMode: e.target.value as ArtifactOnHitDraft['critMode'] })
+                        }
+                      >
+                        <option value="">{t('ui.artifact.onHitCritNone')}</option>
+                        <option value="any">{t('ui.artifact.onHitCritAny')}</option>
+                        <option value="nat20">{t('ui.artifact.onHitCritNat20')}</option>
+                      </select>
+                    </Field>
+                    <Field label={t('ui.artifact.onHitTargetType')}>
+                      <select
+                        data-testid="artifact-onhit-target-mode"
+                        value={rider.targetTypeMode}
+                        onChange={(e) =>
+                          patchOnHit(index, {
+                            targetTypeMode: e.target.value as ArtifactOnHitDraft['targetTypeMode'],
+                            targetTypes: e.target.value ? rider.targetTypes : [],
+                          })
+                        }
+                      >
+                        <option value="">{t('ui.artifact.targetTypeAny')}</option>
+                        <option value="only">{t('ui.artifact.targetTypeOnly')}</option>
+                        <option value="except">{t('ui.artifact.targetTypeExcept')}</option>
+                      </select>
+                    </Field>
+                  </div>
+                  {rider.targetTypeMode && (
+                    <Field label={t('ui.artifact.targetTypes')}>
+                      <select
+                        multiple
+                        size={4}
+                        data-testid="artifact-onhit-target-types"
+                        value={rider.targetTypes}
+                        onChange={(e) =>
+                          patchOnHit(index, {
+                            targetTypes: Array.from(e.target.selectedOptions, (option) => option.value),
+                          })
+                        }
+                      >
+                        {ARTIFACT_CREATURE_TYPES.map((type) => (
+                          <option key={type} value={type}>
+                            {creatureTypeLabel(type)}
+                          </option>
+                        ))}
+                      </select>
+                    </Field>
+                  )}
+                  <CheckboxRow
+                    className="inline"
+                    checked={rider.bloodied}
+                    onChange={(checked) => patchOnHit(index, { bloodied: checked })}
+                  >
+                    {t('ui.artifact.onHitBloodied')}
+                  </CheckboxRow>
+                  <CheckboxRow
+                    className="inline"
+                    checked={rider.damageEnabled}
+                    onChange={(checked) => patchOnHit(index, { damageEnabled: checked })}
+                  >
+                    {t('ui.artifact.onHitDamage')}
+                  </CheckboxRow>
+                  {rider.damageEnabled && (
+                    <div className="field-row">
+                      <DamageDiceField
+                        label={t('ui.artifact.damageFormula')}
+                        testId="artifact-onhit-damage"
+                        value={{
+                          dice: rider.damageDice ? [rider.damageDice] : [],
+                          types: rider.damageType ? [rider.damageType] : [],
+                        }}
+                        onChange={(next) =>
+                          patchOnHit(index, {
+                            damageDice: next.dice.join(' + '),
+                            damageType: next.types[0] ?? rider.damageType,
+                          })
+                        }
+                      />
+                      {rider.charges > 0 && (
+                        <CheckboxRow
+                          className="inline"
+                          checked={rider.damagePerCharge}
+                          onChange={(checked) => patchOnHit(index, { damagePerCharge: checked })}
+                        >
+                          {t('ui.artifact.onHitPerCharge')}
+                        </CheckboxRow>
+                      )}
+                    </div>
+                  )}
+                  <div className="field-row">
+                    <Field label={t('ui.artifact.onHitHeal')}>
+                      <input
+                        value={rider.heal}
+                        placeholder="2d6"
+                        data-testid="artifact-onhit-heal"
+                        onChange={(e) => patchOnHit(index, { heal: e.target.value })}
+                      />
+                    </Field>
+                    <Field label={t('ui.artifact.onHitPush')}>
+                      <input
+                        type="number"
+                        min={0}
+                        max={120}
+                        value={rider.pushFeet}
+                        data-testid="artifact-onhit-push"
+                        onChange={(e) =>
+                          patchOnHit(index, {
+                            pushFeet: Math.min(120, Math.max(0, Math.round(Number(e.target.value) || 0))),
+                          })
+                        }
+                      />
+                    </Field>
+                  </div>
+                  <CheckboxRow
+                    className="inline"
+                    checked={rider.saveEnabled}
+                    onChange={(checked) => patchOnHit(index, { saveEnabled: checked })}
+                  >
+                    {t('ui.artifact.onHitSave')}
+                  </CheckboxRow>
+                  {rider.saveEnabled && (
+                    <>
+                      <div className="field-row">
+                        <Field label={t('ui.artifact.onHitSaveAbility')}>
+                          <select
+                            data-testid="artifact-onhit-save-ability"
+                            value={rider.saveAbility}
+                            onChange={(e) =>
+                              patchOnHit(index, { saveAbility: e.target.value as AbilityKey })
+                            }
+                          >
+                            {ARTIFACT_ABILITIES.map((ability) => (
+                              <option key={ability} value={ability}>
+                                {abilityName(ability)}
+                              </option>
+                            ))}
+                          </select>
+                        </Field>
+                        <Field label={t('ui.artifact.onHitSaveDc')}>
+                          <input
+                            type="number"
+                            min={1}
+                            max={40}
+                            value={rider.saveDc}
+                            data-testid="artifact-onhit-save-dc"
+                            onChange={(e) =>
+                              patchOnHit(index, {
+                                saveDc: Math.min(40, Math.max(1, Math.round(Number(e.target.value) || 1))),
+                              })
+                            }
+                          />
+                        </Field>
+                        <Field label={t('ui.artifact.onHitSaveDuration')}>
+                          <input
+                            type="number"
+                            min={1}
+                            max={600}
+                            value={rider.saveDurationRounds}
+                            data-testid="artifact-onhit-save-duration"
+                            onChange={(e) =>
+                              patchOnHit(index, {
+                                saveDurationRounds: Math.min(
+                                  600,
+                                  Math.max(1, Math.round(Number(e.target.value) || 1))
+                                ),
+                              })
+                            }
+                          />
+                        </Field>
+                      </div>
+                      <Field label={t('ui.artifact.onHitSaveConditions')}>
+                        <select
+                          multiple
+                          size={4}
+                          data-testid="artifact-onhit-save-conditions"
+                          value={rider.saveConditions}
+                          onChange={(e) =>
+                            patchOnHit(index, {
+                              saveConditions: Array.from(
+                                e.target.selectedOptions,
+                                (option) => option.value
+                              ) as ConditionKey[],
+                            })
+                          }
+                        >
+                          {ARTIFACT_CONDITIONS.map((condition) => (
+                            <option key={condition} value={condition}>
+                              {conditionLabel(condition)}
+                            </option>
+                          ))}
+                        </select>
+                      </Field>
+                    </>
+                  )}
+                </div>
+              ))}
+              <button
+                type="button"
+                data-testid="artifact-add-onhit"
+                disabled={!artifactWeaponKey || artifactOnHit.length >= MAX_ARTIFACT_ONHIT}
+                onClick={addOnHit}
+              >
+                {t('ui.artifact.onHitAdd')}
               </button>
 
               <div className="sheet-section-title">{t('ui.artifact.activeActions')}</div>
@@ -1113,7 +1692,13 @@ export default function ItemConstructorModal({ initial, onClose }: Props) {
           <div className="sheet-section-title">{t('ui.potion.preview')}</div>
           <div className="constructor-preview artifact-preview">
             <div className="artifact-preview-glyph">
-              {kind === 'artifact' ? (
+              {kind === 'artifact' && artifactWeaponKey ? (
+                <img
+                  className="artifact-preview-icon"
+                  src={weaponArtUrl(artifactWeaponKey, artifactWeaponIcon)}
+                  alt=""
+                />
+              ) : kind === 'artifact' ? (
                 <ItemGlyph def={{ slot: artifactSlot, rarity }} />
               ) : (
                 <PotionGlyph className="artifact-preview-potion" color={potionColor} />
@@ -1143,6 +1728,32 @@ export default function ItemConstructorModal({ initial, onClose }: Props) {
               {artifactSlot === 'shield' && (
                 <li data-testid="artifact-preview-armor">
                   {t('ui.artifact.desc.armor.shield', { bonus: artifactShieldBaseAc })}
+                </li>
+              )}
+              {artifactWeaponKey && (
+                <li data-testid="artifact-preview-weapon">
+                  {weaponDisplayName(artifactWeaponKey, artifactWeaponKey)}
+                  {artifactWeaponBonus > 0 ? ` +${artifactWeaponBonus}` : ''}
+                  {artifactWeaponAttackAbility ? ` · ${abilityName(artifactWeaponAttackAbility)}` : ''}
+                  {artifactWeaponMagic ? ` · ${t('ui.artifact.desc.weaponMagic')}` : ''}
+                  {artifactWeaponThrownNormal > 0
+                    ? ` · ${t('ui.artifact.desc.weaponThrown', {
+                        normal: artifactWeaponThrownNormal,
+                        long: artifactWeaponThrownLong,
+                      })}`
+                    : ''}
+                  {artifactWeaponReturning && artifactWeaponThrownNormal > 0
+                    ? ` · ${t('ui.artifact.desc.weaponReturning')}`
+                    : ''}
+                  {artifactWeaponCritThreshold < 20
+                    ? ` · ${t('ui.artifact.desc.weaponCrit', { min: artifactWeaponCritThreshold })}`
+                    : ''}
+                </li>
+              )}
+              {artifactLightBright > 0 && (
+                <li data-testid="artifact-preview-light">
+                  {t('ui.artifact.desc.light', { bright: artifactLightBright, dim: artifactLightDim })}
+                  {artifactLightSunlight ? ` (${t('ui.artifact.lightSunlight')})` : ''}
                 </li>
               )}
               {artifactCharges > 0 && (

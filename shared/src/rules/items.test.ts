@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { DEFAULT_ABILITIES, type AbilityKey } from '../domain/core';
 import type { AttackEntry, EffectInstance } from '../domain';
-import type { InventoryItem, ItemSlot } from '../domain/items';
+import type { InventoryItem, ItemDef, ItemSlot } from '../domain/items';
 import { normalizeInventory, normalizeSheet } from '../normalize';
 import { attackRollParts } from './effects';
 import { hasFreeHand } from './hands';
@@ -100,9 +100,9 @@ describe('передача предметов', () => {
 });
 
 describe('каталог предметов', () => {
-  it('139 предметов: 93 магических + 13 стандартной брони + 31 зелье + 2 гранаты, уникальные ключи и механика', () => {
-    expect(ITEMS).toHaveLength(139);
-    expect(new Set(ITEMS.map((item) => item.key)).size).toBe(139);
+  it('140 предметов: 94 магических + 13 стандартной брони + 31 зелье + 2 гранаты, уникальные ключи и механика', () => {
+    expect(ITEMS).toHaveLength(140);
+    expect(new Set(ITEMS.map((item) => item.key)).size).toBe(140);
     const slots: ItemSlot[] = [
       'head',
       'eyes',
@@ -120,7 +120,7 @@ describe('каталог предметов', () => {
     const potions = ITEMS.filter((item) => item.consumable === 'potion');
     expect(potions).toHaveLength(31);
     expect(ITEMS.filter((item) => item.standard)).toHaveLength(13);
-    expect(ITEMS.filter((item) => !item.consumable && !item.standard)).toHaveLength(93);
+    expect(ITEMS.filter((item) => !item.consumable && !item.standard)).toHaveLength(94);
     expect(potions.filter((item) => item.use?.heal)).toHaveLength(4);
     expect(
       potions.filter((item) => item.use?.effect?.modifiers?.some((m) => m.mode === 'resistance' && m.filter?.damageType))
@@ -618,6 +618,110 @@ describe('каталог предметов', () => {
     expect(
       autoResourceDefs([], mods(), undefined, undefined, [{ id: 'tl', key: 'XDMG:Staff of Thunder and Lightning' }])
     ).toEqual([]);
+  });
+
+  it('Dwarven Thrower: +3, бросковое 20/60 с возвратом, +1d8/2d8 force по гигантам', () => {
+    const def = itemByKey('XDMG:Dwarven Thrower')!;
+    expect(def.weapon).toEqual({
+      weaponKey: 'XPHB:Warhammer',
+      bonus: 3,
+      magic: true,
+      thrown: { normal: 20, long: 60 },
+      returning: true,
+    });
+    expect(def.mechanics.effects?.[0]?.modifiers).toEqual(
+      expect.arrayContaining([
+        {
+          target: 'damage',
+          mode: 'add',
+          value: '2d8force',
+          filter: { weapon: true, weaponKey: 'XPHB:Warhammer', attackType: 'ranged', targetTypes: ['giant'] },
+        },
+        {
+          target: 'damage',
+          mode: 'add',
+          value: '1d8force',
+          filter: { weapon: true, weaponKey: 'XPHB:Warhammer', attackType: 'ranged', excludeTargetTypes: ['giant'] },
+        },
+      ])
+    );
+  });
+
+  it('порог крита оружия предмета переносится в эффект (Sword of Kas: 19–20)', () => {
+    const def: ItemDef = {
+      key: 'custom:kas',
+      name: 'Тестовый клинок',
+      source: 'custom',
+      rarity: 'artifact',
+      description: '',
+      mechanics: {},
+      weapon: { weaponKey: 'XPHB:Longsword', bonus: 3, magic: true, critThreshold: 19 },
+    };
+    const specs = equippedItemEffects([{ id: 'k', key: def.key, equipped: true }], [def]);
+    expect(specs[0]!.effectDef.critThreshold).toBe(19);
+    expect(specs[0]!.effectDef.critThresholdWeapons).toEqual(['XPHB:Longsword']);
+    expect(specs[0]!.effectDef.magicWeaponKeys).toEqual(['XPHB:Longsword']);
+  });
+
+  it('замена характеристики оружия предмета переносится в эффект и ограничивается этим оружием', () => {
+    const def: ItemDef = {
+      key: 'custom:lute',
+      name: 'Лютня',
+      source: 'custom',
+      rarity: 'rare',
+      description: '',
+      mechanics: {},
+      weapon: { weaponKey: 'XPHB:Club', attackAbility: 'cha', magic: true },
+    };
+    const specs = equippedItemEffects([{ id: 'l', key: def.key, equipped: true }], [def]);
+    expect(specs[0]!.effectDef.attackAbility).toBe('cha');
+    expect(specs[0]!.effectDef.attackAbilityWeapons).toEqual(['XPHB:Club']);
+  });
+
+  it('магические атаки оружия: чекбокс magic даёт magicWeaponKeys, без него — обычный тип', () => {
+    const magic: ItemDef = {
+      key: 'custom:plus2',
+      name: 'Меч +2',
+      source: 'custom',
+      rarity: 'rare',
+      description: '',
+      mechanics: {},
+      weapon: { weaponKey: 'XPHB:Longsword', bonus: 2, magic: true },
+    };
+    expect(equippedItemEffects([{ id: 'p', key: magic.key, equipped: true }], [magic])[0]!.effectDef.magicWeaponKeys).toEqual(
+      ['XPHB:Longsword']
+    );
+    const plain: ItemDef = {
+      ...magic,
+      key: 'custom:plain',
+      weapon: { weaponKey: 'XPHB:Longsword', bonus: 2 },
+    };
+    expect(
+      equippedItemEffects([{ id: 'q', key: plain.key, equipped: true }], [plain])[0]!.effectDef.magicWeaponKeys
+    ).toBeUndefined();
+  });
+
+  it('доп. урон оружия (extraDamage) переносится в модификатор урона этого оружия', () => {
+    const def: ItemDef = {
+      key: 'custom:storm',
+      name: 'Громовой меч',
+      source: 'custom',
+      rarity: 'rare',
+      description: '',
+      mechanics: {},
+      weapon: { weaponKey: 'XPHB:Longsword', bonus: 1, magic: true, extraDamage: '1d8thunder' },
+    };
+    const specs = equippedItemEffects([{ id: 's', key: def.key, equipped: true }], [def]);
+    expect(specs[0]!.effectDef.modifiers).toEqual(
+      expect.arrayContaining([
+        {
+          target: 'damage',
+          mode: 'add',
+          value: '1d8thunder',
+          filter: { weapon: true, weaponKey: 'XPHB:Longsword' },
+        },
+      ])
+    );
   });
 
   it('ключи эффектов предметов и масштаб костей зарядами', () => {

@@ -51,6 +51,7 @@ export function runBladeCantrip(ctx: ConnCtx, room: Room, input: SpellCastInput,
     attacks: sheet?.attacks,
     hands: sheet?.hands,
     inventory: sheet?.inventory,
+    customItems: room.customItems,
     effects: input.caster.effects,
     ...weaponContextOf(sheet),
   });
