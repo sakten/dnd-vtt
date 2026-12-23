@@ -132,6 +132,15 @@ describe('скрытность: видно с соседней клетки ил
     expect(invisibilityViewFor([hidden, dark], [dark], false).hidden.has('hidden')).toBe(true);
   });
 
+  it('слепое зрение (blindsight) раскрывает скрытого в пределах дальности', () => {
+    const hidden = makeToken('hidden', { conditions: [hiddenCond], faction: 'enemy', x: 250 }); // 25 фт
+    const seer = makeToken('seer', { faction: 'ally', x: 0, senses: [{ type: 'blindsight', range: 30 }] });
+    const weak = makeToken('weak', { faction: 'ally', x: 0, senses: [{ type: 'blindsight', range: 10 }] });
+
+    expect(invisibilityViewFor([hidden, seer], [seer], false).hidden.size).toBe(0);
+    expect(invisibilityViewFor([hidden, weak], [weak], false).hidden.has('hidden')).toBe(true);
+  });
+
   it('See Invisibility у своего токена раскрывает скрытого на любой дистанции', () => {
     const hidden = makeToken('hidden', { conditions: [hiddenCond], faction: 'enemy', x: 500 });
     const seer = makeToken('seer', { faction: 'ally', x: 0, effects: [seeInvisibleEffect] });

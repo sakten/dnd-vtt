@@ -2004,7 +2004,7 @@ export const en: Partial<Record<MessageKey, string>> = {
   'domain.condition.grappled': 'Grappled',
   'domain.condition.hidden': 'Hidden',
   'domain.conditionHint.hidden':
-    'Hidden: visible only from adjacent cells or with truesight; attacks have advantage; attacks against it have disadvantage.',
+    'Hidden: only visible from adjacent cells or with blindsight/truesight; attacks have advantage; attacks against it have disadvantage.',
   'domain.conditionHint.grappled': 'Speed 0; disadvantage on attacks; attacks against it have advantage.',
   'domain.condition.incapacitated': 'Incapacitated',
   'domain.conditionHint.incapacitated': 'Cannot take actions or reactions.',

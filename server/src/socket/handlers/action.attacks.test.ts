@@ -1146,6 +1146,41 @@ describe('action:use — attacks and riders', () => {
     expect(room.chat.length).toBeGreaterThan(0);
   });
 
+  it('Mirror Image: атакующий с blindsight или truesight игнорирует образы', () => {
+    for (const sense of ['blindsight', 'truesight'] as const) {
+      const room = makeRoom(
+        [
+          makeToken('t1', {
+            senses: [{ type: sense, range: 30 }],
+            attacks: [{ name: 'Bite', hit: 'd20+5', damage: 'd6+3', rangeType: 'none', rangeNormal: 0, rangeLong: 0 }],
+          }),
+          makeToken('t2', { hpMax: '30', hpCurrent: 30 }),
+        ],
+        {}
+      );
+      const target = room.scene.maps[0]!.tokens[1]!;
+      target.effects = [
+        {
+          id: 'mi1',
+          name: 'Mirror Image',
+          duration: { type: 'rounds', rounds: 10 },
+          modifiers: [],
+          misdirect: { charges: 1, die: 'd6', threshold: 3 },
+        },
+      ];
+      const rand = vi.spyOn(Math, 'random').mockReturnValue(0.8); // d20 = 17 (попал), урон без подмены
+      const f = makeCtx(room, { dm: true });
+      registerActionHandlers(f.ctx);
+
+      f.invoke('action:use', { mapId: 'm1', tokenId: 't1', actionId: 'attack', attackIndex: 0, targetIds: ['t2'] });
+      rand.mockRestore();
+
+      expect(target.hpCurrent, sense).toBeLessThan(30);
+      expect(target.effects, sense).toHaveLength(1);
+      expect(room.chat.some((m) => m.kind === 'text' && m.system?.code === 'misdirect.hit'), sense).toBe(false);
+    }
+  });
+
   it('Mirror Image: попадание принимает образ, урона нет', () => {
     const room = makeRoom(
       [

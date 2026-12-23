@@ -327,6 +327,19 @@ describe('seesHidden', () => {
     expect(seesHidden(viewer({ senses: [{ type: 'darkvision', range: 120 }] }), 120)).toBe(false);
   });
 
+  it('слепое зрение (blindsight) раскрывает скрытого в пределах дальности', () => {
+    const blindsight = viewer({ senses: [{ type: 'blindsight', range: 60 }] });
+    expect(seesHidden(blindsight, 30)).toBe(true);
+    expect(seesHidden(blindsight, 60)).toBe(true);
+    expect(seesHidden(blindsight, 65)).toBe(false);
+    // Сенс, выданный эффектом, тоже учитывается.
+    const effectBlindsight = viewer({
+      effects: [{ senses: [{ type: 'blindsight', range: 30 }] } as never],
+    });
+    expect(seesHidden(effectBlindsight, 30)).toBe(true);
+    expect(seesHidden(effectBlindsight, 35)).toBe(false);
+  });
+
   it('See Invisibility (эффект) раскрывает скрытого на любой дистанции', () => {
     expect(seesHidden(viewer({ effects: [{ seesInvisible: true }] }), 600)).toBe(true);
   });

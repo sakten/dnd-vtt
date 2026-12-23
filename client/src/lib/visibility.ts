@@ -19,14 +19,14 @@ export function tokenInvisible(token: Pick<Token, 'conditions'>): boolean {
   return hasCondition(token.conditions, 'invisible');
 }
 
-/** Скрытость токена: условие `hidden` (видно с соседних клеток или истинным зрением). */
+/** Скрытость токена: условие `hidden` (видно с соседних клеток, слепым/истинным зрением). */
 export function tokenHidden(token: Pick<Token, 'conditions'>): boolean {
   return hasCondition(token.conditions, 'hidden');
 }
 
 /**
  * Виден ли токен зрителю по состояниям (без LOS/тумана): невидимый — только с
- * See Invisibility; скрытый — с соседней клетки, истинным зрением или See Invisibility.
+ * See Invisibility; скрытый — с соседней клетки, слепым/истинным зрением или See Invisibility.
  * `at` — позиция зрителя, если она отличается от его токена (шаг по маршруту).
  */
 export function tokenSeenByConditions(

@@ -1,5 +1,5 @@
 import { type Token } from 'shared/domain';
-import { hasCondition } from 'shared/rules';
+import { hasCondition, tokenSenses } from 'shared/rules';
 import { rollDice } from 'shared';
 import type { Room } from '../roomTypes';
 import type { ConnCtx } from './context';
@@ -8,7 +8,7 @@ import { pushRollMessage } from './messages';
 /**
  * Mirror Image: при попадании по носителю бросается кость за каждый оставшийся
  * образ; любой результат ≥ порога — удар принимает образ (он погибает), урона нет.
- * Ослеплённый атакующий образами не обманывается (blindsight/truesight не моделируются).
+ * Ослеплённый атакующий, а также носитель Blindsight или Truesight образами не обманываются.
  */
 export function misdirectCheck(
   ctx: ConnCtx,
@@ -21,6 +21,12 @@ export function misdirectCheck(
   const misdirect = effect?.misdirect;
   if (!effect || !misdirect) return false;
   if (attacker && hasCondition(attacker.conditions, 'blinded')) return false;
+  if (
+    attacker &&
+    tokenSenses(attacker).some((sense) => sense.type === 'blindsight' || sense.type === 'truesight')
+  ) {
+    return false;
+  }
 
   const roll = rollDice(`${misdirect.charges}${misdirect.die}`);
   const success = roll.dice.some((die) => die.values.some((v) => v >= misdirect.threshold));

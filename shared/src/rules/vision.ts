@@ -292,8 +292,8 @@ export function tokenSenses(token: Pick<Token, 'senses' | 'effects'>): Sense[] {
 }
 
 /**
- * Зритель видит скрытых (условие `hidden`): соседняя клетка (≤5 фт), истинное
- * зрение в пределах дальности или эффект «видит невидимых» (See Invisibility).
+ * Зритель видит скрытых (условие `hidden`): соседняя клетка (≤5 фт), слепое
+ * или истинное зрение в пределах дальности либо эффект «видит невидимых» (See Invisibility).
  */
 export function seesHidden(
   viewer: Pick<Token, 'senses' | 'effects'>,
@@ -301,7 +301,9 @@ export function seesHidden(
 ): boolean {
   if (seesInvisible(viewer.effects)) return true;
   if (distanceFeet <= 5) return true;
-  return tokenSenses(viewer).some((s) => s.type === 'truesight' && s.range >= distanceFeet);
+  return tokenSenses(viewer).some(
+    (s) => (s.type === 'blindsight' || s.type === 'truesight') && s.range >= distanceFeet
+  );
 }
 
 /** Вид области, накрывающей точку (первая по списку), иначе null. */
