@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { type CharacterSheet, type Sense } from 'shared/domain';
+import { type CharacterSheet, type EffectInstance, type Sense } from 'shared/domain';
 import { emptyAttack } from 'shared';
 import bestiaryData from 'shared/bestiaryData';
 import { makeCombatRoom, makeResources, makeRoom, makeToken } from '../test/fixtures';
@@ -57,6 +57,33 @@ describe('actorStats', () => {
     expect(stats.cells).toBe(1);
     expect(stats.description).toBe('');
     expect(stats.statblock?.abilities.str).toBe(16);
+  });
+
+  it('бонусы спасбросков от эффектов/предмета видны в saves и statblock (включая непрофильные)', () => {
+    const amulet: EffectInstance = {
+      id: 'e-amulet',
+      name: 'Amulet of mind shield',
+      duration: { type: 'permanent' },
+      modifiers: [
+        { id: 'm1', target: 'save', mode: 'add', value: 2, filter: { ability: 'int' } },
+        { id: 'm2', target: 'save', mode: 'add', value: 2, filter: { ability: 'wis' } },
+        { id: 'm3', target: 'save', mode: 'add', value: 2, filter: { ability: 'cha' } },
+      ],
+    };
+    const room = makeRoom({
+      controllers: { p1: 'lib1' },
+      sheets: {
+        p1: sheet({
+          abilities: { str: 10, dex: 10, con: 10, int: 16, wis: 10, cha: 8 },
+          saves: { int: true, wis: true },
+        }),
+      },
+    });
+    const token = makeToken('t1', { libraryItemId: 'lib1', effects: [amulet] });
+    const stats = actorStats(room, token);
+    // int: 3 + 2(владение) + 2; wis: 0 + 2 + 2; cha: -1 + 2 (без владения, но с бонусом предмета)
+    expect(stats.saves).toEqual({ int: 7, wis: 4, cha: 1 });
+    expect(stats.statblock?.saves).toEqual({ int: 7, wis: 4, cha: 1 });
   });
 
   it('персонаж без настроенных ресурсов: HP из полей токена', () => {

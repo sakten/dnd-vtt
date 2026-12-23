@@ -615,6 +615,7 @@ export const en: Partial<Record<MessageKey, string>> = {
   'ui.sheet.identity': 'Identity',
   'ui.sheet.combat': 'Combat stats',
   'ui.sheet.combatGear': 'Arms & defenses',
+  'ui.sheet.effectDefenses': 'Defenses from effects and items',
   'ui.sheet.heroAc': 'AC',
   'ui.sheet.heroHp': 'HP',
   'ui.sheet.heroSpeed': 'Speed',

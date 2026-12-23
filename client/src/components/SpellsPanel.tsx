@@ -1,8 +1,10 @@
 import { useMemo, useState } from 'react';
 import {
   abilityMod,
+  type AbilityKey,
   type CharacterSheet,
   type ClassLevel,
+  type EffectInstance,
   type SheetSpell,
   type Spell,
 } from 'shared/domain';
@@ -13,6 +15,7 @@ import {
   choiceSpellGrants,
   grantedSpells,
   maxSpellLevel,
+  modifiedValue,
   pactMax,
   poolSpells,
   RACE_CAST_PREFIX,
@@ -42,9 +45,12 @@ const signed = (n: number) => (n >= 0 ? `+${n}` : `${n}`);
 interface PanelProps {
   sheet: CharacterSheet;
   onChange: (spells: SheetSpell[]) => void;
+  /** Эффекты и предметы (включая несохранённый черновик) для СЛ/атаки заклинаний. */
+  effects?: EffectInstance[];
+  abilities?: Partial<Record<AbilityKey, number>>;
 }
 
-export default function SpellsPanel({ sheet, onChange }: PanelProps) {
+export default function SpellsPanel({ sheet, onChange, effects, abilities }: PanelProps) {
   useSpellText();
   const spells = useSpells();
   const [pickerFor, setPickerFor] = useState<ClassLevel | null>(null);
@@ -70,6 +76,7 @@ export default function SpellsPanel({ sheet, onChange }: PanelProps) {
     [sheet.classes, sheet.choices, raceGrants]
   );
   const prof = sheetProficiencyBonus(sheet);
+  const effectiveAbilitiesNow = abilities ?? effectiveAbilities(sheet, effects);
 
   if (!spells) return <div className="spells-note">{t('ui.common.loadingSpells')}</div>;
   if (casters.length === 0) return <div className="spells-note">{t('ui.spells.noCasters')}</div>;
@@ -93,9 +100,9 @@ export default function SpellsPanel({ sheet, onChange }: PanelProps) {
         const className = entry.className;
         const isRace = className.startsWith(RACE_CAST_PREFIX);
         const ability = sheet.spellAbility ?? (isRace ? raceCantripAbility(sheet.race) : spellcastingAbility(className, entry.subclass));
-        const mod = ability ? abilityMod(effectiveAbilities(sheet)[ability]) : 0;
-        const dc = spellSaveDc(prof, mod);
-        const atk = spellAttackBonus(prof, mod);
+        const mod = ability ? abilityMod(effectiveAbilitiesNow[ability] ?? 10) : 0;
+        const dc = modifiedValue(spellSaveDc(prof, mod), effects, 'spellDc', {}, effectiveAbilitiesNow);
+        const atk = modifiedValue(spellAttackBonus(prof, mod), effects, 'spellAttack', {}, effectiveAbilitiesNow);
         const preparedMax = isRace ? 0 : spellsMax(className, entry.level, entry.subclass);
         const cantripMax = isRace ? 1 : cantripsMax(className, entry.level, entry.subclass);
         const maxLvl = isRace ? 0 : maxSpellLevel(className, entry.level, entry.subclass);

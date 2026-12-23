@@ -16,13 +16,17 @@ import {
 import {
   CLASS_LIST,
   classSaves,
-  computedMaxHp,
   conditionImmunities,
+  effectDefenses,
   effectiveAbilities,
+  effectiveCharacterMaxHp,
   equippedItemEffects,
+  fmtMod,
   itemEffectOwner,
+  modifiedValue,
   raceSkill,
   raceSpeed,
+  saveRollParts,
   sheetBaseAc,
   sheetProficiencyExpr,
   subclassList,
@@ -37,6 +41,7 @@ import { acBreakdownOf } from '../lib/ac';
 import { thumbUrl } from '../lib/imageVariants';
 import { bonusPart, defaultSheet, skillPreview } from '../lib/sheet';
 import ConditionIcon from './ConditionIcon';
+import DefenseChips from './DefenseChips';
 import SensesForm from './SensesForm';
 import AttacksForm from './AttacksForm';
 import DamageDefensesForm from './DamageDefensesForm';
@@ -100,14 +105,6 @@ export default function CharacterSheetModal({
         .filter((p) => p.id !== selfId && p.role !== 'dm' && p.isConnected && p.hasCharacter === true)
         .map((p) => ({ id: p.id, name: p.name }))
     : [];
-  const immuneConditions = characterToken
-    ? [
-        ...new Set([
-          ...conditionImmunities(characterToken.effects),
-          ...(characterToken.statblock?.conditionImmunities ?? []),
-        ]),
-      ]
-    : [];
 
   useEffect(() => {
     if (!open) return;
@@ -141,25 +138,42 @@ export default function CharacterSheetModal({
   if (!open || !draft) return null;
 
   const manualAc = draft.acManual === true;
-  const acAbilities = effectiveAbilities(draft, characterToken?.effects);
-  // Пассивные эффекты предметов считаем из черновика инвентаря (чтобы AC менялся сразу при надевании),
+  // Пассивные эффекты предметов считаем из черновика инвентаря (чтобы все статы менялись сразу при надевании),
   // а сохранённые item-эффекты из token.effects исключаем, чтобы не удвоить их; прочие эффекты токена оставляем.
-  const acEffects: EffectInstance[] = [
+  const draftEffects: EffectInstance[] = [
     ...(characterToken?.effects ?? []).filter((effect) => {
       if (!effect.sourceKey?.startsWith('item:')) return true;
       return itemEffectOwner(effect.sourceKey)?.passive !== true;
     }),
-    ...equippedItemEffects(draft.inventory, customItems).map((spec, index) => ({
+    ...equippedItemEffects(draft.inventory, customItems).map((spec, index): EffectInstance => ({
       id: `draft-item:${index}`,
       name: spec.effectDef.name,
-      duration: { type: 'permanent' as const },
+      duration: spec.effectDef.duration,
       modifiers: (spec.effectDef.modifiers ?? []).map((mod, modIndex) => ({
         ...mod,
         id: `draft-item:${index}:${modIndex}`,
       })),
+      ...(spec.effectDef.abilitySet ? { abilitySet: spec.effectDef.abilitySet } : {}),
+      ...(spec.effectDef.conditionImmunities
+        ? { conditionImmunities: spec.effectDef.conditionImmunities }
+        : {}),
     })),
   ];
-  const computedAc = acBreakdownOf(sheetBaseAc(draft, acAbilities, customItems), acEffects, acAbilities).effective;
+  const effectiveDraftAbilities = effectiveAbilities(draft, draftEffects, customItems);
+  const computedAc = acBreakdownOf(
+    sheetBaseAc(draft, effectiveDraftAbilities, customItems),
+    draftEffects,
+    effectiveDraftAbilities
+  ).effective;
+  const immuneConditions = characterToken
+    ? [
+        ...new Set([
+          ...conditionImmunities(draftEffects),
+          ...(characterToken.statblock?.conditionImmunities ?? []),
+        ]),
+      ]
+    : [];
+  const itemDefenses = effectDefenses(draftEffects);
 
   const setAbility = (key: AbilityKey, value: number) => {
     const n = Number(value);
@@ -216,7 +230,10 @@ export default function CharacterSheetModal({
       return `${classLabel(cl.className, name)} ${cl.level}`;
     });
   const heroRace = draft.race?.key ? raceDisplayName(draft.race.key, draft.race.key) : null;
-  const heroHp = draft.hpMax.trim() || String(computedMaxHp(draft.classes, draft.abilities));
+  const maxHpBonus = modifiedValue(0, draftEffects, 'maxHp', {}, effectiveDraftAbilities);
+  const maxHpSheet = { ...draft, abilities: effectiveDraftAbilities, inventory: [] };
+  const heroHp = String(Math.max(0, effectiveCharacterMaxHp(maxHpSheet) + maxHpBonus));
+  const effectiveSpeed = modifiedValue(draft.speed, draftEffects, 'speed', {}, effectiveDraftAbilities);
   const portrait = characterToken?.imageUrl;
 
   const content = (
@@ -251,11 +268,11 @@ export default function CharacterSheetModal({
           </div>
           <div className="sheet-stat">
             <span>{t('ui.sheet.heroHp')}</span>
-            <strong>{heroHp || '—'}</strong>
+            <strong data-testid="sheet-hero-hp">{heroHp || '—'}</strong>
           </div>
           <div className="sheet-stat">
             <span>{t('ui.sheet.heroSpeed')}</span>
-            <strong>{draft.speed}</strong>
+            <strong data-testid="sheet-hero-speed">{effectiveSpeed}</strong>
           </div>
         </div>
         {!readOnly && (
@@ -376,7 +393,7 @@ export default function CharacterSheetModal({
                     <input
                       type="text"
                       value={draft.hpMax}
-                      placeholder={String(computedMaxHp(draft.classes, draft.abilities))}
+                      placeholder={heroHp}
                       maxLength={10}
                       onChange={(e) => setDraft({ ...draft, hpMax: e.target.value })}
                     />
@@ -407,7 +424,15 @@ export default function CharacterSheetModal({
                     />
                   </div>
                   <label className="field">
-                    <span>{t('ui.common.speedFeet')}</span>
+                    <span>
+                      {t('ui.common.speedFeet')}
+                      {effectiveSpeed !== draft.speed && (
+                        <em className="ability-effective" data-testid="sheet-speed-effective">
+                          {' '}
+                          → {effectiveSpeed}
+                        </em>
+                      )}
+                    </span>
                     <input
                       type="number"
                       min={0}
@@ -428,7 +453,7 @@ export default function CharacterSheetModal({
                 <h4 className="sheet-card-title">{t('ui.common.abilities')}</h4>
                 <div className="ability-grid">
                   {(() => {
-                    const effective = effectiveAbilities(draft, characterToken?.effects);
+                    const effective = effectiveDraftAbilities;
                     return ABILITIES.map((a) => {
                       const base = draft.abilities[a.key];
                       const value = effective[a.key] ?? base;
@@ -492,7 +517,11 @@ export default function CharacterSheetModal({
                 <div className="sheet-subsection-title">{t('ui.sheet.saves')}</div>
                 <div className="save-grid" data-testid="save-grid">
                   {ABILITIES.map((a) => {
-                    const mod = abilityMod(draft.abilities[a.key]);
+                    const mod = abilityMod(effectiveDraftAbilities[a.key] ?? 10);
+                    const parts = saveRollParts(draftEffects, a.key, effectiveDraftAbilities);
+                    const diceText = parts.dice
+                      .map((die) => (die.startsWith('-') ? die : `+${die}`))
+                      .join('');
                     return (
                       <label className="checkbox-row" key={a.key}>
                         <input
@@ -503,10 +532,11 @@ export default function CharacterSheetModal({
                           }
                         />
                         {abilityName(a.key)}{' '}
-                        <span className="mod-badge pos">
-                          {mod >= 0 ? '+' : ''}
-                          {mod}
+                        <span className="mod-badge pos" data-testid={`save-badge-${a.key}`}>
+                          {fmtMod(mod)}
                           {draft.saves[a.key] ? bonusPart(draft.proficiencyBonus, 1) : ''}
+                          {parts.flat !== 0 ? fmtMod(parts.flat) : ''}
+                          {diceText}
                         </span>
                       </label>
                     );
@@ -529,7 +559,9 @@ export default function CharacterSheetModal({
                       >
                         <span className="skill-name">{skillName(s.key)}</span>
                         <span className="skill-ability">{abilityName(s.ability)}</span>
-                        <span className="skill-bonus">{skillPreview(draft, s.key)}</span>
+                        <span className="skill-bonus">
+                          {skillPreview(draft, s.key, draftEffects, effectiveDraftAbilities)}
+                        </span>
                       </div>
                     );
                   })}
@@ -559,6 +591,12 @@ export default function CharacterSheetModal({
                       value={draft.damageDefenses ?? []}
                       onChange={(damageDefenses) => setDraft((d) => (d ? { ...d, damageDefenses } : d))}
                     />
+                    {itemDefenses.length > 0 && (
+                      <div data-testid="sheet-item-defenses">
+                        <div className="sheet-section-title">{t('ui.sheet.effectDefenses')}</div>
+                        <DefenseChips defenses={itemDefenses} />
+                      </div>
+                    )}
                     {immuneConditions.length > 0 && (
                       <div>
                         <div className="sheet-section-title">{t('ui.statblock.conditionImmunities')}</div>
@@ -580,7 +618,12 @@ export default function CharacterSheetModal({
 
           {tab === 'spells' && (
             <div className="sheet-pane sheet-pane-spells">
-              <SpellsPanel sheet={draft} onChange={(spells) => setDraft((d) => (d ? { ...d, spells } : d))} />
+              <SpellsPanel
+                sheet={draft}
+                effects={draftEffects}
+                abilities={effectiveDraftAbilities}
+                onChange={(spells) => setDraft((d) => (d ? { ...d, spells } : d))}
+              />
             </div>
           )}
 

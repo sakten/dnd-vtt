@@ -11,10 +11,14 @@ import {
 } from 'shared/domain';
 import {
   ITEMS,
+  collectModifiers,
   druidLevelOf,
+  effectDefenses,
   effectiveAbilities,
   effectiveTokenAbilities,
   hasMoonCircle,
+  modifiedValue,
+  rollParts,
   valuesEqual,
 } from 'shared/rules';
 import { useGameStore } from '../store/useGameStore';
@@ -46,6 +50,27 @@ const FACTION_KEYS: Record<Faction, MessageKey> = {
   enemy: 'ui.token.faction.enemy',
   neutral: 'ui.token.faction.neutral',
 };
+
+/** Бонус инициативы с плоскими/костяными модификаторами эффектов (преимущество учитывает бросок). */
+function initiativeWithEffects(
+  base: string,
+  effects: Parameters<typeof collectModifiers>[0],
+  abilities?: Parameters<typeof rollParts>[1]
+): string {
+  const parts = rollParts(collectModifiers(effects, 'initiative'), abilities);
+  let out = base.trim();
+  if (parts.flat) {
+    const numeric = Number(out.replace(/^\+/, ''));
+    if (out !== '' && Number.isFinite(numeric)) {
+      const total = numeric + parts.flat;
+      out = total >= 0 ? `+${total}` : String(total);
+    } else {
+      out = `${out}${parts.flat > 0 ? '+' : ''}${parts.flat}`;
+    }
+  }
+  for (const die of parts.dice) out += die.startsWith('-') ? die : `+${die}`;
+  return out;
+}
 
 export default function TokenMenu() {
   const menuId = useGameStore((s) => s.tokenMenuId);
@@ -190,15 +215,23 @@ export default function TokenMenu() {
   const pct = hpMax > 0 ? Math.max(0, Math.min(1, hpCurrent / hpMax)) : 0;
   const hpColor = pct > 0.5 ? '#4ecb71' : pct > 0.25 ? '#ffd166' : '#ff6b6b';
 
-  const acAbilities =
+  const tokenAbilities =
     currentCharacterId && token.libraryItemId === currentCharacterId
       ? sheet
-        ? effectiveAbilities(sheet)
+        ? effectiveAbilities(sheet, token.effects, customItems)
         : undefined
       : effectiveTokenAbilities(token, customItems);
-  const ac = acBreakdownOf(draft.ac, token.effects, acAbilities);
+  const ac = acBreakdownOf(draft.ac, token.effects, tokenAbilities);
   const acEffective = ac.effective;
   const acBonus = ac.bonus;
+  const effectiveSpeed = modifiedValue(speed, token.effects, 'speed', {}, tokenAbilities);
+  const effectiveInitiative = isCharacter
+    ? initiativeWithEffects(draft.initiativeBonus, token.effects, tokenAbilities)
+    : draft.initiativeBonus;
+  const allDefenses = [...draft.damageDefenses, ...effectDefenses(token.effects)].filter(
+    (defense, index, list) =>
+      list.findIndex((entry) => entry.type === defense.type && entry.damageType === defense.damageType) === index
+  );
 
   const visibleEffects = (token.effects ?? []).filter((e) => !e.hidden);
   const hiddenEffects = (token.effects ?? []).filter((e) => e.hidden);
@@ -322,7 +355,7 @@ export default function TokenMenu() {
                 {hpCurrent}/{hpMax || '—'}
                 {hpTemp > 0 && <em className="tm-temp">+{hpTemp}</em>}
               </span>
-              <span>{t('ui.common.feet', { n: speed })}</span>
+              <span>{t('ui.common.feet', { n: effectiveSpeed })}</span>
               {(token.elevation ?? 0) > 0 || token.altitude === 15 ? (
                 <span>{t('ui.action.highAltitude')}</span>
               ) : null}
@@ -330,7 +363,7 @@ export default function TokenMenu() {
             <div className="tm-conds">
               <ConditionChips conditions={conditions} spellByKey={spellByKey} max={null} />
               <EffectChips effects={token.effects ?? []} spellByKey={spellByKey} max={null} tokenId={token.id} />
-              <DefenseChips defenses={draft.damageDefenses} />
+              <DefenseChips defenses={allDefenses} />
             </div>
             <div className="tm-sub">
               {draft.isPlayerToken && (
@@ -400,7 +433,8 @@ export default function TokenMenu() {
               <TokenPassportFields
                 value={draft}
                 onChange={patchDraft}
-                speed={speed}
+                initiativeBonus={isCharacter ? effectiveInitiative : undefined}
+                speed={isCharacter ? effectiveSpeed : speed}
                 onSpeedChange={isDm && !isCharacter ? setSpeed : undefined}
                 elevation={elevation}
                 onElevationChange={isDm ? setElevation : undefined}
@@ -481,6 +515,7 @@ export default function TokenMenu() {
               <TokenHealthFields
                 value={draft}
                 onChange={patchDraft}
+                ac={isCharacter ? String(acEffective) : undefined}
                 current={hpCurrent}
                 onCurrentChange={(value) => {
                   hpManualRef.current = true;

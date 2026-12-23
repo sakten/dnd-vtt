@@ -68,6 +68,21 @@ describe('SpellsPanel', () => {
     expect(onChange).toHaveBeenCalledWith([]);
   });
 
+  it('учитывает бонус к СЛ заклинаний от эффектов/предметов', () => {
+    vi.mocked(useSpells).mockReturnValue([fireball]);
+    const effects = [
+      {
+        id: 'rod',
+        name: 'Жезл',
+        duration: { type: 'permanent' as const },
+        modifiers: [{ id: 'm1', target: 'spellDc' as const, mode: 'add' as const, value: 2 }],
+      },
+    ];
+    render(<SpellsPanel sheet={sheet} effects={effects as never} onChange={onChange} />);
+    // База: 8 + 2 (владение) + 3 (Инт) = 13; предмет даёт +2 к СЛ.
+    expect(screen.getByText(/DC 15, атака \+5/)).toBeInTheDocument();
+  });
+
   it('открывает пикер и добавляет второе заклинание', () => {
     vi.mocked(useSpells).mockReturnValue([fireball, light]);
     render(<SpellsPanel sheet={sheet} onChange={onChange} />);

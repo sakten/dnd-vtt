@@ -227,6 +227,82 @@ describe('TokenMenu', () => {
     expect(screen.queryByTestId('token-tab-items')).toBeNull();
   });
 
+  it('пассивные эффекты предметов видны в меню токена: AC, скорость, инициатива, защиты', () => {
+    const { socket, emitted: list } = fakeSocket();
+    emitted = list;
+    const effects = [
+      {
+        id: 'item-boots',
+        name: 'Сапоги странника',
+        duration: { type: 'permanent' as const },
+        modifiers: [
+          { id: 'm1', target: 'ac' as const, mode: 'add' as const, value: 2 },
+          { id: 'm2', target: 'speed' as const, mode: 'add' as const, value: 10 },
+          { id: 'm3', target: 'initiative' as const, mode: 'add' as const, value: 2 },
+          {
+            id: 'm4',
+            target: 'damage' as const,
+            mode: 'resistance' as const,
+            filter: { damageType: 'fire' },
+          },
+        ],
+      },
+    ];
+    const map = makeMap('m1', [
+      makeToken('t1', {
+        name: 'Герой',
+        character: true,
+        libraryItemId: 'lib1',
+        isPlayerToken: true,
+        ac: '13',
+        speed: 30,
+        hpMax: '20',
+        hpCurrent: 20,
+        initiativeBonus: '+1',
+        damageDefenses: [],
+        effects: effects as never,
+      }),
+    ]);
+    useGameStore.setState({
+      socket,
+      selfId: 'p1',
+      role: 'player',
+      testMode: false,
+      scene: { maps: [map], activeMapId: 'm1', grid: { ...DEFAULT_GRID } },
+      viewMapId: 'm1',
+      tokenMenuId: 't1',
+      currentCharacterId: 'lib1',
+      sheet: {
+        name: 'Герой',
+        abilities: { str: 10, dex: 10, con: 10, int: 10, wis: 10, cha: 10 },
+        proficiencyBonus: '2',
+        saves: {},
+        skills: {},
+        attacks: [],
+        classes: [],
+        spells: [],
+        hpMax: '',
+        ac: '13',
+        acManual: false,
+        speed: 30,
+        senses: [],
+        damageDefenses: [],
+        inventory: [],
+      },
+      customItems: [],
+    });
+    render(<TokenMenu />);
+
+    const stats = document.querySelector('.tm-stats')!.textContent ?? '';
+    expect(stats).toContain('AC 15');
+    expect(stats).toContain('+2');
+    expect(stats).toContain('40 фт');
+    expect((screen.getByLabelText('Класс брони (AC)') as HTMLInputElement).value).toBe('15');
+    expect((screen.getByLabelText('Скорость, фт') as HTMLInputElement).value).toBe('40');
+    expect((screen.getByLabelText('Бонус инициативы') as HTMLInputElement).value).toBe('+3');
+    expect(screen.getByTitle(/Сопротивление: Огонь/)).toBeInTheDocument();
+  });
+
   it('у токена персонажа статы read-only, статблок показывает данные листа', () => {
     const { socket, emitted: list } = fakeSocket();
     emitted = list;

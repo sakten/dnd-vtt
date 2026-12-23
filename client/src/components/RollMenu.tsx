@@ -11,7 +11,7 @@ import { useGameStore } from '../store/useGameStore';
 import { activeMapOf, characterTokenOf } from '../store/selectors';
 import { canControlWith } from '../lib/control';
 import { advantagedExpression } from '../lib/rollMode';
-import { checkEffectParts, checkExpression, defaultSheet, saveExpression } from '../lib/sheet';
+import { checkEffectParts, checkExpression, defaultSheet, saveEffectParts, saveExpression } from '../lib/sheet';
 import { t } from '../i18n';
 import { abilityName, skillName } from '../i18n/domain';
 
@@ -84,8 +84,17 @@ export default function RollMenu() {
     setSourceKey(null);
   };
 
-  const doRoll = (expression: string, rollKind: 'save' | 'check', subject: string) => {
-    rollDice(advantagedExpression(expression, rollMode === 'a', rollMode === 'd'), undefined, { rollKind, subject });
+  /** Спасбросок с модификаторами эффектов персонажа (предметы, Bless и подобные). */
+  const doSave = (ability: AbilityKey) => {
+    const state = useGameStore.getState();
+    const token = characterTokenOf(activeMapOf(state), currentCharacterId);
+    const parts = saveEffectParts(token, sheet, ability);
+    const mode = combineRollMode(parts, rollMode);
+    rollDice(
+      advantagedExpression(withRollParts(saveExpression(sheet, ability), parts), mode === 'a', mode === 'd'),
+      undefined,
+      { rollKind: 'save', subject: abilityName(ability) }
+    );
     setRollMode(null);
     close();
   };
@@ -239,7 +248,7 @@ export default function RollMenu() {
                   <button
                     className="roll-menu-item" data-testid="roll-menu-item"
                     key={a.key}
-                    onClick={() => doRoll(saveExpression(sheet, a.key), 'save', abilityName(a.key))}
+                    onClick={() => doSave(a.key)}
                   >
                     {abilityName(a.key)}
                   </button>

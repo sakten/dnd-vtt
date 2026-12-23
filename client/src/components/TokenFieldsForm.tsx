@@ -20,6 +20,8 @@ type Change = (patch: Patch) => void;
 interface PassportProps {
   value: TokenFields;
   onChange: Change;
+  /** Показать эффективный бонус инициативы (персонаж: база + эффекты/предметы). */
+  initiativeBonus?: string;
   speed?: number;
   onSpeedChange?: (value: number) => void;
   elevation?: number;
@@ -34,6 +36,7 @@ interface PassportProps {
 export function TokenPassportFields({
   value,
   onChange,
+  initiativeBonus,
   speed,
   onSpeedChange,
   elevation,
@@ -57,7 +60,7 @@ export function TokenPassportFields({
         <Field label={t('ui.tokenFields.initiative')}>
           <input
             type="text"
-            value={value.initiativeBonus}
+            value={initiativeBonus ?? value.initiativeBonus}
             maxLength={10}
             placeholder="+0"
             readOnly={readOnly}
@@ -170,6 +173,8 @@ export function TokenPlayerFields({ value, onChange, isDm, canMark = true, extra
 interface HealthProps {
   value: TokenFields;
   onChange: Change;
+  /** Показать эффективный AC (персонаж: база + эффекты/предметы). */
+  ac?: string;
   current: number;
   onCurrentChange?: (value: number) => void;
   temp?: number;
@@ -184,6 +189,7 @@ interface HealthProps {
 export function TokenHealthFields({
   value,
   onChange,
+  ac,
   current,
   onCurrentChange,
   temp,
@@ -199,7 +205,7 @@ export function TokenHealthFields({
         <Field label={t('ui.common.ac')}>
           <input
             type="text"
-            value={value.ac ?? ''}
+            value={ac ?? value.ac ?? ''}
             maxLength={10}
             placeholder="13"
             readOnly={readOnly}

@@ -15,6 +15,7 @@ import {
   effectiveAbilities,
   effectiveTokenAbilities,
   invocationSenses,
+  saveRollParts,
   sheetBaseAc,
   sheetProficiencyBonus,
 } from 'shared/rules';
@@ -171,7 +172,10 @@ export function actorStats(room: Room, token: Token): ActorStats {
   const pb = sheetProficiencyBonus(sheet);
   const saves: Partial<Record<AbilityKey, number>> = {};
   for (const key of Object.keys(sheetAbilities) as AbilityKey[]) {
-    if (sheet.saves[key]) saves[key] = abilityMod(sheetAbilities[key] ?? 10) + pb;
+    // Бонусы/штрафы спасбросков от эффектов (включая надетые предметы в token.effects).
+    const effectFlat = saveRollParts(token.effects, key, sheetAbilities).flat;
+    if (!sheet.saves[key] && effectFlat === 0) continue;
+    saves[key] = abilityMod(sheetAbilities[key] ?? 10) + (sheet.saves[key] ? pb : 0) + effectFlat;
   }
   const senses = [...(sheet.senses ?? [])];
   for (const sense of invocationSenses(sheet)) {

@@ -612,6 +612,7 @@ export const ru = {
   'ui.sheet.identity': 'Личность',
   'ui.sheet.combat': 'Боевые параметры',
   'ui.sheet.combatGear': 'Оружие и защита',
+  'ui.sheet.effectDefenses': 'Защиты от эффектов и предметов',
   'ui.sheet.heroAc': 'КБ',
   'ui.sheet.heroHp': 'Хиты',
   'ui.sheet.heroSpeed': 'Скорость',

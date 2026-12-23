@@ -337,4 +337,92 @@ describe('CharacterSheetModal', () => {
     const input = screen.getByTestId('sheet-ac-input') as HTMLInputElement;
     expect(input.value).toBe('15'); // 10 + dex 3 + item 1 + spell 1
   });
+
+  it('бонус к сейвам от надетого предмета виден в карточке и обновляется при надевании', () => {
+    const artifact = {
+      key: 'CUSTOM:Амулет воли',
+      name: 'Амулет воли',
+      source: 'CUSTOM',
+      rarity: 'uncommon' as const,
+      slot: 'neck' as const,
+      description: '',
+      mechanics: {
+        effects: [
+          {
+            modifiers: [
+              { target: 'save' as const, mode: 'add' as const, value: 2 },
+            ],
+          },
+        ],
+      },
+    };
+    useGameStore.setState({
+      customItems: [artifact as never],
+      scene: makeScene([]),
+      viewMapId: 'm1',
+      currentCharacterId: null,
+      sheet: {
+        ...defaultSheet(),
+        name: 'Тест',
+        abilities: { str: 10, dex: 10, con: 10, int: 10, wis: 10, cha: 10 },
+        saves: {},
+        inventory: [{ id: 'amulet', key: artifact.key }],
+      },
+      sheetDelta: null,
+    });
+    render(<CharacterSheetModal open onClose={vi.fn()} />);
+    expect(screen.getByTestId('save-badge-str').textContent).toBe('+0');
+
+    fireEvent.click(document.querySelectorAll('.sheet-tabs button')[3]!);
+    fireEvent.click(screen.getByTestId('inventory-item'));
+    fireEvent.click(document.querySelectorAll('.sheet-tabs button')[0]!);
+    expect(screen.getByTestId('save-badge-str').textContent).toBe('+0+2');
+  });
+
+  it('пассивные эффекты предмета: скорость, макс. HP, проверки и защиты видны в карточке', () => {
+    const boots = {
+      key: 'CUSTOM:Сапоги странника',
+      name: 'Сапоги странника',
+      source: 'CUSTOM',
+      rarity: 'uncommon' as const,
+      slot: 'feet' as const,
+      description: '',
+      mechanics: {
+        effects: [
+          {
+            modifiers: [
+              { target: 'speed' as const, mode: 'add' as const, value: 10 },
+              { target: 'maxHp' as const, mode: 'add' as const, value: 5 },
+              { target: 'check' as const, mode: 'add' as const, value: 2 },
+              { target: 'damage' as const, mode: 'resistance' as const, filter: { damageType: 'fire' } },
+            ],
+          },
+        ],
+      },
+    };
+    useGameStore.setState({
+      customItems: [boots as never],
+      scene: makeScene([]),
+      viewMapId: 'm1',
+      currentCharacterId: null,
+      sheet: {
+        ...defaultSheet(),
+        name: 'Тест',
+        abilities: { str: 10, dex: 10, con: 10, int: 10, wis: 10, cha: 10 },
+        classes: [{ className: 'fighter', level: 1 }],
+        saves: {},
+        inventory: [{ id: 'boots', key: boots.key, equipped: true }],
+      },
+      sheetDelta: null,
+    });
+    render(<CharacterSheetModal open onClose={vi.fn()} />);
+    expect(screen.getByTestId('sheet-hero-speed').textContent).toBe('40');
+    expect(screen.getByTestId('sheet-speed-effective').textContent).toContain('40');
+    expect(screen.getByTestId('sheet-hero-hp').textContent).toBe('15'); // 10 + 5
+    const acrobatics = screen
+      .getAllByTestId('skill-row')
+      .find((row) => row.textContent?.includes('Акробатика'));
+    expect(acrobatics?.textContent).toContain('+0+2');
+    expect(screen.getByTestId('sheet-item-defenses').textContent).toContain('Ог');
+  });
 });

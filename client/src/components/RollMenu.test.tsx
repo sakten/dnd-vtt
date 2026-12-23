@@ -32,7 +32,7 @@ const bow: AttackEntry = {
   rangeLong: 320,
 };
 
-function setup(attacks: AttackEntry[] = [sword]) {
+function setup(attacks: AttackEntry[] = [sword], saveEffects: unknown[] = []) {
   const fake = fakeSocket();
   emitted = fake.emitted;
   const sheet = {
@@ -41,7 +41,13 @@ function setup(attacks: AttackEntry[] = [sword]) {
     abilities: { ...defaultSheet().abilities, str: 14, dex: 16 },
     attacks,
   };
-  const map = makeMap('m1', [makeToken('t1', { libraryItemId: 'lib1', name: 'Следопыт' })]);
+  const map = makeMap('m1', [
+    makeToken('t1', {
+      libraryItemId: 'lib1',
+      name: 'Следопыт',
+      ...(saveEffects.length ? { effects: saveEffects as never } : {}),
+    }),
+  ]);
   useGameStore.setState({
     socket: fake.socket,
     selfId: 'p1',
@@ -74,6 +80,28 @@ describe('RollMenu', () => {
     expect(last('dice:roll')).toMatchObject({ rollKind: 'save', subject: 'Сила' });
     expect(screen.queryByTestId('roll-menu')).toBeNull();
     expect(useGameStore.getState().rollMode).toBeNull();
+  });
+
+  it('спасбросок включает бонус предмета/эффекта', () => {
+    setup([sword], [
+      {
+        id: 'amulet',
+        name: 'Amulet of mind shield',
+        duration: { type: 'permanent' },
+        modifiers: [{ id: 'm1', target: 'save', mode: 'add', value: 2, filter: { ability: 'str' } }],
+      },
+    ]);
+    useGameStore.setState((s) => ({
+      sheet: s.sheet ? { ...s.sheet, saves: { ...s.sheet.saves, str: true } } : s.sheet,
+    }));
+    render(<RollMenu />);
+    open();
+    fireEvent.click(screen.getByRole('button', { name: 'Save' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Сила' }));
+
+    const payload = last('dice:roll') as { expression: string };
+    // STR 14 (+2), владение (+2), бонус амулета (+2)
+    expect(payload.expression).toBe('d20+2+2+2');
   });
 
   it('выбирает проверку навыка через характеристику', () => {
