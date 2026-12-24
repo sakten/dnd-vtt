@@ -21,6 +21,9 @@ export default function InitiativeBar() {
   const addMapCombatants = useGameStore((s) => s.addMapCombatants);
   const endTurn = useGameStore((s) => s.endTurn);
   const setTurn = useGameStore((s) => s.setTurn);
+  const combatUndo = useGameStore((s) => s.combatUndo);
+  const undoCount = useGameStore((s) => (s.viewMapId ? s.undoCounts[s.viewMapId] ?? 0 : 0));
+  const undoBusy = useGameStore((s) => s.reactionOffer !== null || s.promptOffer !== null);
   const canEndTurn = useCanEndTurn();
   const invisibility = useInvisibilityView();
   const scrollRef = useRef<HTMLDivElement>(null);
@@ -74,7 +77,33 @@ export default function InitiativeBar() {
     endTurn();
   };
 
+  const undoTitle =
+    undoCount <= 0
+      ? t('ui.initiative.undoEmpty')
+      : undoBusy
+        ? t('ui.initiative.undoPending')
+        : t('ui.initiative.undoTitle', { n: undoCount });
+
   return (
+    <>
+      {isDm && (
+        <div className="initiative-undo-wrap" data-testid="initiative-undo-wrap">
+          <button
+            type="button"
+            className="initiative-undo"
+            data-testid="initiative-undo"
+            disabled={undoCount <= 0 || undoBusy}
+            title={undoTitle}
+            onClick={() => combatUndo()}
+          >
+            <span className="initiative-undo-icon" aria-hidden="true">
+              ↶
+            </span>
+            {t('ui.initiative.undo')}
+            {undoCount > 0 && <span className="initiative-undo-count">{undoCount}/3</span>}
+          </button>
+        </div>
+      )}
     <div className="initiative-bar" data-testid="initiative-bar">
       <div className="initiative-turn">
         <span className="initiative-round">{t('ui.initiative.round', { n: combat.round || 1 })}</span>
@@ -221,5 +250,6 @@ export default function InitiativeBar() {
         ▶
       </button>
     </div>
+    </>
   );
 }

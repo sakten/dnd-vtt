@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import type { TokenFields } from 'shared/domain';
+import type { ConditionInstance, TokenFields } from 'shared/domain';
 import { statsPaired } from 'shared/domain';
 import { emptyAttacks } from 'shared';
 import { useGameStore } from '../store/useGameStore';
@@ -9,10 +9,13 @@ import { t } from '../i18n';
 import { canAddLibraryItem, canSetAsCharacter, useCanMarkPlayerToken, useIsDm } from '../lib/control';
 import { canSeeLibraryItemWith } from '../lib/libraryVisibility';
 import { useDragSize } from '../lib/useDragSize';
+import ConditionsForm from './ConditionsForm';
 import Modal from './Modal';
 import StatblockForm from './StatblockForm';
 import StatblockSpells from './StatblockSpells';
 import TokenFieldsForm from './TokenFieldsForm';
+
+type LibraryDraft = TokenFields & { conditions: ConditionInstance[] };
 
 export default function TokenPanel() {
   const allItems = useGameStore((s) => s.library);
@@ -57,7 +60,7 @@ export default function TokenPanel() {
   const editing = items.find((i) => i.id === editingId) ?? null;
   const canMarkPlayerToken = useCanMarkPlayerToken(editing);
 
-  const [draft, setDraft] = useState<TokenFields | null>(null);
+  const [draft, setDraft] = useState<LibraryDraft | null>(null);
   const draftInvalid = !draft || !statsPaired(draft.ac ?? '', draft.hpMax ?? '');
 
   useEffect(() => {
@@ -79,6 +82,7 @@ export default function TokenPanel() {
         damageDefenses: editing.damageDefenses ?? [],
         senses: editing.senses ?? [],
         statblock: editing.statblock,
+        conditions: structuredClone(editing.conditions ?? []),
       });
       setTab('main');
     }
@@ -264,11 +268,17 @@ export default function TokenPanel() {
           </div>
           <div className="tm-body">
             {tab === 'main' && (
-              <TokenFieldsForm
-                value={draft}
-                onChange={(patch) => setDraft({ ...draft, ...patch })}
-                canMarkPlayerToken={canMarkPlayerToken}
-              />
+              <>
+                <TokenFieldsForm
+                  value={draft}
+                  onChange={(patch) => setDraft({ ...draft, ...patch })}
+                  canMarkPlayerToken={canMarkPlayerToken}
+                />
+                <ConditionsForm
+                  value={draft.conditions}
+                  onChange={(conditions) => setDraft({ ...draft, conditions })}
+                />
+              </>
             )}
             {tab === 'statblock' && isDm && (
               <StatblockForm

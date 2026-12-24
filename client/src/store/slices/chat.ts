@@ -7,7 +7,7 @@ import { errorText } from '../../i18n/errors';
 import { rollMessageLabel } from '../../i18n/rolls';
 import type { GameState, Slice } from '../types';
 
-export const createChatSlice: Slice<Pick<GameState, 'onChatMessage' | 'onChatError' | 'sendChat' | 'rollDice' | 'rollAttack'>> = (set, get) => {
+export const createChatSlice: Slice<Pick<GameState, 'onChatMessage' | 'onChatCancelled' | 'onChatError' | 'sendChat' | 'rollDice' | 'rollAttack'>> = (set, get) => {
   return {
     onChatMessage: (message) =>
       set((s) => {
@@ -18,6 +18,19 @@ export const createChatSlice: Slice<Pick<GameState, 'onChatMessage' | 'onChatErr
             ? { id: message.id, author: message.author, label: rollMessageLabel(message), total: message.roll.total }
             : s.critHit;
         return { chat: [...s.chat, message], critHit };
+      }),
+
+    onChatCancelled: (ids) =>
+      set((s) => {
+        if (!ids.length) return s;
+        const cancelled = new Set(ids);
+        let changed = false;
+        const chat = s.chat.map((message) => {
+          if (!cancelled.has(message.id) || message.cancelled) return message;
+          changed = true;
+          return { ...message, cancelled: true };
+        });
+        return changed ? { chat } : s;
       }),
 
     onChatError: (payload) => {

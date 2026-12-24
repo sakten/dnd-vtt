@@ -1,6 +1,7 @@
 import { fireEvent, render, screen } from '@testing-library/react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import type { CharacterSheet, Spell } from 'shared/domain';
+import { PRIMAL_ORDER_KEY } from 'shared/rules';
 import { defaultSheet } from '../lib/sheet';
 import { useSpells } from '../lib/useSpells';
 import SpellsPanel from './SpellsPanel';
@@ -81,6 +82,27 @@ describe('SpellsPanel', () => {
     render(<SpellsPanel sheet={sheet} effects={effects as never} onChange={onChange} />);
     // База: 8 + 2 (владение) + 3 (Инт) = 13; предмет даёт +2 к СЛ.
     expect(screen.getByText(/DC 15, атака \+5/)).toBeInTheDocument();
+  });
+
+  it('Природный орден (Маг): лимит заговоров друида увеличен на 1', () => {
+    const cantrip = spell('CUSTOM:Druidcraft', 'Искусство друидов', 0, { classes: ['druid'] });
+    vi.mocked(useSpells).mockReturnValue([cantrip]);
+    const druid: CharacterSheet = {
+      ...defaultSheet(),
+      classes: [{ className: 'druid', level: 1 }],
+      abilities: { ...defaultSheet().abilities, wis: 16 },
+    };
+    const { rerender } = render(<SpellsPanel sheet={druid} onChange={onChange} />);
+    fireEvent.click(screen.getByRole('button', { name: '+ Добавить заклинание' }));
+    expect(screen.getByText(/фокусы 0\/2/)).toBeInTheDocument();
+
+    rerender(
+      <SpellsPanel
+        sheet={{ ...druid, choices: [{ kind: 'featureOption', key: PRIMAL_ORDER_KEY, list: 'magician' }] }}
+        onChange={onChange}
+      />
+    );
+    expect(screen.getByText(/фокусы 0\/3/)).toBeInTheDocument();
   });
 
   it('открывает пикер и добавляет второе заклинание', () => {

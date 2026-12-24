@@ -67,6 +67,7 @@ export const createRoomSlice: Slice<Pick<GameState, 'init' | 'disposeSocket' | '
         currentCharacterId: room.controllers?.[selfId] ?? null,
         dmActing: null,
         chat: room.chat,
+        undoCounts: {},
         joinError: null,
       });
       // Снимок комнаты уже в сторе: можно досылать действия, накопленные
@@ -124,6 +125,7 @@ export const createRoomSlice: Slice<Pick<GameState, 'init' | 'disposeSocket' | '
         currentCharacterId: null,
         dmActing: null,
         critHit: null,
+        undoCounts: {},
       });
     },
 

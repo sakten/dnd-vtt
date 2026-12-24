@@ -112,6 +112,21 @@ describe('ChatPanel', () => {
     expect(last('dice:roll')).toMatchObject({ expression: 'd20+5' });
   });
 
+  it('отменённые сообщения помечены и не перебрасываются кликом', () => {
+    setup([
+      { ...text('m1', 'Аня', 'было'), cancelled: true },
+      { ...roll('r1', 'Борис'), cancelled: true },
+    ]);
+    render(<ChatPanel />);
+    const rollCard = screen.getByTestId('chat-msg-roll');
+    expect(rollCard).toHaveAttribute('data-cancelled', 'true');
+    expect(screen.getByTestId('chat-msg')).toHaveAttribute('data-cancelled', 'true');
+    expect(screen.getAllByText('отменено')).toHaveLength(2);
+    emitted.length = 0;
+    fireEvent.click(rollCard);
+    expect(emitted.filter((e) => e.event === 'dice:roll')).toHaveLength(0);
+  });
+
   it('Tab дописывает тип урона и не отправляет бросок', () => {
     setup();
     render(<ChatPanel />);

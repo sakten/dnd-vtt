@@ -124,9 +124,14 @@ function MessageView({ message, grouped }: { message: ChatMessage; grouped?: boo
   const customItems = useGameStore((s) => s.customItems);
   if (message.kind === 'text') {
     return (
-      <div className={`chat-msg${grouped ? ' grouped' : ''}`} data-testid="chat-msg">
+      <div
+        className={`chat-msg${grouped ? ' grouped' : ''}${message.cancelled ? ' cancelled' : ''}`}
+        data-testid="chat-msg"
+        data-cancelled={message.cancelled ? 'true' : undefined}
+      >
         {!grouped && <span className="chat-author">{authorLabel(message.author)}:</span>}
         <span className="chat-text"> {systemText(message, { customItems })}</span>
+        {message.cancelled && <span className="chat-cancelled-badge">{t('ui.chat.cancelled')}</span>}
       </div>
     );
   }
@@ -143,11 +148,21 @@ function MessageView({ message, grouped }: { message: ChatMessage; grouped?: boo
 
   return (
     <div
-      className={`chat-msg roll roll-card ${labelType}${grouped ? ' grouped' : ''}`}
+      className={`chat-msg roll roll-card ${labelType}${grouped ? ' grouped' : ''}${message.cancelled ? ' cancelled' : ''}`}
       data-testid="chat-msg-roll"
-      title={label ? t('ui.chat.replayLabel', { label }) : t('ui.chat.replay')}
-      onClick={() => rollDice(message.roll.expression, label)}
+      data-cancelled={message.cancelled ? 'true' : undefined}
+      title={
+        message.cancelled
+          ? t('ui.chat.cancelled')
+          : label
+            ? t('ui.chat.replayLabel', { label })
+            : t('ui.chat.replay')
+      }
+      onClick={() => {
+        if (!message.cancelled) rollDice(message.roll.expression, label);
+      }}
     >
+      {message.cancelled && <span className="chat-cancelled-badge">{t('ui.chat.cancelled')}</span>}
       {label && (
         <div className="roll-label-row">
           <span className="roll-label">{label}</span>

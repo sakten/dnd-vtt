@@ -47,6 +47,21 @@ describe('CharacterSheetModal', () => {
     expect(payload.sheet.name).toBe('Новое имя');
   });
 
+  it('друид выбирает Природный орден на вкладке «Таланты» и сохраняет выбор', () => {
+    useGameStore.setState({
+      sheet: { ...defaultSheet(), name: 'Тест', classes: [{ className: 'druid', level: 1 }] },
+    });
+    render(<CharacterSheetModal open onClose={vi.fn()} />);
+    fireEvent.click(screen.getByRole('button', { name: /Таланты/ }));
+    fireEvent.click(screen.getByRole('button', { name: /^Маг/ }));
+    fireEvent.click(screen.getByRole('button', { name: 'Сохранить' }));
+
+    const payload = emitted.find((e) => e.event === 'sheet:patch')!.payload as { sheet: CharacterSheet };
+    expect(payload.sheet.choices).toEqual([
+      { kind: 'featureOption', key: 'druid:primalOrder', list: 'magician' },
+    ]);
+  });
+
   it('выбор вида сохраняет race и выставляет скорость вида', () => {
     render(<CharacterSheetModal open onClose={vi.fn()} />);
 

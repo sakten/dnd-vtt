@@ -69,6 +69,28 @@ describe('TokenPanel: восприятие в шаблоне', () => {
   });
 });
 
+describe('TokenPanel: состояния шаблона', () => {
+  it('DM добавляет состояние в шаблон и сохраняет его для будущих токенов', () => {
+    useGameStore.setState({ role: 'dm' });
+    render(<TokenPanel />);
+    const img = screen.getAllByRole('img')[0]!;
+    fireEvent.click(img);
+    fireEvent.click(img);
+
+    fireEvent.click(screen.getByText('+ Добавить состояние'));
+    fireEvent.click(screen.getByText('Скрытый'));
+    fireEvent.click(screen.getByText('Готово'));
+
+    const saved = useGameStore.getState().library.find((i) => i.id === 'libA');
+    expect(saved?.conditions).toEqual([{ key: 'hidden', name: 'Скрытый', rounds: null }]);
+    const patch = emitted.find((e) => e.event === 'library:patch')?.payload as
+      | { id: string; patch: { conditions?: unknown } }
+      | undefined;
+    expect(patch?.id).toBe('libA');
+    expect(patch?.patch.conditions).toEqual([{ key: 'hidden', name: 'Скрытый', rounds: null }]);
+  });
+});
+
 describe('TokenPanel: звезда «мой персонаж»', () => {
   it('звезда есть только у подходящего предмета и привязывает игрока', () => {
     render(<TokenPanel />);

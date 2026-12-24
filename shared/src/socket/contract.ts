@@ -37,6 +37,8 @@ export interface ServerToClientEvents {
   'resources:update': (resources: PlayerResources) => void;
   'character:update': (payload: { playerId: string; libraryItemId: string | null }) => void;
   'maps:update': (payload: { maps: MapInfo[]; activeMapId: string | null }) => void;
+  /** Полная синхронизация карт без сброса UI/камеры (откат боевого действия). */
+  'maps:sync': (payload: { maps: MapInfo[]; activeMapId: string | null }) => void;
   'map:bring': (payload: { activeMapId: string }) => void;
   'fog:update': (payload: { mapId: string; fog: FogState }) => void;
   'walls:update': (payload: { mapId: string; walls: Wall[] }) => void;
@@ -61,7 +63,11 @@ export interface ServerToClientEvents {
   /** Токен пошёл по пути: клиенты анимируют (позиция станет авторитетной по token:move). */
   'token:walk': (payload: { mapId: string; id: string; path: { x: number; y: number }[]; moveId?: string }) => void;
   'chat:message': (message: ChatMessage) => void;
+  /** Сообщения отменённого боевого действия помечаются «отменено». */
+  'chat:cancelled': (ids: string[]) => void;
   'chat:error': (payload: ErrorPayload | string) => void;
+  /** Сколько боевых действий можно откатить на карте (0..3). */
+  'undo:state': (payload: { mapId: string; count: number }) => void;
   'players:update': (players: Player[]) => void;
   /** Окно реакции для контролёра токена (или DM для NPC). */
   'reaction:offer': (offer: ReactionOffer) => void;
@@ -137,6 +143,8 @@ export interface ClientToServerEvents {
     /** Ломаная пути (мировые координаты) для проверки атак по возможности. */
     path?: { x: number; y: number }[];
   }) => void;
+  /** Отменить последнее боевое действие (только DM, в активном бою, до 3 действий). */
+  'combat:undo': (payload: { mapId: string }) => void;
   'grid:update': (payload: { mapId: string; grid: GridSettings }) => void;
   /** Открыть/закрыть дверь (DM — всегда; игрок — контролируемый токен в 5 фт). */
   'door:toggle': (payload: { mapId: string; wallId: string; advantage?: 'a' | 'd' }) => void;

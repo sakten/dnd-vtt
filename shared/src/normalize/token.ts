@@ -70,10 +70,14 @@ export function normalizeToken(raw: unknown, opts: NormalizeEntityOptions = {}):
 export function normalizeLibraryItem(raw: unknown): LibraryItem {
   const source = (isRecord(raw) ? raw : {}) as Record<string, unknown>;
   const fields = normalizeTokenFields(source as Partial<TokenFields>, 60);
-  return {
+  const item: LibraryItem = {
     ...(source as unknown as LibraryItem),
     ...fields,
     id: typeof source.id === 'string' ? source.id : '',
     createdBy: typeof source.createdBy === 'string' ? source.createdBy.slice(0, 64) : '',
   };
+  const conditions = normalizeConditions(source.conditions);
+  if (conditions.length) item.conditions = conditions;
+  else delete item.conditions;
+  return item;
 }

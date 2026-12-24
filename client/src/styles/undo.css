@@ -1,0 +1,96 @@
+/* Откат боевого действия: кнопка DM над шкалой инициативы и пометка отменённых сообщений. */
+
+.initiative-undo-wrap {
+  position: absolute;
+  top: 25px;
+  left: 50%;
+  transform: translateX(-50%);
+  z-index: var(--z-panel-raised);
+  display: flex;
+  justify-content: center;
+  pointer-events: none;
+}
+
+.initiative-undo {
+  pointer-events: auto;
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  padding: 6px 12px;
+  border-radius: 9px;
+  border: 1px solid var(--panel-border);
+  background: var(--panel);
+  color: var(--text);
+  font-size: 13px;
+  font-weight: 600;
+  cursor: pointer;
+  box-shadow: 0 4px 12px rgba(0, 0, 0, 0.35);
+}
+
+.initiative-undo:hover:not(:disabled) {
+  background: var(--panel-3);
+  border-color: var(--panel-border-2);
+}
+
+.initiative-undo:disabled {
+  opacity: 0.45;
+  cursor: default;
+}
+
+.initiative-undo-icon {
+  font-size: 15px;
+  line-height: 1;
+  color: var(--accent);
+}
+
+.initiative-undo-count {
+  font-size: 11px;
+  font-weight: 600;
+  padding: 1px 6px;
+  border-radius: 999px;
+  border: 1px solid var(--panel-border);
+  background: var(--panel-2);
+  color: var(--text-dim);
+}
+
+.chat-msg.cancelled {
+  opacity: 0.85;
+  border-color: color-mix(in srgb, var(--danger, #ff6b6b) 65%, var(--panel-border));
+  background: color-mix(in srgb, var(--danger, #ff6b6b) 10%, var(--panel-2));
+}
+
+.chat-msg.roll.cancelled,
+.roll-card.cancelled {
+  cursor: default;
+}
+
+.chat-msg.cancelled .chat-text,
+.chat-msg.cancelled .roll-label {
+  text-decoration: line-through;
+}
+
+.chat-msg.cancelled .roll-total-big {
+  opacity: 0.65;
+}
+
+.chat-cancelled-badge {
+  display: inline-block;
+  margin-left: 6px;
+  padding: 2px 8px;
+  border-radius: 999px;
+  border: 1px solid rgba(255, 107, 107, 0.8);
+  background: rgba(255, 107, 107, 0.24);
+  color: #ffd6d6;
+  font-size: 11px;
+  font-weight: 800;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  line-height: 1.35;
+  vertical-align: middle;
+}
+
+.roll-card.cancelled .chat-cancelled-badge {
+  grid-column: 1 / -1;
+  justify-self: start;
+  margin-left: 0;
+}

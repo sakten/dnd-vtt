@@ -42,6 +42,10 @@ run feats`), `rules/feats.ts` (`featChoiceEffects`), выборы заклина
 - Dragon Companion: действие кастует Summon Dragon без ячейки (`spellKey`), ресурс 1/долгий отдых; вариант без концентрации (1 минута) — вручную.
 - Проверки: `shared/src/rules/features.test.ts`, `server/src/socket/draconic.test.ts`.
 
+## Друид — ядро (XPHB)
+
+- Природный орден: выбор в «Талантах» (`FeatureChoice` kind `featureOption`, ключ `druid:primalOrder`, компонент `PrimalOrderForm.tsx`). Маг — +1 заговор друида (`primalOrderCantripBonus` в `SpellsPanel`) и пассивный бонус модификатора Мудрости (минимум +1) к проверкам Арканы/Природы (`passiveFeatures`); Хранитель — владение воинским оружием и средними доспехами (справочно: системы владений пока нет). Проверки: `rules/primalOrder.test.ts`, `server/src/socket/features.test.ts`.
+
 ## Паладин — ядро (XPHB)
 
 - Наложение рук: бонусное действие, пул 5×уровень; мини-окно «лечение + снять отравление (−5)», касание 5 фт или себя; константы `rules/paladin.ts`, спецдействие `server/src/socket/paladin.ts` (`class:paladin:layOnHands`), проверки `server/src/socket/paladin.test.ts`.

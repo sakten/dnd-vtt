@@ -134,7 +134,9 @@ export type ErrorCode =
   | 'tokenNotFound'
   | 'playerTokenOnly'
   | 'tokenHasOwner'
-  | 'characterTaken';
+  | 'characterTaken'
+  | 'undoEmpty'
+  | 'undoPending';
 
 export interface ErrorParams {
   /** Футы для `outOfRange`. */

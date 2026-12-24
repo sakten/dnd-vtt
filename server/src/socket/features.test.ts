@@ -1,6 +1,6 @@
 import { describe, expect, it, vi } from 'vitest';
 import { type AttackEntry, type CharacterSheet, type ConditionKey } from 'shared/domain';
-import { ELEMENTAL_AFFINITY_KEY } from 'shared/rules';
+import { ELEMENTAL_AFFINITY_KEY, PRIMAL_ORDER_KEY } from 'shared/rules';
 import { makeCombatRoom, makeResources, makeRoom, makeToken } from '../test/fixtures';
 import { makeConnCtx } from '../test/ctx';
 import { registerActionHandlers } from './actions';
@@ -89,6 +89,37 @@ describe('syncFeatureEffectsForItem', () => {
         effect.modifiers.some((m) => m.mode === 'resistance' && m.filter?.damageType === 'fire')
       )
     ).toBe(true);
+  });
+
+  it('природный орден друида: Маг даёт бонус Мудрости к Аркане и Природе, Хранитель — без эффекта', () => {
+    const t1 = makeToken('t1', { libraryItemId: 'lib1' });
+    const room = makeRoom();
+    room.scene.maps[0]!.tokens = [t1];
+    const f = makeConnCtx(room, { dm: true });
+
+    syncFeatureEffectsForItem(
+      f.ctx,
+      room,
+      'lib1',
+      [{ className: 'druid', level: 1 }],
+      [{ kind: 'featureOption', key: PRIMAL_ORDER_KEY, list: 'magician' }]
+    );
+    const effect = t1.effects.find((e) => e.sourceKey?.startsWith(`feature:${PRIMAL_ORDER_KEY}`));
+    expect(effect?.modifiers).toContainEqual(
+      expect.objectContaining({ target: 'check', mode: 'add', value: 'wis', min: 1, filter: { skill: 'arcana' } })
+    );
+    expect(effect?.modifiers).toContainEqual(
+      expect.objectContaining({ target: 'check', mode: 'add', value: 'wis', min: 1, filter: { skill: 'nature' } })
+    );
+
+    syncFeatureEffectsForItem(
+      f.ctx,
+      room,
+      'lib1',
+      [{ className: 'druid', level: 1 }],
+      [{ kind: 'featureOption', key: PRIMAL_ORDER_KEY, list: 'warden' }]
+    );
+    expect(t1.effects.some((e) => e.sourceKey?.startsWith(`feature:${PRIMAL_ORDER_KEY}`))).toBe(false);
   });
 });
 

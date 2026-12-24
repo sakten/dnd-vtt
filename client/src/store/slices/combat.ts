@@ -2,9 +2,12 @@ import { setCombat } from '../../domain/scene';
 import { emitInMap } from '../helpers';
 import type { GameState, Slice } from '../types';
 
-export const createCombatSlice: Slice<Pick<GameState, 'onCombatUpdate' | 'startCombat' | 'endCombat' | 'addCombatant' | 'addMapCombatants' | 'removeCombatant' | 'updateCombatant' | 'moveCombatant' | 'rollInitiative' | 'clearCombat' | 'endTurn' | 'setTurn'>> = (set, get) => {
+export const createCombatSlice: Slice<Pick<GameState, 'onCombatUpdate' | 'onUndoState' | 'startCombat' | 'endCombat' | 'addCombatant' | 'addMapCombatants' | 'removeCombatant' | 'updateCombatant' | 'moveCombatant' | 'rollInitiative' | 'clearCombat' | 'endTurn' | 'setTurn' | 'combatUndo'>> = (set, get) => {
   return {
     onCombatUpdate: ({ mapId, combat }) => set((s) => ({ scene: setCombat(s.scene, mapId, combat) })),
+
+    onUndoState: ({ mapId, count }) =>
+      set((s) => ({ undoCounts: { ...s.undoCounts, [mapId]: Math.max(0, Math.round(count)) } })),
 
     startCombat: () => emitInMap(get, 'combat:start', {}),
 
@@ -31,5 +34,7 @@ export const createCombatSlice: Slice<Pick<GameState, 'onCombatUpdate' | 'startC
     },
 
     setTurn: (id) => emitInMap(get, 'combat:setTurn', { id }),
+
+    combatUndo: () => emitInMap(get, 'combat:undo', {}),
   };
 };

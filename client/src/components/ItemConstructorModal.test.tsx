@@ -642,3 +642,20 @@ describe('ItemConstructorModal: зелья (тип potion)', () => {
     expect(item.use?.spellEffects?.[0]?.durationRounds).toBe(200);
   });
 });
+
+describe('ItemConstructorModal: разделы', () => {
+  it('навигация переключает секцию, ошибка валидации открывает нужный раздел', () => {
+    render(<ItemConstructorModal initial={null} onClose={vi.fn()} />);
+    const isActive = (el: HTMLElement) => el.closest('.ic-section')?.classList.contains('active') === true;
+    expect(isActive(screen.getByTestId('artifact-slot'))).toBe(true);
+
+    fireEvent.click(screen.getByRole('button', { name: 'Свойства' }));
+    expect(isActive(screen.getByTestId('artifact-weapon'))).toBe(true);
+    expect(isActive(screen.getByTestId('artifact-slot'))).toBe(false);
+
+    fireEvent.change(screen.getByTestId('item-name'), { target: { value: 'Клинок' } });
+    fireEvent.click(screen.getByTestId('item-save'));
+    expect(screen.getByTestId('item-error')).toBeTruthy();
+    expect(isActive(screen.getByTestId('artifact-add-modifier'))).toBe(true);
+  });
+});

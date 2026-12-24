@@ -280,9 +280,19 @@ describe('каталог черт (features.json)', () => {
     expect(def?.resourceKey).toBe('cleric:channelDivinity');
   });
 
-  it('Защитные reduceDamage: Отражение атак только на себя, Щит духов — на союзника', () => {
+  it('Защитные reduceDamage: Отражение атак/Парирование — на себя, Щит духов — на союзника', () => {
     const monk = reactionFeatures([{ className: 'monk', level: 3 }]).find((d) => d.id === 'monk:deflectAttacks');
     expect(monk).toMatchObject({ kind: 'reduceDamage', targets: 'self' });
+    const parry = reactionFeatures([{ className: 'fighter', level: 3, subclass: 'battleMaster' }]).find(
+      (d) => d.id === 'fighter.battleMaster:parry'
+    );
+    expect(parry).toMatchObject({
+      kind: 'reduceDamage',
+      targets: 'self',
+      meleeOnly: true,
+      diceFrom: 'superiority',
+      abilityChoice: ['str', 'dex'],
+    });
     const shield = reactionFeatures([{ className: 'barbarian', level: 6, subclass: 'ancestralGuardian' }]).find(
       (d) => d.id === 'barbarian.ancestralGuardian:spiritShield'
     );

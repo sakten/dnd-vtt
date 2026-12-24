@@ -34,6 +34,26 @@ describe('clearCharacterStats', () => {
   });
 });
 
+describe('addToken: состояния шаблона', () => {
+  it('копирует состояния шаблона каждому токену отдельным набором', () => {
+    const room = makeRoom();
+    const template = item({
+      conditions: [
+        { key: 'hidden', name: 'Скрытый', rounds: null },
+        { key: 'stunned', name: 'Ошеломлён', rounds: 2 },
+      ],
+    });
+    const a = addToken(deps, room, 'm1', template, 0, 0, '')!;
+    const b = addToken(deps, room, 'm1', template, 100, 0, '')!;
+    expect(a.conditions).toEqual(template.conditions);
+    expect(b.conditions).toEqual(template.conditions);
+    expect(a.conditions[0]).not.toBe(template.conditions![0]);
+    a.conditions[0]!.rounds = 5;
+    expect(template.conditions![0]!.rounds).toBeNull();
+    expect(b.conditions[0]!.rounds).toBeNull();
+  });
+});
+
 describe('addToken: статы персонажа и монстра', () => {
   it('монстру восприятие и высота из шаблона, персонажу senses — пустые', () => {
     const senses = [{ type: 'darkvision' as const, range: 60 }];

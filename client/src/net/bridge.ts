@@ -100,6 +100,7 @@ export function attachSocketBridge(socket: AppSocket, get: () => GameState): () 
 
   socket.on('players:update', (players) => get().onPlayersUpdate(players));
   socket.on('maps:update', (payload) => get().onMapsUpdate(payload));
+  socket.on('maps:sync', (payload) => get().onMapsSync(payload));
   socket.on('map:bring', (payload) => get().onMapBring(payload));
   socket.on('fog:update', (payload) => get().onFogUpdate(payload));
   socket.on('walls:update', (payload) => get().onWallsUpdate(payload));
@@ -113,6 +114,7 @@ export function attachSocketBridge(socket: AppSocket, get: () => GameState): () 
   socket.on('grid:update', (grid) => get().onGridUpdate(grid));
   socket.on('library:update', (library) => get().onLibraryUpdate(library));
   socket.on('combat:update', (payload) => get().onCombatUpdate(payload));
+  socket.on('undo:state', (payload) => get().onUndoState(payload));
 
   socket.on('token:add', (payload) => get().onTokenAdd(payload));
   socket.on('token:update', (payload) => get().onTokenUpdate(payload));
@@ -120,6 +122,7 @@ export function attachSocketBridge(socket: AppSocket, get: () => GameState): () 
   socket.on('token:walk', (payload) => get().onTokenWalk(payload));
 
   socket.on('chat:message', (message) => get().onChatMessage(message));
+  socket.on('chat:cancelled', (ids) => get().onChatCancelled(ids));
   socket.on('chat:error', (message) => get().onChatError(message));
 
   socket.on('reaction:offer', (offer) => get().onReactionOffer(offer));

@@ -13,7 +13,7 @@ import {
   type TokenFields,
 } from 'shared/domain';
 import { controlsToken as controlsTokenRule } from 'shared/rules';
-import { normalizeTokenFields, normalizeTokenFieldsPatch } from 'shared';
+import { normalizeConditions, normalizeTokenFields, normalizeTokenFieldsPatch } from 'shared';
 import type { Room } from '../roomTypes';
 import { controllerIdOfItem } from './helpers';
 
@@ -76,10 +76,12 @@ export function addLibraryItem(
   input: TokenFields,
   createdBy = ''
 ): LibraryItem {
+  const conditions = normalizeConditions((input as { conditions?: unknown }).conditions);
   const item: LibraryItem = {
     ...normalizeTokenFields(input, 60),
     id: randomUUID(),
     ...(createdBy ? { createdBy } : {}),
+    ...(conditions.length ? { conditions } : {}),
   };
   room.library.push(item);
   m.saveSoon(room);
@@ -97,6 +99,11 @@ export function updateLibraryItem(
   const item = room.library.find((i) => i.id === id);
   if (!item) return;
   Object.assign(item, normalizeTokenFieldsPatch(patch, item, { includeDm, includePlayerToken }));
+  if (Array.isArray(patch.conditions)) {
+    const conditions = normalizeConditions(patch.conditions);
+    if (conditions.length) item.conditions = conditions;
+    else delete item.conditions;
+  }
   m.saveSoon(room);
 }
 
@@ -157,7 +164,8 @@ export function addToken(
     lockedBy: null,
     // Персонажи — союзники; всё, что DM вытаскивает из библиотеки (монстры/NPC) — враги.
     faction: fields.isPlayerToken ? 'ally' : 'enemy',
-    conditions: [],
+    // Состояния шаблона копируются каждому выставленному токену отдельным набором.
+    conditions: normalizeConditions(item.conditions),
     effects: [],
   };
   if (character) clearCharacterStats(token);

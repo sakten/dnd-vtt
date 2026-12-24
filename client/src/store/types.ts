@@ -215,6 +215,8 @@ export interface GameState {
   fxQueue: FxCast[];
   /** Галка Adv/Dis над ROLL: применяется к следующему своему броску, включая чеки в игре. */
   rollMode: 'a' | 'd' | null;
+  /** Доступные откаты боевых действий по картам (0..3); сервер шлёт только счётчик. */
+  undoCounts: Record<string, number>;
 
   init: () => void;
   /** Снять мост и отключить сокет (HMR/тесты/выход из комнаты в будущем). */
@@ -365,6 +367,8 @@ export interface GameState {
   clearCombat: () => void;
   endTurn: () => void;
   setTurn: (id: string) => void;
+  /** DM: откатить последнее боевое действие на текущей карте. */
+  combatUndo: () => void;
   runAction: (
     tokenId: string,
     actionId: string,
@@ -428,6 +432,7 @@ export interface GameState {
   onRoomClosed: (message: string) => void;
   onPlayersUpdate: (players: Player[]) => void;
   onMapsUpdate: (payload: Parameters<ServerToClientEvents['maps:update']>[0]) => void;
+  onMapsSync: (payload: Parameters<ServerToClientEvents['maps:sync']>[0]) => void;
   onMapBring: (payload: Parameters<ServerToClientEvents['map:bring']>[0]) => void;
   onFogUpdate: (payload: Parameters<ServerToClientEvents['fog:update']>[0]) => void;
   onWallsUpdate: (payload: Parameters<ServerToClientEvents['walls:update']>[0]) => void;
@@ -439,11 +444,13 @@ export interface GameState {
   onGridUpdate: (payload: { mapId: string; grid: GridSettings }) => void;
   onLibraryUpdate: (library: LibraryItem[]) => void;
   onCombatUpdate: (payload: Parameters<ServerToClientEvents['combat:update']>[0]) => void;
+  onUndoState: (payload: Parameters<ServerToClientEvents['undo:state']>[0]) => void;
   onTokenAdd: (payload: Parameters<ServerToClientEvents['token:add']>[0]) => void;
   onTokenUpdate: (payload: Parameters<ServerToClientEvents['token:update']>[0]) => void;
   onTokenRemove: (payload: Parameters<ServerToClientEvents['token:remove']>[0]) => void;
   onTokenWalk: (payload: Parameters<ServerToClientEvents['token:walk']>[0]) => void;
   onChatMessage: (message: ChatMessage) => void;
+  onChatCancelled: (ids: string[]) => void;
   onChatError: (payload: ErrorPayload | string) => void;
   onSheetUpdate: (payload: Parameters<ServerToClientEvents['sheet:update']>[0]) => void;
   onResourcesUpdate: (resources: PlayerResources) => void;

@@ -55,6 +55,12 @@ describe('chat slice', () => {
     expect(emitted).toEqual([]);
   });
 
+  it('onChatCancelled помечает сообщения отменёнными', () => {
+    useGameStore.setState({ chat: [message('m1', 'раз'), message('m2', 'два')] });
+    useGameStore.getState().onChatCancelled(['m2']);
+    expect(useGameStore.getState().chat.map((m) => m.cancelled === true)).toEqual([false, true]);
+  });
+
   it('rollDice и rollAttack передают метаданные', () => {
     useGameStore.getState().rollDice('2d6', 'Урон', { rollKind: 'damage', subject: 'Меч' });
     expect(last('dice:roll')).toEqual({ expression: '2d6', label: 'Урон', rollKind: 'damage', subject: 'Меч' });

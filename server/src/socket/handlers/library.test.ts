@@ -37,6 +37,48 @@ describe('библиотека и статблок', () => {
     expect(room.scene.maps[0]!.tokens[0]!.hpCurrent).toBe(7); // полное HP при выставлении
   });
 
+  it('состояния шаблона из панели применяются к каждому выставленному токену', () => {
+    const room = makeRoom([], {});
+    const f = makeCtx(room, { dm: true });
+    registerLibraryHandlers(f.ctx);
+    registerTokenHandlers(f.ctx);
+    f.invoke('library:add', {
+      name: 'Стражник',
+      description: '',
+      imageUrl: '',
+      cells: 1,
+      round: false,
+      initiativeBonus: '',
+      isPlayerToken: false,
+      owner: '',
+      attacks: [],
+      ac: '12',
+      hpMax: '7',
+      showStats: false,
+      canInteract: false,
+      damageDefenses: [],
+    });
+    const template = room.library[0]!;
+    f.invoke('library:patch', {
+      id: template.id,
+      patch: {
+        conditions: [
+          { key: 'hidden', name: 'Скрытый', rounds: null },
+          { key: 'stunned', name: 'Ошеломлён', rounds: 3 },
+        ],
+      },
+    });
+    expect(template.conditions?.map((c) => c.key)).toEqual(['hidden', 'stunned']);
+
+    f.invoke('token:create', { mapId: 'm1', libraryItemId: template.id, x: 100, y: 100 });
+    f.invoke('token:create', { mapId: 'm1', libraryItemId: template.id, x: 200, y: 100 });
+    const [a, b] = room.scene.maps[0]!.tokens;
+    expect(a!.conditions.map((c) => c.key)).toEqual(['hidden', 'stunned']);
+    expect(b!.conditions.map((c) => c.key)).toEqual(['hidden', 'stunned']);
+    expect(a!.conditions).not.toBe(b!.conditions);
+    expect(a!.conditions[1]).not.toBe(b!.conditions[1]);
+  });
+
   it('выставленный DM монстр враждебен по умолчанию, персонаж — союзник', () => {
     const room = makeRoom([], {});
     const f = makeCtx(room, { dm: true });

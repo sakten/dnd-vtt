@@ -77,6 +77,8 @@ export interface LibraryItem extends TokenFields {
   id: string;
   /** id игрока, создавшего предмет: только он (или DM) может пометить его токеном игрока. */
   createdBy?: string;
+  /** Состояния шаблона: с ними каждый выставленный из библиотеки токен попадает на карту. */
+  conditions?: ConditionInstance[];
 }
 
 export interface Token extends TokenFields {

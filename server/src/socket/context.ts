@@ -32,6 +32,7 @@ import { syncFeatureEffects } from './features';
 import { syncItemEffects } from './itemEffects';
 import { pushTextMessage } from './messages';
 import { syncSurrounded } from './surrounded';
+import { beginUndoEvent, emitUndoInitial, finishUndoEvent, type UndoCapture } from './undo';
 
 export type AppSocket = Socket<ClientToServerEvents, ServerToClientEvents>;
 export type AppServer = SocketServer<ClientToServerEvents, ServerToClientEvents>;
@@ -172,7 +173,9 @@ export function createCtx(io: AppServer, socket: AppSocket, manager: RoomManager
           // Ack-контракт: даже исключение в хендлере не оставляет клиента без ответа.
           ack?.({ error: { code: 'badRequest' } });
         };
+        let undoCapture: UndoCapture | null = null;
         try {
+          undoCapture = beginUndoEvent(ctx, String(event), args[0]);
           const result = (handler as unknown as (...a: unknown[]) => unknown)(...(ack ? [...args, ack] : args));
           if (result && typeof (result as Promise<unknown>).then === 'function') {
             void (result as Promise<unknown>).catch(report);
@@ -182,6 +185,7 @@ export function createCtx(io: AppServer, socket: AppSocket, manager: RoomManager
         } finally {
           const room = ctx.getRoom();
           if (room) settleAltitudes(ctx, room);
+          if (room) finishUndoEvent(ctx, String(event), args[0], undoCapture);
           persist();
         }
       }) as never);
@@ -370,6 +374,7 @@ export function createCtx(io: AppServer, socket: AppSocket, manager: RoomManager
         sheet: room.sheets[selfId] ?? null,
         resources: room.resources[selfId] ?? null,
       });
+      emitUndoInitial(ctx, room, selfId);
     },
     classIdentity: (classes) => (classes ?? []).map((c) => `${c.className}:${c.subclass ?? ''}`).join('|'),
   };

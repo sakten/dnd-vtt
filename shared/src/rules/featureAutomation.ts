@@ -10,6 +10,7 @@ import {
 } from './draconic';
 import { featuresFor } from './features';
 import { BAIT_AND_SWITCH_ACTION } from './maneuvers';
+import { PRIMAL_ORDER_KEY, primalOrderAvailable, primalOrderOf } from './primalOrder';
 
 /**
  * Ручной слой механик черт (R8.8). Наполняется партиями по классам:
@@ -687,6 +688,18 @@ export function passiveFeatures(classes: ClassLevel[], choices?: FeatureChoice[]
       effects: [
         permanentEffect('Родство со стихией', [
           { target: 'damage', mode: 'resistance', filter: { damageType: affinity } },
+        ]),
+      ],
+    });
+  }
+  if (primalOrderAvailable(classes) && primalOrderOf(choices) === 'magician') {
+    out.push({
+      key: PRIMAL_ORDER_KEY,
+      name: 'Природный орден (Маг)',
+      effects: [
+        permanentEffect('Природный орден (Маг)', [
+          { target: 'check', mode: 'add', value: 'wis', min: 1, filter: { skill: 'arcana' } },
+          { target: 'check', mode: 'add', value: 'wis', min: 1, filter: { skill: 'nature' } },
         ]),
       ],
     });

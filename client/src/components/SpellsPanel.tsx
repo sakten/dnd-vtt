@@ -18,6 +18,7 @@ import {
   modifiedValue,
   pactMax,
   poolSpells,
+  primalOrderCantripBonus,
   RACE_CAST_PREFIX,
   raceCantripAbility,
   effectiveAbilities,
@@ -104,7 +105,9 @@ export default function SpellsPanel({ sheet, onChange, effects, abilities }: Pan
         const dc = modifiedValue(spellSaveDc(prof, mod), effects, 'spellDc', {}, effectiveAbilitiesNow);
         const atk = modifiedValue(spellAttackBonus(prof, mod), effects, 'spellAttack', {}, effectiveAbilitiesNow);
         const preparedMax = isRace ? 0 : spellsMax(className, entry.level, entry.subclass);
-        const cantripMax = isRace ? 1 : cantripsMax(className, entry.level, entry.subclass);
+        const cantripMax = isRace
+          ? 1
+          : cantripsMax(className, entry.level, entry.subclass) + primalOrderCantripBonus(sheet.choices, className);
         const maxLvl = isRace ? 0 : maxSpellLevel(className, entry.level, entry.subclass);
         const grantedKeys = new Set(granted.filter((g) => g.className === className).map((g) => g.key));
         const chosen = (sheet.spells ?? [])
@@ -214,7 +217,7 @@ interface PickerProps {
 function SheetSpellPicker({ entry, sheet, spells, onChange, onClose }: PickerProps) {
   const { className, level, subclass } = entry;
   const maxLvl = maxSpellLevel(className, level, subclass);
-  const cantripMax = cantripsMax(className, level, subclass);
+  const cantripMax = cantripsMax(className, level, subclass) + primalOrderCantripBonus(sheet.choices, className);
   const preparedMax = spellsMax(className, level, subclass);
   const listClass = spellListClass(className, subclass);
 

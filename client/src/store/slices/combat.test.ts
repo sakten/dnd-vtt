@@ -75,3 +75,12 @@ describe('combat slice: onCombatUpdate', () => {
     expect(useGameStore.getState().scene.maps[0]!.combat).toEqual(combat);
   });
 });
+
+describe('combat slice: откат', () => {
+  it('onUndoState хранит счётчик по карте, combatUndo шлёт combat:undo', () => {
+    useGameStore.getState().onUndoState({ mapId: 'm1', count: 2 });
+    expect(useGameStore.getState().undoCounts.m1).toBe(2);
+    useGameStore.getState().combatUndo();
+    expect(last('combat:undo')).toEqual({ mapId: 'm1' });
+  });
+});

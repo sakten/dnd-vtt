@@ -598,11 +598,72 @@ describe('реакции (R1)', () => {
     expect(combatOf(room).turns.e2!.reactionUsed).toBe(true);
   });
 
-  it('Парирование тратит кость превосходства и повышает AC', () => {
+  it('Парирование тратит кость превосходства и снижает урон (Сила или Ловкость на выбор)', () => {
+    const heavy: AttackEntry = { ...melee('Меч', 'd20'), damage: '3d8' };
     const room = makeRoom(
       [
-        makeToken('t1', { attacks: [melee('Меч', 'd20')] }),
+        makeToken('t1', { attacks: [heavy] }),
         makeToken('t2', { libraryItemId: 'lib2', ac: '16', hpMax: '30', hpCurrent: 30 }),
+      ],
+      { p1: 'lib2' }
+    );
+    room.players.push({ id: 'p1', name: 'P1', role: 'player', isConnected: true, socketId: null });
+    combatOf(room).entries.push({ id: 'e2', tokenId: 't2', name: 'B', imageUrl: '', initiative: 5, bonus: '' });
+    room.sheets.p1 = {
+      ...casterSheet(),
+      abilities: { ...casterSheet().abilities, str: 16, dex: 12 },
+      ac: '16',
+      classes: [{ className: 'fighter', level: 5, subclass: 'battleMaster' }],
+      choices: [
+        { kind: 'maneuver', key: 'XPHB:Parry' },
+        { kind: 'maneuver', key: 'XPHB:Riposte' },
+      ],
+      spells: [],
+    };
+    room.resources.p1 = {
+      ...casterResources(),
+      spellSlots: [],
+      resources: [
+        {
+          id: 'r1',
+          key: 'fighter.battleMaster:superiorityDice',
+          name: 'Кости превосходства',
+          current: 4,
+          max: 4,
+          reset: 'short',
+        },
+      ],
+    };
+    const rand = vi.spyOn(Math, 'random').mockReturnValue(0.8); // d20 = 17 (попадание), d8 = 7
+    const f = makeCtx(room, { dm: true });
+    registerActionHandlers(f.ctx);
+    registerReactionHandlers(f.ctx);
+
+    f.invoke('action:use', { mapId: 'm1', tokenId: 't1', actionId: 'attack', attackIndex: 0, targetIds: ['t2'] });
+
+    const offers = pendingOffers('TEST');
+    expect(offers).toHaveLength(1);
+    expect(offers[0]!.options.map((o) => o.id)).toContain('feature:fighter.battleMaster:parry');
+
+    const f2 = makeCtx(room, { playerId: 'p1' });
+    registerReactionHandlers(f2.ctx);
+    f2.invoke('reaction:respond', { id: offers[0]!.id, optionId: 'feature:fighter.battleMaster:parry' });
+    rand.mockRestore();
+
+    // Урон 3d8 = 21; Парирование: кость d8 = 7 + мод Силы 3 (лучше Ловкости 1) = 10 → 11 урона.
+    expect(room.resources.p1!.hp.current).toBe(19);
+    expect(room.resources.p1!.resources[0]!.current).toBe(3);
+    expect(combatOf(room).turns.e2!.reactionUsed).toBe(true);
+    const parryMsg = room.chat.find((m) => m.kind === 'roll' && m.labelParams?.subject?.startsWith('Парирование'));
+    expect(parryMsg?.kind === 'roll' ? parryMsg.labelParams?.subject : undefined).toBe('Парирование (−10 урона)');
+  });
+
+  it('Парирование не предлагается против дальнобойной атаки', () => {
+    const bow: AttackEntry = { ...melee('Лук', 'd20'), rangeType: 'ranged', rangeNormal: 150 };
+    const room = makeRoom(
+      [
+        makeToken('t1', { attacks: [bow], x: 100, y: 100 }),
+        makeToken('t2', { libraryItemId: 'lib2', ac: '16', hpMax: '30', hpCurrent: 30, x: 300, y: 100 }),
       ],
       { p1: 'lib2' }
     );
@@ -632,25 +693,18 @@ describe('реакции (R1)', () => {
         },
       ],
     };
-    const rand = vi.spyOn(Math, 'random').mockReturnValue(0.8); // d20 = 17, кость d8 = 7
+    const rand = vi.spyOn(Math, 'random').mockReturnValue(0.8); // d20 = 17 (попадание), d8 = 7
     const f = makeCtx(room, { dm: true });
     registerActionHandlers(f.ctx);
     registerReactionHandlers(f.ctx);
 
     f.invoke('action:use', { mapId: 'm1', tokenId: 't1', actionId: 'attack', attackIndex: 0, targetIds: ['t2'] });
-
-    const offers = pendingOffers('TEST');
-    expect(offers).toHaveLength(1);
-    expect(offers[0]!.options.map((o) => o.id)).toContain('feature:fighter.battleMaster:parry');
-
-    const f2 = makeCtx(room, { playerId: 'p1' });
-    registerReactionHandlers(f2.ctx);
-    f2.invoke('reaction:respond', { id: offers[0]!.id, optionId: 'feature:fighter.battleMaster:parry' });
     rand.mockRestore();
 
-    expect(room.resources.p1!.hp.current).toBe(30); // AC 16 + 7 = 23 > 17 → промах
-    expect(room.resources.p1!.resources[0]!.current).toBe(3);
-    expect(combatOf(room).turns.e2!.reactionUsed).toBe(true);
+    expect(pendingOffers('TEST').some((o) => o.options.some((op) => op.id === 'feature:fighter.battleMaster:parry'))).toBe(
+      false
+    );
+    expect(room.resources.p1!.hp.current).toBe(23); // 30 − 7: урон не снижен
   });
 
   it('наездники: Божественная ярость (+1d6+полуровень) — один раз за ход', () => {

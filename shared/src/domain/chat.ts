@@ -15,6 +15,8 @@ export interface TextMessage {
   text: string;
   system?: SystemText;
   ts: number;
+  /** Сообщение отменено действием DM «Отменить» (остаётся в чате с пометкой). */
+  cancelled?: boolean;
 }
 
 export type RollKind = 'attack' | 'damage' | 'heal' | 'save' | 'check' | 'death' | 'plain';
@@ -80,6 +82,8 @@ export interface RollMessage {
   labelParams?: RollLabelParams;
   crit?: boolean;
   ts: number;
+  /** Бросок отменён действием DM «Отменить» (остаётся в чате с пометкой). */
+  cancelled?: boolean;
 }
 
 export type ChatMessage = TextMessage | RollMessage;

@@ -51,6 +51,7 @@ import InvocationsForm from './InvocationsForm';
 import InventoryPanel from './InventoryPanel';
 import ManeuversForm from './ManeuversForm';
 import MetamagicForm from './MetamagicForm';
+import PrimalOrderForm from './PrimalOrderForm';
 import WildShapeForm from './WildShapeForm';
 import Modal from './Modal';
 import SpellsPanel from './SpellsPanel';
@@ -671,6 +672,10 @@ export default function CharacterSheetModal({
               <WildShapeForm
                 sheet={draft}
                 onChange={(known) => setDraft((d) => (d ? { ...d, wildShape: { known } } : d))}
+              />
+              <PrimalOrderForm
+                sheet={draft}
+                onChange={(choices) => setDraft((d) => (d ? { ...d, choices } : d))}
               />
               <InvocationsForm
                 sheet={draft}

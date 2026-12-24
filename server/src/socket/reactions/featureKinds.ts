@@ -89,6 +89,7 @@ const STRATEGIES: Partial<Record<ReactionFeatureDef['kind'], ReactionKindStrateg
   },
   reduceDamage: {
     hitWindow: (q) => {
+      if (q.def.meleeOnly && !q.melee) return false;
       if (q.self ? q.def.targets !== 'self' : q.def.targets !== 'creature') return false;
       if (q.def.damageTypes?.length && (!q.damageType || !q.def.damageTypes.includes(q.damageType))) {
         return false;
@@ -99,11 +100,14 @@ const STRATEGIES: Partial<Record<ReactionFeatureDef['kind'], ReactionKindStrateg
       return q.self || q.total > 0;
     },
     hitMods: ({ ctx, room, mapId, reactor, def }) => {
-      const roll = rollDice(def.dice ?? '2d6');
+      const expr = reactionDieExpr(def, room, reactor);
+      if (!expr) return undefined;
+      const roll = rollDice(expr);
       let reduction = roll.total;
-      if (def.abilityBonus) {
+      const abilityKeys = def.abilityChoice?.length ? def.abilityChoice : def.abilityBonus ? [def.abilityBonus] : [];
+      if (abilityKeys.length) {
         const abilities = (ctx.manager.abilitiesForToken(room, reactor) ?? {}) as Partial<Record<string, number>>;
-        reduction += abilityMod(abilities[def.abilityBonus] ?? 10);
+        reduction += Math.max(...abilityKeys.map((key) => abilityMod(abilities[key] ?? 10)));
       }
       if (def.levelBonusClass) reduction += classLevelOf(room, reactor, def.levelBonusClass);
       pushRollMessage(ctx, room, {

@@ -28,6 +28,7 @@ export * from './rules/monsterAbility';
 export * from './rules/monsterAbilities';
 export * from './rules/optional';
 export * from './rules/paladin';
+export * from './rules/primalOrder';
 export * from './rules/races';
 export * from './rules/reactions';
 export * from './rules/runeKnight';

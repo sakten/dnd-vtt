@@ -94,6 +94,7 @@ export const useGameStore = create<GameState>()((set, get) => ({
     promptOffer: null,
     rollAnim: null,
     rollMode: null,
+    undoCounts: {},
     fxQueue: [],
 }));
 

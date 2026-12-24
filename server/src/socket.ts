@@ -22,6 +22,7 @@ import { registerSpellHandlers } from './socket/spells';
 import { registerCustomHandlers } from './socket/custom';
 import { registerReactionHandlers } from './socket/reactions';
 import { registerPromptHandlers } from './socket/prompts';
+import { registerUndoHandlers } from './socket/undo';
 
 /** Все регистраторы поверх готового контекста (используют и socket, и тест-кит). */
 export function registerHandlers(ctx: ConnCtx) {
@@ -50,6 +51,7 @@ export function registerHandlers(ctx: ConnCtx) {
   registerCustomHandlers(ctx);
   registerReactionHandlers(ctx);
   registerPromptHandlers(ctx);
+  registerUndoHandlers(ctx);
 }
 
 export function registerSocket(io: AppServer, manager: RoomManager) {

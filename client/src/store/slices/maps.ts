@@ -6,7 +6,7 @@ import { emit, emitInMap, emitThrottled, flushThrottled } from '../helpers';
 import { UI_RESET } from '../uiReset';
 import type { GameState, Slice } from '../types';
 
-export const createMapSlice: Slice<Pick<GameState, 'onMapsUpdate' | 'onMapBring' | 'onFogUpdate' | 'onWallsUpdate' | 'onVisionUpdate' | 'onAreasUpdate' | 'onLightsUpdate' | 'onDeploymentUpdate' | 'onZonesUpdate' | 'onGridUpdate' | 'addMap' | 'removeMap' | 'renameMap' | 'switchMap' | 'bringMap' | 'updateGrid' | 'toggleDoor' | 'updateDoor' | 'setDoorMenu' | 'updateFog' | 'updateWalls' | 'updateVision' | 'updateAreas' | 'updateLights' | 'updateDeployment'>> = (set, get) => {
+export const createMapSlice: Slice<Pick<GameState, 'onMapsUpdate' | 'onMapsSync' | 'onMapBring' | 'onFogUpdate' | 'onWallsUpdate' | 'onVisionUpdate' | 'onAreasUpdate' | 'onLightsUpdate' | 'onDeploymentUpdate' | 'onZonesUpdate' | 'onGridUpdate' | 'addMap' | 'removeMap' | 'renameMap' | 'switchMap' | 'bringMap' | 'updateGrid' | 'toggleDoor' | 'updateDoor' | 'setDoorMenu' | 'updateFog' | 'updateWalls' | 'updateVision' | 'updateAreas' | 'updateLights' | 'updateDeployment'>> = (set, get) => {
   // Клиент режет payload теми же лимитами, что и сервер: локальная и серверная версии не расходятся.
   const limitError = (what: string, max: number) =>
     get().onChatError(t('ui.store.limit', { what, max }));
@@ -23,6 +23,23 @@ export const createMapSlice: Slice<Pick<GameState, 'onMapsUpdate' | 'onMapBring'
         };
       });
       window.setTimeout(() => get().fitView(), 30);
+    },
+
+    // Откат боя: обновляем карты целиком, но сохраняем камеру, выделение и режимы UI.
+    onMapsSync: ({ maps, activeMapId }) => {
+      set((s) => {
+        const current = s.viewMapId;
+        const valid = current !== null && maps.some((m) => m.id === current);
+        const nextView = valid ? current : activeMapId ?? maps[0]?.id ?? null;
+        const tokenExists = (id: string | null) =>
+          !id || maps.some((m) => m.tokens.some((t) => t.id === id));
+        return {
+          scene: withMaps(s.scene, maps, activeMapId),
+          viewMapId: nextView,
+          ...(tokenExists(s.selectedTokenId) ? {} : { selectedTokenId: null }),
+          ...(tokenExists(s.hoverTokenId) ? {} : { hoverTokenId: null }),
+        };
+      });
     },
 
     onMapBring: ({ activeMapId }) => {

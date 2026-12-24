@@ -52,6 +52,9 @@ function setup(opts: { active?: boolean; role?: 'dm' | 'player' } = {}) {
     selectedTokenId: null,
     hoverTokenId: null,
     optionalRules: { surrounded: false, fogSight: 0 },
+    undoCounts: {},
+    reactionOffer: null,
+    promptOffer: null,
   });
 }
 
@@ -142,5 +145,35 @@ describe('InitiativeBar', () => {
       });
     });
     expect(screen.getByRole('button', { name: 'Завершить ход' })).toBeDisabled();
+  });
+
+  it('DM: кнопка отмены действия над шкалой — по счётчику, блокируется при реакции', () => {
+    setup();
+    useGameStore.setState({ undoCounts: { m1: 2 } });
+    render(<InitiativeBar />);
+    const undo = screen.getByTestId('initiative-undo');
+    expect(undo).toBeEnabled();
+    expect(undo).toHaveTextContent('2/3');
+    fireEvent.click(undo);
+    expect(last('combat:undo')).toEqual({ mapId: 'm1' });
+
+    act(() => {
+      useGameStore.setState({ undoCounts: { m1: 0 } });
+    });
+    expect(screen.getByTestId('initiative-undo')).toBeDisabled();
+
+    act(() => {
+      useGameStore.setState({
+        undoCounts: { m1: 1 },
+        promptOffer: { kind: 'test' } as never,
+      });
+    });
+    expect(screen.getByTestId('initiative-undo')).toBeDisabled();
+  });
+
+  it('игроку кнопка отмены действия не показывается', () => {
+    setup({ role: 'player' });
+    render(<InitiativeBar />);
+    expect(screen.queryByTestId('initiative-undo')).toBeNull();
   });
 });

@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useState, type CSSProperties } from 'react';
 import type { AbilityKey, ConditionKey, ItemDef, ItemRarity } from 'shared/domain';
 import { POTION_SPELL_EFFECTS, WEAPONS, thrownRange } from 'shared/rules';
 import { t, type MessageKey } from '../i18n';
@@ -68,6 +68,7 @@ import ArtifactReactionEditor from './ArtifactReactionEditor';
 import DamageDiceField from './DamageDiceField';
 import { CheckboxRow, Field } from './Field';
 import ItemGlyph from './ItemGlyph';
+import ConstructorIcon, { type ConstructorIconName } from './ItemConstructorIcon';
 import Modal from './Modal';
 import PotionGlyph from './PotionGlyph';
 
@@ -91,6 +92,51 @@ const COMPONENT_KINDS: PotionComponentKind[] = [
   'action',
   'spell',
 ];
+const COMPONENT_KIND_ICON: Record<PotionComponentKind, ConstructorIconName> = {
+  defense: 'shield',
+  abilitySet: 'sparkles',
+  tempHp: 'heart',
+  condition: 'eye',
+  modifier: 'bolt',
+  action: 'impact',
+  spell: 'book',
+};
+type SectionId = 'base' | 'gear' | 'modifiers' | 'onhit' | 'actions' | 'reactions' | 'params' | 'components';
+interface SectionDef {
+  id: SectionId;
+  labelKey: MessageKey;
+  hintKey: MessageKey;
+  icon: ConstructorIconName;
+  count?: number;
+}
+const RARITY_META: Record<string, { color: string; glow: string; bg: string }> = {
+  common: { color: '#c6ccd6', glow: 'rgba(198, 204, 214, 0.26)', bg: 'rgba(198, 204, 214, 0.1)' },
+  uncommon: { color: '#8fe0a4', glow: 'rgba(143, 224, 164, 0.3)', bg: 'rgba(143, 224, 164, 0.1)' },
+  rare: { color: '#8cc8ff', glow: 'rgba(140, 200, 255, 0.32)', bg: 'rgba(140, 200, 255, 0.1)' },
+  'very rare': { color: '#d5a8ff', glow: 'rgba(213, 168, 255, 0.34)', bg: 'rgba(213, 168, 255, 0.1)' },
+  legendary: { color: '#ffd782', glow: 'rgba(255, 215, 130, 0.36)', bg: 'rgba(255, 215, 130, 0.1)' },
+  artifact: { color: '#ffb27a', glow: 'rgba(255, 178, 122, 0.36)', bg: 'rgba(255, 178, 122, 0.1)' },
+};
+function modeLabel(mode: string): string {
+  return t(MODE_KEYS[mode] ?? 'ui.constructor.mmode.add');
+}
+function sectionClass(active: SectionId, mine: SectionId): string {
+  return `ic-section${active === mine ? ' active' : ''}`;
+}
+/** Раздел, на который ведём пользователя при ошибке валидации. */
+function sectionForArtifactError(code: ArtifactValidationError): SectionId {
+  if (code === 'name') return 'base';
+  if (code === 'armor' || code === 'weapon' || code === 'light') return 'gear';
+  if (code === 'modifier' || code === 'empty') return 'modifiers';
+  if (code === 'onHit') return 'onhit';
+  if (code === 'action') return 'actions';
+  return 'reactions';
+}
+function sectionForPotionError(code: PotionValidationError): SectionId {
+  if (code === 'name') return 'base';
+  if (code === 'heal') return 'params';
+  return 'components';
+}
 const BREAKS: PotionBreak[] = ['attack', 'spell', 'damage'];
 const POTION_MOD_TARGET_LABEL: Record<(typeof POTION_MODIFIER_TARGETS)[number], MessageKey> = {
   ac: 'ui.potion.modTarget.ac',
@@ -142,6 +188,7 @@ export default function ItemConstructorModal({ initial, onClose }: Props) {
   const initialPotion = initial && initialKind === 'potion' ? potionItemToDraft(initial) : blankPotionDraft();
 
   const [kind, setKind] = useState<ItemKind>(initialKind);
+  const [section, setSection] = useState<SectionId>('base');
   const [name, setName] = useState(initial?.name ?? '');
   const [description, setDescription] = useState(
     initialKind === 'potion' ? initialPotion.description : initialArtifact.description
@@ -266,6 +313,7 @@ export default function ItemConstructorModal({ initial, onClose }: Props) {
 
   const changeKind = (next: ItemKind) => {
     setKind(next);
+    setSection('base');
     setError(null);
     if (next === 'potion' && rarity === 'artifact') setRarity('uncommon');
   };
@@ -334,6 +382,7 @@ export default function ItemConstructorModal({ initial, onClose }: Props) {
       const problem = validateArtifactDraft(draft);
       if (problem) {
         setError({ kind: 'artifact', code: problem });
+        setSection(sectionForArtifactError(problem));
         return;
       }
       importCustomItem(JSON.stringify(artifactDraftToItem(draft)));
@@ -342,6 +391,7 @@ export default function ItemConstructorModal({ initial, onClose }: Props) {
       const problem = validatePotionDraft(draft);
       if (problem) {
         setError({ kind: 'potion', code: problem });
+        setSection(sectionForPotionError(problem));
         return;
       }
       importCustomItem(JSON.stringify(potionDraftToItem(draft)));
@@ -363,91 +413,339 @@ export default function ItemConstructorModal({ initial, onClose }: Props) {
       )
     : '';
 
+  const sections: SectionDef[] =
+    kind === 'artifact'
+      ? [
+          { id: 'base', labelKey: 'ui.constructor.section.base', hintKey: 'ui.constructor.hint.base', icon: 'book' },
+          { id: 'gear', labelKey: 'ui.constructor.section.gear', hintKey: 'ui.constructor.hint.gear', icon: 'sword' },
+          {
+            id: 'modifiers',
+            labelKey: 'ui.constructor.section.modifiers',
+            hintKey: 'ui.constructor.hint.modifiers',
+            icon: 'sparkles',
+            count: artifactModifiers.length,
+          },
+          {
+            id: 'onhit',
+            labelKey: 'ui.constructor.section.onhit',
+            hintKey: 'ui.constructor.hint.onhit',
+            icon: 'impact',
+            count: artifactOnHit.length,
+          },
+          {
+            id: 'actions',
+            labelKey: 'ui.constructor.section.actions',
+            hintKey: 'ui.constructor.hint.actions',
+            icon: 'bolt',
+            count: artifactActions.length,
+          },
+          {
+            id: 'reactions',
+            labelKey: 'ui.constructor.section.reactions',
+            hintKey: 'ui.constructor.hint.reactions',
+            icon: 'shield',
+            count: artifactReactions.length,
+          },
+        ]
+      : [
+          {
+            id: 'base',
+            labelKey: 'ui.constructor.section.base',
+            hintKey: 'ui.constructor.hint.potionBase',
+            icon: 'book',
+          },
+          { id: 'params', labelKey: 'ui.constructor.section.params', hintKey: 'ui.constructor.hint.params', icon: 'flask' },
+          {
+            id: 'components',
+            labelKey: 'ui.constructor.section.components',
+            hintKey: 'ui.constructor.hint.components',
+            icon: 'sparkles',
+            count: potionComponents.length,
+          },
+        ];
+  const activeSection = sections.find((entry) => entry.id === section) ?? sections[0]!;
+  const activeIndex = sections.indexOf(activeSection) + 1;
+  const rarityMeta = RARITY_META[rarity] ?? RARITY_META.common!;
+  const checklist = [
+    { ok: name.trim().length > 0, label: t('ui.constructor.check.name') },
+    kind === 'artifact'
+      ? { ok: true, label: t('ui.constructor.check.slot') }
+      : {
+          ok: potionComponents.length > 0 || potionHeal.trim().length > 0,
+          label: t('ui.constructor.check.effect'),
+        },
+  ];
+  const previewTags: string[] = [];
+  if (kind === 'artifact') {
+    if (artifactWeaponKey) {
+      const weaponLabel = weaponDisplayName(artifactWeaponKey, artifactWeaponKey);
+      previewTags.push(`${weaponLabel}${artifactWeaponBonus > 0 ? ` +${artifactWeaponBonus}` : ''}`);
+    }
+    if (artifactCharges > 0) previewTags.push(t('ui.constructor.tag.charges', { n: artifactCharges }));
+    if (artifactLightBright > 0) {
+      previewTags.push(
+        t('ui.constructor.tag.light', { bright: artifactLightBright, dim: artifactLightDim })
+      );
+    }
+    if (artifactModifiers.length > 0) {
+      previewTags.push(t('ui.constructor.tag.effects', { n: artifactModifiers.length }));
+    }
+  } else {
+    previewTags.push(t('ui.constructor.tag.duration', { n: potionDurationMin }));
+    if (potionHeal.trim()) previewTags.push(t('ui.constructor.tag.heal', { formula: potionHeal.trim() }));
+    if (potionComponents.length > 0) {
+      previewTags.push(t('ui.constructor.tag.effects', { n: potionComponents.length }));
+    }
+  }
+  const hasArtifactPreview =
+    artifactSlot === 'armor' ||
+    artifactSlot === 'shield' ||
+    !!artifactWeaponKey ||
+    artifactLightBright > 0 ||
+    artifactCharges > 0 ||
+    artifactModifiers.length > 0 ||
+    artifactActions.length > 0 ||
+    artifactReactions.length > 0;
+  const hasPotionPreview = potionComponents.length > 0 || potionHeal.trim().length > 0;
+
+  const descriptionField = (
+    <Field label={t('ui.potion.description')}>
+      <textarea
+        className="room-custom-json"
+        rows={5}
+        maxLength={1000}
+        data-testid="item-description"
+        value={description}
+        onChange={(e) => setDescription(e.target.value)}
+      />
+      <span className="ic-counter">{description.length} / 1000</span>
+    </Field>
+  );
+
   return (
-    <Modal
-      onClose={onClose}
-      title={t(kind === 'potion' ? 'ui.potion.title' : 'ui.artifact.title')}
-      className="spell-constructor item-constructor"
-      testId="item-constructor"
-    >
-      <div className="constructor-grid">
-        <div className="constructor-fields">
-          <div className="field-row">
-            <Field label={t('ui.item.kind')}>
-              <select
-                data-testid="item-kind"
-                value={kind}
-                disabled={!!initial}
-                onChange={(e) => changeKind(e.target.value as ItemKind)}
-              >
-                <option value="artifact">{t('ui.item.kind.artifact')}</option>
-                <option value="potion">{t('ui.item.kind.potion')}</option>
-              </select>
-            </Field>
-            <Field label={t('ui.potion.name')}>
-              <input
-                value={name}
-                maxLength={80}
-                data-testid="item-name"
-                onChange={(e) => setName(e.target.value)}
-              />
-            </Field>
-            <Field label={t('ui.potion.rarity')}>
-              <select
-                data-testid="item-rarity"
-                value={rarity}
-                onChange={(e) => setRarity(e.target.value as ItemRarity)}
-              >
-                {(kind === 'potion' ? POTION_RARITIES : ARTIFACT_RARITIES).map((entry) => (
-                  <option key={entry} value={entry}>
-                    {t(`ui.inventory.rarity.${entry}` as MessageKey)}
-                  </option>
-                ))}
-              </select>
-            </Field>
-            {kind === 'artifact' ? (
-              <Field label={t('ui.artifact.slot')}>
-                <select
-                  data-testid="artifact-slot"
-                  value={artifactSlot}
-                  onChange={(e) => changeArtifactSlot(e.target.value as ArtifactDraft['slot'])}
-                >
-                  {ARTIFACT_SLOTS.map((slot) => (
-                    <option key={slot} value={slot}>
-                      {artifactSlotLabel(slot)}
-                    </option>
-                  ))}
-                </select>
-              </Field>
-            ) : (
-              <>
-                <Field label={t('ui.potion.color')}>
-                  <input
-                    type="color"
-                    data-testid="potion-color"
-                    value={potionColor}
-                    onChange={(e) => setPotionColor(e.target.value)}
-                  />
-                </Field>
-                <Field label={t('ui.potion.cost')}>
-                  <select
-                    data-testid="potion-cost"
-                    value={potionCost}
-                    onChange={(e) => setPotionCost(e.target.value as PotionCost)}
-                  >
-                    {POTION_COSTS.map((cost) => (
-                      <option key={cost} value={cost}>
-                        {t(`ui.potion.cost.${cost}` as MessageKey)}
-                      </option>
-                    ))}
-                  </select>
-                </Field>
-              </>
-            )}
+    <Modal onClose={onClose} className="item-constructor" testId="item-constructor">
+      <div className="ic-root">
+        <div className="ic-frame" aria-hidden="true">
+          <span className="ic-corner tl" />
+          <span className="ic-corner tr" />
+          <span className="ic-corner bl" />
+          <span className="ic-corner br" />
+        </div>
+
+        <header className="ic-header">
+          <div className="ic-brand">
+            <div className="ic-crest" aria-hidden="true">
+              <span className="ic-crest-diamond" />
+              <ConstructorIcon name={kind === 'artifact' ? 'gem' : 'flask'} size={22} />
+            </div>
+            <div className="ic-brand-text">
+              <div className="ic-kicker">{t('ui.constructor.kicker')}</div>
+              <h1>{t(kind === 'potion' ? 'ui.potion.title' : 'ui.artifact.title')}</h1>
+            </div>
           </div>
 
+          <div className="ic-kind-switch" role="group" aria-label={t('ui.item.kind')}>
+            <button
+              type="button"
+              className={kind === 'artifact' ? 'on' : ''}
+              aria-pressed={kind === 'artifact'}
+              disabled={!!initial}
+              onClick={() => changeKind('artifact')}
+            >
+              <ConstructorIcon name="gem" size={16} />
+              {t('ui.item.kind.artifact')}
+            </button>
+            <button
+              type="button"
+              className={kind === 'potion' ? 'on' : ''}
+              aria-pressed={kind === 'potion'}
+              disabled={!!initial}
+              onClick={() => changeKind('potion')}
+            >
+              <ConstructorIcon name="flask" size={16} />
+              {t('ui.item.kind.potion')}
+            </button>
+          </div>
+          <select
+            className="ic-sr-only"
+            data-testid="item-kind"
+            aria-label={t('ui.item.kind')}
+            value={kind}
+            disabled={!!initial}
+            onChange={(e) => changeKind(e.target.value as ItemKind)}
+          >
+            <option value="artifact">{t('ui.item.kind.artifact')}</option>
+            <option value="potion">{t('ui.item.kind.potion')}</option>
+          </select>
+
+          <button
+            type="button"
+            className="ic-close"
+            onClick={onClose}
+            title={t('ui.common.close')}
+            aria-label={t('ui.common.close')}
+          >
+            <ConstructorIcon name="close" size={18} />
+          </button>
+        </header>
+
+        <div className="ic-body">
+          <nav className="ic-nav" aria-label={t('ui.constructor.sections')}>
+            <div className="ic-nav-label">{t('ui.constructor.sections')}</div>
+            {sections.map((entry) => (
+              <button
+                key={entry.id}
+                type="button"
+                className={`ic-nav-btn${section === entry.id ? ' active' : ''}`}
+                aria-current={section === entry.id ? 'step' : undefined}
+                onClick={() => setSection(entry.id)}
+              >
+                <span className="ic-nav-ico">
+                  <ConstructorIcon name={entry.icon} size={16} />
+                </span>
+                <span className="ic-nav-text">{t(entry.labelKey)}</span>
+                {typeof entry.count === 'number' && entry.count > 0 && (
+                  <span className="ic-nav-count">{entry.count}</span>
+                )}
+              </button>
+            ))}
+            <div className="ic-nav-foot">
+              <div className="ic-nav-label">{t('ui.constructor.beforeSave')}</div>
+              {checklist.map((entry) => (
+                <div key={entry.label} className={`ic-check${entry.ok ? ' ok' : ''}`}>
+                  <span className="ic-check-ico">
+                    <ConstructorIcon name={entry.ok ? 'check' : 'plus'} size={12} />
+                  </span>
+                  {entry.label}
+                </div>
+              ))}
+            </div>
+          </nav>
+
+          <main className="ic-page">
+            <div className="ic-page-head">
+              <div>
+                <div className="ic-kicker">
+                  {t('ui.constructor.step', { n: activeIndex, total: sections.length })}
+                </div>
+                <h2>{t(activeSection.labelKey)}</h2>
+                <p className="ic-page-sub">{t(activeSection.hintKey)}</p>
+              </div>
+              <span className="ic-draft">
+                <span className="ic-draft-dot" />
+                {initial ? t('ui.constructor.editing') : t('ui.constructor.draft')}
+              </span>
+            </div>
+
+            <div className="ic-page-body">
+              {kind === 'artifact' && (
+                <div className={sectionClass(section, 'base')}>
+                  <div className="ic-grid ic-grid-2">
+                    <Field label={t('ui.potion.name')} className="ic-span-2">
+                      <input
+                        value={name}
+                        maxLength={80}
+                        data-testid="item-name"
+                        onChange={(e) => setName(e.target.value)}
+                      />
+                    </Field>
+                    <Field label={t('ui.potion.rarity')}>
+                      <select
+                        data-testid="item-rarity"
+                        value={rarity}
+                        onChange={(e) => setRarity(e.target.value as ItemRarity)}
+                      >
+                        {ARTIFACT_RARITIES.map((entry) => (
+                          <option key={entry} value={entry}>
+                            {t(`ui.inventory.rarity.${entry}` as MessageKey)}
+                          </option>
+                        ))}
+                      </select>
+                    </Field>
+                    <Field label={t('ui.artifact.slot')}>
+                      <select
+                        data-testid="artifact-slot"
+                        value={artifactSlot}
+                        onChange={(e) => changeArtifactSlot(e.target.value as ArtifactDraft['slot'])}
+                      >
+                        {ARTIFACT_SLOTS.map((slot) => (
+                          <option key={slot} value={slot}>
+                            {artifactSlotLabel(slot)}
+                          </option>
+                        ))}
+                      </select>
+                    </Field>
+                  </div>
+                  {descriptionField}
+                </div>
+              )}
+
+              {kind === 'potion' && (
+                <div className={sectionClass(section, 'base')}>
+                  <div className="ic-grid ic-grid-2">
+                    <Field label={t('ui.potion.name')} className="ic-span-2">
+                      <input
+                        value={name}
+                        maxLength={80}
+                        data-testid="item-name"
+                        onChange={(e) => setName(e.target.value)}
+                      />
+                    </Field>
+                    <Field label={t('ui.potion.rarity')}>
+                      <select
+                        data-testid="item-rarity"
+                        value={rarity}
+                        onChange={(e) => setRarity(e.target.value as ItemRarity)}
+                      >
+                        {POTION_RARITIES.map((entry) => (
+                          <option key={entry} value={entry}>
+                            {t(`ui.inventory.rarity.${entry}` as MessageKey)}
+                          </option>
+                        ))}
+                      </select>
+                    </Field>
+                    <Field label={t('ui.potion.cost')}>
+                      <select
+                        data-testid="potion-cost"
+                        value={potionCost}
+                        onChange={(e) => setPotionCost(e.target.value as PotionCost)}
+                      >
+                        {POTION_COSTS.map((cost) => (
+                          <option key={cost} value={cost}>
+                            {t(`ui.potion.cost.${cost}` as MessageKey)}
+                          </option>
+                        ))}
+                      </select>
+                    </Field>
+                    <Field label={t('ui.potion.color')}>
+                      <div className="ic-color-row">
+                        <input
+                          type="color"
+                          data-testid="potion-color"
+                          value={potionColor}
+                          onChange={(e) => setPotionColor(e.target.value)}
+                        />
+                        <span className="ic-color-swatch" style={{ background: potionColor }} />
+                        <code>{potionColor.toUpperCase()}</code>
+                      </div>
+                    </Field>
+                  </div>
+                  {descriptionField}
+                </div>
+              )}
+
+          <div className={sectionClass(section, 'gear')}>
           {kind === 'artifact' && artifactSlot === 'armor' && (
-            <>
+            <section className="ic-card">
+              <div className="ic-card-head">
+                <span className="ic-card-ico">
+                  <ConstructorIcon name="shield" size={16} />
+                </span>
+                <div className="ic-card-head-text">
+                  <div className="ic-card-title">{t('ui.constructor.gear.armor')}</div>
+                  <div className="ic-card-sub">{t('ui.constructor.gear.armorSub')}</div>
+                </div>
+              </div>
               <div className="field-row">
                 <Field label={t('ui.artifact.armorCategory')}>
                   <select
@@ -496,27 +794,47 @@ export default function ItemConstructorModal({ initial, onClose }: Props) {
               >
                 {t('ui.artifact.armorStealth')}
               </CheckboxRow>
-            </>
+            </section>
           )}
           {kind === 'artifact' && artifactSlot === 'shield' && (
-            <div className="field-row">
-              <Field label={t('ui.artifact.shieldBaseAc')}>
-                <input
-                  type="number"
-                  min={1}
-                  max={30}
-                  value={artifactShieldBaseAc}
-                  data-testid="artifact-shield-base-ac"
-                  onChange={(e) =>
-                    setArtifactShieldBaseAc(Math.min(30, Math.max(1, Math.round(Number(e.target.value) || 1))))
-                  }
-                />
-              </Field>
-            </div>
+            <section className="ic-card">
+              <div className="ic-card-head">
+                <span className="ic-card-ico">
+                  <ConstructorIcon name="shield" size={16} />
+                </span>
+                <div className="ic-card-head-text">
+                  <div className="ic-card-title">{t('ui.constructor.gear.shield')}</div>
+                  <div className="ic-card-sub">{t('ui.constructor.gear.shieldSub')}</div>
+                </div>
+              </div>
+              <div className="field-row">
+                <Field label={t('ui.artifact.shieldBaseAc')}>
+                  <input
+                    type="number"
+                    min={1}
+                    max={30}
+                    value={artifactShieldBaseAc}
+                    data-testid="artifact-shield-base-ac"
+                    onChange={(e) =>
+                      setArtifactShieldBaseAc(Math.min(30, Math.max(1, Math.round(Number(e.target.value) || 1))))
+                    }
+                  />
+                </Field>
+              </div>
+            </section>
           )}
 
           {kind === 'artifact' && (
-            <>
+            <section className="ic-card">
+              <div className="ic-card-head">
+                <span className="ic-card-ico">
+                  <ConstructorIcon name="sword" size={16} />
+                </span>
+                <div className="ic-card-head-text">
+                  <div className="ic-card-title">{t('ui.artifact.weapon')}</div>
+                  <div className="ic-card-sub">{t('ui.constructor.gear.weaponSub')}</div>
+                </div>
+              </div>
               <Field label={t('ui.artifact.weapon')}>
                 <select
                   data-testid="artifact-weapon"
@@ -533,6 +851,7 @@ export default function ItemConstructorModal({ initial, onClose }: Props) {
               </Field>
               {artifactWeaponKey && (
                 <div className="weapon-block" data-testid="artifact-weapon-fields">
+                  <div className="ic-sub">{t('ui.constructor.sub.combat')}</div>
                   <div className="field-row">
                     <Field label={t('ui.artifact.weaponBonus')}>
                       <input
@@ -649,11 +968,20 @@ export default function ItemConstructorModal({ initial, onClose }: Props) {
                   />
                 </div>
               )}
-            </>
+            </section>
           )}
 
-          {kind === 'artifact' && (
-            <>
+          <div className="ic-grid ic-grid-2">
+            <section className="ic-card">
+              <div className="ic-card-head">
+                <span className="ic-card-ico">
+                  <ConstructorIcon name="sun" size={16} />
+                </span>
+                <div className="ic-card-head-text">
+                  <div className="ic-card-title">{t('ui.constructor.gear.light')}</div>
+                  <div className="ic-card-sub">{t('ui.constructor.gear.lightSub')}</div>
+                </div>
+              </div>
               <div className="field-row">
                 <Field label={t('ui.artifact.lightBright')}>
                   <input
@@ -683,43 +1011,53 @@ export default function ItemConstructorModal({ initial, onClose }: Props) {
               <CheckboxRow className="inline" checked={artifactLightSunlight} onChange={setArtifactLightSunlight}>
                 {t('ui.artifact.lightSunlight')}
               </CheckboxRow>
-            </>
-          )}
+            </section>
 
-          {kind === 'artifact' && (
-            <div className="field-row">
-              <Field label={t('ui.artifact.charges')}>
-                <input
-                  type="number"
-                  min={0}
-                  max={20}
-                  value={artifactCharges}
-                  data-testid="artifact-charges"
-                  onChange={(e) =>
-                    setArtifactCharges(
-                      Math.min(20, Math.max(0, Math.round(Number(e.target.value) || 0)))
-                    )
-                  }
-                />
-              </Field>
-              <Field label={t('ui.artifact.chargesReset')}>
-                <select
-                  data-testid="artifact-charges-reset"
-                  value={artifactChargesReset}
-                  disabled={artifactCharges <= 0}
-                  onChange={(e) =>
-                    setArtifactChargesReset(e.target.value as ArtifactDraft['chargesReset'])
-                  }
-                >
-                  <option value="long">{t('ui.artifact.restOption.long')}</option>
-                  <option value="short">{t('ui.artifact.restOption.short')}</option>
-                </select>
-              </Field>
-            </div>
-          )}
+            <section className="ic-card">
+              <div className="ic-card-head">
+                <span className="ic-card-ico">
+                  <ConstructorIcon name="bolt" size={16} />
+                </span>
+                <div className="ic-card-head-text">
+                  <div className="ic-card-title">{t('ui.constructor.gear.charges')}</div>
+                  <div className="ic-card-sub">{t('ui.constructor.gear.chargesSub')}</div>
+                </div>
+              </div>
+              <div className="field-row">
+                <Field label={t('ui.artifact.charges')}>
+                  <input
+                    type="number"
+                    min={0}
+                    max={20}
+                    value={artifactCharges}
+                    data-testid="artifact-charges"
+                    onChange={(e) =>
+                      setArtifactCharges(
+                        Math.min(20, Math.max(0, Math.round(Number(e.target.value) || 0)))
+                      )
+                    }
+                  />
+                </Field>
+                <Field label={t('ui.artifact.chargesReset')}>
+                  <select
+                    data-testid="artifact-charges-reset"
+                    value={artifactChargesReset}
+                    disabled={artifactCharges <= 0}
+                    onChange={(e) =>
+                      setArtifactChargesReset(e.target.value as ArtifactDraft['chargesReset'])
+                    }
+                  >
+                    <option value="long">{t('ui.artifact.restOption.long')}</option>
+                    <option value="short">{t('ui.artifact.restOption.short')}</option>
+                  </select>
+                </Field>
+              </div>
+            </section>
+          </div>
+          </div>
 
           {kind === 'potion' && (
-            <>
+            <div className={sectionClass(section, 'params')}>
               <div className="field-row">
                 <Field label={t('ui.potion.durationMin')}>
                   <input
@@ -744,8 +1082,21 @@ export default function ItemConstructorModal({ initial, onClose }: Props) {
                   />
                 </Field>
               </div>
+              <div className="ic-hint">
+                <ConstructorIcon name="flask" size={18} />
+                <span>{t('ui.constructor.paramsNote')}</span>
+              </div>
+            </div>
+          )}
 
-              <div className="sheet-section-title">{t('ui.potion.components')}</div>
+          {kind === 'potion' && (
+            <div className={sectionClass(section, 'components')}>
+              {potionComponents.length === 0 && (
+                <div className="ic-hint">
+                  <ConstructorIcon name="sparkles" size={18} />
+                  <span>{t('ui.constructor.empty.components')}</span>
+                </div>
+              )}
               {potionComponents.map((component, index) => (
                 <div
                   className="potion-component"
@@ -754,7 +1105,13 @@ export default function ItemConstructorModal({ initial, onClose }: Props) {
                   data-kind={component.kind}
                 >
                   <div className="potion-component-head">
-                    <span className="sheet-section-title">{t(componentTitle(component.kind))}</span>
+                    <span className="ic-card-ico">
+                      <ConstructorIcon name={COMPONENT_KIND_ICON[component.kind]} size={16} />
+                    </span>
+                    <div className="ic-card-head-text">
+                      <div className="ic-card-title">{t(componentTitle(component.kind))}</div>
+                      <div className="ic-card-sub">{t('ui.constructor.componentN', { n: index + 1 })}</div>
+                    </div>
                     <button type="button" onClick={() => removeComponent(index)}>
                       {t('ui.potion.removeComponent')}
                     </button>
@@ -1040,9 +1397,27 @@ export default function ItemConstructorModal({ initial, onClose }: Props) {
                   </div>
                 </div>
               ))}
-              <div className="field-row">
+              <div className="ic-add-panel">
+                <div className="ic-sub">{t('ui.constructor.addEffect')}</div>
+                <div className="ic-add-grid">
+                  {COMPONENT_KINDS.map((componentKind) => (
+                    <button
+                      key={componentKind}
+                      type="button"
+                      className="ic-add-tile"
+                      onClick={() => addComponent(componentKind)}
+                    >
+                      <ConstructorIcon name={COMPONENT_KIND_ICON[componentKind]} size={15} />
+                      <span>{t(componentTitle(componentKind))}</span>
+                      <ConstructorIcon name="plus" size={13} />
+                    </button>
+                  ))}
+                </div>
                 <select
+                  className="ic-sr-only"
                   value=""
+                  tabIndex={-1}
+                  aria-hidden="true"
                   data-testid="potion-add-component"
                   aria-label={t('ui.potion.addComponent')}
                   onChange={(e) => {
@@ -1057,13 +1432,19 @@ export default function ItemConstructorModal({ initial, onClose }: Props) {
                   ))}
                 </select>
               </div>
-            </>
+            </div>
           )}
 
           {kind === 'artifact' && (
             <>
-              <div className="sheet-section-title">{t('ui.artifact.modifiers')}</div>
-              {artifactModifiers.map((mod, index) => (
+              <div className={sectionClass(section, 'modifiers')}>
+                {artifactModifiers.length === 0 && (
+                  <div className="ic-hint">
+                    <ConstructorIcon name="sparkles" size={18} />
+                    <span>{t('ui.constructor.empty.modifiers')}</span>
+                  </div>
+                )}
+                {artifactModifiers.map((mod, index) => (
                 <div className="potion-component artifact-modifier" key={index} data-testid="artifact-modifier">
                   <div className="potion-component-head">
                     <span className="sheet-section-title">
@@ -1373,20 +1754,39 @@ export default function ItemConstructorModal({ initial, onClose }: Props) {
                   )}
                 </div>
               ))}
-              <button type="button" data-testid="artifact-add-modifier" onClick={addModifier}>
+              <button type="button" className="ic-add" data-testid="artifact-add-modifier" onClick={addModifier}>
+                <ConstructorIcon name="plus" size={16} />
                 {t('ui.artifact.addModifier')}
               </button>
+              </div>
 
-              <div className="sheet-section-title">{t('ui.artifact.onHit')}</div>
-              {!artifactWeaponKey && <div className="hint">{t('ui.artifact.onHitWeaponOnly')}</div>}
-              {artifactOnHit.map((rider, index) => (
-                <div className="weapon-block" data-testid="artifact-onhit" key={rider.id}>
-                  <div className="weapon-head">
-                    <span>{t('ui.artifact.onHitTitle', { n: index + 1 })}</span>
-                    <button type="button" className="weapon-remove" onClick={() => removeOnHit(index)}>
-                      {t('ui.common.delete')}
-                    </button>
+              <div className={sectionClass(section, 'onhit')}>
+                {!artifactWeaponKey ? (
+                  <div className="ic-hint">
+                    <ConstructorIcon name="sword" size={18} />
+                    <span>
+                      {t('ui.artifact.onHitWeaponOnly')}{' '}
+                      <button type="button" className="ic-link" onClick={() => setSection('gear')}>
+                        {t('ui.constructor.goWeapon')}
+                      </button>
+                    </span>
                   </div>
+                ) : (
+                  <>
+                    {artifactOnHit.length === 0 && (
+                      <div className="ic-hint">
+                        <ConstructorIcon name="impact" size={18} />
+                        <span>{t('ui.constructor.empty.onhit')}</span>
+                      </div>
+                    )}
+                    {artifactOnHit.map((rider, index) => (
+                      <div className="ic-card ic-item-card" data-testid="artifact-onhit" key={rider.id}>
+                        <div className="weapon-head">
+                          <span>{t('ui.artifact.onHitTitle', { n: index + 1 })}</span>
+                          <button type="button" className="weapon-remove" onClick={() => removeOnHit(index)}>
+                            {t('ui.common.delete')}
+                          </button>
+                        </div>
                   <div className="field-row">
                     <Field label={t('ui.artifact.onHitName')}>
                       <input
@@ -1421,7 +1821,7 @@ export default function ItemConstructorModal({ initial, onClose }: Props) {
                   >
                     {t('ui.artifact.onHitBonusAction')}
                   </CheckboxRow>
-                  <div className="sheet-section-title">{t('ui.artifact.onHitCondition')}</div>
+                  <div className="ic-sub">{t('ui.constructor.sub.condition')}</div>
                   <div className="field-row">
                     <Field label={t('ui.artifact.onHitCrit')}>
                       <select
@@ -1481,6 +1881,7 @@ export default function ItemConstructorModal({ initial, onClose }: Props) {
                   >
                     {t('ui.artifact.onHitBloodied')}
                   </CheckboxRow>
+                  <div className="ic-sub">{t('ui.constructor.sub.damageEffect')}</div>
                   <CheckboxRow
                     className="inline"
                     checked={rider.damageEnabled}
@@ -1622,191 +2023,283 @@ export default function ItemConstructorModal({ initial, onClose }: Props) {
                   )}
                 </div>
               ))}
-              <button
-                type="button"
-                data-testid="artifact-add-onhit"
-                disabled={!artifactWeaponKey || artifactOnHit.length >= MAX_ARTIFACT_ONHIT}
-                onClick={addOnHit}
-              >
-                {t('ui.artifact.onHitAdd')}
-              </button>
+                    <button
+                      type="button"
+                      className="ic-add"
+                      data-testid="artifact-add-onhit"
+                      disabled={!artifactWeaponKey || artifactOnHit.length >= MAX_ARTIFACT_ONHIT}
+                      onClick={addOnHit}
+                    >
+                      <ConstructorIcon name="plus" size={16} />
+                      {t('ui.artifact.onHitAdd')}
+                    </button>
+                  </>
+                )}
+              </div>
 
-              <div className="sheet-section-title">{t('ui.artifact.activeActions')}</div>
-              {artifactActions.map((action, index) => (
-                <ArtifactActionEditor
-                  key={action.id}
-                  action={action}
-                  index={index}
-                  chargesMax={artifactCharges}
-                  spells={spells}
-                  onChange={(next) => patchAction(index, next)}
-                  onRemove={() => removeAction(index)}
-                />
-              ))}
-              <button
-                type="button"
-                data-testid="artifact-add-action"
-                disabled={artifactActions.length >= MAX_ARTIFACT_ACTIONS}
-                onClick={addAction}
-              >
-                {t('ui.artifact.addAction')}
-              </button>
+              <div className={sectionClass(section, 'actions')}>
+                {artifactActions.length === 0 && (
+                  <div className="ic-hint">
+                    <ConstructorIcon name="bolt" size={18} />
+                    <span>{t('ui.constructor.empty.actions')}</span>
+                  </div>
+                )}
+                {artifactActions.map((action, index) => (
+                  <ArtifactActionEditor
+                    key={action.id}
+                    action={action}
+                    index={index}
+                    chargesMax={artifactCharges}
+                    spells={spells}
+                    onChange={(next) => patchAction(index, next)}
+                    onRemove={() => removeAction(index)}
+                  />
+                ))}
+                <button
+                  type="button"
+                  className="ic-add"
+                  data-testid="artifact-add-action"
+                  disabled={artifactActions.length >= MAX_ARTIFACT_ACTIONS}
+                  onClick={addAction}
+                >
+                  <ConstructorIcon name="plus" size={16} />
+                  {t('ui.artifact.addAction')}
+                </button>
+              </div>
 
-              <div className="sheet-section-title">{t('ui.artifact.reactions')}</div>
-              {artifactReactions.map((reaction, index) => (
-                <ArtifactReactionEditor
-                  key={reaction.id}
-                  reaction={reaction}
-                  index={index}
-                  chargesMax={artifactCharges}
-                  availableUses={artifactAvailableUses}
-                  library={library}
-                  onChange={(next) => patchReaction(index, next)}
-                  onRemove={() => removeReaction(index)}
-                />
-              ))}
-              <button
-                type="button"
-                data-testid="artifact-add-reaction"
-                disabled={artifactReactions.length >= MAX_ARTIFACT_REACTIONS}
-                onClick={addReaction}
-              >
-                {t('ui.artifact.addReaction')}
-              </button>
+              <div className={sectionClass(section, 'reactions')}>
+                {artifactReactions.length === 0 && (
+                  <div className="ic-hint">
+                    <ConstructorIcon name="shield" size={18} />
+                    <span>{t('ui.constructor.empty.reactions')}</span>
+                  </div>
+                )}
+                {artifactReactions.map((reaction, index) => (
+                  <ArtifactReactionEditor
+                    key={reaction.id}
+                    reaction={reaction}
+                    index={index}
+                    chargesMax={artifactCharges}
+                    availableUses={artifactAvailableUses}
+                    library={library}
+                    onChange={(next) => patchReaction(index, next)}
+                    onRemove={() => removeReaction(index)}
+                  />
+                ))}
+                <button
+                  type="button"
+                  className="ic-add"
+                  data-testid="artifact-add-reaction"
+                  disabled={artifactReactions.length >= MAX_ARTIFACT_REACTIONS}
+                  onClick={addReaction}
+                >
+                  <ConstructorIcon name="plus" size={16} />
+                  {t('ui.artifact.addReaction')}
+                </button>
+              </div>
             </>
           )}
-
-          <Field label={t('ui.potion.description')}>
-            <textarea
-              className="room-custom-json"
-              rows={3}
-              maxLength={1000}
-              data-testid="item-description"
-              value={description}
-              onChange={(e) => setDescription(e.target.value)}
-            />
-          </Field>
-        </div>
-
-        <div className="constructor-aside">
-          <div className="sheet-section-title">{t('ui.potion.preview')}</div>
-          <div className="constructor-preview artifact-preview">
-            <div className="artifact-preview-glyph">
-              {kind === 'artifact' && artifactWeaponKey ? (
-                <img
-                  className="artifact-preview-icon"
-                  src={weaponArtUrl(artifactWeaponKey, artifactWeaponIcon)}
-                  alt=""
-                />
-              ) : kind === 'artifact' ? (
-                <ItemGlyph def={{ slot: artifactSlot, rarity }} />
-              ) : (
-                <PotionGlyph className="artifact-preview-potion" color={potionColor} />
-              )}
             </div>
-            <div>
-              <div className="constructor-preview-name">{name.trim() || t('ui.potion.unnamed')}</div>
-              <div className="hint">
-                {t(`ui.inventory.rarity.${rarity}` as MessageKey)} ·{' '}
-                {kind === 'artifact'
-                  ? artifactSlotLabel(artifactSlot)
-                  : t(`ui.potion.cost.${potionCost}` as MessageKey)}
+          </main>
+
+          <aside className="ic-aside">
+            <section className="ic-preview">
+              <div className="ic-preview-kicker">
+                <span>{t('ui.potion.preview')}</span>
+                <span className="ic-live">
+                  <span className="ic-live-dot" />
+                  {t('ui.constructor.live')}
+                </span>
               </div>
-            </div>
-          </div>
-          {kind === 'artifact' ? (
-            <ul className="artifact-preview-list">
-              {artifactSlot === 'armor' && (
-                <li data-testid="artifact-preview-armor">
-                  {t(`ui.artifact.armorCategory.${artifactArmorCategory}` as MessageKey)} · AC {artifactArmorBaseAc}
-                  {artifactArmorCategory === 'medium'
-                    ? ` · ${t('ui.artifact.armorDexMax')} ${artifactArmorDexMax}`
-                    : ''}
-                  {artifactArmorStealth ? ` · ${t('ui.artifact.armorStealth')}` : ''}
-                </li>
-              )}
-              {artifactSlot === 'shield' && (
-                <li data-testid="artifact-preview-armor">
-                  {t('ui.artifact.desc.armor.shield', { bonus: artifactShieldBaseAc })}
-                </li>
-              )}
-              {artifactWeaponKey && (
-                <li data-testid="artifact-preview-weapon">
-                  {weaponDisplayName(artifactWeaponKey, artifactWeaponKey)}
-                  {artifactWeaponBonus > 0 ? ` +${artifactWeaponBonus}` : ''}
-                  {artifactWeaponAttackAbility ? ` · ${abilityName(artifactWeaponAttackAbility)}` : ''}
-                  {artifactWeaponMagic ? ` · ${t('ui.artifact.desc.weaponMagic')}` : ''}
-                  {artifactWeaponThrownNormal > 0
-                    ? ` · ${t('ui.artifact.desc.weaponThrown', {
-                        normal: artifactWeaponThrownNormal,
-                        long: artifactWeaponThrownLong,
-                      })}`
-                    : ''}
-                  {artifactWeaponReturning && artifactWeaponThrownNormal > 0
-                    ? ` · ${t('ui.artifact.desc.weaponReturning')}`
-                    : ''}
-                  {artifactWeaponCritThreshold < 20
-                    ? ` · ${t('ui.artifact.desc.weaponCrit', { min: artifactWeaponCritThreshold })}`
-                    : ''}
-                </li>
-              )}
-              {artifactLightBright > 0 && (
-                <li data-testid="artifact-preview-light">
-                  {t('ui.artifact.desc.light', { bright: artifactLightBright, dim: artifactLightDim })}
-                  {artifactLightSunlight ? ` (${t('ui.artifact.lightSunlight')})` : ''}
-                </li>
-              )}
-              {artifactCharges > 0 && (
-                <li data-testid="artifact-preview-charges">
-                  {t('ui.artifact.charges')}: {artifactCharges} ·{' '}
-                  {t(
-                    artifactChargesReset === 'short'
-                      ? 'ui.artifact.restOption.short'
-                      : 'ui.artifact.restOption.long'
+
+              <div
+                className="ic-showcase"
+                style={
+                  {
+                    '--ic-rarity': rarityMeta.color,
+                    '--ic-rarity-glow': rarityMeta.glow,
+                    '--ic-rarity-bg': rarityMeta.bg,
+                  } as CSSProperties
+                }
+              >
+                <div className="ic-glyph-frame">
+                  {kind === 'artifact' && artifactWeaponKey ? (
+                    <img src={weaponArtUrl(artifactWeaponKey, artifactWeaponIcon)} alt="" />
+                  ) : kind === 'artifact' ? (
+                    <ItemGlyph def={{ slot: artifactSlot, rarity }} />
+                  ) : (
+                    <PotionGlyph color={potionColor} />
                   )}
-                </li>
+                </div>
+                <div className={`ic-preview-name${name.trim() ? '' : ' empty'}`}>
+                  {name.trim() || t('ui.potion.unnamed')}
+                </div>
+                <div className="ic-preview-meta">
+                  <span
+                    className="ic-pill rarity"
+                    style={{ color: rarityMeta.color, borderColor: rarityMeta.glow, background: rarityMeta.bg }}
+                  >
+                    {t(`ui.inventory.rarity.${rarity}` as MessageKey)}
+                  </span>
+                  <span className="ic-pill">
+                    {kind === 'artifact'
+                      ? artifactSlotLabel(artifactSlot)
+                      : t(`ui.potion.cost.${potionCost}` as MessageKey)}
+                  </span>
+                </div>
+                {previewTags.length > 0 && (
+                  <div className="ic-tags">
+                    {previewTags.map((tag) => (
+                      <span className="ic-tag" key={tag}>
+                        {tag}
+                      </span>
+                    ))}
+                  </div>
+                )}
+              </div>
+
+              <div className="ic-divider" />
+
+              <div className="ic-sub">{t('ui.constructor.summary')}</div>
+              {kind === 'artifact' ? (
+                hasArtifactPreview ? (
+                  <ul className="ic-summary">
+                    {artifactSlot === 'armor' && (
+                      <li className="ic-summary-item" data-testid="artifact-preview-armor">
+                        <span className="ic-bullet" />
+                        <span>
+                          {t(`ui.artifact.armorCategory.${artifactArmorCategory}` as MessageKey)} · AC{' '}
+                          {artifactArmorBaseAc}
+                          {artifactArmorCategory === 'medium'
+                            ? ` · ${t('ui.artifact.armorDexMax')} ${artifactArmorDexMax}`
+                            : ''}
+                          {artifactArmorStealth ? ` · ${t('ui.artifact.armorStealth')}` : ''}
+                        </span>
+                      </li>
+                    )}
+                    {artifactSlot === 'shield' && (
+                      <li className="ic-summary-item" data-testid="artifact-preview-armor">
+                        <span className="ic-bullet" />
+                        <span>{t('ui.artifact.desc.armor.shield', { bonus: artifactShieldBaseAc })}</span>
+                      </li>
+                    )}
+                    {artifactWeaponKey && (
+                      <li className="ic-summary-item" data-testid="artifact-preview-weapon">
+                        <span className="ic-bullet" />
+                        <span>
+                          {weaponDisplayName(artifactWeaponKey, artifactWeaponKey)}
+                          {artifactWeaponBonus > 0 ? ` +${artifactWeaponBonus}` : ''}
+                          {artifactWeaponAttackAbility ? ` · ${abilityName(artifactWeaponAttackAbility)}` : ''}
+                          {artifactWeaponMagic ? ` · ${t('ui.artifact.desc.weaponMagic')}` : ''}
+                          {artifactWeaponThrownNormal > 0
+                            ? ` · ${t('ui.artifact.desc.weaponThrown', {
+                                normal: artifactWeaponThrownNormal,
+                                long: artifactWeaponThrownLong,
+                              })}`
+                            : ''}
+                          {artifactWeaponReturning && artifactWeaponThrownNormal > 0
+                            ? ` · ${t('ui.artifact.desc.weaponReturning')}`
+                            : ''}
+                          {artifactWeaponCritThreshold < 20
+                            ? ` · ${t('ui.artifact.desc.weaponCrit', { min: artifactWeaponCritThreshold })}`
+                            : ''}
+                        </span>
+                      </li>
+                    )}
+                    {artifactLightBright > 0 && (
+                      <li className="ic-summary-item" data-testid="artifact-preview-light">
+                        <span className="ic-bullet" />
+                        <span>
+                          {t('ui.artifact.desc.light', { bright: artifactLightBright, dim: artifactLightDim })}
+                          {artifactLightSunlight ? ` (${t('ui.artifact.lightSunlight')})` : ''}
+                        </span>
+                      </li>
+                    )}
+                    {artifactCharges > 0 && (
+                      <li className="ic-summary-item" data-testid="artifact-preview-charges">
+                        <span className="ic-bullet" />
+                        <span>
+                          {t('ui.artifact.charges')}: {artifactCharges} ·{' '}
+                          {t(
+                            artifactChargesReset === 'short'
+                              ? 'ui.artifact.restOption.short'
+                              : 'ui.artifact.restOption.long'
+                          )}
+                        </span>
+                      </li>
+                    )}
+                    {artifactModifiers.map((mod, index) => (
+                      <li className="ic-summary-item" key={index} data-testid="artifact-preview-modifier">
+                        <span className="ic-bullet" />
+                        <span>
+                          {artifactTargetLabel(mod.target)}: {modeLabel(mod.mode)}
+                          {hasValue(mod.mode) && mod.value.trim() ? ` ${mod.value.trim()}` : ''}
+                        </span>
+                      </li>
+                    ))}
+                    {artifactActions.map((action) => (
+                      <li className="ic-summary-item" key={action.id} data-testid="artifact-preview-action">
+                        <span className="ic-bullet" />
+                        <span>
+                          {action.name.trim() || t('ui.artifact.actionDefaultName')}:{' '}
+                          {t(`ui.potion.cost.${action.cost}` as MessageKey)}
+                        </span>
+                      </li>
+                    ))}
+                    {artifactReactions.map((reaction) => (
+                      <li className="ic-summary-item" key={reaction.id} data-testid="artifact-preview-reaction">
+                        <span className="ic-bullet" />
+                        <span>
+                          {t('ui.artifact.reactions')}:{' '}
+                          {reaction.name.trim() || t('ui.artifact.reactionDefaultName')}
+                        </span>
+                      </li>
+                    ))}
+                  </ul>
+                ) : (
+                  <p className="ic-summary-empty">{t('ui.constructor.emptySummary.artifact')}</p>
+                )
+              ) : hasPotionPreview ? (
+                <ul className="ic-summary">
+                  {potionHeal.trim() && (
+                    <li className="ic-summary-item">
+                      <span className="ic-bullet" />
+                      <span>
+                        {t('ui.potion.heal')}: {potionHeal.trim()}
+                      </span>
+                    </li>
+                  )}
+                  {potionComponents.map((component, index) => (
+                    <li className="ic-summary-item" key={index} data-testid="potion-preview-component">
+                      <span className="ic-bullet" />
+                      <span>{t(componentTitle(component.kind))}</span>
+                    </li>
+                  ))}
+                </ul>
+              ) : (
+                <p className="ic-summary-empty">{t('ui.constructor.emptySummary.potion')}</p>
               )}
-              {artifactModifiers.map((mod, index) => (
-                <li key={index} data-testid="artifact-preview-modifier">
-                  {artifactTargetLabel(mod.target)}:{' '}
-                  {t(MODE_KEYS[mod.mode] ?? 'ui.constructor.mmode.add')}
-                  {hasValue(mod.mode) && mod.value.trim() ? ` ${mod.value.trim()}` : ''}
-                </li>
-              ))}
-              {artifactActions.map((action) => (
-                <li key={action.id} data-testid="artifact-preview-action">
-                  {action.name.trim() || t('ui.artifact.actionDefaultName')}:{' '}
-                  {t(`ui.potion.cost.${action.cost}` as MessageKey)}
-                </li>
-              ))}
-              {artifactReactions.map((reaction) => (
-                <li key={reaction.id} data-testid="artifact-preview-reaction">
-                  {t('ui.artifact.reactions')}: {reaction.name.trim() || t('ui.artifact.reactionDefaultName')}
-                </li>
-              ))}
-            </ul>
-          ) : (
-            <ul className="artifact-preview-list">
-              {potionComponents.map((component, index) => (
-                <li key={index} data-testid="potion-preview-component">
-                  {t(componentTitle(component.kind))}
-                </li>
-              ))}
-            </ul>
-          )}
-          {error && (
-            <div className="constructor-issues" data-testid="item-error">
-              {errorText}
-            </div>
-          )}
-          <div className="modal-actions">
-            <button type="button" onClick={onClose}>
-              {t('ui.common.cancel')}
-            </button>
-            <button type="button" className="primary" data-testid="item-save" onClick={save}>
-              {t('ui.common.save')}
-            </button>
-          </div>
+              {description.trim() && <p className="ic-quote">{description.trim()}</p>}
+            </section>
+
+            <section className="ic-actions">
+              {error && (
+                <div className="ic-error" data-testid="item-error" role="alert">
+                  <ConstructorIcon name="impact" size={15} />
+                  <span>{errorText}</span>
+                </div>
+              )}
+              <div className="ic-action-row">
+                <button type="button" className="ic-btn ghost" onClick={onClose}>
+                  {t('ui.common.cancel')}
+                </button>
+                <button type="button" className="ic-btn primary" data-testid="item-save" onClick={save}>
+                  {t('ui.common.save')}
+                </button>
+              </div>
+              <div className="ic-actions-note">{t('ui.constructor.visibilityNote')}</div>
+            </section>
+          </aside>
         </div>
       </div>
     </Modal>

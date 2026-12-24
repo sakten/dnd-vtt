@@ -36,9 +36,9 @@ export function absorbTypesOf(spellKey: string): string[] {
 /**
  * Реакционные черты классов/подклассов (ручной каталог). Эффекты автоматизируются
  * на сервере по `kind`: halveDamage — половина урона атаки, acBonus — кость в AC,
- * reduceDamage — снижение урона союзнику на кости, acBonusAlly — кость в AC союзнику.
+ * reduceDamage — снижение урона на кости (себе или союзнику), acBonusAlly — кость в AC союзнику.
  * `targets` обязателен для reduceDamage: 'self' — только когда бьют носителя
- * (Отражение атак), 'creature' — защита существа на дистанции (Щит духов).
+ * (Отражение атак, Парирование), 'creature' — защита существа на дистанции (Щит духов).
  */
 export interface ReactionFeatureDef {
   id: string;
@@ -87,6 +87,8 @@ export interface ReactionFeatureDef {
   selfOnly?: boolean;
   /** Плюс модификатор способности к снижению (Отражение атак, +Ловкость). */
   abilityBonus?: AbilityKey;
+  /** Плюс наибольший из модификаторов перечисленных способностей (Парирование: Сила или Ловкость). */
+  abilityChoice?: AbilityKey[];
   /** Плюс уровень класса к снижению (Отражение атак, +уровень монаха). */
   levelBonusClass?: string;
   /** Полное снижение урона даёт окно перенаправления (Отражение атак). */
@@ -120,12 +122,14 @@ const REACTION_FEATURES: ReactionFeatureDef[] = [
     subclass: 'battleMaster',
     levelReq: 3,
     trigger: 'attackHit',
-    kind: 'acBonus',
+    kind: 'reduceDamage',
+    targets: 'self',
     resourceKey: 'fighter.battleMaster:superiorityDice',
     resourceAmount: 1,
     requiresManeuver: 'XPHB:Parry',
     meleeOnly: true,
     diceFrom: 'superiority',
+    abilityChoice: ['str', 'dex'],
   },
   {
     id: 'fighter.battleMaster:riposte',

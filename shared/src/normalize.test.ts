@@ -111,6 +111,21 @@ describe('normalizeLibraryItem', () => {
     expect(normalizeLibraryItem({ id: 'l1', createdBy: 'p1' }).createdBy).toBe('p1');
     expect(normalizeLibraryItem({ id: 'l2', createdBy: 42 }).createdBy).toBe('');
   });
+
+  it('состояния шаблона нормализуются; пустой список не хранится', () => {
+    const item = normalizeLibraryItem({
+      id: 'l1',
+      conditions: [
+        { key: 'hidden', name: 'Скрытый', rounds: null },
+        { key: 'stunned', name: 'Ошеломлён', rounds: 3 },
+      ],
+    });
+    expect(item.conditions).toEqual([
+      { key: 'hidden', name: 'Скрытый', rounds: null },
+      { key: 'stunned', name: 'Ошеломлён', rounds: 3 },
+    ]);
+    expect(normalizeLibraryItem({ id: 'l2', conditions: [] }).conditions).toBeUndefined();
+  });
 });
 
 describe('normalizeMapInfo', () => {
