@@ -52,6 +52,22 @@ describe('MapsPanel', () => {
     expect(useGameStore.getState().viewMapId).toBe('m2');
   });
 
+  it('прокручивает список к активной карте при переключении', () => {
+    const scrollIntoView = vi.fn();
+    const original = HTMLElement.prototype.scrollIntoView;
+    HTMLElement.prototype.scrollIntoView = scrollIntoView;
+    try {
+      setup('player');
+      render(<MapsPanel />);
+      scrollIntoView.mockClear();
+
+      fireEvent.click(screen.getByText('Карта 2'));
+      expect(scrollIntoView).toHaveBeenCalled();
+    } finally {
+      HTMLElement.prototype.scrollIntoView = original;
+    }
+  });
+
   it('DM переименовывает карту по двойному клику', () => {
     setup();
     render(<MapsPanel />);

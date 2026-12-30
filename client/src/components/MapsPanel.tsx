@@ -1,4 +1,4 @@
-import { useRef, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import type { GridSettings } from 'shared/domain';
 import { useGameStore } from '../store/useGameStore';
 import { t } from '../i18n';
@@ -20,6 +20,7 @@ export default function MapsPanel() {
   const bringMap = useGameStore((s) => s.bringMap);
   const fileRef = useRef<HTMLInputElement>(null);
   const editInputRef = useRef<HTMLInputElement>(null);
+  const activeItemRef = useRef<HTMLDivElement>(null);
   const editingRef = useRef<string | null>(null);
   const [editingId, setEditingId] = useState<string | null>(null);
   const [uploading, setUploading] = useState(false);
@@ -29,6 +30,10 @@ export default function MapsPanel() {
       localStorage.setItem('vtt-maps-panel', v ? 'open' : 'collapsed');
       return !v;
     });
+
+  useEffect(() => {
+    if (!collapsed) activeItemRef.current?.scrollIntoView?.({ block: 'nearest' });
+  }, [activeMapId, collapsed, maps.length]);
 
   const isDm = useIsDm();
   const hiddenThumbs = useGameStore((s) =>
@@ -122,6 +127,7 @@ export default function MapsPanel() {
         {maps.map((m) => (
           <div
             key={m.id}
+            ref={m.id === activeMapId ? activeItemRef : undefined}
             className={`map-item ${m.id === activeMapId ? 'active' : ''}`}
             data-testid="map-item"
             title={t('ui.maps.switchTitle')}
