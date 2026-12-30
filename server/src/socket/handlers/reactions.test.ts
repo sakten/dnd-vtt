@@ -729,7 +729,7 @@ describe('реакции (R1)', () => {
     const f = makeCtx(room, { playerId: 'p1' });
 
     const first = applyAttackRiders(f.ctx, room, tk, 'm1');
-    expect(first.expr).toBe('1d6+2');
+    expect(first.expr).toBe('1d6radiant+2radiant');
     expect(first.notes).toHaveLength(1);
     expect(applyAttackRiders(f.ctx, room, tk, 'm1').expr).toBe('');
   });

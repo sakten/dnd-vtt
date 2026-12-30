@@ -19,6 +19,8 @@ export interface ReactionOfferInput {
   token: Token;
   audience: string[];
   options: ReactionOption[];
+  /** Уже выбранные варианты в цепочке окон (показываются строкой «Уже выбрано»). */
+  chosen?: ReactionOption[];
   /** false — прервать очередь оставшихся офферов (Counterspell сработал, цель повержена). */
   apply?: (choice: ReactionChoice) => boolean;
 }
@@ -29,6 +31,7 @@ interface PendingOfferState {
   tokenName: string;
   audience: string[];
   options: ReactionOption[];
+  chosen?: ReactionOption[];
   apply?: (choice: ReactionChoice) => boolean;
 }
 
@@ -222,6 +225,7 @@ class ReactionQueue {
         tokenName: input.token.name,
         audience: input.audience,
         options: input.options,
+        ...(input.chosen?.length ? { chosen: input.chosen } : {}),
         apply: input.apply,
       })),
       done: args.done,
@@ -321,6 +325,7 @@ class ReactionQueue {
       tokenName: state.tokenName,
       sourceName: window.sourceName,
       options: active ? state.options : [],
+      ...(state.chosen?.length ? { chosen: state.chosen } : {}),
       active,
       expiresAt: Date.now() + REACTION_TIMEOUT_MS,
     };

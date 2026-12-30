@@ -58,6 +58,32 @@ describe('Отвлекающий удар', () => {
     expect(attacker.effects.some((e) => e.sourceKey === 'rider:fighter.battleMaster:distractingStrike')).toBe(false);
   });
 
+  it('Ожог огня (наследие огненного великана): кость типизирована огнём', () => {
+    const { room, f, attacker } = setup();
+    room.sheets.p1 = {
+      ...room.sheets.p1!,
+      race: { key: 'XPHB:Goliath', choices: { giant: 'fire' } },
+    } as CharacterSheet;
+    room.resources.p1!.resources.push({
+      id: 'giant',
+      key: 'race:XPHB:Goliath:giantAncestry',
+      name: 'Гигантское наследие',
+      current: 2,
+      max: 2,
+      reset: 'long',
+    });
+    const applied = applyAttackRiders(
+      f.ctx,
+      room,
+      attacker,
+      'm1',
+      null,
+      ['race:XPHB:Goliath:giantAncestry:fire'],
+      undefined
+    );
+    expect(applied.expr).toBe('1d10fire');
+  });
+
   it('снимает эффект с мёртвой цели', () => {
     const { room, f, attacker, target } = setup();
     applyAttackRiders(f.ctx, room, attacker, 'm1', target, ['fighter.battleMaster:distractingStrike'], undefined);

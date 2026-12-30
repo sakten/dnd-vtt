@@ -1,3 +1,4 @@
+import type { ReactionOption } from 'shared/domain';
 import { findItemDef } from 'shared/rules';
 import { useGameStore } from '../store/useGameStore';
 import { t, type MessageKey } from '../i18n';
@@ -36,6 +37,16 @@ export default function ReactionPrompt() {
   if (!offer) return null;
 
   const trigger = t(TRIGGER_RU[offer.trigger] ?? 'ui.reaction.triggerFallback');
+  const optionLabel = (option: ReactionOption) => {
+    const spell = option.spellKey ? byKey.get(option.spellKey) : undefined;
+    const itemDef = option.itemKey ? findItemDef(option.itemKey) : undefined;
+    return spell
+      ? spellDisplayName(spell)
+      : itemDef
+        ? `${itemDisplayName(itemDef)}${option.chargesLeft !== undefined ? ` (${option.chargesLeft})` : ''}`
+        : reactionLabel(option.id, option.name);
+  };
+  const chosen = offer.chosen ?? [];
 
   return (
     <PromptFrame
@@ -54,18 +65,18 @@ export default function ReactionPrompt() {
         ) : undefined
       }
     >
+      {chosen.length > 0 && (
+        <div className="rp-chosen" data-testid="reaction-chosen">
+          {t('ui.reaction.chosen', { names: chosen.map(optionLabel).join(', ') })}
+        </div>
+      )}
       {offer.active ? (
         <>
           {offer.options.map((option) => {
             const spell = option.spellKey ? byKey.get(option.spellKey) : undefined;
-            const itemDef = option.itemKey ? findItemDef(option.itemKey) : undefined;
             // Смайт: один пункт на заклинание, круги — рядом (`levels`), клик по кругу кастует им.
             const levels = option.levels ?? [];
-            const label = spell
-              ? spellDisplayName(spell)
-              : itemDef
-                ? `${itemDisplayName(itemDef)}${option.chargesLeft !== undefined ? ` (${option.chargesLeft})` : ''}`
-                : reactionLabel(option.id, option.name);
+            const label = optionLabel(option);
             return (
               <div key={option.id} className="rp-option-row">
                 <button className="rp-option" onClick={() => respond(offer.id, option.id)}>

@@ -923,4 +923,64 @@ describe('авто-описание кастомного предмета', () =
     expect(text).toContain('Дополнительный урон при попадании: 1к8thunder.');
     expect(text).toContain('Свет: 20/20 фт.');
   });
+
+  it('кастомное оружие: райдеры попадания видны в описании (условия, эффекты, стоимость) (RU/EN)', () => {
+    setLocale('ru');
+    const item = sample({
+      key: 'CUSTOM:Клинок',
+      name: 'Клинок',
+      slot: 'held',
+      weapon: { weaponKey: 'XPHB:Longsword', bonus: 1, magic: true },
+      uses: [{ id: 'flame', name: 'Пламя', max: 1, reset: 'long' }],
+      onHit: [
+        {
+          id: 'crit',
+          condition: { crit: 'any' },
+          damage: { dice: '1d8', damageType: 'fire' },
+        },
+        {
+          id: 'bane',
+          name: 'Кара',
+          charges: [1, 2, 3],
+          bonusAction: true,
+          condition: {
+            crit: 'nat20',
+            targetTypes: ['undead', 'fiend'],
+            excludeTargetTypes: ['construct'],
+            bloodied: true,
+          },
+          damage: { dice: '1d6', damageType: 'force', perCharge: true },
+          heal: '1d4',
+          pushFeet: 10,
+          save: {
+            ability: 'con',
+            dc: 15,
+            onFail: {
+              duration: { type: 'rounds', rounds: 10 },
+              conditions: ['poisoned', 'prone'],
+            },
+          },
+        },
+        {
+          id: 'flame',
+          use: 'flame',
+          damage: { dice: '2d6', damageType: 'fire' },
+        },
+      ],
+    });
+    const text = artifactGeneratedDescription(item);
+    expect(text).toContain('При попадании (только при крите): доп. урон 1к8 (огонь).');
+    expect(text).toContain(
+      '«Кара» — при попадании (только на натуральной 20; только: Нежить, Исчадие; кроме: Конструкт; цель ≤ половины HP): доп. урон 1к6 (силовой) за каждый потраченный заряд; лечение себе: 1к4; отбросить на 10 фт; спасбросок Телосложения СЛ 15; при провале: Отравлен, Сбит с ног, длительность: 10 раунд, расход: 1–3 заряда, требует бонусное действие.'
+    );
+    expect(text).toContain('При попадании: доп. урон 2к6 (огонь), расход: 1 использование (длинный отдых).');
+
+    setLocale('en');
+    const en = artifactGeneratedDescription(item);
+    expect(en).toContain('On a hit (on critical hit only): extra damage 1d8 (fire).');
+    expect(en).toContain(
+      '“Кара” — on a hit (on natural 20 only; only: Undead, Fiend; except: Construct; target at half HP or less): extra damage 1d6 (force) per charge spent; heal self: 1d4; push 10 ft; Constitution save DC 15; on a failed save: Poisoned, Prone, duration: 10 rounds, cost: 1–3 charges, requires a bonus action.'
+    );
+    expect(en).toContain('On a hit: extra damage 2d6 (fire), cost: 1 use (a long rest).');
+  });
 });

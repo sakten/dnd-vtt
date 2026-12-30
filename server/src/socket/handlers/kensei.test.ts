@@ -58,6 +58,10 @@ describe('кэнсэй (XGE, до 12 уровня)', () => {
     const responder = makeCtx(room, { playerId: 'p1' });
     registerReactionHandlers(responder.ctx);
     responder.invoke('reaction:respond', { id: offer!.id, optionId: 'rider:monk.kensei:deftStrike' });
+    // После выбора открывается следующее окно (Ошеломляющий удар); отказываемся — применяется Deft Strike.
+    const next = pendingOffers('TEST')[0];
+    expect(next?.options.map((op) => op.id)).toContain('rider:monk:stunningStrike');
+    responder.invoke('reaction:respond', { id: next!.id, optionId: null });
     rand.mockRestore();
 
     expect(room.resources.p1!.resources[0]!.current).toBe(2);

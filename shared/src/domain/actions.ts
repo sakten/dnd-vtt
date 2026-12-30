@@ -131,6 +131,8 @@ export interface ReactionOffer {
   sourceName?: string;
   /** Варианты; пусто у зрителей — окно видно всем, отвечает только реактор и DM. */
   options: ReactionOption[];
+  /** Уже выбранные варианты в цепочке окон (райдеры попадания: «Уже выбрано: …»). */
+  chosen?: ReactionOption[];
   /** true — получатель может отвечать (реактор и DM), false — окно только наблюдается. */
   active: boolean;
   expiresAt: number;

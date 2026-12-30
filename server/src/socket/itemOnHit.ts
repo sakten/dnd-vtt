@@ -137,6 +137,8 @@ export function availableItemOnHitOptions(
             name: optionName(base, rider, n),
             resourceKey: itemChargeKey(item.id),
             resourceAmount: n,
+            group: `${item.id}:${rider.id}`,
+            ...(rider.bonusAction ? { bonusAction: true } : {}),
           });
         }
         continue;
@@ -148,6 +150,8 @@ export function availableItemOnHitOptions(
         id: itemOnHitOptionId(item.id, rider.id),
         name: optionName(base, rider, 1),
         ...(key ? { resourceKey: key, resourceAmount: 1 } : {}),
+        group: `${item.id}:${rider.id}`,
+        ...(rider.bonusAction ? { bonusAction: true } : {}),
       });
     }
   }

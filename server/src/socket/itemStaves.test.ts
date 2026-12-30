@@ -61,6 +61,12 @@ function chooseRider(
   f.invoke('reaction:respond', { id: offer!.id, optionId });
 }
 
+/** Отказ от добавления оставшихся райдеров в цепочке окон (применяет уже выбранное). */
+function skipRemainingRiders(f: ReturnType<typeof setup>['f']): void {
+  const offer = pendingOffers('TEST')[0];
+  if (offer) f.invoke('reaction:respond', { id: offer.id, optionId: null });
+}
+
 describe('посохи-оружие: бонусы и райдеры попадания', () => {
   it('Staff of Striking: авто-атака Quarterstaff +3, по попаданию 2 заряда → +2d6 силового', () => {
     const { room, caster, target, f } = setup(equip('st', 'XDMG:Staff of Striking'));
@@ -90,6 +96,7 @@ describe('посохи-оружие: бонусы и райдеры попада
     const rand = vi.spyOn(Math, 'random').mockReturnValue(0.05);
     attackOnce(f);
     chooseRider(f, 'rider:irider:st:strike@2');
+    skipRemainingRiders(f);
     rand.mockRestore();
     expect(lastError(f)).toBeUndefined();
     expect(charge(room, 'item:st')).toBe(8);
@@ -102,6 +109,7 @@ describe('посохи-оружие: бонусы и райдеры попада
     const rand = vi.spyOn(Math, 'random').mockReturnValue(0.05);
     attackOnce(f);
     chooseRider(f, 'rider:irider:w:wither@1');
+    skipRemainingRiders(f);
     rand.mockRestore();
     expect(lastError(f)).toBeUndefined();
     expect(charge(room, 'item:w')).toBe(2);
@@ -115,6 +123,87 @@ describe('посохи-оружие: бонусы и райдеры попада
         expect.objectContaining({ target: 'save', mode: 'disadvantage', filter: { ability: 'con' } }),
       ])
     );
+  });
+
+  it('несколько райдеров: наследие огненного великана + райдер предмета, цепочка окон и «уже выбрано»', () => {
+    const { room, target, f } = setup(equip('st', 'XDMG:Staff of Striking'), { targetAc: '5' });
+    room.sheets.p1 = {
+      ...room.sheets.p1!,
+      race: { key: 'XPHB:Goliath', choices: { giant: 'fire' } },
+    };
+    room.resources.p1!.resources.push({
+      id: 'giant',
+      key: 'race:XPHB:Goliath:giantAncestry',
+      name: 'Гигантское наследие',
+      current: 2,
+      max: 2,
+      reset: 'long',
+    });
+    const fireId = 'rider:race:XPHB:Goliath:giantAncestry:fire';
+    const rand = vi.spyOn(Math, 'random').mockReturnValue(0.05);
+    attackOnce(f);
+
+    const first = pendingOffers('TEST')[0]!;
+    expect(first.options.map((op) => op.id)).toEqual(
+      expect.arrayContaining([fireId, 'rider:irider:st:strike@1'])
+    );
+    expect(first.chosen).toBeUndefined();
+
+    chooseRider(f, fireId);
+    const second = pendingOffers('TEST')[0]!;
+    expect(second.options.map((op) => op.id)).not.toContain(fireId);
+    expect(second.options.map((op) => op.id)).toContain('rider:irider:st:strike@1');
+    expect(second.chosen?.map((op) => op.name)).toEqual(['Ожог огня']);
+
+    chooseRider(f, 'rider:irider:st:strike@1');
+    const third = pendingOffers('TEST')[0];
+    if (third) {
+      expect(third.options.map((op) => op.id)).not.toContain(fireId);
+      expect(third.options.some((op) => op.id.startsWith('rider:irider:st:strike@'))).toBe(false);
+      expect(third.chosen?.map((op) => op.name)).toEqual(['Ожог огня', 'Staff of Striking (+1d6 force)']);
+      f.invoke('reaction:respond', { id: third.id, optionId: null });
+    }
+    rand.mockRestore();
+    expect(lastError(f)).toBeUndefined();
+    expect(pendingOffers('TEST')).toHaveLength(0);
+    expect(charge(room, 'race:XPHB:Goliath:giantAncestry')).toBe(1);
+    expect(charge(room, 'item:st')).toBe(9);
+    // База 1d8+3+3 = 7, огонь 1d10 = 1, сила 1d6 = 1.
+    expect(target.hpCurrent).toBe(100 - (1 + 3 + 3 + 1 + 1));
+  });
+
+  it('таймаут следующего окна применяет уже выбранного райдера и больше не спрашивает', () => {
+    vi.useFakeTimers();
+    try {
+      const { room, target, f } = setup(equip('st', 'XDMG:Staff of Striking'), { targetAc: '5' });
+      room.sheets.p1 = {
+        ...room.sheets.p1!,
+        race: { key: 'XPHB:Goliath', choices: { giant: 'fire' } },
+      };
+      room.resources.p1!.resources.push({
+        id: 'giant',
+        key: 'race:XPHB:Goliath:giantAncestry',
+        name: 'Гигантское наследие',
+        current: 2,
+        max: 2,
+        reset: 'long',
+      });
+      const fireId = 'rider:race:XPHB:Goliath:giantAncestry:fire';
+      const rand = vi.spyOn(Math, 'random').mockReturnValue(0.05);
+      attackOnce(f);
+      chooseRider(f, fireId);
+      expect(pendingOffers('TEST')[0]?.chosen).toHaveLength(1);
+      f.advance(30_000);
+      rand.mockRestore();
+      expect(lastError(f)).toBeUndefined();
+      expect(pendingOffers('TEST')).toHaveLength(0);
+      expect(charge(room, 'race:XPHB:Goliath:giantAncestry')).toBe(1);
+      expect(charge(room, 'item:st')).toBe(10);
+      // База 1d8+3+3 = 7, огонь 1d10 = 1; райдер предмета не выбран.
+      expect(target.hpCurrent).toBe(100 - (1 + 3 + 3 + 1));
+    } finally {
+      vi.useRealTimers();
+    }
   });
 
   it('Staff of the Woodlands: +2 к оружию и заклинательным атакам, 6 зарядов, Tree Form тратит действие и заряд', () => {
@@ -158,9 +247,19 @@ describe('посохи-оружие: бонусы и райдеры попада
     const rand = vi.spyOn(Math, 'random').mockReturnValue(0.05);
     attackOnce(f);
     chooseRider(f, 'rider:irider:tl:lightning');
+    // После выбора окно открывается снова: предлагаются оставшиеся свойства посоха,
+    // Lightning уже в списке выбранного и повторно не предлагается.
+    const next = pendingOffers('TEST')[0];
+    expect(next?.options.map((op) => op.id)).toContain('rider:irider:tl:thunder');
+    expect(next?.options.map((op) => op.id)).not.toContain('rider:irider:tl:lightning');
+    expect(next?.chosen?.map((op) => op.name)).toEqual(['Lightning (+2d6 lightning)']);
+    // Отказ от добавления: применяется уже выбранная молния.
+    skipRemainingRiders(f);
     rand.mockRestore();
     expect(lastError(f)).toBeUndefined();
     expect(charge(room, 'item:tl:use:lightning')).toBe(0);
+    expect(charge(room, 'item:tl:use:thunder')).toBe(1);
+    expect(pendingOffers('TEST')).toHaveLength(0);
     // База 1d8+3+2 = 6, электричество 2d6 = 2.
     expect(target.hpCurrent).toBe(100 - (1 + 3 + 2 + 2));
     expect(

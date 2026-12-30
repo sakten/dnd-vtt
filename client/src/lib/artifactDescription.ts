@@ -5,6 +5,7 @@ import type {
   ItemEffectDef,
   ItemHookReactionDef,
   ItemModifierDef,
+  ItemOnHitDef,
   ItemReactionDuration,
   ItemReactionEffect,
   ItemSlot,
@@ -210,7 +211,7 @@ function artifactModifierLine(mod: ItemModifierDef): string {
 }
 
 type ArtifactDescriptionSource = Pick<ItemDef, 'name' | 'rarity' | 'slot' | 'mechanics'> &
-  Partial<Pick<ItemDef, 'activeActions' | 'charges' | 'chargesReset' | 'uses' | 'armor' | 'weapon'>>;
+  Partial<Pick<ItemDef, 'activeActions' | 'charges' | 'chargesReset' | 'uses' | 'armor' | 'weapon' | 'onHit'>>;
 
 function restLabel(reset: 'short' | 'long' | undefined): string {
   return t(reset === 'short' ? 'ui.artifact.rest.short' : 'ui.artifact.rest.long');
@@ -233,6 +234,112 @@ function weaponLines(weapon: NonNullable<ItemDef['weapon']>): string[] {
   }
   if (weapon.extraDamage) {
     lines.push(t('ui.artifact.desc.weaponExtraDamage', { formula: localizeDice(weapon.extraDamage) }));
+  }
+  return lines;
+}
+
+function onHitConditionSuffix(condition: ItemOnHitDef['condition']): string {
+  if (!condition) return '';
+  const parts: string[] = [];
+  if (condition.crit === 'nat20') parts.push(t('ui.artifact.desc.onNat20'));
+  else if (condition.crit === 'any') parts.push(t('ui.artifact.desc.onCrit'));
+  if (condition.targetTypes?.length) {
+    parts.push(
+      t('ui.artifact.desc.targetTypesOnly', {
+        types: condition.targetTypes.map((type) => creatureTypeLabel(type)).join(', '),
+      })
+    );
+  }
+  if (condition.excludeTargetTypes?.length) {
+    parts.push(
+      t('ui.artifact.desc.targetTypesExcept', {
+        types: condition.excludeTargetTypes.map((type) => creatureTypeLabel(type)).join(', '),
+      })
+    );
+  }
+  if (condition.bloodied) parts.push(t('ui.artifact.desc.bloodied'));
+  return parts.length ? ` (${parts.join('; ')})` : '';
+}
+
+function onHitChargesText(charges: number[]): string {
+  const sorted = [...new Set(charges.map((n) => Math.max(1, Math.round(n))))].sort((a, b) => a - b);
+  const max = sorted[sorted.length - 1] ?? 1;
+  const word = t(`ui.artifact.desc.charge.${countForm(max)}` as MessageKey);
+  const consecutive = sorted.every((n, index) => index === 0 || n === sorted[index - 1]! + 1);
+  return consecutive && sorted.length > 1 ? `${sorted[0]}–${max} ${word}` : `${sorted.join('/')} ${word}`;
+}
+
+function onHitCostText(rider: ItemOnHitDef, source: ArtifactDescriptionSource): string {
+  let cost = '';
+  if (rider.charges?.length) {
+    cost += t('ui.artifact.desc.reactionCost', { cost: onHitChargesText(rider.charges) });
+  } else if (rider.use) {
+    const useSlot = source.uses?.find((use) => use.id === rider.use);
+    const max = Math.max(1, Math.round(useSlot?.max ?? 1));
+    const uses = `${max} ${t(`ui.potion.desc.use.${countForm(max)}` as MessageKey)}`;
+    cost += t('ui.artifact.desc.reactionCost', {
+      cost: useSlot ? `${uses} (${restLabel(useSlot.reset)})` : uses,
+    });
+  }
+  if (rider.bonusAction) cost += `, ${t('ui.artifact.desc.onHitBonusAction')}`;
+  return cost;
+}
+
+function onHitEffectParts(rider: ItemOnHitDef): string[] {
+  const parts: string[] = [];
+  if (rider.damage) {
+    parts.push(
+      t(
+        rider.damage.perCharge ? 'ui.artifact.desc.onHitDamagePerCharge' : 'ui.artifact.desc.onHitDamage',
+        {
+          dice: localizeDice(rider.damage.dice),
+          type: damageLabel(rider.damage.damageType).toLowerCase(),
+        }
+      )
+    );
+  }
+  if (rider.heal) {
+    parts.push(t('ui.artifact.desc.reactionEffect.heal', { amount: rawValueText(rider.heal) }));
+  }
+  if (rider.pushFeet && rider.pushFeet > 0) {
+    parts.push(t('ui.artifact.desc.reactionMove.push', { feet: Math.max(5, Math.round(rider.pushFeet)) }));
+  }
+  if (rider.save) {
+    parts.push(
+      t('ui.artifact.desc.reactionSave', {
+        ability: t(`ui.potion.desc.ability.${rider.save.ability}` as MessageKey),
+        dc: rider.save.dc,
+        half: '',
+      })
+    );
+    const onFail = rider.save.onFail;
+    if (onFail.conditions?.length) {
+      const conditions = onFail.conditions.map((condition) => conditionLabel(condition)).join(', ');
+      parts.push(
+        onFail.duration
+          ? t('ui.artifact.desc.onHitSaveFail', {
+              conditions,
+              duration: effectDurationText(onFail.duration).replace(/\.$/, ''),
+            })
+          : t('ui.artifact.desc.onHitSaveFailNoDuration', { conditions })
+      );
+    }
+  }
+  return parts;
+}
+
+function onHitLines(item: ArtifactDescriptionSource): string[] {
+  const lines: string[] = [];
+  for (const rider of item.onHit ?? []) {
+    const condition = onHitConditionSuffix(rider.condition);
+    const effect = onHitEffectParts(rider).join('; ');
+    const cost = onHitCostText(rider, item);
+    const name = rider.name?.trim();
+    lines.push(
+      name
+        ? t('ui.artifact.desc.onHitNamed', { name, condition, effect, cost })
+        : t('ui.artifact.desc.onHit', { condition, effect, cost })
+    );
   }
   return lines;
 }
@@ -763,6 +870,7 @@ export function artifactGeneratedParts(
   const body: string[] = [];
   if (item.armor) body.push(...armorLines(item.armor));
   if (item.weapon) body.push(...weaponLines(item.weapon));
+  body.push(...onHitLines(item));
   for (const effect of item.mechanics?.effects ?? []) {
     if (effect.light) body.push(lightLine(effect.light));
     for (const mod of effect.modifiers ?? []) body.push(artifactModifierLine(mod));

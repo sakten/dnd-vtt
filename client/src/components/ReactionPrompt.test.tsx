@@ -73,6 +73,19 @@ describe('ReactionPrompt', () => {
     expect(screen.queryByRole('button', { name: 'Парирование' })).toBeNull();
   });
 
+  it('показывает уже выбранные варианты в цепочке окон', () => {
+    useGameStore.setState({
+      reactionOffer: {
+        ...offer,
+        chosen: [
+          { id: 'rider:race:XPHB:Goliath:giantAncestry:fire', name: 'Ожог огня', kind: 'feature' },
+        ],
+      },
+    });
+    render(<ReactionPrompt />);
+    expect(screen.getByTestId('reaction-chosen')).toHaveTextContent('Уже выбрано: Ожог огня');
+  });
+
   it('DM может пропустить окно, игрок — нет', () => {
     const skip = vi.fn();
     useGameStore.setState({ reactionOffer: offer, forceSkipReaction: skip });

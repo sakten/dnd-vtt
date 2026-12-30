@@ -86,7 +86,7 @@ export function applyAttackRiders(
       if (!rider.noTurnLimit && usedThisTurn(room, mapId, riderMark(rider))) continue;
       if (rider.resourceKey && !hasResourceFor(room, cid, rider.resourceKey, rider.resourceAmount ?? 1)) continue;
 
-      const expr = riderExpression(rider, level, abilities);
+      const expr = typedRiderExpression(riderExpression(rider, level, abilities), rider.damageType);
       if (!expr && !rider.save && !rider.conditionOnHit && !rider.targetEffect) continue;
       if (expr) {
         try {
@@ -183,6 +183,10 @@ export interface ChoiceRider {
   resourceKey?: string;
   resourceAmount?: number;
   iconKey?: string;
+  /** Группа взаимоисключающих пунктов (варианты одного райдера предмета с разным числом зарядов). */
+  group?: string;
+  /** Требует бонусное действие (для последовательного окна выбора). */
+  bonusAction?: boolean;
 }
 
 export function availableChoiceRiders(
@@ -222,6 +226,15 @@ export function availableChoiceRiders(
   }
   out.push(...availableItemOnHitOptions(ctx, room, attacker, attack, hitCtx));
   return out;
+}
+
+/** Типизирует выражение наездника: `1d6+2` → `1d6radiant+2radiant`. */
+function typedRiderExpression(expr: string, damageType: string | undefined): string {
+  if (!expr || !damageType) return expr;
+  return expr
+    .split('+')
+    .map((term) => `${term.trim()}${damageType}`)
+    .join('+');
 }
 
 function riderExpression(

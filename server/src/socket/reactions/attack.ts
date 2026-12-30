@@ -15,8 +15,10 @@ import {
 } from '../attackResolve';
 import { checkAttackGate } from '../triggers';
 import { acAfterMods, attackHitRoll, type WeaponDamageMods } from '../../room/attackMath';
-import { autoCrit } from 'shared/rules';
+import { autoCrit, hasTokenItemResource } from 'shared/rules';
+import { controllerIdOfToken, hasResourceFor } from '../../rooms';
 import { applySmiteChoice, availableSmites, type SmiteOption } from '../smites';
+import type { ItemOnHitContext } from '../itemOnHit';
 import { openReactionWindow, type ReactionOfferInput } from './queue';
 import { audienceOf, type ReactionChoice } from '../../room/reactionRules';
 import { applyAttackRollChoices, openRedirectWindow, preRollOffers } from './features';
@@ -32,6 +34,15 @@ function smiteReactionOptions(smites: SmiteOption[]): ReactionOption[] {
     spellKey: smite.spellKey,
     levels: smite.levels,
   }));
+}
+
+/** Вариант в цепочке окон райдеров с метаданными совместимости и стоимости. */
+interface RiderWindowOption {
+  option: ReactionOption;
+  group: string;
+  resourceKey?: string;
+  resourceAmount?: number;
+  bonusAction: boolean;
 }
 
 /** Фазы после броска: промах → attackMiss, попадание → attackHit, затем урон. */
@@ -108,89 +119,202 @@ function continueAfterRoll(
     }
   };
 
-  // Необязательные наездники и смайты атакующего (Ошеломляющий удар, Searing/Ensnaring): окно после попадания.
+  // Необязательные наездники и смайты атакующего (Ошеломляющий удар, Searing/Ensnaring):
+  // цепочка окон после попадания — после выбора, если остались варианты, окно открывается
+  // снова; отказ/таймаут повторно не открывает и применяет уже выбранное.
   const applyDamageWithRiders = (mods: WeaponDamageMods = {}, planNow: WeaponAttackPlan = plan) => {
     const currentRoom = ctx.getRoom();
     const targetNow = planNow.target;
     const targetMapNow = planNow.targetMapId;
-    const riders =
-      currentRoom && planNow.attacker
-        ? availableChoiceRiders(ctx, currentRoom, planNow.attacker, planNow.attack, {
-            target: targetNow,
-            crit: planNow.crit && !mods.negateCrit,
-            nat20:
-              planNow.crit &&
-              !mods.negateCrit &&
-              !!planNow.hitRoll &&
-              isCriticalHit(planNow.hitRoll, 20),
-          })
-        : [];
-    const smites =
-      currentRoom && planNow.attacker
-        ? availableSmites(
-            ctx,
-            currentRoom,
-            planNow.attackerMapId ?? targetMapNow ?? '',
-            planNow.attacker,
-            planNow.attack,
-            planNow.attack.rangeType !== 'ranged'
-          )
-        : [];
     const applyWithSpellfire = (nextMods: WeaponDamageMods) => {
       const resume = (extraDice?: string) => applyDamage(nextMods, extraDice, planNow);
       if (beforeDamage?.(resume)) return;
       resume();
     };
-    if ((!riders.length && !smites.length) || !planNow.attacker || !planNow.attackerMapId || !currentRoom) {
+    if (!currentRoom || !planNow.attacker || !planNow.attackerMapId) {
       applyWithSpellfire(mods);
       return;
     }
-    const windowMapId = targetMapNow ?? planNow.attackerMapId;
+    const attacker = planNow.attacker;
+    const attackerMapId = planNow.attackerMapId;
+    const windowMapId = targetMapNow ?? attackerMapId;
+    const cid = controllerIdOfToken(currentRoom, attacker);
+    const hitCtx: ItemOnHitContext = {
+      target: targetNow,
+      crit: planNow.crit && !mods.negateCrit,
+      nat20:
+        planNow.crit &&
+        !mods.negateCrit &&
+        !!planNow.hitRoll &&
+        isCriticalHit(planNow.hitRoll, 20),
+    };
     const activated: string[] = [];
+    const chosen: ReactionOption[] = [];
+    const selectedGroups = new Set<string>();
+    const pendingSpend = new Map<string, number>();
+    let bonusActionUsed = false;
     let smiteDice = '';
-    openReactionWindow(ctx, currentRoom, {
-      mapId: windowMapId,
-      trigger: 'attackHit',
-      sourceName: targetNow?.name,
-      offers: [
-        {
-          token: planNow.attacker,
-          audience: audienceOf(ctx.manager, currentRoom, planNow.attackerMapId, planNow.attacker),
-          options: [
-            ...riders.map((rider) => ({
-              id: `rider:${rider.id}`,
-              name: rider.name,
-              kind: 'feature' as const,
-              resourceKey: rider.resourceKey,
-              resourceAmount: rider.resourceAmount,
-              iconKey: rider.iconKey ?? rider.id,
-            })),
-            ...smiteReactionOptions(smites),
-          ],
-          apply: (choice: ReactionChoice): boolean => {
-            const roomAfter = ctx.getRoom();
-            if (!choice.optionId || !roomAfter) return true;
-            if (choice.optionId.startsWith('rider:')) {
-              activated.push(choice.optionId.slice('rider:'.length));
-              return true;
-            }
-            if (choice.optionId.startsWith('smite:') && planNow.attacker && targetNow && targetMapNow) {
-              const applied = applySmiteChoice(ctx, roomAfter, targetMapNow, planNow.attacker, targetNow, choice.optionId);
-              if (applied?.dice) smiteDice = smiteDice ? `${smiteDice} + ${applied.dice}` : applied.dice;
-              if (applied?.replaceDamage) hitReplacement = applied.replaceDamage;
-              if (applied?.afterDamage) smiteAfterDamage.push(applied.afterDamage);
-            }
-            return true;
-          },
+    let finished = false;
+
+    const canAfford = (roomNow: Room, key: string, amount: number): boolean =>
+      cid ? hasResourceFor(roomNow, cid, key, amount) : hasTokenItemResource(attacker, key, amount);
+
+    const buildOptions = (roomNow: Room): RiderWindowOption[] => {
+      const riderOptions: RiderWindowOption[] = availableChoiceRiders(
+        ctx,
+        roomNow,
+        attacker,
+        planNow.attack,
+        hitCtx
+      ).map((choice) => ({
+        option: {
+          id: `rider:${choice.id}`,
+          name: choice.name,
+          kind: 'feature' as const,
+          resourceKey: choice.resourceKey,
+          resourceAmount: choice.resourceAmount,
+          iconKey: choice.iconKey ?? choice.id,
         },
-      ],
-      done: () => {
-        const roomAfter = ctx.getRoom();
-        if (!roomAfter) return;
-        applyWithSpellfire({ ...mods, riders: activated, ...(smiteDice ? { smiteDice } : {}) });
-        ctx.syncCombat(roomAfter, windowMapId);
-      },
-    });
+        group: choice.group ?? choice.id,
+        resourceKey: choice.resourceKey,
+        resourceAmount: choice.resourceAmount ?? 1,
+        bonusAction: choice.bonusAction === true,
+      }));
+      const smites = bonusActionUsed
+        ? []
+        : availableSmites(
+            ctx,
+            roomNow,
+            attackerMapId,
+            attacker,
+            planNow.attack,
+            planNow.attack.rangeType !== 'ranged'
+          );
+      const smiteOptions: RiderWindowOption[] = smiteReactionOptions(smites).map((option) => ({
+        option,
+        group: 'smite',
+        bonusAction: true,
+      }));
+      return [...riderOptions, ...smiteOptions].filter((entry) => {
+        if (selectedGroups.has(entry.group)) return false;
+        if (bonusActionUsed && entry.bonusAction) return false;
+        if (entry.resourceKey) {
+          const reserved = pendingSpend.get(entry.resourceKey) ?? 0;
+          if (!canAfford(roomNow, entry.resourceKey, reserved + (entry.resourceAmount ?? 1))) return false;
+        }
+        return true;
+      });
+    };
+
+    const finish = () => {
+      if (finished) return;
+      finished = true;
+      const roomAfter = ctx.getRoom();
+      if (!roomAfter) return;
+      applyWithSpellfire({
+        ...mods,
+        riders: activated,
+        ...(smiteDice ? { smiteDice } : {}),
+      });
+      ctx.syncCombat(roomAfter, windowMapId);
+    };
+
+    const ask = (entries?: RiderWindowOption[]) => {
+      const roomNow = ctx.getRoom();
+      if (!roomNow) return;
+      const list = entries ?? buildOptions(roomNow);
+      if (!list.length) {
+        finish();
+        return;
+      }
+      let advanced = false;
+      const opened = openReactionWindow(ctx, roomNow, {
+        mapId: windowMapId,
+        trigger: 'attackHit',
+        sourceName: targetNow?.name,
+        offers: [
+          {
+            token: attacker,
+            audience: audienceOf(ctx.manager, roomNow, attackerMapId, attacker),
+            options: list.map((entry) => entry.option),
+            ...(chosen.length ? { chosen: [...chosen] } : {}),
+            apply: (choice: ReactionChoice): boolean => {
+              const roomAfter = ctx.getRoom();
+              const optionId = choice.optionId;
+              if (!roomAfter || !optionId) return true;
+              if (optionId.startsWith('rider:')) {
+                const picked = list.find((entry) => entry.option.id === optionId);
+                if (!picked) return true;
+                activated.push(optionId.slice('rider:'.length));
+                chosen.push(picked.option);
+                selectedGroups.add(picked.group);
+                if (picked.bonusAction) bonusActionUsed = true;
+                if (picked.resourceKey) {
+                  pendingSpend.set(
+                    picked.resourceKey,
+                    (pendingSpend.get(picked.resourceKey) ?? 0) + (picked.resourceAmount ?? 1)
+                  );
+                }
+                advanced = true;
+                return true;
+              }
+              if (optionId.startsWith('smite:') && targetNow && targetMapNow) {
+                const picked = list.find(
+                  (entry) =>
+                    entry.option.kind === 'spell' &&
+                    entry.option.spellKey &&
+                    (optionId === entry.option.id ||
+                      optionId.startsWith(`smite:${entry.option.spellKey}@`))
+                );
+                const applied = applySmiteChoice(
+                  ctx,
+                  roomAfter,
+                  targetMapNow,
+                  attacker,
+                  targetNow,
+                  optionId
+                );
+                if (!applied) return true;
+                if (applied.dice) smiteDice = smiteDice ? `${smiteDice} + ${applied.dice}` : applied.dice;
+                if (applied.replaceDamage) hitReplacement = applied.replaceDamage;
+                if (applied.afterDamage) smiteAfterDamage.push(applied.afterDamage);
+                if (picked) {
+                  chosen.push(picked.option);
+                  selectedGroups.add(picked.group);
+                }
+                selectedGroups.add('smite');
+                bonusActionUsed = true;
+                advanced = true;
+                return true;
+              }
+              return true;
+            },
+          },
+        ],
+        done: () => {
+          if (!advanced) {
+            finish();
+            return;
+          }
+          const nextRoom = ctx.getRoom();
+          if (!nextRoom) return;
+          const next = buildOptions(nextRoom);
+          if (!next.length) {
+            finish();
+            return;
+          }
+          ask(next);
+        },
+      });
+      if (!opened) finish();
+    };
+
+    const initial = buildOptions(currentRoom);
+    if (!initial.length) {
+      applyWithSpellfire(mods);
+      return;
+    }
+    ask(initial);
   };
 
   // Атака по возможности не проверяет дистанцию, но окна реакций открывает как обычная:
