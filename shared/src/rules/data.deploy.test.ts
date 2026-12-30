@@ -390,6 +390,7 @@ describe('снимок данных', () => {
           };
           heal?: string;
           pushFeet?: number;
+          pullFeet?: number;
           bonusAction?: boolean;
         }[];
         activeActions?: {
@@ -652,11 +653,17 @@ describe('снимок данных', () => {
         if (rider.condition?.crit !== undefined && rider.condition.crit !== 'any' && rider.condition.crit !== 'nat20') {
           bad.push(`${item.key}: крит-условие райдера ${rider.id}`);
         }
-        if (!rider.damage && !rider.save && !rider.heal && !rider.pushFeet) {
+        if (!rider.damage && !rider.save && !rider.heal && !rider.pushFeet && !rider.pullFeet) {
           bad.push(`${item.key}: райдер ${rider.id} без эффекта`);
+        }
+        if (rider.pushFeet !== undefined && rider.pullFeet !== undefined) {
+          bad.push(`${item.key}: райдер ${rider.id} — только одно направление`);
         }
         if (rider.pushFeet !== undefined && !(rider.pushFeet >= 5 && rider.pushFeet <= 120)) {
           bad.push(`${item.key}: отталкивание райдера ${rider.id}`);
+        }
+        if (rider.pullFeet !== undefined && !(rider.pullFeet >= 5 && rider.pullFeet <= 120)) {
+          bad.push(`${item.key}: притягивание райдера ${rider.id}`);
         }
         if (rider.damage) {
           if (!rider.damage.dice) bad.push(`${item.key}: кости райдера ${rider.id}`);

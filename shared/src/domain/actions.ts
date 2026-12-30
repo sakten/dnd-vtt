@@ -29,6 +29,13 @@ export interface MonsterAbilityEffect {
   duration: EffectDuration;
 }
 
+/** Вынужденное перемещение цели способностью монстра (при попадании / провале сейва / без сейва). */
+export interface MonsterAbilityForce {
+  kind: 'push' | 'pull';
+  feet: number;
+  maxSize?: 'normal' | 'large' | 'huge';
+}
+
 /** Механика способности монстра: исполняется через AutomationDef. */
 export interface MonsterAbilityDef {
   attack?: MonsterAbilityAttack;
@@ -41,6 +48,8 @@ export interface MonsterAbilityDef {
   /** Урон: без сейва — сразу, с сейвом — при провале; при атаке — при попадании. */
   damage?: { dice: string; types?: string[] };
   effects?: MonsterAbilityEffect[];
+  /** Отброс/притягивание цели: при попадании, провале сейва или без сейва (если сейва нет). */
+  force?: MonsterAbilityForce;
   /** Автосрабатывание: при полученном уроне или при смерти (HP до 0); пусто — обычная способность. */
   trigger?: 'takeDamage' | 'death';
   /** Радиус авто-целей триггерной способности, футы (по умолчанию 5). */

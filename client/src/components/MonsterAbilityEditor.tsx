@@ -641,6 +641,76 @@ export default function MonsterAbilityEditor({ actions, onChange, readOnly }: Pr
                   </div>
                 )}
 
+                <div className="field-row">
+                  <Field label={t('ui.ability.force')}>
+                    <select
+                      data-testid="ability-force-kind"
+                      value={ability.force?.kind ?? ''}
+                      disabled={readOnly}
+                      onChange={(e) => {
+                        const kind = e.target.value;
+                        if (kind === 'push' || kind === 'pull') {
+                          patchAbility({
+                            force: {
+                              kind,
+                              feet: ability.force?.feet ?? 10,
+                              ...(ability.force?.maxSize ? { maxSize: ability.force.maxSize } : {}),
+                            },
+                          });
+                        } else {
+                          patchAbility({ force: undefined });
+                        }
+                      }}
+                    >
+                      <option value="">{t('ui.ability.forceNone')}</option>
+                      <option value="push">{t('ui.ability.forcePush')}</option>
+                      <option value="pull">{t('ui.ability.forcePull')}</option>
+                    </select>
+                  </Field>
+                  {ability.force && (
+                    <>
+                      <Field label={t('ui.ability.forceFeet')}>
+                        <input
+                          type="number"
+                          min={5}
+                          max={300}
+                          value={ability.force.feet}
+                          readOnly={readOnly}
+                          onChange={(e) =>
+                            patchAbility({
+                              force: {
+                                ...ability.force!,
+                                feet: Math.min(300, Math.max(5, Math.round(Number(e.target.value) || 5))),
+                              },
+                            })
+                          }
+                        />
+                      </Field>
+                      <Field label={t('ui.ability.forceMaxSize')}>
+                        <select
+                          value={ability.force.maxSize ?? ''}
+                          disabled={readOnly}
+                          onChange={(e) => {
+                            const maxSize = e.target.value as 'normal' | 'large' | 'huge' | '';
+                            patchAbility({
+                              force: {
+                                kind: ability.force!.kind,
+                                feet: ability.force!.feet,
+                                ...(maxSize ? { maxSize } : {}),
+                              },
+                            });
+                          }}
+                        >
+                          <option value="">{t('ui.constructor.areaNone')}</option>
+                          <option value="normal">{t('ui.constructor.topForceSize.normal')}</option>
+                          <option value="large">{t('ui.constructor.topForceSize.large')}</option>
+                          <option value="huge">{t('ui.constructor.topForceSize.huge')}</option>
+                        </select>
+                      </Field>
+                    </>
+                  )}
+                </div>
+
                 <Field label={t('ui.ability.effects')}>
                   <div className="ability-effects">
                     {(ability.effects ?? []).map((effect, i) => (

@@ -45,6 +45,23 @@ describe('normalizeActions: призыв способности', () => {
   });
 });
 
+describe('normalizeActions: перемещение способности', () => {
+  it('force push/pull и maxSize сохраняются, мусор отбрасывается', () => {
+    const [ok] = normalizeActions([
+      {
+        name: 'Толчок',
+        costs: ['action'],
+        ability: { save: { ability: 'str' }, force: { kind: 'push', feet: 15, maxSize: 'large' } },
+      },
+    ]);
+    expect(ok?.ability?.force).toEqual({ kind: 'push', feet: 15, maxSize: 'large' });
+    const [bad] = normalizeActions([
+      { name: 'Криво', costs: ['action'], ability: { force: { kind: 'launch', feet: 10 } } },
+    ]);
+    expect(bad?.ability).toBeUndefined();
+  });
+});
+
 describe('normalizeStatblock: иммунитеты к состояниям', () => {
   it('канонические ключи сохраняются, чужие — отбрасываются', () => {
     const sb = normalizeStatblock({

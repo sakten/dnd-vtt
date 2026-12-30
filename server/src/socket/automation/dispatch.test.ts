@@ -78,6 +78,7 @@ describe('dispatchKind', () => {
 
   it('auto: эффекты без спасброска и атаки срабатывают даже без выражения урона', () => {
     expect(pick({ resolution: 'auto', effects: [effect()] }, { hasExpression: false })).toBe('auto');
+    expect(pick({ resolution: 'auto', force: { kind: 'push', feet: 10 } }, { hasExpression: false })).toBe('auto');
   });
 
   it('manual — когда выражения нет и других веток нет', () => {

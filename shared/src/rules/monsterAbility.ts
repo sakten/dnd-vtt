@@ -41,6 +41,7 @@ export function monsterAbilityAutomation(action: ActionDef): AutomationDef | und
   }
   const resolution: AutomationResolution = ability.attack ? 'attack' : ability.save ? 'save' : 'auto';
   const def: AutomationDef = { key: `statblock:${action.id}`, name: action.name, resolution };
+  if (ability.force) def.force = { ...ability.force };
   if (targeting) {
     def.targeting = {
       ...targeting,

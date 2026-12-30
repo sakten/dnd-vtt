@@ -1573,6 +1573,54 @@ describe('кастомное оружие', () => {
     expect(attacker.itemResources?.['item:w']).toBe(2);
   });
 
+  it('on-hit райдер с притягиванием: доступен рывок к носителю; push+pull вместе отклоняются', () => {
+    const attacker = makeToken('a1', {
+      x: 100,
+      y: 100,
+      faction: 'ally',
+      inventory: [{ id: 'w', key: 'CUSTOM:Крюк', equipped: true, hand: 'right' }],
+    });
+    const target = makeToken('t1', { x: 250, y: 100, hpMax: '100', hpCurrent: 40, faction: 'enemy' });
+    const room = makeCombatRoom([attacker, target]);
+    const map = room.scene.maps[0]!;
+    map.width = 1200;
+    map.height = 1000;
+    const dm = makeConnCtx(room, { dm: true });
+    registerCustomHandlers(dm.ctx);
+    dm.invoke('customItem:import', {
+      json: JSON.stringify({
+        key: 'CUSTOM:Крюк',
+        name: 'Крюк',
+        source: 'CUSTOM',
+        rarity: 'rare',
+        slot: 'held',
+        description: '',
+        weapon: { weaponKey: 'XPHB:Longsword' },
+        onHit: [{ id: 'hook', name: 'Крюк', pullFeet: 10 }],
+        mechanics: {},
+      }),
+    });
+    expect(room.customItems[0]?.onHit?.[0]?.pullFeet).toBe(10);
+    const applied = applyItemOnHitRiders(dm.ctx, room, 'm1', attacker, target, ['irider:w:hook'], { target });
+    expect(applied.notes.length).toBeGreaterThan(0);
+    expect(target.x).toBeLessThan(250);
+
+    dm.invoke('customItem:import', {
+      json: JSON.stringify({
+        key: 'CUSTOM:Спорный крюк',
+        name: 'Спорный крюк',
+        source: 'CUSTOM',
+        rarity: 'rare',
+        slot: 'held',
+        description: '',
+        weapon: { weaponKey: 'XPHB:Longsword' },
+        onHit: [{ id: 'hook', pushFeet: 10, pullFeet: 10 }],
+        mechanics: {},
+      }),
+    });
+    expect(lastError(dm)).toBe('customInvalid');
+  });
+
   it('реакция enemyFumbled: предлагается только при натуральной 1 у атакующего', () => {
     const attacker = makeToken('a1', { x: 100, y: 100, faction: 'enemy' });
     const target = makeToken('t1', {

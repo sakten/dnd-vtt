@@ -231,6 +231,12 @@ export function applyItemOnHitRiders(
         feet: Math.max(5, Math.round(rider.pushFeet)),
       });
     }
+    if (rider.pullFeet && rider.pullFeet > 0 && target) {
+      applyForcedMovement(ctx, room, mapId, attacker, target, {
+        kind: 'pull',
+        feet: Math.max(5, Math.round(rider.pullFeet)),
+      });
+    }
     notes.push(`${attacker.name}: ${note}`);
     const riderSave = rider.save;
     if (riderSave && target) {

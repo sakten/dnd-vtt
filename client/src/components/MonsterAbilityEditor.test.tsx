@@ -121,6 +121,19 @@ describe('MonsterAbilityEditor', () => {
     expect(latest()[0]?.targeting).toEqual({ kind: 'creature', range: 30 });
   });
 
+  it('перемещение цели: направление, расстояние и предел размера сохраняются', () => {
+    const latest = renderEditor();
+    fireEvent.change(screen.getByTestId('ability-force-kind'), { target: { value: 'push' } });
+    expect(latest()[0]?.ability?.force).toEqual({ kind: 'push', feet: 10 });
+    fireEvent.change(screen.getByLabelText('Расстояние, фт'), { target: { value: '20' } });
+    fireEvent.change(screen.getByLabelText('Макс. размер'), { target: { value: 'large' } });
+    expect(latest()[0]?.ability?.force).toEqual({ kind: 'push', feet: 20, maxSize: 'large' });
+    fireEvent.change(screen.getByTestId('ability-force-kind'), { target: { value: 'pull' } });
+    expect(latest()[0]?.ability?.force).toEqual({ kind: 'pull', feet: 20, maxSize: 'large' });
+    fireEvent.change(screen.getByTestId('ability-force-kind'), { target: { value: '' } });
+    expect(latest()[0]?.ability?.force).toBeUndefined();
+  });
+
   it('призыв сбрасывает боевые поля способности', () => {
     const latest = renderEditor();
     fireEvent.click(screen.getByRole('checkbox', { name: 'Атака' }));

@@ -1925,20 +1925,41 @@ export default function ItemConstructorModal({ initial, onClose }: Props) {
                         onChange={(e) => patchOnHit(index, { heal: e.target.value })}
                       />
                     </Field>
-                    <Field label={t('ui.artifact.onHitPush')}>
-                      <input
-                        type="number"
-                        min={0}
-                        max={120}
-                        value={rider.pushFeet}
-                        data-testid="artifact-onhit-push"
-                        onChange={(e) =>
-                          patchOnHit(index, {
-                            pushFeet: Math.min(120, Math.max(0, Math.round(Number(e.target.value) || 0))),
-                          })
-                        }
-                      />
+                    <Field label={t('ui.artifact.onHitMove')}>
+                      <select
+                        data-testid="artifact-onhit-move"
+                        value={rider.pushFeet > 0 ? 'push' : rider.pullFeet > 0 ? 'pull' : ''}
+                        onChange={(e) => {
+                          const kind = e.target.value;
+                          if (kind === 'push') {
+                            patchOnHit(index, { pushFeet: rider.pushFeet || rider.pullFeet || 10, pullFeet: 0 });
+                          } else if (kind === 'pull') {
+                            patchOnHit(index, { pullFeet: rider.pullFeet || rider.pushFeet || 10, pushFeet: 0 });
+                          } else {
+                            patchOnHit(index, { pushFeet: 0, pullFeet: 0 });
+                          }
+                        }}
+                      >
+                        <option value="">{t('ui.artifact.onHitMoveNone')}</option>
+                        <option value="push">{t('ui.artifact.onHitMovePush')}</option>
+                        <option value="pull">{t('ui.artifact.onHitMovePull')}</option>
+                      </select>
                     </Field>
+                    {(rider.pushFeet > 0 || rider.pullFeet > 0) && (
+                      <Field label={t('ui.artifact.onHitMoveFeet')}>
+                        <input
+                          type="number"
+                          min={5}
+                          max={120}
+                          value={rider.pushFeet > 0 ? rider.pushFeet : rider.pullFeet}
+                          data-testid="artifact-onhit-move-feet"
+                          onChange={(e) => {
+                            const feet = Math.min(120, Math.max(5, Math.round(Number(e.target.value) || 5)));
+                            patchOnHit(index, rider.pullFeet > 0 ? { pullFeet: feet } : { pushFeet: feet });
+                          }}
+                        />
+                      </Field>
+                    )}
                   </div>
                   <CheckboxRow
                     className="inline"

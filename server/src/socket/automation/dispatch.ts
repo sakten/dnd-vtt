@@ -39,7 +39,7 @@ export function dispatchKind(def: AutomationDef, input: DispatchInput): Dispatch
   if (def.attack && input.hasStats) return 'attack';
   if (def.save && input.hasStats && def.heal && def.damage) return 'healOrDamage';
   if (def.save && input.hasStats) return 'save';
-  if (!def.save && !def.attack && def.effects?.length) return 'auto';
+  if (!def.save && !def.attack && (def.effects?.length || def.force)) return 'auto';
   if (!input.hasExpression) return 'manual';
   if (def.targets) return 'multi';
   return 'single';

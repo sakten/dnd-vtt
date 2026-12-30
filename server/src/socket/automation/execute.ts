@@ -528,7 +528,7 @@ function runWeaponAttacks(run: AutomationRun, stats: SpellStats): boolean {
           }
           done(finalRoll?.total);
         };
-        if (def.save && def.effects?.length && stats) {
+        if (def.save && (def.effects?.length || def.force) && stats) {
           resolveSaveWithReactions(
             ctx,
             room,
@@ -735,11 +735,19 @@ function runWeaponAttacks(run: AutomationRun, stats: SpellStats): boolean {
   return rolled;
 }
 
+/** Перемещение цели способностью без броска (нет атаки/сейва): сразу. */
+function applyAutoForce(run: AutomationRun, target: Token): void {
+  if (run.def.force) applyForcedMovement(run.ctx, run.room, run.mapId, run.caster, target, run.def.force);
+}
+
 /** Способность без атаки и сейва: урон и эффекты срабатывают сразу. */
 function runAutoAbility(run: AutomationRun, stats: SpellStats | null): void {
   const { targets, expression } = run;
   if (!expression) {
-    for (const target of targets) applyTargetEffects(run, target, stats);
+    for (const target of targets) {
+      applyTargetEffects(run, target, stats);
+      applyAutoForce(run, target);
+    }
     return;
   }
   const rollAll = (expr: string) => {
@@ -748,6 +756,7 @@ function runAutoAbility(run: AutomationRun, stats: SpellStats | null): void {
       for (const job of jobs) {
         applyResult(run, job.target, job.roll);
         applyTargetEffects(run, job.target, stats);
+        applyAutoForce(run, job.target);
       }
     };
     const first = jobs[0];
@@ -1037,7 +1046,10 @@ function runMultiTarget(run: AutomationRun): void {
   const rollAll = (firstExpr: string) => {
     const jobs = chosen.map((target, i) => ({ target, roll: rollDice(i === 0 ? firstExpr : expression) }));
     const applyAll = () => {
-      for (const job of jobs) applyResult(run, job.target, job.roll);
+      for (const job of jobs) {
+        applyResult(run, job.target, job.roll);
+        applyAutoForce(run, job.target);
+      }
     };
     const first = jobs[0];
     if (first && withEmpoweredDamage(run, first.roll, firstExpr, (next) => {
@@ -1063,7 +1075,10 @@ function runSingleTargets(run: AutomationRun): void {
       jobs.push({ target, label, roll: rollDice(i === 0 ? firstExpr : expression) });
     }
     const applyAll = () => {
-      for (const job of jobs) applyResult(run, job.target, job.roll, { subject: job.label });
+      for (const job of jobs) {
+        applyResult(run, job.target, job.roll, { subject: job.label });
+        applyAutoForce(run, job.target);
+      }
     };
     const first = jobs[0];
     if (first && withEmpoweredDamage(run, first.roll, firstExpr, (next) => {

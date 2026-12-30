@@ -1864,5 +1864,13 @@ describe('кастомное оружие в конструкторе', () => {
     expect(validateArtifactDraft(sword)).toBe('onHit');
     sword.onHit = [{ ...blankArtifactOnHit('onhit-1'), heal: 'bad' }];
     expect(validateArtifactDraft(sword)).toBe('onHit');
+
+    sword.onHit = [{ ...blankArtifactOnHit('onhit-1'), pullFeet: 15 }];
+    expect(validateArtifactDraft(sword)).toBeNull();
+    const pulled = draftToItem(sword);
+    expect(pulled.onHit?.[0]).toMatchObject({ pullFeet: 15 });
+    expect(itemToDraft(pulled).onHit[0]?.pullFeet).toBe(15);
+    sword.onHit = [{ ...blankArtifactOnHit('onhit-1'), pullFeet: 15, pushFeet: 10 }];
+    expect(validateArtifactDraft(sword)).toBe('onHit');
   });
 });

@@ -6,6 +6,7 @@ import type {
   MonsterAbilityAttack,
   MonsterAbilityDef,
   MonsterAbilityEffect,
+  MonsterAbilityForce,
 } from '../domain/actions';
 import type { ConditionKey } from '../domain/effects';
 import type { TokenStatblock } from '../domain/token';
@@ -88,6 +89,17 @@ function normalizeAbility(raw: unknown): MonsterAbilityDef | undefined {
       effects.push({ condition: e.condition as ConditionKey, duration });
     }
     if (effects.length) out.effects = effects;
+  }
+  if (a.force && typeof a.force === 'object') {
+    const f = a.force as Partial<MonsterAbilityForce>;
+    if ((f.kind === 'push' || f.kind === 'pull') && typeof f.feet === 'number' && Number.isFinite(f.feet)) {
+      const feet = clampInt(f.feet, 0, 300, 0);
+      if (feet > 0) {
+        const force: MonsterAbilityForce = { kind: f.kind, feet };
+        if (f.maxSize === 'normal' || f.maxSize === 'large' || f.maxSize === 'huge') force.maxSize = f.maxSize;
+        out.force = force;
+      }
+    }
   }
   return Object.keys(out).length ? out : undefined;
 }

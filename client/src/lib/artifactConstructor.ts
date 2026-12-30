@@ -164,6 +164,8 @@ export interface ArtifactOnHitDraft {
   heal: string;
   /** Отталкивание цели, футы (0 — нет). */
   pushFeet: number;
+  /** Притягивание цели, футы (0 — нет; взаимоисключено с pushFeet). */
+  pullFeet: number;
   saveEnabled: boolean;
   saveAbility: AbilityKey;
   saveDc: number;
@@ -187,6 +189,7 @@ export function blankArtifactOnHit(id: string): ArtifactOnHitDraft {
     damagePerCharge: false,
     heal: '',
     pushFeet: 0,
+    pullFeet: 0,
     saveEnabled: false,
     saveAbility: 'con',
     saveDc: 15,
@@ -238,6 +241,7 @@ function onHitToDraft(rider: ItemOnHitDef): ArtifactOnHitDraft {
     damagePerCharge: rider.damage?.perCharge === true,
     heal: rider.heal ?? '',
     pushFeet: rider.pushFeet ?? 0,
+    pullFeet: rider.pullFeet ?? 0,
     saveEnabled: !!rider.save,
     saveAbility: rider.save?.ability ?? 'con',
     saveDc: rider.save?.dc ?? 15,
@@ -1317,6 +1321,7 @@ export function draftToItem(draft: ArtifactDraft): ItemDef {
         : {}),
       ...(rider.heal.trim() ? { heal: rider.heal.trim() } : {}),
       ...(rider.pushFeet > 0 ? { pushFeet: Math.max(5, Math.round(rider.pushFeet)) } : {}),
+      ...(rider.pullFeet > 0 ? { pullFeet: Math.max(5, Math.round(rider.pullFeet)) } : {}),
       ...(save ? { save } : {}),
       ...(rider.bonusAction ? { bonusAction: true } : {}),
     };
@@ -2003,9 +2008,14 @@ export function validateArtifactDraft(draft: ArtifactDraft): ArtifactValidationE
     }
     if (rider.targetTypeMode && rider.targetTypes.length === 0) return 'onHit';
     if (rider.targetTypes.some((type) => !ARTIFACT_CREATURE_TYPES.includes(type))) return 'onHit';
-    if (!isIntBetween(rider.pushFeet, 0, 120)) return 'onHit';
+    if (!isIntBetween(rider.pushFeet, 0, 120) || !isIntBetween(rider.pullFeet, 0, 120)) return 'onHit';
+    if (rider.pushFeet > 0 && rider.pullFeet > 0) return 'onHit';
     const hasEffect =
-      (rider.damageEnabled && rider.damageDice.trim()) || rider.heal.trim() || rider.pushFeet > 0 || rider.saveEnabled;
+      (rider.damageEnabled && rider.damageDice.trim()) ||
+      rider.heal.trim() ||
+      rider.pushFeet > 0 ||
+      rider.pullFeet > 0 ||
+      rider.saveEnabled;
     if (!hasEffect) return 'onHit';
     if (rider.damageEnabled && rider.damageDice.trim()) {
       try {

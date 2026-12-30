@@ -2244,6 +2244,114 @@ describe('способности монстров', () => {
     expect(target.hpCurrent).toBe(27);
     expect(target.conditions.some((c) => c.key === 'prone')).toBe(true);
   });
+
+  it('перемещение способности без атаки и сейва: отброс без броска', () => {
+    const { room, f } = setup();
+    const map = room.scene.maps[0]!;
+    map.width = 1200;
+    map.height = 1000;
+    const caster = map.tokens[0]!;
+    const target = map.tokens[1]!;
+    const shove: ActionDef = {
+      id: 'shove',
+      name: 'Волна',
+      source: 'monster',
+      costs: ['action'],
+      ability: { force: { kind: 'push', feet: 10 } },
+    };
+    executeAutomation(f.ctx, {
+      caster,
+      mapId: 'm1',
+      def: monsterAbilityAutomation(shove)!,
+      targets: [target],
+      stats: monsterStats(undefined, shove.ability),
+      author: 'DM',
+    });
+    expect(target.x).toBeGreaterThan(150);
+  });
+
+  it('перемещение способности с сейвом: притягивание только при провале', () => {
+    const { room, f } = setup();
+    const map = room.scene.maps[0]!;
+    map.width = 1200;
+    map.height = 1000;
+    const caster = map.tokens[0]!;
+    const target = map.tokens[1]!;
+    target.x = 250;
+    const pull: ActionDef = {
+      id: 'pull',
+      name: 'Притяжение',
+      source: 'monster',
+      costs: ['action'],
+      ability: { save: { ability: 'dex' }, dc: 12, force: { kind: 'pull', feet: 10 } },
+    };
+    vi.spyOn(Math, 'random').mockReturnValue(0); // d20 = 1 — провал сейва
+    executeAutomation(f.ctx, {
+      caster,
+      mapId: 'm1',
+      def: monsterAbilityAutomation(pull)!,
+      targets: [target],
+      stats: monsterStats(undefined, pull.ability),
+      author: 'DM',
+    });
+    expect(target.x).toBeLessThan(250);
+
+    // Успешный сейв — не двигает.
+    target.x = 250;
+    vi.restoreAllMocks();
+    vi.spyOn(Math, 'random').mockReturnValue(0.99); // d20 = 20 — успех
+    executeAutomation(f.ctx, {
+      caster,
+      mapId: 'm1',
+      def: monsterAbilityAutomation(pull)!,
+      targets: [target],
+      stats: monsterStats(undefined, pull.ability),
+      author: 'DM',
+    });
+    expect(target.x).toBe(250);
+  });
+
+  it('перемещение способности с атакой: отброс при попадании; с сейвом — при провале', () => {
+    const { room, f } = setup();
+    const map = room.scene.maps[0]!;
+    map.width = 1200;
+    map.height = 1000;
+    const caster = map.tokens[0]!;
+    const target = map.tokens[1]!;
+    const strike: ActionDef = {
+      id: 'strike',
+      name: 'Удар',
+      source: 'monster',
+      costs: ['action'],
+      ability: {
+        attack: { rangeType: 'melee', damage: '1d4' },
+        save: { ability: 'con' },
+        dc: 10,
+        force: { kind: 'push', feet: 10 },
+      },
+    };
+    vi.spyOn(Math, 'random').mockReturnValue(0.5); // d20 11: попадание и успешный сейв
+    executeAutomation(f.ctx, {
+      caster,
+      mapId: 'm1',
+      def: monsterAbilityAutomation(strike)!,
+      targets: [target],
+      stats: monsterStats(undefined, strike.ability),
+      author: 'DM',
+    });
+    expect(target.x).toBe(150);
+
+    const noSave = { ...strike, ability: { ...strike.ability, save: undefined, dc: undefined } };
+    executeAutomation(f.ctx, {
+      caster,
+      mapId: 'm1',
+      def: monsterAbilityAutomation(noSave)!,
+      targets: [target],
+      stats: monsterStats(undefined, noSave.ability),
+      author: 'DM',
+    });
+    expect(target.x).toBeGreaterThan(150);
+  });
 });
 
 describe('иммунитеты к состояниям и триггеры эффектов', () => {

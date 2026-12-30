@@ -126,8 +126,10 @@ export interface ItemOnHitDef {
   save?: ItemOnHitSaveDef;
   /** Лечение носителя (формула, `2d6`). */
   heal?: string;
-  /** Оттолкнуть цель на `pushFeet` футов. */
+  /** Оттолкнуть цель на `pushFeet` футов (только одно направление с `pullFeet`). */
   pushFeet?: number;
+  /** Притянуть цель на `pullFeet` футов (только одно направление с `pushFeet`). */
+  pullFeet?: number;
   /** Требует бонусное действие (Thunder and Lightning). */
   bonusAction?: boolean;
 }

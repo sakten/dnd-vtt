@@ -965,6 +965,7 @@ describe('авто-описание кастомного предмета', () =
           id: 'flame',
           use: 'flame',
           damage: { dice: '2d6', damageType: 'fire' },
+          pullFeet: 15,
         },
       ],
     });
@@ -973,7 +974,9 @@ describe('авто-описание кастомного предмета', () =
     expect(text).toContain(
       '«Кара» — при попадании (только на натуральной 20; только: Нежить, Исчадие; кроме: Конструкт; цель ≤ половины HP): доп. урон 1к6 (силовой) за каждый потраченный заряд; лечение себе: 1к4; отбросить на 10 фт; спасбросок Телосложения СЛ 15; при провале: Отравлен, Сбит с ног, длительность: 10 раунд, расход: 1–3 заряда, требует бонусное действие.'
     );
-    expect(text).toContain('При попадании: доп. урон 2к6 (огонь), расход: 1 использование (длинный отдых).');
+    expect(text).toContain(
+      'При попадании: доп. урон 2к6 (огонь); притянуть на 15 фт, расход: 1 использование (длинный отдых).'
+    );
 
     setLocale('en');
     const en = artifactGeneratedDescription(item);
@@ -981,6 +984,6 @@ describe('авто-описание кастомного предмета', () =
     expect(en).toContain(
       '“Кара” — on a hit (on natural 20 only; only: Undead, Fiend; except: Construct; target at half HP or less): extra damage 1d6 (force) per charge spent; heal self: 1d4; push 10 ft; Constitution save DC 15; on a failed save: Poisoned, Prone, duration: 10 rounds, cost: 1–3 charges, requires a bonus action.'
     );
-    expect(en).toContain('On a hit: extra damage 2d6 (fire), cost: 1 use (a long rest).');
+    expect(en).toContain('On a hit: extra damage 2d6 (fire); pull 15 ft, cost: 1 use (a long rest).');
   });
 });

@@ -1259,7 +1259,11 @@ function customOnHit(value: unknown): ItemOnHitDef[] | undefined {
       };
     }
     if (r.heal !== undefined) rider.heal = dice(r.heal, `${what}.heal`);
+    if (r.pushFeet !== undefined && r.pullFeet !== undefined) {
+      bad(`${what}: pushFeet и pullFeet — только одно направление`);
+    }
     if (r.pushFeet !== undefined) rider.pushFeet = intIn(r.pushFeet, `${what}.pushFeet`, 5, 120);
+    if (r.pullFeet !== undefined) rider.pullFeet = intIn(r.pullFeet, `${what}.pullFeet`, 5, 120);
     if (r.save !== undefined) {
       const s = rec(r.save, `${what}.save`);
       const onFailRaw = rec(s.onFail, `${what}.save.onFail`);
@@ -1277,7 +1281,7 @@ function customOnHit(value: unknown): ItemOnHitDef[] | undefined {
         },
       };
     }
-    if (!rider.damage && !rider.save && !rider.heal && !rider.pushFeet) {
+    if (!rider.damage && !rider.save && !rider.heal && !rider.pushFeet && !rider.pullFeet) {
       bad(`${what}: нужен хотя бы один эффект`);
     }
     return rider;

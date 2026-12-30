@@ -304,6 +304,9 @@ function onHitEffectParts(rider: ItemOnHitDef): string[] {
   if (rider.pushFeet && rider.pushFeet > 0) {
     parts.push(t('ui.artifact.desc.reactionMove.push', { feet: Math.max(5, Math.round(rider.pushFeet)) }));
   }
+  if (rider.pullFeet && rider.pullFeet > 0) {
+    parts.push(t('ui.artifact.desc.reactionMove.pull', { feet: Math.max(5, Math.round(rider.pullFeet)) }));
+  }
   if (rider.save) {
     parts.push(
       t('ui.artifact.desc.reactionSave', {
