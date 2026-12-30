@@ -3,6 +3,7 @@ import type { ActionDef, TokenStatblock } from 'shared/domain';
 import { makeCombatRoom, makeToken } from '../test/fixtures';
 import { makeConnCtx } from '../test/ctx';
 import { applyDamage } from './damage';
+import { resolveSaveWithReactions } from './saveReactions';
 
 /** Сид Math.random на время колбэка (броски детерминированы). */
 function withRandom(value: number, fn: () => void): void {
@@ -54,9 +55,22 @@ function setup(action: ActionDef) {
   const far = makeToken('far', { x: 400, y: 100, hpMax: '30', hpCurrent: 30 });
   const room = makeCombatRoom([monster, near, far]);
   const f = makeConnCtx(room, { dm: true, all: true });
-  const hit = (target: typeof monster, amount: number, kind?: 'heal') =>
-    applyDamage(f.ctx, { target, mapId: 'm1', amount, damageType: 'slashing', author: 'A', kind });
-  return { monster, near, far, hit };
+  const hit = (
+    target: typeof monster,
+    amount: number,
+    kind?: 'heal',
+    extra: Record<string, unknown> = {}
+  ) =>
+    applyDamage(f.ctx, {
+      target,
+      mapId: 'm1',
+      amount,
+      damageType: 'slashing',
+      author: 'A',
+      kind,
+      ...extra,
+    });
+  return { room, monster, near, far, f, hit };
 }
 
 describe('триггер способности монстра «при смерти»', () => {
@@ -93,5 +107,68 @@ describe('триггер способности монстра «при полу
     expect(far.hpCurrent).toBe(30);
     withRandom(0, () => hit(monster, 2));
     expect(near.hpCurrent).toBe(28);
+  });
+
+  it('oncePerTurn: второй урон в том же ходу не срабатывает', () => {
+    const once: ActionDef = {
+      ...RETALIATION,
+      ability: { ...RETALIATION.ability!, oncePerTurn: true },
+    };
+    const { room, monster, near, hit } = setup(once);
+    room.scene.maps[0]!.combat.entries[0]!.tokenId = 'm';
+    withRandom(0, () => hit(monster, 1));
+    expect(near.hpCurrent).toBe(29);
+    withRandom(0, () => hit(monster, 1));
+    expect(near.hpCurrent).toBe(29);
+  });
+
+  it('при получении удара: после урона, эффект на себя и временные HP', () => {
+    const action: ActionDef = {
+      id: 'hitBack',
+      name: 'Ответ на удар',
+      source: 'monster',
+      costs: [],
+      ability: {
+        trigger: 'hitByAttack',
+        radius: 5,
+        side: 'any',
+        damage: { dice: '1d6', types: ['force'] },
+        selfEffects: [{ condition: 'invisible', duration: { type: 'rounds', rounds: 2 } }],
+        tempHp: '1d6',
+      },
+    };
+    const { monster, near, hit } = setup(action);
+    withRandom(0, () => hit(monster, 3));
+    expect(near.hpCurrent).toBe(30);
+    withRandom(0, () => hit(monster, 3, undefined, { hitByAttack: true }));
+    expect(monster.hpCurrent).toBe(14);
+    expect(near.hpCurrent).toBe(29);
+    expect(monster.effects.some((e) => e.conditions?.includes('invisible'))).toBe(true);
+    expect(monster.hpTemp).toBe(1);
+  });
+
+  it('при провале сейва: фильтр по характеристике', () => {
+    const action: ActionDef = {
+      id: 'saveFail',
+      name: 'Кара',
+      source: 'monster',
+      costs: [],
+      ability: {
+        trigger: 'saveFailed',
+        triggerAbility: 'dex',
+        radius: 5,
+        side: 'any',
+        damage: { dice: '1d6', types: ['fire'] },
+      },
+    };
+    const { room, monster, near, f } = setup(action);
+    withRandom(0, () =>
+      resolveSaveWithReactions(f.ctx, room, 'm1', { target: monster, ability: 'con', dc: 10 }, () => {})
+    );
+    expect(near.hpCurrent).toBe(30);
+    withRandom(0, () =>
+      resolveSaveWithReactions(f.ctx, room, 'm1', { target: monster, ability: 'dex', dc: 10 }, () => {})
+    );
+    expect(near.hpCurrent).toBe(29);
   });
 });

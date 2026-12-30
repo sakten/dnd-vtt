@@ -1,4 +1,9 @@
 import type { AutomationDef, AutomationEffect, GrantedAction } from './automation';
+import type {
+  AbilityTriggerKind,
+  MonsterAbilityEffect,
+  MonsterAbilityForce,
+} from './actions';
 import type { ActionCost, AreaSpec, ConditionKey, EffectDuration } from './base';
 import type { AbilityKey } from './core';
 import type { Modifier, TriggerInstance } from './effects';
@@ -301,6 +306,34 @@ export function reactionEffects(
   return reaction.effect ? [reaction.effect] : [];
 }
 
+/** Автосрабатывающий триггер предмета (как триггерная способность босса). */
+export interface ItemTriggerDef {
+  id: string;
+  /** Подпись триггера (по умолчанию имя предмета). */
+  name?: string;
+  trigger: AbilityTriggerKind;
+  /** Фильтр по характеристике спасброска для trigger='saveFailed'. */
+  triggerAbility?: AbilityKey;
+  /** Радиус авто-целей вокруг носителя, футы. */
+  radiusFeet: number;
+  /** Сторона авто-целей: все / враги / союзники. */
+  side: 'any' | 'hostile' | 'ally';
+  /** Стоимость в зарядах пула предмета (0/пусто — бесплатно). */
+  chargeCost?: number;
+  /** Не чаще раза за ход. */
+  oncePerTurn?: boolean;
+  save?: { ability: AbilityKey };
+  dc?: number;
+  damage?: { dice: string; types?: string[] };
+  /** Состояния на цели (при попадании/провале сейва). */
+  effects?: MonsterAbilityEffect[];
+  /** Состояния на себя (без сейва). */
+  selfEffects?: MonsterAbilityEffect[];
+  /** Временные HP себе формулой (`1d6` или число). */
+  tempHp?: string;
+  force?: MonsterAbilityForce;
+}
+
 export interface ItemMechanicsDef {
   /** Пассивные эффекты предмета, пока он надет (скрытые `item:<id>#<n>`). */
   effects?: ItemEffectDef[];
@@ -308,6 +341,8 @@ export interface ItemMechanicsDef {
   abilityBonus?: Partial<Record<AbilityKey, ItemAbilityBonusDef>>;
   /** Реакции предмета (хук → эффект, пока надет). */
   reactions?: ItemHookReactionDef[];
+  /** Автосрабатывающие триггеры (без окна реакции, как способности босса). */
+  triggers?: ItemTriggerDef[];
 }
 
 /** Призыв-превращение предмета (Staff of the Python): бросить посох → существо из бестиария. */

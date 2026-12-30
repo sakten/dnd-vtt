@@ -33,6 +33,20 @@ function validDice(raw: unknown): string | undefined {
   }
 }
 
+function normalizeAbilityEffects(raw: unknown): MonsterAbilityEffect[] {
+  if (!Array.isArray(raw)) return [];
+  const effects: MonsterAbilityEffect[] = [];
+  for (const item of raw.slice(0, 6)) {
+    if (!item || typeof item !== 'object') continue;
+    const e = item as { condition?: unknown; duration?: unknown };
+    if (typeof e.condition !== 'string' || !CONDITION_KEYS.includes(e.condition as ConditionKey)) continue;
+    const duration = normalizeEffectDuration(e.duration);
+    if (!duration) continue;
+    effects.push({ condition: e.condition as ConditionKey, duration });
+  }
+  return effects;
+}
+
 function normalizeDamageTypes(raw: unknown): string[] | undefined {
   if (!Array.isArray(raw)) return undefined;
   const out = [...new Set(raw.filter((t): t is string => typeof t === 'string' && DAMAGE_KEYS.has(t)))].slice(0, 4);
@@ -66,9 +80,19 @@ function normalizeAbility(raw: unknown): MonsterAbilityDef | undefined {
   }
   if (a.save && typeof a.save === 'object' && isAbilityKey(a.save.ability)) out.save = { ability: a.save.ability };
   if (typeof a.dc === 'number' && a.dc >= 1) out.dc = clampInt(a.dc, 1, 40, 10);
-  if (a.trigger === 'takeDamage' || a.trigger === 'death') out.trigger = a.trigger;
+  if (
+    a.trigger === 'takeDamage' ||
+    a.trigger === 'death' ||
+    a.trigger === 'hitByAttack' ||
+    a.trigger === 'saveFailed'
+  ) {
+    out.trigger = a.trigger;
+  }
   if (out.trigger && typeof a.radius === 'number') out.radius = clampInt(a.radius, 0, 500, 5);
   if (a.side === 'any' || a.side === 'hostile' || a.side === 'ally') out.side = a.side;
+  if (out.trigger === 'saveFailed' && isAbilityKey(a.triggerAbility)) out.triggerAbility = a.triggerAbility;
+  if (a.oncePerTurn === true) out.oncePerTurn = true;
+  if (typeof a.chargeCost === 'number' && a.chargeCost > 0) out.chargeCost = clampInt(a.chargeCost, 1, 20, 1);
   if (a.damage && typeof a.damage === 'object') {
     const dice = validDice(a.damage.dice);
     if (dice) {
@@ -78,18 +102,13 @@ function normalizeAbility(raw: unknown): MonsterAbilityDef | undefined {
       out.damage = damage;
     }
   }
-  if (Array.isArray(a.effects)) {
-    const effects: MonsterAbilityEffect[] = [];
-    for (const item of a.effects.slice(0, 6)) {
-      if (!item || typeof item !== 'object') continue;
-      const e = item as { condition?: unknown; duration?: unknown };
-      if (typeof e.condition !== 'string' || !CONDITION_KEYS.includes(e.condition as ConditionKey)) continue;
-      const duration = normalizeEffectDuration(e.duration);
-      if (!duration) continue;
-      effects.push({ condition: e.condition as ConditionKey, duration });
-    }
-    if (effects.length) out.effects = effects;
-  }
+  const effects = normalizeAbilityEffects(a.effects);
+  if (effects.length) out.effects = effects;
+  const selfEffects = normalizeAbilityEffects(a.selfEffects);
+  if (selfEffects.length) out.selfEffects = selfEffects;
+  const tempHp =
+    typeof a.tempHp === 'string' ? (/^\d+$/.test(a.tempHp.trim()) ? a.tempHp.trim() : validDice(a.tempHp)) : undefined;
+  if (tempHp) out.tempHp = tempHp;
   if (a.force && typeof a.force === 'object') {
     const f = a.force as Partial<MonsterAbilityForce>;
     if ((f.kind === 'push' || f.kind === 'pull') && typeof f.feet === 'number' && Number.isFinite(f.feet)) {

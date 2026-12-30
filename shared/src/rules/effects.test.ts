@@ -5,6 +5,7 @@ import {
   combineRollMode,
   combineRollParts,
   concentrationDc,
+  critDamageRollParts,
   critThresholdFor,
   concentratingEffects,
   conditionImmunities,
@@ -187,6 +188,20 @@ describe('атака: эффекты атакующего и защитника'
     expect(damageRollParts([mace], { crit: false, nat20: false }).dice).toEqual([]);
     expect(damageRollParts([mace], { crit: true, nat20: false }).dice).toEqual([]);
     expect(damageRollParts([mace], { crit: true, nat20: true }).dice).toEqual(['14bludgeoning']);
+  });
+
+  it('critDamageRollParts: только крит-бонусы, обычные модификаторы не дублируются', () => {
+    const weapon = effect({
+      modifiers: [
+        mod({ target: 'damage', mode: 'add', value: 2, filter: { weapon: true } }),
+        mod({ target: 'damage', mode: 'add', value: '1d6cold', filter: { weapon: true } }),
+        mod({ target: 'damage', mode: 'add', value: '7bludgeoning', filter: { weapon: true, crit: true } }),
+      ],
+    });
+    const crit = critDamageRollParts([weapon], { weapon: true, crit: true, nat20: true });
+    expect(crit.flat).toBe(0);
+    expect(crit.dice).toEqual(['7bludgeoning']);
+    expect(critDamageRollParts(undefined, { weapon: true, crit: true })).toEqual({ flat: 0, dice: [] });
   });
 });
 

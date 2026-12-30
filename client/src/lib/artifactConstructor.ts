@@ -1,5 +1,6 @@
 import type {
   AbilityKey,
+  ActionDef,
   ActionTargeting,
   AreaSpec,
   AutomationEffect,
@@ -17,12 +18,15 @@ import type {
   ItemReactionEffect,
   ItemReactionHook,
   ItemSlot,
+  ItemTriggerDef,
   ItemUseSlotDef,
   ItemWeaponDef,
   Modifier,
   ModifierFilter,
   ModifierMode,
   ModifierTarget,
+  MonsterAbilityDef,
+  MonsterAbilityEffect,
 } from 'shared/domain';
 import { reactionEffects } from 'shared/domain';
 import { ABILITIES, CREATURE_TYPES, DAMAGE_TYPES, SKILLS, parseDiceExpression } from 'shared';
@@ -561,6 +565,8 @@ export interface ArtifactDraft {
   onHit: ArtifactOnHitDraft[];
   actions: ArtifactActionDraft[];
   reactions: ArtifactReactionDraft[];
+  /** Автотриггеры предмета (как триггерные способности босса). */
+  triggers: ItemTriggerDef[];
 }
 
 export function blankArtifactModifier(): ArtifactModifierDraft {
@@ -763,6 +769,7 @@ export function blankArtifactDraft(): ArtifactDraft {
     onHit: [],
     actions: [],
     reactions: [],
+    triggers: [],
   };
 }
 
@@ -1338,6 +1345,7 @@ export function draftToItem(draft: ArtifactDraft): ItemDef {
         }
       : {}),
     ...(reactions.length ? { reactions } : {}),
+    ...(draft.triggers.length ? { triggers: structuredClone(draft.triggers) } : {}),
   };
   return {
     key,
@@ -1598,6 +1606,51 @@ export function itemToDraft(item: ItemDef): ArtifactDraft {
     onHit: (item.onHit ?? []).map(onHitToDraft),
     actions: (item.activeActions ?? []).map((action) => actionToDraft(action, uses)),
     reactions: (item.mechanics.reactions ?? []).map((reaction) => reactionToDraft(reaction, uses)),
+    triggers: structuredClone(item.mechanics.triggers ?? []),
+  };
+}
+
+/** Триггер предмета → ActionDef для редактора способностей монстра (и обратно). */
+export function triggerToAction(trigger: ItemTriggerDef): ActionDef {
+  const ability: MonsterAbilityDef = {
+    trigger: trigger.trigger,
+    ...(trigger.triggerAbility && trigger.trigger === 'saveFailed'
+      ? { triggerAbility: trigger.triggerAbility }
+      : {}),
+    radius: trigger.radiusFeet,
+    side: trigger.side,
+    ...(trigger.chargeCost && trigger.chargeCost > 0 ? { chargeCost: trigger.chargeCost } : {}),
+    ...(trigger.oncePerTurn ? { oncePerTurn: true } : {}),
+    ...(trigger.save ? { save: trigger.save } : {}),
+    ...(trigger.dc !== undefined ? { dc: trigger.dc } : {}),
+    ...(trigger.damage ? { damage: trigger.damage } : {}),
+    ...(trigger.effects?.length ? { effects: trigger.effects } : {}),
+    ...(trigger.selfEffects?.length ? { selfEffects: trigger.selfEffects } : {}),
+    ...(trigger.tempHp ? { tempHp: trigger.tempHp } : {}),
+    ...(trigger.force ? { force: trigger.force } : {}),
+  };
+  return { id: trigger.id, name: trigger.name ?? '', source: 'monster', costs: [], ability };
+}
+
+export function actionToTrigger(action: ActionDef, prev?: ItemTriggerDef): ItemTriggerDef {
+  const a = action.ability ?? {};
+  const trigger = a.trigger ?? prev?.trigger ?? 'takeDamage';
+  return {
+    id: action.id,
+    ...(action.name.trim() ? { name: action.name.trim() } : {}),
+    trigger,
+    ...(trigger === 'saveFailed' && a.triggerAbility ? { triggerAbility: a.triggerAbility } : {}),
+    radiusFeet: a.radius ?? prev?.radiusFeet ?? 5,
+    side: a.side ?? prev?.side ?? 'any',
+    ...(a.chargeCost && a.chargeCost > 0 ? { chargeCost: Math.max(1, Math.round(a.chargeCost)) } : {}),
+    ...(a.oncePerTurn ? { oncePerTurn: true } : {}),
+    ...(a.save ? { save: a.save } : {}),
+    ...(a.dc !== undefined ? { dc: a.dc } : {}),
+    ...(a.damage ? { damage: a.damage } : {}),
+    ...(a.effects?.length ? { effects: a.effects } : {}),
+    ...(a.selfEffects?.length ? { selfEffects: a.selfEffects } : {}),
+    ...(a.tempHp ? { tempHp: a.tempHp } : {}),
+    ...(a.force ? { force: a.force } : {}),
   };
 }
 
@@ -1610,7 +1663,84 @@ export type ArtifactValidationError =
   | 'onHit'
   | 'modifier'
   | 'action'
-  | 'reaction';
+  | 'reaction'
+  | 'trigger';
+
+const ARTIFACT_TRIGGER_KINDS: ItemTriggerDef['trigger'][] = [
+  'takeDamage',
+  'death',
+  'hitByAttack',
+  'saveFailed',
+];
+
+function validTriggerEffectsList(list: MonsterAbilityEffect[] | undefined): boolean {
+  if (!list?.length) return true;
+  if (list.length > 6) return false;
+  return list.every(
+    (effect) =>
+      ARTIFACT_CONDITIONS.includes(effect.condition) &&
+      EFFECT_DURATION_KEYS.includes(effectDurationKey(effect.duration))
+  );
+}
+
+function validateTriggerDraft(draft: ArtifactDraft, trigger: ItemTriggerDef): boolean {
+  if (!trigger.id || !/^[a-z0-9_-]{1,40}$/i.test(trigger.id)) return false;
+  if (trigger.name && trigger.name.trim().length > 80) return false;
+  if (!ARTIFACT_TRIGGER_KINDS.includes(trigger.trigger)) return false;
+  if (!isIntBetween(trigger.radiusFeet, 5, 300)) return false;
+  if (trigger.side !== 'any' && trigger.side !== 'hostile' && trigger.side !== 'ally') return false;
+  if (trigger.triggerAbility) {
+    if (trigger.trigger !== 'saveFailed' || !ARTIFACT_ABILITIES.includes(trigger.triggerAbility)) return false;
+  }
+  if (trigger.chargeCost !== undefined) {
+    if (!isIntBetween(trigger.chargeCost, 1, 20) || trigger.chargeCost > draft.charges) return false;
+  }
+  if (trigger.save && !ARTIFACT_ABILITIES.includes(trigger.save.ability)) return false;
+  if (trigger.dc !== undefined && !isIntBetween(trigger.dc, 1, 40)) return false;
+  if (trigger.damage) {
+    const formula = trigger.damage.dice.trim();
+    if (!formula) return false;
+    try {
+      parseDiceExpression(formula);
+    } catch {
+      return false;
+    }
+    if (trigger.damage.types?.some((type) => !ARTIFACT_DAMAGE_TYPES.includes(type))) return false;
+    if ((trigger.damage.types?.length ?? 0) > 4) return false;
+  }
+  if (!validTriggerEffectsList(trigger.effects)) return false;
+  if (!validTriggerEffectsList(trigger.selfEffects)) return false;
+  if (trigger.tempHp !== undefined) {
+    const formula = trigger.tempHp.trim();
+    if (!formula || formula.length > 40) return false;
+    if (!/^\d+$/.test(formula)) {
+      try {
+        parseDiceExpression(formula);
+      } catch {
+        return false;
+      }
+    }
+  }
+  if (trigger.force) {
+    if (trigger.force.kind !== 'push' && trigger.force.kind !== 'pull') return false;
+    if (!isIntBetween(trigger.force.feet, 5, 300)) return false;
+    if (
+      trigger.force.maxSize !== undefined &&
+      trigger.force.maxSize !== 'normal' &&
+      trigger.force.maxSize !== 'large' &&
+      trigger.force.maxSize !== 'huge'
+    ) {
+      return false;
+    }
+  }
+  const hasEffect =
+    !!trigger.damage ||
+    !!trigger.effects?.length ||
+    !!trigger.selfEffects?.length ||
+    !!trigger.tempHp ||
+    !!trigger.force;
+  return hasEffect;
+}
 
 function isIntInRange(raw: string, min: number, max: number): boolean {
   const text = raw.trim();
@@ -1985,6 +2115,7 @@ export function validateArtifactDraft(draft: ArtifactDraft): ArtifactValidationE
     draft.modifiers.length === 0 &&
     draft.actions.length === 0 &&
     draft.reactions.length === 0 &&
+    draft.triggers.length === 0 &&
     draft.onHit.length === 0 &&
     !draft.weaponKey &&
     draft.lightBright <= 0 &&
@@ -2097,5 +2228,11 @@ export function validateArtifactDraft(draft: ArtifactDraft): ArtifactValidationE
     draft.actions.filter((action) => action.usage === 'use').length +
     draft.reactions.filter((reaction) => reaction.usage === 'use').length;
   if (usesCount > MAX_ARTIFACT_USES) return 'reaction';
+  if (draft.triggers.length > 6) return 'trigger';
+  for (const trigger of draft.triggers) {
+    if (ids.has(trigger.id)) return 'trigger';
+    ids.add(trigger.id);
+    if (!validateTriggerDraft(draft, trigger)) return 'trigger';
+  }
   return null;
 }

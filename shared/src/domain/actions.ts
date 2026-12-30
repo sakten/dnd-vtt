@@ -29,6 +29,9 @@ export interface MonsterAbilityEffect {
   duration: EffectDuration;
 }
 
+/** События автосрабатывания способностей боссов и триггеров предметов. */
+export type AbilityTriggerKind = 'takeDamage' | 'death' | 'hitByAttack' | 'saveFailed';
+
 /** Вынужденное перемещение цели способностью монстра (при попадании / провале сейва / без сейва). */
 export interface MonsterAbilityForce {
   kind: 'push' | 'pull';
@@ -50,12 +53,22 @@ export interface MonsterAbilityDef {
   effects?: MonsterAbilityEffect[];
   /** Отброс/притягивание цели: при попадании, провале сейва или без сейва (если сейва нет). */
   force?: MonsterAbilityForce;
-  /** Автосрабатывание: при полученном уроне или при смерти (HP до 0); пусто — обычная способность. */
-  trigger?: 'takeDamage' | 'death';
+  /** Автосрабатывание: при уроне, смерти, попадании атакой или провале сейва; пусто — обычная способность. */
+  trigger?: AbilityTriggerKind;
+  /** Фильтр по характеристике спасброска для trigger='saveFailed'. */
+  triggerAbility?: AbilityKey;
   /** Радиус авто-целей триггерной способности, футы (по умолчанию 5). */
   radius?: number;
   /** Сторона авто-целей: все (по умолчанию) / враги / союзники. */
   side?: 'any' | 'hostile' | 'ally';
+  /** Не чаще раза за ход (маркер текущего хода). */
+  oncePerTurn?: boolean;
+  /** Стоимость зарядов пула предмета за срабатывание (для триггеров предмета). */
+  chargeCost?: number;
+  /** Эффекты на себя (условия/длительность) — применяются к носителю/источнику без сейва. */
+  selfEffects?: MonsterAbilityEffect[];
+  /** Временные HP себе формулой (`1d6` или число). */
+  tempHp?: string;
 }
 
 /** Единый каталог действий (базовые/классовые/заклинания/монстровые). */

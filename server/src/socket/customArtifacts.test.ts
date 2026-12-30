@@ -1621,6 +1621,55 @@ describe('кастомное оружие', () => {
     expect(lastError(dm)).toBe('customInvalid');
   });
 
+  it('кастомный предмет: триггеры импортируются и валидируются', () => {
+    const { room, f } = dmSetup();
+    const base = {
+      key: 'CUSTOM:Кольцо триггеров',
+      name: 'Кольцо триггеров',
+      source: 'CUSTOM',
+      rarity: 'rare',
+      slot: 'ring',
+      description: '',
+      charges: 2,
+    };
+    const trigger = {
+      id: 't1',
+      name: 'Кара',
+      trigger: 'takeDamage',
+      radiusFeet: 10,
+      side: 'hostile',
+      chargeCost: 1,
+      oncePerTurn: true,
+      save: { ability: 'con' },
+      dc: 13,
+      damage: { dice: '1d6', types: ['fire'] },
+      effects: [{ condition: 'poisoned', duration: { type: 'rounds', rounds: 2 } }],
+      selfEffects: [{ condition: 'invisible', duration: { type: 'rounds', rounds: 1 } }],
+      tempHp: '1d6',
+      force: { kind: 'push', feet: 10 },
+    };
+    f.invoke('customItem:import', {
+      json: JSON.stringify({ ...base, mechanics: { triggers: [trigger] } }),
+    });
+    expect(room.customItems[0]?.mechanics.triggers?.[0]).toMatchObject(trigger);
+
+    f.invoke('customItem:import', {
+      json: JSON.stringify({
+        ...base,
+        mechanics: { triggers: [{ ...trigger, chargeCost: 5 }] },
+      }),
+    });
+    expect(lastError(f)).toBe('customInvalid');
+
+    f.invoke('customItem:import', {
+      json: JSON.stringify({
+        ...base,
+        mechanics: { triggers: [{ ...trigger, damage: undefined, effects: undefined, selfEffects: undefined, tempHp: undefined, force: undefined }] },
+      }),
+    });
+    expect(lastError(f)).toBe('customInvalid');
+  });
+
   it('реакция enemyFumbled: предлагается только при натуральной 1 у атакующего', () => {
     const attacker = makeToken('a1', { x: 100, y: 100, faction: 'enemy' });
     const target = makeToken('t1', {

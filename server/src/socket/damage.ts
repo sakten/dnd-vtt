@@ -57,6 +57,8 @@ export interface ApplyDamageInput {
   attacker?: Token;
   /** Ближняя атака — ответный урон срабатывает. */
   melee?: boolean;
+  /** Урон нанесён попаданием атаки — триггеры hitByAttack срабатывают после урона. */
+  hitByAttack?: boolean;
   /** Контекст атаки для условных защит (оружие/дальность): «сопротивление ranged-оружию». */
   attack?: ModifierContext;
   /** Урон нельзя уменьшить: защиты, Resistance и перенос Warding Bond пропускаются. */
@@ -135,6 +137,7 @@ export function applyDamage(ctx: ConnCtx, input: ApplyDamageInput): DamageApplic
         mapId: mapId ?? '',
         attacker: input.attacker,
         melee: input.melee,
+        hitByAttack: input.hitByAttack === true,
         unreducible: input.unreducible,
         defenses,
         groups,

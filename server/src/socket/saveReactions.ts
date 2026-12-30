@@ -25,6 +25,7 @@ import {
 } from './itemHookReactions';
 import { prepareSaveRoll, type SaveRollOptions } from '../room/effects';
 import { pushRollMessage, pushSaveMessage } from './messages';
+import { runAbilityTriggers } from './abilityTriggers';
 
 export type SaveHookKind = 'saveFailed' | 'allySaveFailed' | 'enemySavePassed';
 
@@ -248,6 +249,22 @@ interface OfferGroup {
   actions: Map<string, (currentRoom: Room, choice: ReactionChoice) => void>;
 }
 
+const saveFailedTriggersFired = new WeakSet<SaveState>();
+
+/** Автотриггеры «провален сейв» (способности боссов и предметов) — после окна реакций. */
+function fireSaveFailedTriggers(
+  ctx: ConnCtx,
+  room: Room,
+  mapId: string,
+  saves: SaveState[]
+): void {
+  for (const state of saves) {
+    if (state.success || saveFailedTriggersFired.has(state)) continue;
+    saveFailedTriggersFired.add(state);
+    runAbilityTriggers(ctx, room, mapId, state.target, 'saveFailed', { ability: state.ability });
+  }
+}
+
 /**
  * Единое окно реакций на спасброски: хуки 10–12 и кости вдохновения.
  * Мутирует `saves` (итог/перебросы/бонусы/принятие урона) и
@@ -393,7 +410,10 @@ export function openSaveReactionWindow(
         },
       });
     }
-    if (!offers.length) return false;
+    if (!offers.length) {
+      fireSaveFailedTriggers(ctx, currentRoom, mapId, saves);
+      return false;
+    }
     const first = saves[0]!;
     return openReactionWindow(ctx, currentRoom, {
       mapId,
@@ -401,8 +421,10 @@ export function openSaveReactionWindow(
       sourceName: first.subject ?? first.target.name,
       offers,
       done: () => {
-        if (!ctx.getRoom()) return;
+        const roomAfter = ctx.getRoom();
+        if (!roomAfter) return;
         if (run()) return;
+        fireSaveFailedTriggers(ctx, roomAfter, mapId, saves);
         resume();
       },
     });

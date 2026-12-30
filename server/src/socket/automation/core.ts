@@ -358,6 +358,7 @@ export function applyResult(
       ? {
           attacker: run.caster,
           melee: run.def.attack.rangeType === 'melee',
+          hitByAttack: true,
           attack: {
             rangeType: run.def.attack.rangeType,
             attackType: run.def.attack.rangeType,

@@ -986,4 +986,38 @@ describe('авто-описание кастомного предмета', () =
     );
     expect(en).toContain('On a hit: extra damage 2d6 (fire); pull 15 ft, cost: 1 use (a long rest).');
   });
+
+  it('триггеры предмета видны в описании (RU/EN)', () => {
+    setLocale('ru');
+    const item = sample({
+      mechanics: {
+        triggers: [
+          {
+            id: 't1',
+            name: 'Кара',
+            trigger: 'saveFailed',
+            triggerAbility: 'dex',
+            radiusFeet: 10,
+            side: 'hostile',
+            chargeCost: 1,
+            oncePerTurn: true,
+            save: { ability: 'con' },
+            dc: 15,
+            damage: { dice: '2d6', types: ['fire'] },
+            effects: [{ condition: 'poisoned', duration: { type: 'rounds', rounds: 2 } }],
+            selfEffects: [{ condition: 'invisible', duration: { type: 'rounds', rounds: 1 } }],
+            tempHp: '1d6',
+            force: { kind: 'pull', feet: 10 },
+          },
+        ],
+      },
+    });
+    expect(artifactGeneratedDescription(item)).toContain(
+      'Триггер «Кара» — При провале спасброска (Ловкость) (радиус 10 фт, враги): спасбросок Телосложения СЛ 15 (половина урона при успехе); урон 2к6 (огонь); состояние: Отравлен, длительность: 2 раунд; притянуть на 10 фт; на себя: состояние: Невидим, длительность: 1 раунд; временные HP: 1к6, расход: 1 заряд, не чаще раза в ход.'
+    );
+    setLocale('en');
+    expect(artifactGeneratedDescription(item)).toContain(
+      'Trigger “Кара” — On a failed save (Dexterity) (radius 10 ft, enemies): Constitution save DC 15 (half damage on success); damage 2d6 (fire); condition: Poisoned, duration: 2 rounds; pull 10 ft; on self: condition: Invisible, duration: 1 rounds; temporary HP: 1d6, cost: 1 charge, once per turn.'
+    );
+  });
 });

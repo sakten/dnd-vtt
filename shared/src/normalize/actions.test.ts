@@ -59,6 +59,30 @@ describe('normalizeActions: перемещение способности', () =
       { name: 'Криво', costs: ['action'], ability: { force: { kind: 'launch', feet: 10 } } },
     ]);
     expect(bad?.ability).toBeUndefined();
+
+    const [trigger] = normalizeActions([
+      {
+        name: 'Кара',
+        costs: ['action'],
+        ability: {
+          trigger: 'saveFailed',
+          triggerAbility: 'dex',
+          oncePerTurn: true,
+          chargeCost: 2,
+          save: { ability: 'con' },
+          selfEffects: [{ condition: 'invisible', duration: { type: 'rounds', rounds: 2 } }],
+          tempHp: '1d6',
+        },
+      },
+    ]);
+    expect(trigger?.ability).toMatchObject({
+      trigger: 'saveFailed',
+      triggerAbility: 'dex',
+      oncePerTurn: true,
+      chargeCost: 2,
+      selfEffects: [{ condition: 'invisible', duration: { type: 'rounds', rounds: 2 } }],
+      tempHp: '1d6',
+    });
   });
 });
 

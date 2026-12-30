@@ -43,6 +43,8 @@ export interface DamageEvent {
   attacker?: Token;
   /** Ближняя атака — ответный урон срабатывает. */
   melee?: boolean;
+  /** Урон нанесён попаданием атаки — триггеры hitByAttack срабатывают после урона. */
+  hitByAttack?: boolean;
   /** Урон нельзя уменьшить: защиты, Resistance и перенос Warding Bond пропускаются. */
   unreducible?: boolean;
   defenses: DamageDefense[];
@@ -217,6 +219,11 @@ function abilityDeathStep(ctx: ConnCtx, room: Room, e: DamageEvent): void {
   if (e.hpBefore > 0 && (e.target.hpCurrent ?? 0) <= 0) runAbilityTriggers(ctx, room, e.mapId, e.target, 'death');
 }
 
+/** Триггеры «при получении удара» — после урона от попадания атакой. */
+function abilityHitByAttackStep(ctx: ConnCtx, room: Room, e: DamageEvent): void {
+  if (e.hitByAttack) runAbilityTriggers(ctx, room, e.mapId, e.target, 'hitByAttack', { attacker: e.attacker });
+}
+
 /** Хук 15: противник умер в радиусе — реакции предметов носителей. */
 function itemEnemyDiedStep(ctx: ConnCtx, room: Room, e: DamageEvent): void {
   if (e.hpBefore > 0 && hasCondition(e.target.conditions, 'dead')) {
@@ -257,6 +264,7 @@ const DAMAGE_STEPS: DamageStep[] = [
   { phase: 'after', run: linkStep },
   { phase: 'after', run: abilityTakeDamageStep },
   { phase: 'after', run: abilityDeathStep },
+  { phase: 'after', run: abilityHitByAttackStep },
   { phase: 'after', run: itemEnemyDiedStep },
   { phase: 'after', run: breakOwnDamageDealtStep },
   { phase: 'after', run: retaliateStep },

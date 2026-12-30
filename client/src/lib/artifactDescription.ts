@@ -9,6 +9,8 @@ import type {
   ItemReactionDuration,
   ItemReactionEffect,
   ItemSlot,
+  ItemTriggerDef,
+  MonsterAbilityEffect,
 } from 'shared/domain';
 import { reactionEffects } from 'shared/domain';
 import { getLocale, t, type MessageKey } from '../i18n';
@@ -473,6 +475,82 @@ function activeActionLines(action: ItemActiveActionDef, source: ArtifactDescript
   return lines;
 }
 
+function triggerEffectList(list: MonsterAbilityEffect[] | undefined): string[] {
+  return (list ?? []).map((effect) =>
+    t('ui.artifact.desc.triggerCondition', {
+      condition: conditionLabel(effect.condition),
+      duration: effectDurationText(effect.duration).replace(/\.$/, ''),
+    })
+  );
+}
+
+function triggerLine(trigger: ItemTriggerDef): string {
+  const triggerKey: Record<ItemTriggerDef['trigger'], MessageKey> = {
+    takeDamage: 'ui.artifact.desc.trigger.takeDamage',
+    death: 'ui.artifact.desc.trigger.death',
+    hitByAttack: 'ui.artifact.desc.trigger.hitByAttack',
+    saveFailed: 'ui.artifact.desc.trigger.saveFailed',
+  };
+  const baseTrigger = t(triggerKey[trigger.trigger]);
+  const triggerText =
+    trigger.trigger === 'saveFailed' && trigger.triggerAbility
+      ? `${baseTrigger} (${abilityName(trigger.triggerAbility)})`
+      : baseTrigger;
+  const sideText =
+    trigger.side === 'hostile'
+      ? t('ui.ability.sideHostile')
+      : trigger.side === 'ally'
+        ? t('ui.ability.sideAlly')
+        : t('ui.ability.sideAny');
+  const target = `${triggerText} (${t('ui.artifact.desc.triggerRadius', {
+    radius: Math.max(5, Math.round(trigger.radiusFeet)),
+    side: sideText,
+  })})`;
+  const hasTarget = !!(trigger.damage || trigger.effects?.length || trigger.force);
+  const parts: string[] = [];
+  if (trigger.save && hasTarget) {
+    const half = trigger.damage ? t('ui.potion.desc.halfOnSave') : '';
+    parts.push(
+      t('ui.artifact.desc.reactionSave', {
+        ability: t(`ui.potion.desc.ability.${trigger.save.ability}` as MessageKey),
+        dc: trigger.dc ?? 10,
+        half,
+      })
+    );
+  }
+  if (trigger.damage) {
+    const types = (trigger.damage.types ?? []).map((type) => damageLabel(type).toLowerCase());
+    const type = types.length ? ` (${types.join(', ')})` : '';
+    parts.push(t('ui.artifact.desc.triggerDamage', { dice: localizeDice(trigger.damage.dice), type }));
+  }
+  parts.push(...triggerEffectList(trigger.effects));
+  if (trigger.force) {
+    parts.push(
+      t(
+        trigger.force.kind === 'pull' ? 'ui.artifact.desc.reactionMove.pull' : 'ui.artifact.desc.reactionMove.push',
+        { feet: Math.max(5, Math.round(trigger.force.feet)) }
+      )
+    );
+  }
+  const selfParts = triggerEffectList(trigger.selfEffects).map((part) =>
+    t('ui.artifact.desc.triggerSelfEffect', { effect: part })
+  );
+  parts.push(...selfParts);
+  if (trigger.tempHp) {
+    parts.push(t('ui.artifact.desc.triggerTempHp', { formula: localizeDice(trigger.tempHp) }));
+  }
+  let suffix = '';
+  if (trigger.chargeCost && trigger.chargeCost > 0) {
+    suffix += t('ui.artifact.desc.reactionCost', { cost: onHitChargesText([trigger.chargeCost]) });
+  }
+  if (trigger.oncePerTurn) suffix += `, ${t('ui.artifact.desc.triggerOncePerTurn')}`;
+  const effect = parts.join('; ');
+  const name = trigger.name?.trim();
+  return name
+    ? t('ui.artifact.desc.triggerLineNamed', { name, trigger: target, effect, suffix })
+    : t('ui.artifact.desc.triggerLine', { trigger: target, effect, suffix });
+}
+
 function reactionStatusParts(status: {
   conditions?: ConditionKey[];
   modifiers?: ItemModifierDef[];
@@ -881,6 +959,9 @@ export function artifactGeneratedParts(
   for (const action of item.activeActions ?? []) body.push(...activeActionLines(action, item));
   for (const reaction of item.mechanics?.reactions ?? []) {
     body.push(reactionLine(reaction, item));
+  }
+  for (const trigger of item.mechanics?.triggers ?? []) {
+    body.push(triggerLine(trigger));
   }
   return { header, body };
 }

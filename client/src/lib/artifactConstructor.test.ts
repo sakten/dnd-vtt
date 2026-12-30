@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import type { ItemDef } from 'shared/domain';
 import {
   ARTIFACT_MODIFIER_TARGETS,
+  actionToTrigger,
   artifactModesFor,
   blankArtifactAction,
   blankArtifactDraft,
@@ -16,6 +17,7 @@ import {
   nextArtifactReactionId,
   reactionDraftEffects,
   reactionEffectTarget,
+  triggerToAction,
   validateArtifactDraft,
   withReactionEffects,
 } from './artifactConstructor';
@@ -1872,5 +1874,53 @@ describe('кастомное оружие в конструкторе', () => {
     expect(itemToDraft(pulled).onHit[0]?.pullFeet).toBe(15);
     sword.onHit = [{ ...blankArtifactOnHit('onhit-1'), pullFeet: 15, pushFeet: 10 }];
     expect(validateArtifactDraft(sword)).toBe('onHit');
+  });
+
+  it('триггеры предмета: draft ↔ item, адаптеры редактора и валидация', () => {
+    const draft = blankArtifactDraft();
+    draft.name = 'Кольцо триггеров';
+    draft.slot = 'ring';
+    draft.charges = 3;
+    const trigger = {
+      id: 't1',
+      name: 'Кара',
+      trigger: 'saveFailed' as const,
+      triggerAbility: 'dex' as const,
+      radiusFeet: 10,
+      side: 'hostile' as const,
+      chargeCost: 1,
+      oncePerTurn: true,
+      save: { ability: 'con' as const },
+      dc: 13,
+      damage: { dice: '2d6', types: ['fire'] },
+      effects: [{ condition: 'poisoned' as const, duration: { type: 'rounds' as const, rounds: 2 } }],
+      selfEffects: [{ condition: 'invisible' as const, duration: { type: 'rounds' as const, rounds: 1 } }],
+      tempHp: '1d6',
+      force: { kind: 'push' as const, feet: 10 },
+    };
+    draft.triggers = [trigger];
+    expect(validateArtifactDraft(draft)).toBeNull();
+    const item = draftToItem(draft);
+    expect(item.mechanics.triggers).toEqual([trigger]);
+    const back = itemToDraft(item);
+    expect(back.triggers).toEqual([trigger]);
+    const action = triggerToAction(trigger);
+    expect(action.ability).toMatchObject({
+      trigger: 'saveFailed',
+      triggerAbility: 'dex',
+      radius: 10,
+      side: 'hostile',
+      chargeCost: 1,
+      oncePerTurn: true,
+      tempHp: '1d6',
+    });
+    expect(actionToTrigger(action)).toEqual(trigger);
+
+    draft.triggers = [{ ...trigger, chargeCost: 5 }];
+    expect(validateArtifactDraft(draft)).toBe('trigger');
+    draft.triggers = [{ ...trigger, damage: undefined, effects: undefined, selfEffects: undefined, tempHp: undefined, force: undefined }];
+    expect(validateArtifactDraft(draft)).toBe('trigger');
+    draft.triggers = [{ ...trigger, triggerAbility: 'wis', trigger: 'takeDamage' }];
+    expect(validateArtifactDraft(draft)).toBe('trigger');
   });
 });

@@ -2,6 +2,7 @@ import { useState } from 'react';
 import {
   actionTargeting,
   type AbilityKey,
+  type AbilityTriggerKind,
   type ActionCost,
   type ActionDef,
   type AreaSpec,
@@ -31,6 +32,10 @@ interface Props {
   actions: ActionDef[];
   onChange: (list: ActionDef[]) => void;
   readOnly?: boolean;
+  /** Режим: способность монстра или автотриггер предмета (без атаки/заклинания/призыва/стоимости действий). */
+  mode?: 'monster' | 'itemTrigger';
+  /** Пул зарядов предмета для mode='itemTrigger'. */
+  chargesMax?: number;
 }
 
 const COSTS: { key: ActionCost; label: MessageKey }[] = [
@@ -49,10 +54,12 @@ const SHAPES: { key: AreaSpec['shape']; label: MessageKey }[] = [
 ];
 
 /** Триггеры автосрабатывания способности (пусто — обычная, кнопкой). */
-const TRIGGERS: { key: '' | 'takeDamage' | 'death'; label: MessageKey }[] = [
+const TRIGGERS: { key: '' | AbilityTriggerKind; label: MessageKey }[] = [
   { key: '', label: 'ui.ability.triggerNone' },
   { key: 'takeDamage', label: 'ui.ability.triggerDamage' },
   { key: 'death', label: 'ui.ability.triggerDeath' },
+  { key: 'hitByAttack', label: 'ui.ability.triggerHit' },
+  { key: 'saveFailed', label: 'ui.ability.triggerSaveFailed' },
 ];
 
 const SIDES: { key: 'any' | 'hostile' | 'ally'; label: MessageKey }[] = [
@@ -61,8 +68,14 @@ const SIDES: { key: 'any' | 'hostile' | 'ally'; label: MessageKey }[] = [
   { key: 'ally', label: 'ui.ability.sideAlly' },
 ];
 
-const triggerLabel = (trigger: 'takeDamage' | 'death'): MessageKey =>
-  trigger === 'death' ? 'ui.ability.triggerDeath' : 'ui.ability.triggerDamage';
+const triggerLabel = (trigger: AbilityTriggerKind): MessageKey =>
+  trigger === 'death'
+    ? 'ui.ability.triggerDeath'
+    : trigger === 'hitByAttack'
+      ? 'ui.ability.triggerHit'
+      : trigger === 'saveFailed'
+        ? 'ui.ability.triggerSaveFailed'
+        : 'ui.ability.triggerDamage';
 
 const costSummary = (a: ActionDef): string => {
   if (a.ability?.trigger) return t(triggerLabel(a.ability.trigger));
@@ -72,7 +85,13 @@ const costSummary = (a: ActionDef): string => {
   return parts.join(', ');
 };
 
-export default function MonsterAbilityEditor({ actions, onChange, readOnly }: Props) {
+export default function MonsterAbilityEditor({
+  actions,
+  onChange,
+  readOnly,
+  mode = 'monster',
+  chargesMax = 0,
+}: Props) {
   const spells = useSpells();
   const library = useGameStore((s) => s.library);
   const [expanded, setExpanded] = useState<string | null>(null);
@@ -90,7 +109,16 @@ export default function MonsterAbilityEditor({ actions, onChange, readOnly }: Pr
   };
 
   const addAbility = () => {
-    const item: ActionDef = { id: newId(), name: '', source: 'monster', costs: ['action'], ability: {} };
+    const item: ActionDef =
+      mode === 'itemTrigger'
+        ? {
+            id: newId(),
+            name: '',
+            source: 'monster',
+            costs: [],
+            ability: { trigger: 'takeDamage', radius: 5, side: 'any' },
+          }
+        : { id: newId(), name: '', source: 'monster', costs: ['action'], ability: {} };
     onChange([...actions, item]);
     setExpanded(item.id);
   };
@@ -132,6 +160,8 @@ export default function MonsterAbilityEditor({ actions, onChange, readOnly }: Pr
           patchAbility({ attack: { rangeType: 'melee', ...ability.attack, ...p } });
         const patchEffects = (effects: MonsterAbilityEffect[]) =>
           patchAbility({ effects: effects.length ? effects : undefined });
+        const patchSelfEffects = (effects: MonsterAbilityEffect[]) =>
+          patchAbility({ selfEffects: effects.length ? effects : undefined });
         const setKind = (next: 'creature' | 'area') =>
           patch({
             targeting:
@@ -140,7 +170,7 @@ export default function MonsterAbilityEditor({ actions, onChange, readOnly }: Pr
                 : { kind: 'creature', range: targeting?.range ?? 30, targets: targeting?.targets ?? 1 },
           });
         const attackType = ability.attack?.rangeType ?? 'melee';
-        const isTriggered = !isSpell && !isSummon && !!ability.trigger;
+        const isTriggered = mode === 'itemTrigger' || (!isSpell && !isSummon && !!ability.trigger);
         const defaultRange = isAttack && attackType === 'melee' ? 5 : 30;
         const toggleSummon = (on: boolean) => {
           if (!on) {
@@ -231,14 +261,14 @@ export default function MonsterAbilityEditor({ actions, onChange, readOnly }: Pr
                     value={ability.trigger ?? ''}
                     disabled={readOnly}
                     onChange={(e) => {
-                      const value = e.target.value as '' | 'takeDamage' | 'death';
+                      const value = e.target.value as '' | AbilityTriggerKind;
                       patchAbility({
                         trigger: value || undefined,
                         ...(value ? { radius: ability.radius ?? 5, side: ability.side ?? 'any' } : {}),
                       });
                     }}
                   >
-                    {TRIGGERS.map((tr) => (
+                    {(mode === 'itemTrigger' ? TRIGGERS.filter((tr) => tr.key) : TRIGGERS).map((tr) => (
                       <option key={tr.key || 'none'} value={tr.key}>
                         {t(tr.label)}
                       </option>
@@ -274,6 +304,53 @@ export default function MonsterAbilityEditor({ actions, onChange, readOnly }: Pr
                     </Field>
                   </>
                 )}
+              </div>
+            )}
+            {isTriggered && (
+              <div className="field-row">
+                {ability.trigger === 'saveFailed' && (
+                  <Field label={t('ui.ability.triggerAbility')}>
+                    <select
+                      data-testid="ability-trigger-ability"
+                      value={ability.triggerAbility ?? ''}
+                      disabled={readOnly}
+                      onChange={(e) =>
+                        patchAbility({ triggerAbility: (e.target.value || undefined) as AbilityKey | undefined })
+                      }
+                    >
+                      <option value="">{t('ui.ability.triggerAbilityAny')}</option>
+                      {ABILITIES.map((x) => (
+                        <option key={x.key} value={x.key}>
+                          {abilityName(x.key)}
+                        </option>
+                      ))}
+                    </select>
+                  </Field>
+                )}
+                {mode === 'itemTrigger' && (
+                  <Field label={t('ui.ability.chargeCost')}>
+                    <input
+                      type="number"
+                      min={0}
+                      max={Math.max(0, chargesMax)}
+                      value={ability.chargeCost ?? 0}
+                      readOnly={readOnly}
+                      onChange={(e) => {
+                        const n = Math.min(Math.max(0, chargesMax), Math.max(0, Math.round(Number(e.target.value) || 0)));
+                        patchAbility({ chargeCost: n > 0 ? n : undefined });
+                      }}
+                    />
+                  </Field>
+                )}
+                <label className="checkbox-row">
+                  <input
+                    type="checkbox"
+                    checked={ability.oncePerTurn === true}
+                    disabled={readOnly}
+                    onChange={(e) => patchAbility({ oncePerTurn: e.target.checked || undefined })}
+                  />
+                  <span>{t('ui.ability.oncePerTurn')}</span>
+                </label>
               </div>
             )}
 
@@ -328,52 +405,58 @@ export default function MonsterAbilityEditor({ actions, onChange, readOnly }: Pr
             </div>
             )}
 
-            <label className="checkbox-row">
-              <input
-                type="checkbox"
-                checked={isSpell}
-                disabled={readOnly}
-                onChange={(e) =>
-                  patch(
-                    e.target.checked
-                      ? { spellKey: a.spellKey ?? spells?.[0]?.key ?? '', costs: [], legendaryCost: a.legendaryCost ?? 1, ability: undefined, recharge: a.recharge }
-                      : { spellKey: undefined, ability: ability.attack || ability.save || ability.damage || ability.effects || ability.summon ? ability : {} }
-                  )
-                }
-              />
-              <span>{t('ui.ability.spell')}</span>
-            </label>
-            {isSpell && (
-              <Field label={t('ui.ability.spellPick')}>
-                {(() => {
-                  const chosen = spells?.find((s) => s.key === a.spellKey);
-                  return (
-                    <button
-                      type="button"
-                      className="ability-spell-pick"
-                      disabled={readOnly}
-                      onClick={() => setSpellFor(a.id)}
-                    >
-                      {chosen
-                        ? `${spellDisplayName(chosen)} · ${spellLevelLabel(chosen.level)}`
-                        : t('ui.ability.pickSpell')}
-                    </button>
-                  );
-                })()}
-              </Field>
-            )}
-
-            {!isSpell && (
+            {mode !== 'itemTrigger' && (
               <>
                 <label className="checkbox-row">
                   <input
                     type="checkbox"
-                    checked={isSummon}
+                    checked={isSpell}
                     disabled={readOnly}
-                    onChange={(e) => toggleSummon(e.target.checked)}
+                    onChange={(e) =>
+                      patch(
+                        e.target.checked
+                          ? { spellKey: a.spellKey ?? spells?.[0]?.key ?? '', costs: [], legendaryCost: a.legendaryCost ?? 1, ability: undefined, recharge: a.recharge }
+                          : { spellKey: undefined, ability: ability.attack || ability.save || ability.damage || ability.effects || ability.summon ? ability : {} }
+                      )
+                    }
                   />
-                  <span>{t('ui.ability.summon')}</span>
+                  <span>{t('ui.ability.spell')}</span>
                 </label>
+                {isSpell && (
+                  <Field label={t('ui.ability.spellPick')}>
+                    {(() => {
+                      const chosen = spells?.find((s) => s.key === a.spellKey);
+                      return (
+                        <button
+                          type="button"
+                          className="ability-spell-pick"
+                          disabled={readOnly}
+                          onClick={() => setSpellFor(a.id)}
+                        >
+                          {chosen
+                            ? `${spellDisplayName(chosen)} · ${spellLevelLabel(chosen.level)}`
+                            : t('ui.ability.pickSpell')}
+                        </button>
+                      );
+                    })()}
+                  </Field>
+                )}
+              </>
+            )}
+
+            {!isSpell && (
+              <>
+                {mode !== 'itemTrigger' && (
+                  <label className="checkbox-row">
+                    <input
+                      type="checkbox"
+                      checked={isSummon}
+                      disabled={readOnly}
+                      onChange={(e) => toggleSummon(e.target.checked)}
+                    />
+                    <span>{t('ui.ability.summon')}</span>
+                  </label>
+                )}
                 {isSummon && ability.summon ? (
                   <>
                     <Field label={t('ui.ability.summonCreature')}>
@@ -537,49 +620,53 @@ export default function MonsterAbilityEditor({ actions, onChange, readOnly }: Pr
                 </div>
                 )}
 
-                <label className="checkbox-row">
-                  <input
-                    type="checkbox"
-                    checked={isAttack}
-                    disabled={readOnly}
-                    onChange={(e) => toggleAttack(e.target.checked)}
-                  />
-                  <span>{t('ui.ability.attack')}</span>
-                </label>
-                {isAttack && ability.attack && (
+                {mode !== 'itemTrigger' && (
                   <>
-                    <div className="field-row">
-                      <Field label={t('ui.ability.attackType')}>
-                        <select
-                          value={ability.attack.rangeType}
-                          disabled={readOnly}
-                          onChange={(e) => switchAttackType(e.target.value as 'melee' | 'ranged')}
-                        >
-                          <option value="melee">{t('ui.ability.melee')}</option>
-                          <option value="ranged">{t('ui.ability.ranged')}</option>
-                        </select>
-                      </Field>
-                      <Field label={t('ui.ability.bonus')}>
-                        <input
-                          type="text"
-                          placeholder={t('ui.ability.fromStatblock')}
-                          value={ability.attack.bonus ?? ''}
-                          readOnly={readOnly}
-                          onChange={(e) => patchAttack({ bonus: e.target.value || undefined })}
-                        />
-                      </Field>
-                      <Field label={t('ui.ability.damage')}>
-                        <input
-                          type="text"
-                          placeholder="2d6+3, 1d4fire"
-                          title={t('ui.chat.damageHint')}
-                          value={ability.attack.damage ?? ''}
-                          readOnly={readOnly}
-                          onChange={(e) => patchAttack({ damage: e.target.value || undefined })}
-                        />
-                      </Field>
-                    </div>
-                    {typeChips(ability.attack.types, (types) => patchAttack({ types }))}
+                    <label className="checkbox-row">
+                      <input
+                        type="checkbox"
+                        checked={isAttack}
+                        disabled={readOnly}
+                        onChange={(e) => toggleAttack(e.target.checked)}
+                      />
+                      <span>{t('ui.ability.attack')}</span>
+                    </label>
+                    {isAttack && ability.attack && (
+                      <>
+                        <div className="field-row">
+                          <Field label={t('ui.ability.attackType')}>
+                            <select
+                              value={ability.attack.rangeType}
+                              disabled={readOnly}
+                              onChange={(e) => switchAttackType(e.target.value as 'melee' | 'ranged')}
+                            >
+                              <option value="melee">{t('ui.ability.melee')}</option>
+                              <option value="ranged">{t('ui.ability.ranged')}</option>
+                            </select>
+                          </Field>
+                          <Field label={t('ui.ability.bonus')}>
+                            <input
+                              type="text"
+                              placeholder={t('ui.ability.fromStatblock')}
+                              value={ability.attack.bonus ?? ''}
+                              readOnly={readOnly}
+                              onChange={(e) => patchAttack({ bonus: e.target.value || undefined })}
+                            />
+                          </Field>
+                          <Field label={t('ui.ability.damage')}>
+                            <input
+                              type="text"
+                              placeholder="2d6+3, 1d4fire"
+                              title={t('ui.chat.damageHint')}
+                              value={ability.attack.damage ?? ''}
+                              readOnly={readOnly}
+                              onChange={(e) => patchAttack({ damage: e.target.value || undefined })}
+                            />
+                          </Field>
+                        </div>
+                        {typeChips(ability.attack.types, (types) => patchAttack({ types }))}
+                      </>
+                    )}
                   </>
                 )}
 
@@ -771,6 +858,85 @@ export default function MonsterAbilityEditor({ actions, onChange, readOnly }: Pr
                     )}
                   </div>
                 </Field>
+
+                <Field label={t('ui.ability.selfEffects')}>
+                  <div className="ability-effects">
+                    {(ability.selfEffects ?? []).map((effect, i) => (
+                      <div className="ability-effect" key={i}>
+                        <select
+                          value={effect.condition}
+                          disabled={readOnly}
+                          onChange={(e) =>
+                            patchSelfEffects(
+                              (ability.selfEffects ?? []).map((x, j) =>
+                                j === i ? { ...x, condition: e.target.value as ConditionKey } : x
+                              )
+                            )
+                          }
+                        >
+                          {CONDITION_KEYS.filter((c) => c !== 'custom' && c !== 'dead').map((c) => (
+                            <option key={c} value={c}>
+                              {conditionLabel(c)}
+                            </option>
+                          ))}
+                        </select>
+                        <select
+                          value={durationKey(effect.duration)}
+                          disabled={readOnly}
+                          onChange={(e) =>
+                            patchSelfEffects(
+                              (ability.selfEffects ?? []).map((x, j) =>
+                                j === i ? { ...x, duration: effectDurationByKey(e.target.value) } : x
+                              )
+                            )
+                          }
+                        >
+                          {DURATIONS.map((d) => (
+                            <option key={d.key} value={d.key}>
+                              {t(d.label)}
+                            </option>
+                          ))}
+                        </select>
+                        {!readOnly && (
+                          <button
+                            type="button"
+                            className="weapon-remove"
+                            onClick={() =>
+                              patchSelfEffects((ability.selfEffects ?? []).filter((_, j) => j !== i))
+                            }
+                          >
+                            ✕
+                          </button>
+                        )}
+                      </div>
+                    ))}
+                    {!readOnly && (
+                      <button
+                        type="button"
+                        className="weapon-add"
+                        onClick={() =>
+                          patchSelfEffects([
+                            ...(ability.selfEffects ?? []),
+                            { condition: 'invisible', duration: { type: 'rounds', rounds: 1 } },
+                          ])
+                        }
+                      >
+                        {t('ui.ability.addSelfEffect')}
+                      </button>
+                    )}
+                  </div>
+                </Field>
+
+                <Field label={t('ui.ability.tempHp')}>
+                  <input
+                    type="text"
+                    maxLength={40}
+                    placeholder="1d6"
+                    value={ability.tempHp ?? ''}
+                    readOnly={readOnly}
+                    onChange={(e) => patchAbility({ tempHp: e.target.value.trim() || undefined })}
+                  />
+                </Field>
                   </>
                 )}
               </>
@@ -781,19 +947,23 @@ export default function MonsterAbilityEditor({ actions, onChange, readOnly }: Pr
 
       {!readOnly && (
         <div className="ability-library">
-          <select value={pickId} onChange={(e) => setPickId(e.target.value)}>
-            <option value="">{t('ui.ability.pick')}</option>
-            {MONSTER_ABILITIES.map((a) => (
-              <option key={a.id} value={a.id}>
-                {a.name}
-              </option>
-            ))}
-          </select>
-          <button type="button" className="weapon-add" disabled={!pickId || actions.length >= 50} onClick={addFromLibrary}>
-            {t('ui.ability.addFromLibrary')}
-          </button>
+          {mode !== 'itemTrigger' && (
+            <>
+              <select value={pickId} onChange={(e) => setPickId(e.target.value)}>
+                <option value="">{t('ui.ability.pick')}</option>
+                {MONSTER_ABILITIES.map((a) => (
+                  <option key={a.id} value={a.id}>
+                    {a.name}
+                  </option>
+                ))}
+              </select>
+              <button type="button" className="weapon-add" disabled={!pickId || actions.length >= 50} onClick={addFromLibrary}>
+                {t('ui.ability.addFromLibrary')}
+              </button>
+            </>
+          )}
           <button type="button" className="weapon-add" onClick={addAbility}>
-            {t('ui.ability.add')}
+            {mode === 'itemTrigger' ? t('ui.artifact.triggerAdd') : t('ui.ability.add')}
           </button>
         </div>
       )}

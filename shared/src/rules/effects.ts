@@ -316,6 +316,21 @@ export function damageRollParts(
   return rollParts(collectModifiers(effects, 'damage', ctx), abilities);
 }
 
+/**
+ * Только крит-бонусы (`filter.crit`/`filter.nat20`): отдельный бросок на крите,
+ * который не удваивается и не дублирует обычные модификаторы урона.
+ */
+export function critDamageRollParts(
+  effects: EffectInstance[] | undefined,
+  ctx: ModifierContext,
+  abilities?: Partial<Record<AbilityKey, number>>
+): RollParts {
+  const mods = collectModifiers(effects, 'damage', ctx).filter(
+    (mod) => mod.filter?.crit === true || mod.filter?.nat20 === true
+  );
+  return rollParts(mods, abilities);
+}
+
 /** Все триггеры эффектов носителя по событию (R16). */
 export function triggersOn(effects: EffectInstance[] | undefined, on: TriggerEvent): TriggerInstance[] {
   const out: TriggerInstance[] = [];

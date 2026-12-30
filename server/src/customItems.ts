@@ -1,5 +1,6 @@
 import type {
   AbilityKey,
+  AbilityTriggerKind,
   ActionTargeting,
   AreaSpec,
   ArmorCategory,
@@ -22,6 +23,7 @@ import type {
   ItemReactionStatusDef,
   ItemSlot,
   ItemSpellEffectDef,
+  ItemTriggerDef,
   ItemUseDef,
   ItemUseEffectDef,
   ItemUseSlotDef,
@@ -31,6 +33,8 @@ import type {
   ModifierFilter,
   ModifierMode,
   ModifierTarget,
+  MonsterAbilityEffect,
+  MonsterAbilityForce,
   TriggerInstance,
 } from 'shared/domain';
 import { modifierModeAllowed } from 'shared/domain';
@@ -1290,6 +1294,113 @@ function customOnHit(value: unknown): ItemOnHitDef[] | undefined {
   return out;
 }
 
+function triggerEffectsList(raw: unknown, what: string): MonsterAbilityEffect[] | undefined {
+  if (raw === undefined) return undefined;
+  if (!Array.isArray(raw) || raw.length === 0 || raw.length > 6) bad(`${what} — массив 1..6`);
+  return raw.map((entry, index) => {
+    const r = rec(entry, `${what}[${index}]`);
+    const condition = text(r.condition, `${what}[${index}].condition`, 30);
+    if (!CONDITION_SET.has(condition)) bad(`${what}[${index}].condition: ${condition}`);
+    const duration = reactionDuration(r.duration, `${what}[${index}].duration`);
+    if (!duration) bad(`${what}[${index}].duration — обязательна`);
+    return { condition: condition as ConditionKey, duration };
+  });
+}
+
+function triggerTempHp(value: unknown, what: string): string {
+  const raw = text(value, what, 40);
+  try {
+    parseDiceExpression(raw);
+  } catch {
+    bad(`${what} — некорректная формула`);
+  }
+  return raw;
+}
+
+/** Автотриггеры кастомного предмета (как триггерные способности босса). */
+function artifactTriggers(value: unknown, charges: number | undefined): ItemTriggerDef[] | undefined {
+  if (value === undefined) return undefined;
+  if (!Array.isArray(value) || value.length === 0 || value.length > 6) {
+    bad('mechanics.triggers — массив 1..6');
+  }
+  const seen = new Set<string>();
+  return value.map((entry, index): ItemTriggerDef => {
+    const what = `mechanics.triggers[${index}]`;
+    const r = rec(entry, what);
+    const id = text(r.id, `${what}.id`, 40);
+    if (!ACTION_ID_RE.test(id) || seen.has(id)) bad(`${what}.id: ${id}`);
+    seen.add(id);
+    const triggerText = text(r.trigger, `${what}.trigger`, 20);
+    if (
+      triggerText !== 'takeDamage' &&
+      triggerText !== 'death' &&
+      triggerText !== 'hitByAttack' &&
+      triggerText !== 'saveFailed'
+    ) {
+      bad(`${what}.trigger: ${triggerText}`);
+    }
+    const sideText = text(r.side, `${what}.side`, 10);
+    if (sideText !== 'any' && sideText !== 'hostile' && sideText !== 'ally') bad(`${what}.side: ${sideText}`);
+    const out: ItemTriggerDef = {
+      id,
+      trigger: triggerText as AbilityTriggerKind,
+      radiusFeet: intIn(r.radiusFeet, `${what}.radiusFeet`, 5, 300),
+      side: sideText,
+    };
+    if (r.name !== undefined) out.name = text(r.name, `${what}.name`, 80);
+    if (r.triggerAbility !== undefined) out.triggerAbility = ability(r.triggerAbility, `${what}.triggerAbility`);
+    if (r.chargeCost !== undefined) {
+      const cost = intIn(r.chargeCost, `${what}.chargeCost`, 0, 20);
+      if (cost > (charges ?? 0)) bad(`${what}.chargeCost: больше пула charges`);
+      if (cost > 0) out.chargeCost = cost;
+    }
+    if (r.oncePerTurn !== undefined) {
+      if (typeof r.oncePerTurn !== 'boolean') bad(`${what}.oncePerTurn — boolean`);
+      if (r.oncePerTurn) out.oncePerTurn = true;
+    }
+    if (r.save !== undefined) {
+      const s = rec(r.save, `${what}.save`);
+      out.save = { ability: ability(s.ability, `${what}.save.ability`) };
+    }
+    if (r.dc !== undefined) out.dc = intIn(r.dc, `${what}.dc`, 1, 40);
+    if (r.damage !== undefined) {
+      const d = rec(r.damage, `${what}.damage`);
+      const damage: { dice: string; types?: string[] } = { dice: dice(d.dice, `${what}.damage.dice`) };
+      if (d.types !== undefined) {
+        if (!Array.isArray(d.types) || d.types.length === 0 || d.types.length > 4) bad(`${what}.damage.types`);
+        const types = d.types.map((t) => text(t, `${what}.damage.types[]`, 30));
+        if (types.some((t) => !DAMAGE_SET.has(t))) bad(`${what}.damage.types: неизвестный тип`);
+        damage.types = [...new Set(types)];
+      }
+      out.damage = damage;
+    }
+    const effects = triggerEffectsList(r.effects, `${what}.effects`);
+    if (effects) out.effects = effects;
+    const selfEffects = triggerEffectsList(r.selfEffects, `${what}.selfEffects`);
+    if (selfEffects) out.selfEffects = selfEffects;
+    if (r.tempHp !== undefined) out.tempHp = triggerTempHp(r.tempHp, `${what}.tempHp`);
+    if (r.force !== undefined) {
+      const f = rec(r.force, `${what}.force`);
+      const kind = text(f.kind, `${what}.force.kind`, 10);
+      if (kind !== 'push' && kind !== 'pull') bad(`${what}.force.kind: ${kind}`);
+      const force: MonsterAbilityForce = {
+        kind,
+        feet: intIn(f.feet, `${what}.force.feet`, 5, 300),
+      };
+      if (f.maxSize !== undefined) {
+        const size = text(f.maxSize, `${what}.force.maxSize`, 10);
+        if (size !== 'normal' && size !== 'large' && size !== 'huge') bad(`${what}.force.maxSize: ${size}`);
+        force.maxSize = size;
+      }
+      out.force = force;
+    }
+    if (!out.damage && !out.effects?.length && !out.selfEffects?.length && !out.tempHp && !out.force) {
+      bad(`${what}: нужен хотя бы один эффект`);
+    }
+    return out;
+  });
+}
+
 /** Кастомный предмет (пассивные модификаторы, оружие, действия, реакции, заряды/использования). */
 function buildCustomArtifact(r: Record<string, unknown>): ItemDef {
   const name = text(r.name, 'name', 80);
@@ -1368,8 +1479,17 @@ function buildCustomArtifact(r: Record<string, unknown>): ItemDef {
   const activeActions = artifactActiveActions(r.activeActions, charges, uses);
   const actionIds = new Set((activeActions ?? []).map((action) => action.id));
   const reactions = artifactReactions(mechanicsRaw.reactions, charges, uses, actionIds);
-  if (!effects.length && !activeActions?.length && !reactions?.length && !armor && !weapon && !onHit?.length) {
-    bad('нужен хотя бы один модификатор, свет, активное действие, реакция, райдер или оружие');
+  const triggers = artifactTriggers(mechanicsRaw.triggers, charges);
+  if (
+    !effects.length &&
+    !activeActions?.length &&
+    !reactions?.length &&
+    !triggers?.length &&
+    !armor &&
+    !weapon &&
+    !onHit?.length
+  ) {
+    bad('нужен хотя бы один модификатор, свет, активное действие, реакция, триггер, райдер или оружие');
   }
   return {
     key,
@@ -1388,6 +1508,7 @@ function buildCustomArtifact(r: Record<string, unknown>): ItemDef {
     mechanics: {
       ...(effects.length ? { effects } : {}),
       ...(reactions ? { reactions } : {}),
+      ...(triggers ? { triggers } : {}),
     },
   };
 }

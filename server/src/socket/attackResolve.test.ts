@@ -837,6 +837,23 @@ describe('тип цели и критические механики оружи�
     });
   });
 
+  it('обычные модификаторы урона оружия не дублируются на крите (бонус и 1d6 холодом)', () => {
+    const blade = effect({
+      modifiers: [
+        { id: 'b', target: 'damage', mode: 'add', value: 2, filter: { weapon: true } },
+        { id: 'cold', target: 'damage', mode: 'add', value: '1d6cold', filter: { weapon: true } },
+        { id: 'crit', target: 'damage', mode: 'add', value: '7bludgeoning', filter: { weapon: true, crit: true } },
+      ],
+    });
+    withRandom(0.999, () => {
+      // d20 = 20 — крит; d8 = 8 (2d8 = 16), d6 = 6 (2d6 = 12).
+      const s = setup([blade], 'humanoid');
+      const r = attack(s.f, s.attacker, s.target);
+      expect(r.crit).toBe(true);
+      expect(r.damageRoll?.total).toBe(16 + 2 + 12 + 7);
+    });
+  });
+
   it('крит-бонус: filter.nat20 только на натуральной 20, filter.crit — на любом крите', () => {
     const smiting = effect({
       modifiers: [

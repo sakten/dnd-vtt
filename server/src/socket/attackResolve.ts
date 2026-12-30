@@ -16,6 +16,7 @@ import {
   distanceWithAltitude,
   isHigh,
   combineRollParts,
+  critDamageRollParts,
   critRangeFor,
   critThresholdFor,
   damageRollParts,
@@ -656,7 +657,7 @@ export function applyWeaponAttackDamage(
     const natural20 = effectiveCrit && !!plan.hitRoll && isCriticalHit(plan.hitRoll, 20);
     const critParts =
       effectiveCrit && plan.attacker
-        ? damageRollParts(plan.attacker.effects, { ...damageAttack, crit: true, nat20: natural20 }, abilities)
+        ? critDamageRollParts(plan.attacker.effects, { ...damageAttack, crit: true, nat20: natural20 }, abilities)
         : undefined;
     const critExpr =
       critParts && (critParts.flat || critParts.dice.length)
@@ -691,7 +692,7 @@ export function applyWeaponAttackDamage(
       author: plan.author,
       params: { ...baseParams, damageType: damageTypeOf(mods.replaceDamageType ?? mainType) },
       crit: effectiveCrit,
-      ...(plan.attacker ? { attacker: plan.attacker, melee: attack.rangeType === 'melee' } : {}),
+      ...(plan.attacker ? { attacker: plan.attacker, melee: attack.rangeType === 'melee', hitByAttack: hit } : {}),
       attack: damageAttack,
       onResolved: (result) => {
         outcome.applied = result.applied ? result.amount : 0;

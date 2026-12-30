@@ -1,7 +1,64 @@
-import { actionTargeting, type ActionDef, type MonsterAbilityDef } from '../domain/actions';
+import {
+  actionTargeting,
+  type ActionDef,
+  type MonsterAbilityDef,
+  type MonsterAbilityEffect,
+} from '../domain/actions';
 import type { AutomationDef, AutomationEffect, AutomationResolution } from '../domain/automation';
+import type { ItemTriggerDef } from '../domain/items';
 import type { TokenStatblock } from '../domain/token';
 import type { SpellStats } from './spellCast';
+
+function abilityEffectsToAutomation(
+  name: string,
+  effects: MonsterAbilityEffect[] | undefined,
+  to: 'targets' | 'self',
+  saveAbility?: 'str' | 'dex' | 'con' | 'int' | 'wis' | 'cha'
+): AutomationEffect[] {
+  return (effects ?? []).map(
+    (e): AutomationEffect => ({
+      name,
+      duration:
+        e.duration.type === 'untilSave' && saveAbility
+          ? { ...e.duration, ability: saveAbility }
+          : e.duration,
+      to,
+      modifiers: [],
+      conditions: [e.condition],
+    })
+  );
+}
+
+/** Триггер предмета → AutomationDef (авто-цели в радиусе вокруг носителя). */
+export function itemTriggerAutomation(itemId: string, trigger: ItemTriggerDef, itemName: string): AutomationDef {
+  const name = trigger.name?.trim() || itemName;
+  const hasTargets = !!(trigger.damage || trigger.effects?.length || trigger.force);
+  const resolution: AutomationResolution = trigger.save && hasTargets ? 'save' : 'auto';
+  const saveAbility = trigger.save?.ability;
+  const def: AutomationDef = {
+    key: `itemTrigger:${itemId}:${trigger.id}`,
+    name,
+    resolution,
+    autoTargets: { feet: trigger.radiusFeet, side: trigger.side },
+  };
+  if (trigger.save && hasTargets) {
+    def.save = { ability: trigger.save.ability, half: !!trigger.damage };
+  }
+  if (hasTargets) {
+    if (trigger.damage) {
+      def.damage = { dice: trigger.damage.dice, ...(trigger.damage.types?.length ? { types: trigger.damage.types } : {}) };
+    }
+    if (trigger.force) def.force = { ...trigger.force };
+    const effects = [
+      ...abilityEffectsToAutomation(name, trigger.effects, 'targets', saveAbility),
+      ...abilityEffectsToAutomation(name, trigger.selfEffects, 'self', saveAbility),
+    ];
+    if (effects.length) def.effects = effects;
+  } else if (trigger.selfEffects?.length) {
+    def.effects = abilityEffectsToAutomation(name, trigger.selfEffects, 'self', saveAbility);
+  }
+  return def;
+}
 
 export function legendaryOnly(action: ActionDef): boolean {
   return !!action.legendaryCost && action.costs.length === 0;
@@ -39,7 +96,12 @@ export function monsterAbilityAutomation(action: ActionDef): AutomationDef | und
       },
     };
   }
-  const resolution: AutomationResolution = ability.attack ? 'attack' : ability.save ? 'save' : 'auto';
+  const hasTargetPayload = !!(ability.damage || ability.effects?.length || ability.force);
+  const resolution: AutomationResolution = ability.attack
+    ? 'attack'
+    : ability.save && hasTargetPayload
+      ? 'save'
+      : 'auto';
   const def: AutomationDef = { key: `statblock:${action.id}`, name: action.name, resolution };
   if (ability.force) def.force = { ...ability.force };
   if (targeting) {
@@ -56,25 +118,16 @@ export function monsterAbilityAutomation(action: ActionDef): AutomationDef | und
   } else if (ability.damage) {
     def.damage = { dice: ability.damage.dice, types: ability.damage.types };
   }
-  if (ability.save) def.save = { ability: ability.save.ability, half: !ability.attack && !!ability.damage };
+  if (ability.save && hasTargetPayload) def.save = { ability: ability.save.ability, half: !ability.attack && !!ability.damage };
   // Триггерная способность сама собирает цели в радиусе от монстра (при смерти/уроне).
   if (ability.trigger) {
     def.autoTargets = { feet: ability.radius && ability.radius > 0 ? ability.radius : 5, side: ability.side ?? 'any' };
   }
-  if (ability.effects?.length) {
-    def.effects = ability.effects.map(
-      (e): AutomationEffect => ({
-        name: action.name,
-        duration:
-          e.duration.type === 'untilSave' && ability.save
-            ? { ...e.duration, ability: ability.save.ability }
-            : e.duration,
-        to: 'targets',
-        modifiers: [],
-        conditions: [e.condition],
-      })
-    );
-  }
+  const effects = [
+    ...abilityEffectsToAutomation(action.name, ability.effects, 'targets', ability.save?.ability),
+    ...abilityEffectsToAutomation(action.name, ability.selfEffects, 'self', ability.save?.ability),
+  ];
+  if (effects.length) def.effects = effects;
   return def;
 }
 

@@ -2,7 +2,13 @@ import { describe, expect, it } from 'vitest';
 import type { ActionDef } from '../domain/actions';
 import { DEFAULT_ABILITIES } from '../domain/core';
 import type { TokenStatblock } from '../domain/token';
-import { legendaryOnly, minLegendaryCost, monsterAbilityAutomation, monsterStats } from './monsterAbility';
+import {
+  itemTriggerAutomation,
+  legendaryOnly,
+  minLegendaryCost,
+  monsterAbilityAutomation,
+  monsterStats,
+} from './monsterAbility';
 
 function makeAction(over: Partial<ActionDef> = {}): ActionDef {
   return { id: 'a1', name: 'Яд', source: 'monster', costs: ['action'], ...over };
@@ -83,6 +89,61 @@ describe('monsterAbilityAutomation', () => {
       ability: { summon: { libraryItemId: 'lib-wolf' } },
     });
     expect(monsterAbilityAutomation(ranged)!.targeting).toEqual({ kind: 'point', range: 120 });
+  });
+
+  it('триггер: авто-цели, selfEffects → to self и force', () => {
+    const action = makeAction({
+      ability: {
+        trigger: 'hitByAttack',
+        radius: 10,
+        side: 'hostile',
+        force: { kind: 'pull', feet: 10 },
+        selfEffects: [{ condition: 'invisible', duration: { type: 'rounds', rounds: 2 } }],
+        damage: { dice: '1d6', types: ['fire'] },
+      },
+    });
+    const def = monsterAbilityAutomation(action)!;
+    expect(def.autoTargets).toEqual({ feet: 10, side: 'hostile' });
+    expect(def.force).toEqual({ kind: 'pull', feet: 10 });
+    expect(def.effects?.find((e) => e.to === 'self')).toMatchObject({ conditions: ['invisible'] });
+  });
+
+  it('itemTriggerAutomation: сейв/урон/эффекты на себя/перемещение и авто-цели', () => {
+    const def = itemTriggerAutomation(
+      'ring',
+      {
+        id: 't1',
+        trigger: 'saveFailed',
+        radiusFeet: 15,
+        side: 'ally',
+        save: { ability: 'con' },
+        dc: 13,
+        damage: { dice: '2d6', types: ['fire'] },
+        selfEffects: [{ condition: 'invisible', duration: { type: 'rounds', rounds: 1 } }],
+        force: { kind: 'push', feet: 10 },
+      },
+      'Кольцо'
+    );
+    expect(def.resolution).toBe('save');
+    expect(def.save).toEqual({ ability: 'con', half: true });
+    expect(def.autoTargets).toEqual({ feet: 15, side: 'ally' });
+    expect(def.force).toEqual({ kind: 'push', feet: 10 });
+    expect(def.effects?.find((e) => e.to === 'self')).toMatchObject({ conditions: ['invisible'] });
+
+    const onlySelf = itemTriggerAutomation(
+      'ring',
+      {
+        id: 't2',
+        trigger: 'takeDamage',
+        radiusFeet: 5,
+        side: 'any',
+        save: { ability: 'dex' },
+        selfEffects: [{ condition: 'poisoned', duration: { type: 'rounds', rounds: 1 } }],
+      },
+      'Кольцо'
+    );
+    expect(onlySelf.resolution).toBe('auto');
+    expect(onlySelf.save).toBeUndefined();
   });
 
   it('дистанция по умолчанию: ближняя атака 5, прочее 30', () => {

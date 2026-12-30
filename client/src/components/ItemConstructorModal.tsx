@@ -1,5 +1,5 @@
 import { useState, type CSSProperties } from 'react';
-import type { AbilityKey, ConditionKey, ItemDef, ItemRarity } from 'shared/domain';
+import type { AbilityKey, ConditionKey, ItemDef, ItemRarity, ItemTriggerDef } from 'shared/domain';
 import { POTION_SPELL_EFFECTS, WEAPONS, thrownRange } from 'shared/rules';
 import { t, type MessageKey } from '../i18n';
 import { abilityName, conditionLabel, creatureTypeLabel, damageLabel, defenseLabel, skillName } from '../i18n/domain';
@@ -19,6 +19,7 @@ import {
   MAX_ARTIFACT_ACTIONS,
   MAX_ARTIFACT_ONHIT,
   MAX_ARTIFACT_REACTIONS,
+  actionToTrigger,
   artifactModesFor,
   blankArtifactAction,
   blankArtifactDraft,
@@ -31,6 +32,7 @@ import {
   nextArtifactOnHitId,
   nextArtifactReactionId,
   splitTypedDamageValue,
+  triggerToAction,
   validateArtifactDraft,
   type ArtifactActionDraft,
   type ArtifactArmorCategory,
@@ -70,6 +72,7 @@ import { CheckboxRow, Field } from './Field';
 import ItemGlyph from './ItemGlyph';
 import ConstructorIcon, { type ConstructorIconName } from './ItemConstructorIcon';
 import Modal from './Modal';
+import MonsterAbilityEditor from './MonsterAbilityEditor';
 import PotionGlyph from './PotionGlyph';
 
 interface Props {
@@ -101,7 +104,16 @@ const COMPONENT_KIND_ICON: Record<PotionComponentKind, ConstructorIconName> = {
   action: 'impact',
   spell: 'book',
 };
-type SectionId = 'base' | 'gear' | 'modifiers' | 'onhit' | 'actions' | 'reactions' | 'params' | 'components';
+type SectionId =
+  | 'base'
+  | 'gear'
+  | 'modifiers'
+  | 'onhit'
+  | 'actions'
+  | 'reactions'
+  | 'triggers'
+  | 'params'
+  | 'components';
 interface SectionDef {
   id: SectionId;
   labelKey: MessageKey;
@@ -130,6 +142,7 @@ function sectionForArtifactError(code: ArtifactValidationError): SectionId {
   if (code === 'modifier' || code === 'empty') return 'modifiers';
   if (code === 'onHit') return 'onhit';
   if (code === 'action') return 'actions';
+  if (code === 'trigger') return 'triggers';
   return 'reactions';
 }
 function sectionForPotionError(code: PotionValidationError): SectionId {
@@ -219,6 +232,7 @@ export default function ItemConstructorModal({ initial, onClose }: Props) {
   const [artifactOnHit, setArtifactOnHit] = useState<ArtifactOnHitDraft[]>(initialArtifact.onHit);
   const [artifactActions, setArtifactActions] = useState<ArtifactActionDraft[]>(initialArtifact.actions);
   const [artifactReactions, setArtifactReactions] = useState<ArtifactReactionDraft[]>(initialArtifact.reactions);
+  const [artifactTriggers, setArtifactTriggers] = useState<ItemTriggerDef[]>(initialArtifact.triggers);
   const [potionColor, setPotionColor] = useState(initialPotion.color);
   const [potionCost, setPotionCost] = useState(initialPotion.cost);
   const [potionDurationMin, setPotionDurationMin] = useState(initialPotion.durationMin);
@@ -363,6 +377,7 @@ export default function ItemConstructorModal({ initial, onClose }: Props) {
     onHit: artifactOnHit,
     actions: artifactActions,
     reactions: artifactReactions,
+    triggers: artifactTriggers,
   });
   const potionDraft = (): PotionDraft => ({
     key: initial?.key,
@@ -446,6 +461,13 @@ export default function ItemConstructorModal({ initial, onClose }: Props) {
             icon: 'shield',
             count: artifactReactions.length,
           },
+          {
+            id: 'triggers',
+            labelKey: 'ui.constructor.section.triggers',
+            hintKey: 'ui.constructor.hint.triggers',
+            icon: 'bolt',
+            count: artifactTriggers.length,
+          },
         ]
       : [
           {
@@ -505,7 +527,8 @@ export default function ItemConstructorModal({ initial, onClose }: Props) {
     artifactCharges > 0 ||
     artifactModifiers.length > 0 ||
     artifactActions.length > 0 ||
-    artifactReactions.length > 0;
+    artifactReactions.length > 0 ||
+    artifactTriggers.length > 0;
   const hasPotionPreview = potionComponents.length > 0 || potionHeal.trim().length > 0;
 
   const descriptionField = (
@@ -2117,6 +2140,21 @@ export default function ItemConstructorModal({ initial, onClose }: Props) {
                   <ConstructorIcon name="plus" size={16} />
                   {t('ui.artifact.addReaction')}
                 </button>
+              </div>
+
+              <div className={sectionClass(section, 'triggers')}>
+                {artifactTriggers.length === 0 && (
+                  <div className="ic-hint">
+                    <ConstructorIcon name="bolt" size={18} />
+                    <span>{t('ui.constructor.empty.triggers')}</span>
+                  </div>
+                )}
+                <MonsterAbilityEditor
+                  mode="itemTrigger"
+                  chargesMax={artifactCharges}
+                  actions={artifactTriggers.map(triggerToAction)}
+                  onChange={(list) => setArtifactTriggers(list.map((action) => actionToTrigger(action)))}
+                />
               </div>
             </>
           )}
