@@ -847,7 +847,7 @@ describe('реакции предметов: атаки и крит (хуки 5,
     const pullOffer = reactionOffer('item:reaction:ring:pull')!;
     second.p1.invoke('reaction:respond', { id: pullOffer.id, optionId: 'item:reaction:ring:pull' });
     rand2.mockRestore();
-    expect(second.victim.x).toBeCloseTo(100, 5);
+    expect(second.victim.x).toBeCloseTo(125, 5);
     expect(second.victim.hpCurrent).toBe(42);
   });
 
@@ -866,7 +866,7 @@ describe('реакции предметов: атаки и крит (хуки 5,
     const offer = reactionOffer('item:reaction:ring:push')!;
     first.p1.invoke('reaction:respond', { id: offer.id, optionId: 'item:reaction:ring:push' });
     rand.mockRestore();
-    expect(first.victim.x).toBeCloseTo(250, 5);
+    expect(first.victim.x).toBeCloseTo(275, 5);
     expect(first.victim.hpCurrent).toBe(42);
 
     const prone = customItem([

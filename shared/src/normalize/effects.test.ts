@@ -90,4 +90,26 @@ describe('normalizeEffects: hitByAttack', () => {
       },
     });
   });
+
+  it('reduce: сохраняет attackOnly и requiresArmor', () => {
+    const [effect] = normalizeEffects([
+      {
+        id: 'ham',
+        name: 'Мастер тяжёлых доспехов',
+        duration: { type: 'permanent' },
+        hidden: true,
+        modifiers: [],
+        triggers: [
+          {
+            on: 'damaged',
+            reduce: { dice: '3', types: ['slashing'], attackOnly: true, requiresArmor: 'heavy' },
+          },
+        ],
+      },
+    ]);
+    expect(effect?.triggers?.[0]).toEqual({
+      on: 'damaged',
+      reduce: { dice: '3', types: ['slashing'], attackOnly: true, requiresArmor: 'heavy' },
+    });
+  });
 });

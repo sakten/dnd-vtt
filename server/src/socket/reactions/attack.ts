@@ -394,6 +394,7 @@ function continueAfterRoll(
           hit: next.hitSuccess === undefined ? undefined : next.hitSuccess ? 'hit' : 'miss',
           penalty: plan.penalty || undefined,
         },
+        crit: next.crit,
       });
       return {
         total: next.hitRoll.total + plan.penalty,

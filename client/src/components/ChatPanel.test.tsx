@@ -80,6 +80,25 @@ describe('ChatPanel', () => {
     expect(screen.getByText('Ошибка соединения')).toBeInTheDocument();
   });
 
+  it('красит d20 с 19 в зелёный, если бросок атаки был критом', () => {
+    const roll19 = (id: string, ts: number, crit: boolean): RollMessage => ({
+      ...roll(id, 'Борис', ts),
+      crit,
+      roll: {
+        expression: 'd20+5',
+        dice: [{ sides: 20, values: [19], dropped: [], advantage: null, sign: 1 }],
+        modifier: 5,
+        total: 24,
+        breakdown: '19 + 5',
+        damageParts: [],
+      },
+    });
+    setup([roll19('r1', 1, true), roll19('r2', 2, false)]);
+    const { container } = render(<ChatPanel />);
+    const fills = Array.from(container.querySelectorAll('.die-icon polygon')).map((p) => p.getAttribute('fill'));
+    expect(fills).toEqual(['#4ecb71', '#2b3039']);
+  });
+
   it('отправляет текст Enter и кнопкой, хранит историю стрелками', () => {
     setup();
     render(<ChatPanel />);

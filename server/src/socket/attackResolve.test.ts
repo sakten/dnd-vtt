@@ -828,12 +828,16 @@ describe('тип цели и критические механики оружи�
       const crit = attack(withKas.f, withKas.attacker, withKas.target);
       expect(crit.crit).toBe(true);
       expect(crit.damageRoll?.total).toBe(16); // 2d8
+      const critMsg = withKas.f.room.chat.find((m) => m.kind === 'roll' && m.rollKind === 'attack');
+      expect(critMsg && 'crit' in critMsg ? critMsg.crit : undefined).toBe(true);
 
       const otherWeapon = effect({ critThreshold: 19, critThresholdWeapons: ['XPHB:Greatsword'] });
       const normal = setup([otherWeapon], 'humanoid');
       const hit = attack(normal.f, normal.attacker, normal.target);
       expect(hit.crit).toBe(false);
       expect(hit.damageRoll?.total).toBe(8);
+      const normalMsg = normal.f.room.chat.find((m) => m.kind === 'roll' && m.rollKind === 'attack');
+      expect(normalMsg && 'crit' in normalMsg ? normalMsg.crit : undefined).toBe(false);
     });
   });
 

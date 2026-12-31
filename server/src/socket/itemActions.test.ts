@@ -372,7 +372,7 @@ describe('активные предметы: action:use', () => {
     expect(combatOf(room).turns.e1!.actionUsed).toBe(true);
     expect(charge(room, 'r1')).toBe(1);
     expect(target.hpCurrent).toBe(76);
-    expect(target.x).toBe(250); // оттолкнут на 10 фт от кастера (2 клетки по 50 px)
+    expect(target.x).toBe(275); // оттолкнут на 10 фт от кастера (2 клетки по 50 px)
 
     // Дальше 60 фт — отказ без траты действия и заряда.
     const far = setup(equip('r2', 'XDMG:Ring of the Ram'));

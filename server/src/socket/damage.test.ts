@@ -1,9 +1,10 @@
 import { describe, expect, it, vi } from 'vitest';
-import { DEFAULT_ABILITIES, type EffectInstance } from 'shared/domain';
+import { DEFAULT_ABILITIES, type CharacterSheet, type EffectInstance } from 'shared/domain';
 import { triggersOn } from 'shared/rules';
 import { makeConnCtx } from '../test/ctx';
-import { makeCombatRoom, makeRoom, makeToken } from '../test/fixtures';
+import { makeCombatRoom, makeResources, makeRoom, makeToken } from '../test/fixtures';
 import { applyDamage } from './damage';
+import { syncFeatureEffects } from './features';
 
 function setup(defenses: { id: string; type: 'resistance' | 'immunity' | 'vulnerability'; damageType: string }[]) {
   const target = makeToken('t1', { hpMax: '50', hpCurrent: 50, damageDefenses: defenses });
@@ -370,6 +371,60 @@ describe('Resistance: снижение урона зарядом', () => {
     expect(target.effects[0]?.charges?.remaining).toBe(0);
     f.ctx.manager.tickEffects(f.room, target, 'start');
     expect(target.effects[0]?.charges?.remaining).toBe(1);
+  });
+});
+
+describe('Heavy Armor Master: снижение урона от атак в тяжёлом доспехе', () => {
+  function setupHam(inventory: unknown[]) {
+    const target = makeToken('t1', { libraryItemId: 'lib1', hpMax: '50', hpCurrent: 50 });
+    const room = makeRoom({
+      controllers: { p1: 'lib1' },
+      sheets: {
+        p1: {
+          name: 'Воин',
+          senses: [],
+          abilities: { str: 16, dex: 10, con: 14, int: 10, wis: 10, cha: 10 },
+          proficiencyBonus: '3',
+          saves: { str: true },
+          skills: {},
+          attacks: [],
+          classes: [{ className: 'fighter', level: 5 }],
+          spells: [],
+          hpMax: '44',
+          ac: '18',
+          speed: 30,
+          damageDefenses: [],
+          inventory: inventory as never,
+        } as CharacterSheet,
+      },
+      resources: {
+        p1: makeResources({ hp: { current: 50, max: 50, temp: 0, deathSuccesses: 0, deathFailures: 0 } }),
+      },
+    });
+    room.scene.maps[0]!.tokens.push(target);
+    const f = makeConnCtx(room, { dm: true });
+    syncFeatureEffects(f.ctx, room, 'm1', target, [{ className: 'fighter', level: 5 }], [
+      { kind: 'feat', key: 'XPHB:heavyArmorMaster' },
+    ]);
+    return { target, room, f };
+  }
+
+  it('попадание атакой B/P/S в тяжёлом доспехе режется на бонус владения (включая магический урон)', () => {
+    const { target, f } = setupHam([{ id: 'plate', key: 'XPHB:Plate Armor', equipped: true }]);
+    const hit = { target, mapId: 'm1', amount: 10, hitByAttack: true, attacker: makeToken('a1') };
+    expect(applyDamage(f.ctx, { ...hit, damageType: 'slashing' }).amount).toBe(7);
+    expect(applyDamage(f.ctx, { ...hit, damageType: 'magicalPiercing' }).amount).toBe(7);
+    expect(
+      f.emitted.some((e) => e.event === 'chat:message' && JSON.stringify(e.payload).includes('automation.damageReduce'))
+    ).toBe(true);
+  });
+
+  it('не срабатывает без тяжёлого доспеха, не от атаки и по другим типам урона', () => {
+    const { target, room, f } = setupHam([{ id: 'plate', key: 'XPHB:Plate Armor', equipped: true }]);
+    expect(applyDamage(f.ctx, { target, mapId: 'm1', amount: 10, damageType: 'slashing' }).amount).toBe(10);
+    expect(applyDamage(f.ctx, { target, mapId: 'm1', amount: 10, damageType: 'fire', hitByAttack: true }).amount).toBe(10);
+    room.sheets.p1!.inventory = [{ id: 'leather', key: 'XPHB:Leather Armor', equipped: true }];
+    expect(applyDamage(f.ctx, { target, mapId: 'm1', amount: 10, damageType: 'slashing', hitByAttack: true }).amount).toBe(10);
   });
 });
 

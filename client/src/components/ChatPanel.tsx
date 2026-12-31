@@ -24,10 +24,22 @@ const DIE_POINTS: Record<number, string> = {
   20: '0,-14 12,-7 12,7 0,14 -12,7 -12,-7',
 };
 
-function DieIcon({ sides, value, dropped, tint }: { sides: number; value: number; dropped: boolean; tint?: string }) {
+function DieIcon({
+  sides,
+  value,
+  dropped,
+  tint,
+  crit,
+}: {
+  sides: number;
+  value: number;
+  dropped: boolean;
+  tint?: string;
+  crit?: boolean;
+}) {
   const points = DIE_POINTS[sides] ?? DIE_POINTS[6];
   let fill = tint ? `${tint}3d` : '#2b3039';
-  if (sides === 20 && value === 20) fill = '#4ecb71';
+  if (sides === 20 && (value === 20 || (value === 19 && crit && !dropped))) fill = '#4ecb71';
   else if (sides === 20 && value === 1) fill = '#ff6b6b';
   return (
     <svg className="die-icon" viewBox="-16 -16 32 32" width="26" height="26" opacity={dropped ? 0.55 : 1}>
@@ -177,7 +189,13 @@ function MessageView({ message, grouped }: { message: ChatMessage; grouped?: boo
             {dice.map((d, i) => (
               <Fragment key={i}>
                 {d.negative && <span className="roll-minus">−</span>}
-                <DieIcon sides={d.sides} value={d.value} dropped={d.dropped} tint={tintOf(d)} />
+                <DieIcon
+                  sides={d.sides}
+                  value={d.value}
+                  dropped={d.dropped}
+                  tint={tintOf(d)}
+                  crit={message.crit === true}
+                />
               </Fragment>
             ))}
             {message.roll.modifier > 0 && <span className="roll-plus">+</span>}

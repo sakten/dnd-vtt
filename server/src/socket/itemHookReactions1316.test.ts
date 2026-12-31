@@ -309,9 +309,9 @@ describe('хук 14: противник вышел из зоны контрол�
     const offer = reactionOffer('item:reaction:ring:yank')!;
     p1.invoke('reaction:respond', { id: offer.id, optionId: 'item:reaction:ring:yank' });
 
-    // Носитель в 150: цель (после ухода была в 300) притянута вплотную — в 200.
-    expect(mover.x).toBe(200);
-    expect(mover.y).toBe(100);
+    // Цель (после ухода была в 300) притянута по сетке вплотную к носителю.
+    expect(mover.x).toBe(225);
+    expect(mover.y).toBe(125);
   });
 
   it('остановить перемещение со спасброском: при успехе движение не остановлено', () => {
@@ -658,10 +658,10 @@ describe('хук 16: союзник падает до 0 HP в радиусе', (
         effect: { kind: 'moveAlly' },
       },
     ]);
-    const { ally, p1, hit } = setupAllyDown(item, { allyX: 50, bearerX: 150 });
+    const { ally, p1, hit } = setupAllyDown(item, { allyX: 75, bearerX: 175 });
     hit(10);
     const offer = reactionOffer('item:reaction:ring:pull')!;
     p1.invoke('reaction:respond', { id: offer.id, optionId: 'item:reaction:ring:pull' });
-    expect(ally.x).toBe(100);
+    expect(ally.x).toBe(125);
   });
 });

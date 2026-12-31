@@ -1,6 +1,7 @@
 import type { GrantedAction, LightSource, WeaponOverride } from './automation';
 import type { AttackRangeType, ConditionKey, EffectDuration } from './base';
 import type { AbilityKey, Faction } from './core';
+import type { ArmorCategory } from './items';
 import type { Sense } from './sense';
 
 export type { ConditionKey, EffectDuration } from './base';
@@ -240,8 +241,15 @@ export interface TriggerInstance {
   save?: { ability: AbilityKey; dc?: number; advantage?: boolean };
   /** Урон: ответный источнику (`to:'source'`) или носителю (Booming Blade, `feet`). */
   damage?: TriggerDamage;
-  /** Снижение входящего урона перечисленных типов (Resistance). */
-  reduce?: { dice: string; types: string[] };
+  /** Снижение входящего урона перечисленных типов (Resistance, Мастер тяжёлого доспеха). */
+  reduce?: {
+    dice: string;
+    types: string[];
+    /** Только урон от попадания атаки (hitByAttack). */
+    attackOnly?: boolean;
+    /** Требуется надетый доспех этой категории. */
+    requiresArmor?: ArmorCategory;
+  };
   /** Доп. урон по носителю: `oncePerTurn` — Elemental Bane, `from:'source'` — Spirit Shroud/CME. */
   extraDamage?: { dice: string; damageType: string; oncePerTurn?: boolean; from?: 'source' };
   /** Перенос входящего урона на источник эффекта (Warding Bond). */

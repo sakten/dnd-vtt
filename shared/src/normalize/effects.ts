@@ -92,7 +92,14 @@ function normalizeTriggers(raw: unknown): TriggerInstance[] | undefined {
         ? r.types.filter((x): x is string => typeof x === 'string' && DAMAGE_KEYS.has(x)).slice(0, 12)
         : [];
       if (typeof r.dice === 'string' && r.dice.trim() && types.length) {
-        trigger.reduce = { dice: r.dice.trim().slice(0, 40), types: [...new Set(types)] };
+        trigger.reduce = {
+          dice: r.dice.trim().slice(0, 40),
+          types: [...new Set(types)],
+          ...(r.attackOnly === true ? { attackOnly: true } : {}),
+          ...(r.requiresArmor === 'light' || r.requiresArmor === 'medium' || r.requiresArmor === 'heavy'
+            ? { requiresArmor: r.requiresArmor }
+            : {}),
+        };
       }
     }
     if (t.extraDamage && typeof t.extraDamage === 'object') {

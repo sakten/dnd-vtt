@@ -145,6 +145,41 @@ const FEAT_KITS: Record<string, FeatKit> = {
       },
     ],
   },
+  // Мастер тяжёлых доспехов: в тяжёлом доспехе урон B/P/S от попадания атаки меньше на бонус владения.
+  'XPHB:heavyArmorMaster': {
+    passiveEffects: (classes) => [
+      {
+        key: 'XPHB:heavyArmorMaster',
+        name: 'Мастер тяжёлых доспехов',
+        effects: [
+          {
+            name: 'Мастер тяжёлых доспехов',
+            duration: { type: 'permanent' },
+            hidden: true,
+            modifiers: [],
+            triggers: [
+              {
+                on: 'damaged',
+                reduce: {
+                  dice: String(proficiencyBonus(totalLevel(classes))),
+                  types: [
+                    'bludgeoning',
+                    'piercing',
+                    'slashing',
+                    'magicalBludgeoning',
+                    'magicalPiercing',
+                    'magicalSlashing',
+                  ],
+                  attackOnly: true,
+                  requiresArmor: 'heavy',
+                },
+              },
+            ],
+          },
+        ],
+      },
+    ],
+  },
   // Адепт чародейского пламени: урон излучением игнорирует сопротивление (Searing Spellfire).
   'FRHoF:spellfireAdept': {
     passiveEffects: () => [

@@ -20,10 +20,11 @@ describe('каталог фитов PHB24 (feats.json)', () => {
     expect(FEATS.every((f) => f.description)).toBe(true);
   });
 
-  it('метка механик: Tough/Alert/Magic Initiate реализованы, Actor — нет', () => {
+  it('метка механик: Tough/Alert/Magic Initiate/Heavy Armor Master реализованы, Actor — нет', () => {
     expect(featMechanicsImplemented('XPHB:tough')).toBe(true);
     expect(featMechanicsImplemented('XPHB:alert')).toBe(true);
     expect(featMechanicsImplemented('XPHB:magicInitiate')).toBe(true);
+    expect(featMechanicsImplemented('XPHB:heavyArmorMaster')).toBe(true);
     expect(featMechanicsImplemented('XPHB:actor')).toBe(false);
   });
 
@@ -102,6 +103,28 @@ describe('механики фитов из выборов', () => {
   it('Alert: +бонус владения к инициативе', () => {
     const effects = featChoiceEffects([{ kind: 'feat', key: 'XPHB:alert' }], [{ className: 'monk', level: 5 }]);
     expect(effects[0]!.effects[0]!.modifiers[0]).toMatchObject({ target: 'initiative', mode: 'add', value: 3 });
+  });
+
+  it('Heavy Armor Master: B/P/S от попадания в тяжёлом доспехе снижаются на бонус владения', () => {
+    const effects = featChoiceEffects([{ kind: 'feat', key: 'XPHB:heavyArmorMaster' }], [
+      { className: 'fighter', level: 5 },
+    ]);
+    expect(effects[0]?.effects[0]?.triggers?.[0]).toEqual({
+      on: 'damaged',
+      reduce: {
+        dice: '3',
+        types: [
+          'bludgeoning',
+          'piercing',
+          'slashing',
+          'magicalBludgeoning',
+          'magicalPiercing',
+          'magicalSlashing',
+        ],
+        attackOnly: true,
+        requiresArmor: 'heavy',
+      },
+    });
   });
 
   it('не-фиты и неизвестные ключи игнорируются', () => {

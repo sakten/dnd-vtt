@@ -434,7 +434,7 @@ export function rollPreparedAttack(
         ...prep.baseParams,
         hit: hitSuccess === undefined ? undefined : hitSuccess ? 'hit' : 'miss',
       };
-      pushRollMessage(ctx, room, { author, roll: hit.hitRoll, kind: 'attack', params });
+      pushRollMessage(ctx, room, { author, roll: hit.hitRoll, kind: 'attack', params, crit: hit.crit });
       // Анимация удара оружием/природным оружием: нужны оба токена на одной карте.
       if (attacker && attackerMapId && target && targetMapId && targetMapId === attackerMapId) {
         emitWeaponAttackFx(ctx, {

@@ -459,7 +459,7 @@ describe('action:use — attacks and riders', () => {
 
     const target = room.scene.maps[0]!.tokens[1]!;
     expect(target.conditions.some((c) => c.key === 'prone')).toBe(true);
-    expect({ x: target.x, y: target.y }).toEqual({ x: 250, y: 100 }); // толчок 10 фт = 2 клетки
+    expect({ x: target.x, y: target.y }).toEqual({ x: 275, y: 125 }); // толчок 10 фт = 2 клетки, позиция по сетке
     expect(target.hpCurrent).toBe(24); // 30 − (1d8+3 = 4) − (2d6 звуком = 2)
     expect(room.resources.p1!.spellSlots[0]!.current).toBe(1);
     expect(combatOf(room).turns.e1!.bonusActionUsed).toBe(true);

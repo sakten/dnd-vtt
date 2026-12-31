@@ -414,6 +414,7 @@ function runWeaponAttacks(run: AutomationRun, stats: SpellStats): boolean {
         penalty: penalty || undefined,
         sources: sources.length ? sources : undefined,
       },
+      crit: hit.crit,
     });
     // Природные/оружейные способности монстров: анимация удара с исходом броска.
     if (castMap && isStrikeAutomation(def)) {
@@ -663,6 +664,7 @@ function runWeaponAttacks(run: AutomationRun, stats: SpellStats): boolean {
             penalty: penalty + bonus || undefined,
             sources: sources.length ? sources : undefined,
           },
+          crit: next.crit,
         });
         if (rays === 1 || i === 0) maybeRollAnim(ctx, next.hitRoll);
         return {
@@ -708,6 +710,7 @@ function runWeaponAttacks(run: AutomationRun, stats: SpellStats): boolean {
                   penalty: penalty || undefined,
                   sources: sources.length ? sources : undefined,
                 },
+                crit: hit.crit,
               });
               if (rays === 1 || i === 0) maybeRollAnim(ctx, hit.hitRoll);
               if (hit.hitSuccess) {

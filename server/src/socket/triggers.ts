@@ -1,5 +1,6 @@
 import {
   applyDamageDefenses,
+  type ArmorCategory,
   type DamageDefense,
   type DamageDefenseType,
   type EffectInstance,
@@ -11,6 +12,7 @@ import {
   damageLinks,
   damageReduceTriggers,
   elementalBaneTriggers,
+  equippedArmor,
   gridDistanceFeet,
   hasCondition,
   linksDamage,
@@ -18,7 +20,7 @@ import {
   triggerOn,
 } from 'shared/rules';
 import { rollDice, type DiceRollResult } from 'shared';
-import { gridSizeOfMap } from '../rooms';
+import { gridSizeOfMap, sheetOfToken } from '../rooms';
 import type { Room } from '../roomTypes';
 import type { ConnCtx } from './context';
 import { runAbilityTriggers } from './abilityTriggers';
@@ -55,8 +57,8 @@ export interface DamageEvent {
   amount: number;
   /** Заметка защит (сопротивления/иммунитеты) для карточки броска. */
   note?: DamageDefenseType;
-  /** Внутреннее состояние фаз: сработавшее снижение урона (Resistance). */
-  reduction?: { effect: EffectInstance; type: string; reducedBy: number };
+  /** Внутреннее состояние фаз: сработавшие снижения урона (Resistance/Мастер тяжёлого доспеха). */
+  reductions?: { effect: EffectInstance; type: string; reducedBy: number }[];
   /** HP цели до урона (Death Ward/ответка читают её). */
   hpBefore: number;
   /** Временные HP до урона (Armor of Agathys: ответка только если были). */
@@ -105,19 +107,38 @@ function transferLinkedDamage(ctx: ConnCtx, room: Room, mapId: string, target: T
   }
 }
 
-/** Resistance: первый подходящий по типу урона заряд снижения у цели. */
-function damageReductionFor(
-  target: Token,
-  damageTypes: string[]
-): { effect: EffectInstance; type: string; dice: string } | undefined {
-  for (const { effect, trigger } of damageReduceTriggers(target.effects)) {
+/** Надетая категория доспеха цели: инвентарь листа персонажа или инвентарь монстра. */
+function equippedArmorCategory(room: Room, token: Token): ArmorCategory | undefined {
+  const { controllerId: cid, sheet } = sheetOfToken(room, token);
+  const inventory = sheet ? sheet.inventory : cid ? undefined : token.inventory;
+  if (!inventory) return undefined;
+  return equippedArmor({ inventory }, room.customItems).armor?.category;
+}
+
+/** Все подходящие по типу/условиям снижения урона у цели. */
+function damageReductionsFor(
+  room: Room,
+  e: DamageEvent
+): { effect: EffectInstance; type: string; dice: string }[] {
+  const out: { effect: EffectInstance; type: string; dice: string }[] = [];
+  let armor: ArmorCategory | undefined;
+  let armorChecked = false;
+  for (const { effect, trigger } of damageReduceTriggers(e.target.effects)) {
     const reduce = trigger.reduce;
     // С зарядами — пока не кончились; без зарядов — постоянное снижение (Кольцо тепла).
     if (!reduce || (effect.charges && effect.charges.remaining <= 0)) continue;
-    const type = damageTypes.find((t) => reduce.types.includes(t));
-    if (type) return { effect, type, dice: reduce.dice };
+    if (reduce.attackOnly && !e.hitByAttack) continue;
+    if (reduce.requiresArmor) {
+      if (!armorChecked) {
+        armor = equippedArmorCategory(room, e.target);
+        armorChecked = true;
+      }
+      if (armor !== reduce.requiresArmor) continue;
+    }
+    const type = e.groupTypes.find((t) => reduce.types.includes(t));
+    if (type) out.push({ effect, type, dice: reduce.dice });
   }
-  return undefined;
+  return out;
 }
 
 /** Elemental Bane: эффект с триггером «раз в ход», чей тип есть в уроне и не срабатывал в текущем ходу. */
@@ -145,15 +166,17 @@ interface DamageStep {
   run: (ctx: ConnCtx, room: Room, e: DamageEvent, apply?: ApplyDamageFn) => void;
 }
 
-/** Снижение урона (Resistance / Кольцо тепла): кость снимается с суммы, заряд (если есть) тратится. */
+/** Снижение урона (Resistance/Кольцо тепла/Мастер тяжёлого доспеха): сумма режется, заряд тратится. */
 function reduceStep(ctx: ConnCtx, room: Room, e: DamageEvent): void {
-  const reduction = e.unreducible ? undefined : damageReductionFor(e.target, e.groupTypes);
-  if (!reduction) return;
-  const reducedBy = rollDice(reduction.dice).total;
-  const charges = reduction.effect.charges;
-  if (charges) charges.remaining = Math.max(0, charges.remaining - 1);
-  e.amount = Math.max(0, e.amount - reducedBy);
-  e.reduction = { ...reduction, reducedBy };
+  if (e.unreducible) return;
+  for (const reduction of damageReductionsFor(room, e)) {
+    if (e.amount <= 0) break;
+    const reducedBy = rollDice(reduction.dice).total;
+    const charges = reduction.effect.charges;
+    if (charges) charges.remaining = Math.max(0, charges.remaining - 1);
+    e.amount = Math.max(0, e.amount - reducedBy);
+    (e.reductions ??= []).push({ ...reduction, reducedBy });
+  }
 }
 
 /** Карточка броска урона — между снижением и Elemental Bane (как раньше). */
@@ -168,15 +191,16 @@ function rollCardStep(ctx: ConnCtx, room: Room, e: DamageEvent): void {
   });
 }
 
-/** Сообщение о сработавшем снижении (Resistance) — после карточки. */
+/** Сообщение о сработавших снижениях (Resistance/Мастер тяжёлого доспеха) — после карточки. */
 function reduceMessageStep(ctx: ConnCtx, room: Room, e: DamageEvent): void {
-  const reduction = e.reduction;
-  if (!reduction) return;
+  if (!e.reductions?.length) return;
   ctx.emitToken(room, 'token:update', e.mapId, e.target);
-  ctx.systemMessage(room, {
-    code: 'automation.damageReduce',
-    params: { name: e.target.name, amount: reduction.reducedBy, type: reduction.type },
-  });
+  for (const reduction of e.reductions) {
+    ctx.systemMessage(room, {
+      code: 'automation.damageReduce',
+      params: { name: e.target.name, amount: reduction.reducedBy, type: reduction.type },
+    });
+  }
 }
 
 /** Elemental Bane: первый урон выбранного типа за ход — доп. кости того же типа. */

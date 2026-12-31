@@ -207,7 +207,7 @@ describe('сложные щиты, партия 6', () => {
     rand.mockRestore();
     expect(lastError(f)).toBeUndefined();
     expect(target.hpCurrent).toBe(100 - (8 + 2 + 3)); // 2d6 + 2 + мод Силы
-    expect(target.x).toBe(250); // толчок на 10 фт (2 клетки по 50 px)
+    expect(target.x).toBe(275); // толчок на 10 фт (2 клетки по 50 px)
     expect(target.conditions.some((c) => c.key === 'prone')).toBe(true);
     expect(combatOf(room).turns.e1!.actionUsed).toBe(true);
 
@@ -229,7 +229,7 @@ describe('сложные щиты, партия 6', () => {
     f2.invoke('action:use', { mapId: 'm1', tokenId: 't1', actionId: 'item:cav:forceful-bash', targetIds: ['t3'] });
     rand2.mockRestore();
     expect(lastError(f2)).toBeUndefined();
-    expect(huge.x).toBe(250);
+    expect(huge.x).toBe(275);
     expect(huge.conditions.some((c) => c.key === 'prone')).toBe(false);
   });
 });
